@@ -11,6 +11,11 @@ updates:
     groups:
       dev-dependencies:
         patterns: ['*']
+    ignore:
+      # The Node types track the oldest Node that Clara supports (engines.node), so the
+      # compiler refuses any API that Node 22 does not have. Raise it with engines, by hand.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:

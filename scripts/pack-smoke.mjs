@@ -20,14 +20,22 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const work = mkdtempSync(join(tmpdir(), 'clara-pack-'));
 const windows = process.platform === 'win32';
 
-/** Runs a command and returns its output. `npm` and the `.cmd` shims need a shell on Windows. */
+/**
+ * Runs a command and returns its output. `npm` and the `.cmd` shims need a shell on Windows.
+ * There, only words that need quoting are quoted: cmd.exe resolves `%~dp0` inside `npm.cmd`
+ * to the current directory when a bare name found on PATH is quoted, and npm then looks for
+ * itself in the wrong place.
+ */
 function sh(command, args, options = {}) {
   const viaShell = windows && options.shell !== false;
-  const run = spawnSync(viaShell ? `"${command}"` : command, args, {
-    encoding: 'utf8',
-    ...options,
-    shell: viaShell,
-  });
+  const quote = (word) => (/[\s&()^%!"]/.test(word) ? `"${word.replaceAll('"', '""')}"` : word);
+  const run = viaShell
+    ? spawnSync([command, ...args].map(quote).join(' '), {
+        encoding: 'utf8',
+        ...options,
+        shell: true,
+      })
+    : spawnSync(command, args, { encoding: 'utf8', ...options, shell: false });
   if (run.status !== 0) {
     console.error(`$ ${command} ${args.join(' ')}\n${run.stdout}\n${run.stderr}`);
     throw new Error(`${command} exited with ${run.status}`);
