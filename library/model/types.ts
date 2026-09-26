@@ -1,0 +1,308 @@
+/**
+ * The shapes Clara reads and writes. These interfaces are the public contract: they are
+ * written by hand and import nothing, so the published type declarations never depend on a
+ * third-party package (DECISIONS D-018). The schemas in `schemas.ts` are checked at compile
+ * time to describe exactly these shapes.
+ */
+
+export const STATUSES = ['backlog', 'todo', 'in_progress', 'blocked', 'in_review', 'done'] as const;
+export type Status = (typeof STATUSES)[number];
+
+export const TICKET_TYPES = ['epic', 'story', 'task', 'bug', 'chore', 'spike'] as const;
+export type TicketType = (typeof TICKET_TYPES)[number];
+
+/** `p0` is the most urgent. */
+export const PRIORITIES = ['p0', 'p1', 'p2', 'p3'] as const;
+export type Priority = (typeof PRIORITIES)[number];
+
+export const SPRINT_STATUSES = ['planned', 'active', 'closed'] as const;
+export type SprintStatus = (typeof SPRINT_STATUSES)[number];
+
+export const RELEASE_STATUSES = ['planned', 'released'] as const;
+export type ReleaseStatus = (typeof RELEASE_STATUSES)[number];
+
+export const REVIEW_MODES = ['human', 'agent', 'gates'] as const;
+export type ReviewMode = (typeof REVIEW_MODES)[number];
+
+export const PERMISSION_PROFILES = ['guarded', 'auto', 'open'] as const;
+export type PermissionProfile = (typeof PERMISSION_PROFILES)[number];
+
+export const RUNTIMES = ['local', 'actions'] as const;
+export type Runtime = (typeof RUNTIMES)[number];
+
+export const ON_APPROVE = ['pr', 'merge', 'none'] as const;
+export type OnApprove = (typeof ON_APPROVE)[number];
+
+export const NOTIFY_FORMATS = ['json', 'slack', 'discord', 'telegram'] as const;
+export type NotifyFormat = (typeof NOTIFY_FORMATS)[number];
+
+/** Front matter keys Clara does not know. They are kept and written back untouched. */
+export type Extra = Record<string, unknown>;
+
+export interface TicketLinks {
+  relates: string[];
+  duplicates: string[];
+}
+
+/**
+ * One ticket: the front matter of `tickets/GEN-12.md` plus its Markdown body.
+ * Lists are always present (possibly empty); optional scalars are absent when unset.
+ */
+export interface Ticket {
+  id: string;
+  title: string;
+  type: TicketType;
+  status: Status;
+  priority: Priority;
+  points?: number;
+  /** A person's name, or `agent:<name>`. */
+  assignee?: string;
+  labels: string[];
+  epic?: string;
+  parent?: string;
+  sprint?: string;
+  release?: string;
+  depends_on: string[];
+  links: TicketLinks;
+  /** `YYYY-MM-DD`. */
+  due?: string;
+  /** Order within a column. Sorts as a plain string; see `rules/rank.ts`. */
+  rank: string;
+  branch?: string;
+  pr?: string;
+  blocked_reason?: string;
+  blocked_question?: string;
+  created: string;
+  updated: string;
+  started?: string;
+  completed?: string;
+  /** Markdown after the front matter, including the criteria and handoff sections. */
+  body: string;
+  extra?: Extra;
+}
+
+export interface SprintCommitment {
+  tickets: string[];
+  points: number;
+}
+
+export interface SprintResult {
+  done: string[];
+  points: number;
+  returned: string[];
+}
+
+export interface Sprint {
+  /** `S3`. */
+  id: string;
+  name: string;
+  goal?: string;
+  status: SprintStatus;
+  /** Planned window, `YYYY-MM-DD`. */
+  start?: string;
+  end?: string;
+  /** When the sprint was actually started and closed. */
+  started?: string;
+  closed?: string;
+  /** What was in the sprint the moment it started. */
+  commitment?: SprintCommitment;
+  /** What was done and what went back to the backlog when it closed. */
+  result?: SprintResult;
+  created: string;
+  /** Notes, and the report written on close. */
+  body: string;
+  extra?: Extra;
+}
+
+export interface Release {
+  /** The file name without extension, such as `v0.2.0`. */
+  id: string;
+  name?: string;
+  status: ReleaseStatus;
+  /** Target date, `YYYY-MM-DD`. */
+  date?: string;
+  released?: string;
+  created: string;
+  /** Notes, and the changelog written when the release ships. */
+  body: string;
+  extra?: Extra;
+}
+
+export interface AgentProfile {
+  name: string;
+  adapter: string;
+  /** `null` means the adapter's default model. */
+  model: string | null;
+  runtime: Runtime;
+  max_parallel: number;
+  permissions: PermissionProfile;
+  /** Extra instructions appended to every prompt for this agent. */
+  body: string;
+  extra?: Extra;
+}
+
+export interface Check {
+  name: string;
+  run: string;
+  timeout_s: number;
+}
+
+export interface Route {
+  /** A query (see `docs/QUERY.md`). The first matching route wins. */
+  when: string;
+  agent: string;
+  model?: string;
+}
+
+export interface NotifyTarget {
+  on: string[];
+  /** A URL, or `env:NAME` to read it from the environment so no secret is committed. */
+  webhook: string;
+  format: NotifyFormat;
+}
+
+export interface Routine {
+  name: string;
+  /** `daily`, `weekly:mon`, `monthly:1` and so on. */
+  every: string;
+  title: string;
+  type?: TicketType;
+  priority?: Priority;
+  labels?: string[];
+  body?: string;
+  assignee?: string;
+}
+
+export interface ReviewConfig {
+  mode: ReviewMode;
+  /** The agent that gives the second opinion, by profile name. */
+  reviewer?: string;
+}
+
+export interface ConductorConfig {
+  max_parallel: number;
+  max_minutes: number;
+  max_attempts: number;
+  daily_budget_usd: number;
+  base_branch: string;
+  setup: string[];
+  on_approve: OnApprove;
+}
+
+export interface Automations {
+  epic_auto_done: boolean;
+  flag_stale: boolean;
+  sprint_digest: boolean;
+}
+
+/** `.clara/config.json`. */
+export interface Config {
+  /** The format version of the whole folder. */
+  version: number;
+  /** The ticket prefix, such as `GEN`. */
+  key: string;
+  name: string;
+  people: string[];
+  review: ReviewConfig;
+  checks: Check[];
+  conductor: ConductorConfig;
+  routing: Route[];
+  wip_limits: Partial<Record<Status, number>>;
+  stale_after_minutes: number;
+  git: { auto_commit: boolean };
+  notify: NotifyTarget[];
+  automations: Automations;
+  routines: Routine[];
+  extra?: Extra;
+}
+
+/** A saved filter: `.clara/views/<name>.json`. */
+export interface View {
+  name: string;
+  query: string;
+  layout: 'board' | 'list';
+  group_by?: 'epic' | 'assignee' | 'priority';
+  extra?: Extra;
+}
+
+/** Every kind of event Clara writes today. Readers must tolerate kinds they do not know. */
+export const EVENT_KINDS = [
+  'board_created',
+  'created',
+  'updated',
+  'moved',
+  'assigned',
+  'claimed',
+  'released',
+  'blocked',
+  'answered',
+  'commented',
+  'checkpointed',
+  'completed',
+  'verified',
+  'reviewed',
+  'approved',
+  'changes_requested',
+  'rejected',
+  'linked',
+  'unlinked',
+  'ranked',
+  'archived',
+  'restored',
+  'sprint_created',
+  'sprint_updated',
+  'sprint_started',
+  'sprint_closed',
+  'release_created',
+  'release_shipped',
+  'config_changed',
+  'agent_saved',
+  'view_saved',
+  'view_deleted',
+  'doc_saved',
+  'knowledge_proposed',
+  'knowledge_accepted',
+  'plan_applied',
+  'imported',
+  'renumbered',
+  'repaired',
+  'synced',
+  'run_started',
+  'run_finished',
+  'undone',
+] as const;
+export type EventKind = (typeof EVENT_KINDS)[number];
+
+/** One line of `activity/YYYY-MM.jsonl`. */
+export interface Event {
+  v: 1;
+  /** A ULID: sorts by time, unique across machines. */
+  id: string;
+  ts: string;
+  /** A person's name, `agent:<name>`, or `system`. */
+  actor: string;
+  kind: EventKind | (string & {});
+  ticket?: string;
+  data?: Record<string, unknown>;
+}
+
+export type ActorKind = 'person' | 'agent' | 'system';
+
+export interface Actor {
+  kind: ActorKind;
+  /** For an agent this is the profile name without the `agent:` prefix. */
+  name: string;
+}
+
+/** One acceptance criterion from the ticket body. */
+export interface Criterion {
+  text: string;
+  done: boolean;
+}
+
+/** A file in the board that could not be understood. `clara doctor` reports these. */
+export interface FileProblem {
+  path: string;
+  message: string;
+  hint: string;
+}
