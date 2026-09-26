@@ -1,0 +1,44 @@
+name: Bug report
+description: Something Clara did that it should not have, or did not do that it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran or clicked, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `clara doctor`
+      description: Run `clara doctor` in the project and paste everything it prints. It contains no secrets.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Clara version
+      description: The output of `clara --version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: door
+    attributes:
+      label: Where did it happen
+      options: [Command line, Web board, MCP server (an agent), GitHub Action, Hosted app, Library]
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Operating system, and Node or Bun version.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest sequence of commands that shows the problem in a fresh folder.
+      render: shell

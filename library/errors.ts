@@ -1,0 +1,196 @@
+/**
+ * Errors teach (C4.6). Every error Clara raises has a stable code, a message that says
+ * what happened, and a hint that says what to do next. Agents read the hint and act on it.
+ */
+
+/** How a caller should treat the error. Maps to CLI exit codes 2, 3 and 1. */
+export type ErrorKind = 'usage' | 'refused' | 'error';
+
+/** Every code Clara can raise, with a one-line meaning. The reference docs are generated from this. */
+export const ERROR_CODES = {
+  // usage: the request itself is malformed
+  INVALID_INPUT: 'An argument is missing or has the wrong shape.',
+  INVALID_ID: 'The id is not a ticket, sprint or release id.',
+  INVALID_PATH: 'A file path is unsafe or outside the board.',
+  INVALID_QUERY: 'The query could not be parsed.',
+  UNKNOWN_COMMAND: 'No such command or operation.',
+  // refused: a rule of the board said no
+  CLAIM_HELD: 'Someone else holds the ticket.',
+  CLAIM_DEPENDENCY: 'A dependency of the ticket is not done.',
+  CLAIM_WIP_LIMIT: 'The work-in-progress limit is reached.',
+  CLAIM_BACKLOG: 'Agents cannot claim a ticket that is still in the backlog.',
+  CLAIM_EPIC: 'Epics cannot be claimed.',
+  CLAIM_STATUS: 'The ticket is not in a state that can be claimed.',
+  MOVE_NOT_ALLOWED: 'Agents may not make this move.',
+  NOT_HOLDER: 'Only the holder of the ticket may do this.',
+  PERSON_ONLY: 'Only a person may do this.',
+  AGENT_ONLY: 'Only an agent may do this.',
+  APPROVE_SELF: 'An author cannot approve its own work.',
+  APPROVE_MODE: 'The review mode does not allow this approval.',
+  APPROVE_STATUS: 'Only a ticket in review can be approved or sent back.',
+  COMPLETE_UNVERIFIED: 'The checks have not passed for the current commit.',
+  COMPLETE_STATUS: 'Only a ticket in progress can be completed.',
+  BLOCK_STATUS: 'Only a ticket in progress can be blocked.',
+  ANSWER_STATUS: 'Only a blocked ticket can be answered.',
+  DEPENDENCY_CYCLE: 'The dependency would create a loop.',
+  HIERARCHY_CYCLE: 'The epic or parent link would create a loop.',
+  SPRINT_ACTIVE_EXISTS: 'Another sprint is already active.',
+  SPRINT_STATUS: 'The sprint is not in a state that allows this.',
+  WIP_LIMIT: 'The work-in-progress limit is reached.',
+  UNDO_EMPTY: 'There is nothing to undo.',
+  UNDO_CHANGED: 'The files changed after the operation, so it cannot be undone safely.',
+  NOT_TRUSTED: 'The commands in this repo have not been trusted on this machine.',
+  // error: something is missing or broken
+  NO_BOARD: 'There is no Clara board here.',
+  BOARD_EXISTS: 'A Clara board already exists here.',
+  NOT_FOUND: 'No such ticket, sprint, agent or file.',
+  ALREADY_EXISTS: 'It already exists.',
+  PARSE_ERROR: 'A file in the board could not be read.',
+  UNSUPPORTED_VERSION: 'The board was written by a newer version of Clara.',
+  CONFLICT: 'The board changed while the operation was running.',
+  LOCKED: 'Another Clara process is writing to the board.',
+  STORAGE_ERROR: 'The storage layer failed.',
+  RATE_LIMITED: 'GitHub rate limit reached.',
+  UNAUTHORIZED: 'The request is not signed in or not allowed.',
+  AGENT_UNAVAILABLE: 'The agent CLI is not installed or not signed in.',
+  GIT_ERROR: 'A git command failed.',
+  INTERNAL: 'Clara hit a bug.',
+} as const;
+
+export type ErrorCode = keyof typeof ERROR_CODES;
+
+const KIND_BY_CODE: Partial<Record<ErrorCode, ErrorKind>> = {
+  INVALID_INPUT: 'usage',
+  INVALID_ID: 'usage',
+  INVALID_PATH: 'usage',
+  INVALID_QUERY: 'usage',
+  UNKNOWN_COMMAND: 'usage',
+  NO_BOARD: 'error',
+  BOARD_EXISTS: 'error',
+  NOT_FOUND: 'error',
+  ALREADY_EXISTS: 'error',
+  PARSE_ERROR: 'error',
+  UNSUPPORTED_VERSION: 'error',
+  CONFLICT: 'error',
+  LOCKED: 'error',
+  STORAGE_ERROR: 'error',
+  RATE_LIMITED: 'error',
+  UNAUTHORIZED: 'error',
+  AGENT_UNAVAILABLE: 'error',
+  GIT_ERROR: 'error',
+  INTERNAL: 'error',
+};
+
+/** The kind of a code. Anything not listed above is a rule refusal. */
+export function kindOf(code: ErrorCode): ErrorKind {
+  return KIND_BY_CODE[code] ?? 'refused';
+}
+
+export interface ErrorJson {
+  code: ErrorCode;
+  kind: ErrorKind;
+  message: string;
+  hint: string;
+  details?: Record<string, unknown>;
+}
+
+export class ClaraError extends Error {
+  readonly code: ErrorCode;
+  readonly kind: ErrorKind;
+  readonly hint: string;
+  readonly details?: Record<string, unknown>;
+
+  constructor(code: ErrorCode, message: string, hint: string, details?: Record<string, unknown>) {
+    super(message);
+    this.name = 'ClaraError';
+    this.code = code;
+    this.kind = kindOf(code);
+    this.hint = hint;
+    if (details !== undefined) this.details = details;
+  }
+
+  /** CLI exit code: 2 bad usage, 3 refused by a rule, 1 anything else. */
+  get exitCode(): 1 | 2 | 3 {
+    return this.kind === 'usage' ? 2 : this.kind === 'refused' ? 3 : 1;
+  }
+
+  toJSON(): ErrorJson {
+    const json: ErrorJson = {
+      code: this.code,
+      kind: this.kind,
+      message: this.message,
+      hint: this.hint,
+    };
+    if (this.details !== undefined) json.details = this.details;
+    return json;
+  }
+
+  /** One block of text for people and agents: what happened, then what to do. */
+  toText(): string {
+    return this.hint ? `${this.message}\n${this.hint}` : this.message;
+  }
+}
+
+export function fail(
+  code: ErrorCode,
+  message: string,
+  hint: string,
+  details?: Record<string, unknown>,
+): ClaraError {
+  return new ClaraError(code, message, hint, details);
+}
+
+export function isClaraError(value: unknown): value is ClaraError {
+  return value instanceof ClaraError;
+}
+
+/** Turn anything thrown into a ClaraError, so no door ever shows a stack trace. */
+export function toClaraError(value: unknown): ClaraError {
+  if (isClaraError(value)) return value;
+  const message = value instanceof Error ? value.message : String(value);
+  return new ClaraError(
+    'INTERNAL',
+    `Clara hit a bug: ${message}`,
+    'Run `clara doctor`. If it reports nothing, please open an issue with the command you ran.',
+  );
+}
+
+/** Levenshtein distance, used for "did you mean" on ids, commands and field values. */
+export function distance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  // Two rows of the classic table. Every index below is in range by construction.
+  let prev = Uint32Array.from({ length: b.length + 1 }, (_, i) => i);
+  let row = new Uint32Array(b.length + 1);
+  for (let i = 1; i <= a.length; i++) {
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1;
+      row[j] = Math.min(
+        (prev[j] as number) + 1,
+        (row[j - 1] as number) + 1,
+        (prev[j - 1] as number) + cost,
+      );
+    }
+    [prev, row] = [row, prev];
+  }
+  return prev[b.length] as number;
+}
+
+/** The closest candidate to `input`, if one is near enough to be a plausible typo. */
+export function closest(input: string, candidates: Iterable<string>): string | undefined {
+  const needle = input.toLowerCase();
+  let best: string | undefined;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (const candidate of candidates) {
+    const hay = candidate.toLowerCase();
+    const score = hay.startsWith(needle) || needle.startsWith(hay) ? 0.5 : distance(needle, hay);
+    if (score < bestScore) {
+      bestScore = score;
+      best = candidate;
+    }
+  }
+  const limit = Math.max(1, Math.floor(needle.length / 3));
+  return bestScore <= limit ? best : undefined;
+}

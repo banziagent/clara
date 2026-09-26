@@ -1,0 +1,167 @@
+# Decisions
+
+Every place where the brief (`docs/SPEC.md`) was silent, unclear, or contradicted by reality,
+and what was chosen instead. Newest entries at the bottom. Format: what, why, what was rejected.
+
+## Departures from the brief
+
+These are the entries that change something the brief states. Everything else below is a
+choice the brief left open.
+
+| # | Brief says | Clara does |
+|---|---|---|
+| D-001 | First free name in the order given: `clara-project-management` | `clara`, by the owner's instruction during the build; the name is held by another publisher today |
+| D-003 | Runtime dependencies are installed | Runtime libraries are bundled; the package installs with zero dependencies |
+| D-004 | CI runs 3 OS x 3 Node on every push | Full matrix once the repo is public; reduced matrix while it is private |
+| D-005 | Permission mode `default` | Still the config value, but shown as "Manual"; headless runs deny by default, so the mode and the approval bridge are always passed explicitly |
+| D-012 | "An author never approves its own work in any mode" | Binding for agents; a person may approve their own work, recorded as self-approved |
+
+---
+
+### D-001. Package name is `clara`, by the owner's decision
+
+**What.** `<package>` is `clara`. It installs two commands, `clara` and `clara-pm`. The name is read from `package.json` in exactly one place; the plugin's MCP config, the workflow templates and every command in the docs are generated from it.
+**Why.** The brief's order (B2.5) resolved to `clara-project-management`, because `clara` is taken on npm. During the build the owner wrote: "we will still call in npm as clara". The owner's instruction wins over the brief.
+**What is true today (checked 2026-11-16 with `npm view clara`).** The name `clara` is held by another publisher: "Clara.io API wrapper", version 0.4.11, repository `Exocortex/node-clara`, and it also installs a `clara` command. Until that name is transferred, `npx clara` runs **their** package, not this one. Nothing was published.
+**Consequence.** Getting the name is the first human step in `docs/LAUNCH-CHECKLIST.md`, and the README must not be made public before it is done. The fallbacks `clara-project-management`, `clara-pm` and `@sherwinvishesh/clara` were all free on the same date; switching is one line in `package.json` followed by `npm run docs:gen`.
+**Rejected.** Keeping `clara-project-management` against the owner's instruction.
+
+### D-002. Sources live at the repo root, no `src/`
+
+**What.** `library/`, `cli/`, `mcp/`, `server/`, `web/` sit at the root exactly as in C3. Relative imports carry `.js` extensions. Output goes to `dist/`.
+**Why.** C3 is a layout contract. `.js` extensions make the emitted `.d.ts` files resolvable by consumers on any `moduleResolution`.
+**Rejected.** `.ts` extensions with `rewriteRelativeImportExtensions` (newer, less proven for declaration output). A `src/` folder (contradicts C3).
+
+### D-003. Runtime libraries are bundled; the published package has zero dependencies
+
+**What.** Zod, the YAML parser, Hono, the MCP SDK and the colour helper are bundled into `dist/` by esbuild. `package.json` has no `dependencies`. Licences of bundled code are written to `dist/THIRD-PARTY-LICENSES.txt` at build time.
+**Why.** Demo 1 must start in about ten seconds from `npx` with nothing installed; resolving and downloading a dependency tree is most of that time. It also removes install-time supply-chain surface (D15) and makes the "no install scripts, no native modules" rule true by construction.
+**Rejected.** Ordinary `dependencies`: slower first run, and the MCP SDK pulls a large tree. The list of libraries used at runtime is still the short list in C1.
+
+### D-004. CI matrix depends on repository visibility
+
+**What.** `ci.yml` asks the GitHub API whether the repository is private and computes its matrix from the answer. Public: macOS, Linux and Windows across Node 22, 24 and 26, plus Bun on Linux (the brief's matrix). Private: Linux across 22, 24 and 26, plus macOS and Windows on Node 24, plus Bun.
+**Why.** The repository is private today. Standard runners are free for public repositories; for private ones GitHub bills per minute (Linux $0.006, Windows $0.010, macOS $0.062 on 2026-11-16, see `VERIFIED.md`), so a macOS minute costs about ten Linux minutes. The full matrix on every push of this build would eat the owner's included allowance, and B5 forbids spending money. When the repository goes public the full matrix runs with no edit.
+**Rejected.** Always running the full matrix (burns the allowance). Dropping macOS and Windows while private (loses the cross-platform proof).
+
+### D-005. Claude Code's permission mode is always passed explicitly
+
+**What.** The Claude Code adapter never relies on a default. It always passes `--permission-mode`, and uses the value `default` for "ask a person".
+**Why.** The brief calls the mode `default`. That is still the config value, but Claude Code 2.1.326 shows it as "Manual" and `claude --help` lists `manual` (an alias since 2.1.200) instead of `default`. Since 2.1.302 a `claude -p` run with no mode set denies every call that would need approval unless an allow rule, hook or `--permission-prompt-tool` answers it. So "ask a person" only works headless when Clara also passes its approval bridge as `--permission-prompt-tool`. See `VERIFIED.md`, Part 1.
+
+### D-006. No argument-parser or prompt dependency
+
+**What.** Arguments are parsed with `node:util.parseArgs`, driven by each operation's Zod schema. Prompts use `node:readline`.
+**Why.** C1 allows "at most one" of each; zero is cheaper for cold start (budget: 100 ms for `--version`) and the registry already knows every flag.
+**Rejected.** `commander`, `cac`, `@clack/prompts`.
+
+### D-007. YAML is parsed with `yaml`, written by Clara's own serialiser
+
+**What.** Front matter is read with the `yaml` package (YAML 1.2 core schema). It is written by a small deterministic serialiser in `library/format`, which falls back to `yaml`'s stringifier only for unknown nested values. A fast path parses the exact subset Clara writes and defers to `yaml` for anything else; a differential property test holds the two equal.
+**Why.** The on-disk format is a contract checked by golden files, so its bytes must not depend on a library version. The fast path is what makes 10,000 tickets load inside the C2 budget.
+**Rejected.** `js-yaml` (YAML 1.1 turns unquoted timestamps into dates). Hand-parsing everything (people write arbitrary YAML).
+
+### D-008. Comments and the timeline live in the activity log, not in the ticket file
+
+**What.** A comment is an event (`kind: "commented"`). A ticket's timeline is the log filtered by ticket. The ticket file holds fields, description, acceptance criteria and the handoff note.
+**Why.** The log is append-only and merges by union, so two people commenting on the same ticket on different branches never conflict. Comment threads in the ticket file would.
+
+### D-009. Every event on a ticket bumps its `updated` field
+
+**What.** Any operation that emits an event for a ticket also sets `updated`. A stale holder is therefore "agent-held and `updated` older than `stale_after_minutes`", with no log scan.
+**Why.** Keeps `is:stale`, `updated<7d` and rule 9 cheap and consistent, and makes "files changed" equal to "events emitted", which the engine asserts.
+
+### D-010. Undo appends a compensating event
+
+**What.** Undo restores the files an operation changed and appends one `undone` event naming the events it cancels. Readers that compute state or metrics use `effectiveEvents()`, which drops cancelled events. The timeline shows them struck through.
+**Why.** C4.5 says every state change appends exactly one event, and the log is append-only and shared. Truncating it would break both.
+**Rejected.** Deleting log lines.
+
+### D-011. Ticket numbers come from the highest number ever seen
+
+**What.** The next id is one more than the largest number among files in `tickets/`, files in `archive/`, and `created` events in the log.
+**Why.** Ids must never be reused, including after an undone create. A counter in `config.json` would conflict on every branch that adds a ticket.
+
+### D-012. A person may approve their own work; an agent never may
+
+**What.** In every review mode an agent that authored a ticket cannot approve it. A person who authored a ticket can, and the event records `self: true`.
+**Why.** Rule 1 says people may make any move, and the first user is a solo builder who would otherwise be unable to finish their own ticket. The property test in E1 ("no sequence of agent operations ever produces done without an allowed approval") is about agents and holds.
+**Rejected.** Refusing self-approval for people (dead end for a team of one).
+
+### D-013. Check results are recorded as `verified` events
+
+**What.** `clara verify` appends a `verified` event carrying the commit and each check's name, result and duration. Output tails stay in `.clara/.local`. `complete` passes rule 6 when the newest `verified` event for the ticket passed and names the branch's current commit.
+**Why.** The result must travel with the repo so hosted mode, the Actions runtime and reviewers on other machines all see the same "verified" stamp.
+
+### D-014. Automation acts as `system`
+
+**What.** A third actor kind, `system`, is used for derived changes: an epic closing when its children close, approval in `gates` mode, doctor fixes, routines. It is neither a person nor an agent.
+**Why.** Crediting these to whoever triggered them would make it look as if an agent approved its own work.
+
+### D-015. Epics: only "done" and "reopened" are derived
+
+**What.** An epic moves to `done` when all its tickets are done and back to `in_progress` when one reopens. Other epic statuses are set by people. The switch is `automations.epic_auto_done` (default on).
+**Why.** That is exactly rule 10. Deriving every status would overwrite moves people make.
+
+### D-016. Storage commits can append, and can be conditional per file
+
+**What.** A change is a write, a delete, or an append. A write may carry the tag the file had when it was read; the commit fails with a conflict if the file changed since. The disk adapter also writes a small journal before applying a multi-file commit and rolls it forward after a crash.
+**Why.** Append keeps the monthly log cheap. The tag catches the case the version counter cannot: a person saving a ticket in their editor at the moment an agent claims it. The journal is what makes "one atomic commit" true on disk.
+
+### D-017. Bun is verified in CI only
+
+**What.** Local evidence covers Node. Bun runs the CLI test suite in the CI job on Linux.
+**Why.** Bun is not installed and B5 forbids global installs.
+
+### D-018. The public API exposes no third-party types
+
+**What.** The types Clara exports (`Ticket`, `Sprint`, `Config`, `Event` and so on) are hand-written TypeScript interfaces in files that import nothing. The zod schemas that validate them live in separate files and are checked at compile time to describe exactly the same shape. A test reads the emitted `.d.ts` files reachable from the entry point and fails if any of them imports a package.
+**Why.** D-003 bundles every runtime library, so the published package has no `dependencies`. If the public types were `z.infer<...>`, the declaration files would import `zod` and break for anyone who does not happen to have it installed. Hand-written interfaces are also the honest semver contract: a zod upgrade cannot silently change them.
+**Rejected.** Shipping zod as a dependency (one more thing to install and audit, and its types become part of Clara's API). Bundling declarations with a third tool (another moving part).
+
+### D-019. The server is a web-standard request handler
+
+**What.** `createServer()` returns `{ fetch(request: Request): Promise<Response> }`. The local command wraps it in Node's HTTP server; Vercel and a host app call it directly.
+**Why.** This is the embedding contract for Genesis (C4.10): any framework can mount a fetch handler under a base path without sharing Clara's router types. It also makes every endpoint testable in-process with no socket.
+**Rejected.** Exporting a Hono app (ties hosts to Clara's Hono version and leaks its types).
+
+### D-020. Terminal colour is forty lines of Clara's own code
+
+**What.** `cli/colour.ts` writes ANSI codes itself and honours `NO_COLOR`, `FORCE_COLOR` and whether output is a terminal.
+**Why.** The usual small library is CommonJS, which costs a wrapper in an ESM bundle and time on every start. The CLI's cold-start budget is 100 ms.
+
+### D-021. `yaml` is bundled from its browser build
+
+**What.** The bundler resolves `yaml` to `yaml/browser/index.js`.
+**Why.** That build is plain ES modules with no Node built-ins. The default Node entry is CommonJS and touches `process` and `Buffer`, which would break the rule that portable modules run in a browser and would add a CommonJS wrapper to every command that parses a file.
+
+### D-022. MCP uses the split v2 SDK
+
+**What.** The server is built on `@modelcontextprotocol/server`; conformance tests use `@modelcontextprotocol/client`. Both are development dependencies and the server is bundled.
+**Why.** On 2026-11-16 `@modelcontextprotocol/sdk` is the legacy line. The brief said to use the current official SDK and to check which one that is.
+
+### D-023. TypeScript 7
+
+**What.** The compiler is TypeScript 7.0.2, the current stable release.
+**Why.** It is the native compiler and type-checks this project in well under a second. If a tool in the chain turns out not to support it, the fallback is 6.0.3, the last 6.x.
+
+### D-024. The web build configures JSX directly
+
+**What.** Vite compiles JSX for Preact through its built-in transformer options. `@preact/preset-vite` is not used.
+**Why.** The preset pulls in Babel as a peer. Clara needs neither its prefresh integration nor its devtools bridge to ship, and fewer build dependencies means fewer supply-chain surfaces.
+
+### D-025. CLI tests run in-process, with a small set of real spawns
+
+**What.** The CLI is a function, `run(argv, io)`, that returns an exit code. Most tests call it directly with captured output. A smaller set spawns the built `dist/cli.js` as real processes: exit codes, the claim race, cold start and the packaged tarball.
+**Why.** In-process tests are fast and count toward coverage. Real spawns prove the binary, the bundle and the cross-process lock. Both are needed; neither alone is enough.
+
+### D-026. Playwright keeps its browsers inside the project
+
+**What.** `PLAYWRIGHT_BROWSERS_PATH` points at a git-ignored folder in the repo.
+**Why.** B5 says to edit nothing outside this folder. The default location is a cache under the user's home directory.
+
+### D-027. CodeQL and dependency review run only on a public repository
+
+**What.** Both workflows check visibility first and skip their work while the repository is private.
+**Why.** Code scanning uploads and the dependency graph need GitHub Advanced Security on private repositories; without it the jobs fail. The brief requires any workflow whose setting is absent to skip cleanly. Both start working the moment the repository is made public.
+

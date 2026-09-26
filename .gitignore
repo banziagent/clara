@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+*.tgz
+.DS_Store
+.env
+.env.*
+!.env.example
+test-results/
+playwright-report/
+.vercel/
+# Clara's own local state is ignored by .clara/.gitignore

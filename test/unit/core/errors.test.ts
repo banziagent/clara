@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ClaraError,
+  closest,
+  distance,
+  ERROR_CODES,
+  fail,
+  isClaraError,
+  kindOf,
+  toClaraError,
+} from '../../../library/errors.js';
+
+describe('errors', () => {
+  it('maps kinds to the CLI exit codes 2, 3 and 1', () => {
+    expect(fail('INVALID_INPUT', 'm', 'h').exitCode).toBe(2);
+    expect(fail('CLAIM_HELD', 'm', 'h').exitCode).toBe(3);
+    expect(fail('NOT_FOUND', 'm', 'h').exitCode).toBe(1);
+  });
+
+  it('gives every code a kind and a meaning', () => {
+    for (const code of Object.keys(ERROR_CODES) as (keyof typeof ERROR_CODES)[]) {
+      expect(['usage', 'refused', 'error']).toContain(kindOf(code));
+      expect(ERROR_CODES[code].length).toBeGreaterThan(10);
+    }
+  });
+
+  it('serialises to code, kind, message and hint, with details only when present', () => {
+    expect(fail('CLAIM_HELD', 'GEN-1 is held by ana.', 'Pick another ticket.').toJSON()).toEqual({
+      code: 'CLAIM_HELD',
+      kind: 'refused',
+      message: 'GEN-1 is held by ana.',
+      hint: 'Pick another ticket.',
+    });
+    expect(fail('NOT_FOUND', 'm', 'h', { id: 'GEN-9' }).toJSON().details).toEqual({ id: 'GEN-9' });
+  });
+
+  it('prints the message and then the hint', () => {
+    expect(fail('NOT_FOUND', 'No ticket GEN-9.', 'Did you mean GEN-8?').toText()).toBe(
+      'No ticket GEN-9.\nDid you mean GEN-8?',
+    );
+    expect(fail('NOT_FOUND', 'No ticket GEN-9.', '').toText()).toBe('No ticket GEN-9.');
+  });
+
+  it('wraps anything thrown so no door shows a stack trace', () => {
+    const original = fail('LOCKED', 'm', 'h');
+    expect(toClaraError(original)).toBe(original);
+    const wrapped = toClaraError(new TypeError('x is not a function'));
+    expect(wrapped).toBeInstanceOf(ClaraError);
+    expect(wrapped.code).toBe('INTERNAL');
+    expect(wrapped.message).toContain('x is not a function');
+    expect(wrapped.hint).toContain('clara doctor');
+    expect(toClaraError('plain string').message).toContain('plain string');
+    expect(isClaraError(wrapped)).toBe(true);
+    expect(isClaraError(new Error('no'))).toBe(false);
+  });
+});
+
+describe('near-miss suggestions', () => {
+  it('measures edit distance', () => {
+    expect(distance('claim', 'claim')).toBe(0);
+    expect(distance('', 'abc')).toBe(3);
+    expect(distance('abc', '')).toBe(3);
+    expect(distance('clam', 'claim')).toBe(1);
+    expect(distance('kitten', 'sitting')).toBe(3);
+  });
+
+  it('suggests the closest candidate when it is plausibly a typo', () => {
+    const commands = ['claim', 'complete', 'comment', 'checkpoint', 'list'];
+    expect(closest('clam', commands)).toBe('claim');
+    expect(closest('comp', commands)).toBe('complete');
+    expect(closest('LIST', commands)).toBe('list');
+    expect(closest('zzzzzz', commands)).toBeUndefined();
+    expect(closest('x', [])).toBeUndefined();
+  });
+});
