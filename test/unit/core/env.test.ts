@@ -49,14 +49,45 @@ describe('deterministic environment', () => {
     for (const id of ids) expect(id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
   });
 
-  it('carries into the next digit when many ids share one millisecond', () => {
+  it('keeps ids in order when the random part of a millisecond runs out', () => {
     const clock = { now: () => new Date('2026-11-16T09:00:00Z') };
-    // A random source stuck at the top of its range forces a carry on the second id.
+    // A random source stuck at the top of its range leaves no room to add one, so the
+    // second id has to borrow the next millisecond.
     const ids = createIdGen(clock, { next: () => 0.999 });
     const first = ids.event();
     const second = ids.event();
-    expect(second > first || second.length === first.length).toBe(true);
-    expect(second).not.toBe(first);
+    const third = ids.event();
+    expect(first.endsWith('ZZZZZZZZZZZZZZZZ')).toBe(true);
+    expect(second > first).toBe(true);
+    expect(third > second).toBe(true);
+  });
+
+  it('carries into the next digit within one millisecond', () => {
+    const clock = { now: () => new Date('2026-11-16T09:00:00Z') };
+    // Tail digits: fifteen zeros and one 31, so adding one must carry.
+    const digits = [...Array.from({ length: 15 }, () => 0), 31 / 32 + 0.001];
+    let at = 0;
+    const ids = createIdGen(clock, { next: () => digits[at++ % digits.length] as number });
+    const first = ids.event();
+    const second = ids.event();
+    expect(first.slice(10)).toBe('000000000000000Z');
+    expect(second.slice(10)).toBe('0000000000000010');
+    expect(second.slice(0, 10)).toBe(first.slice(0, 10));
+  });
+
+  it('keeps ids in order when the clock steps back', () => {
+    const env = fixedEnv({ start: '2026-11-16T09:00:00Z', stepMs: 1000 });
+    const before = env.ids.event();
+    env.set('2026-11-16T08:00:00Z');
+    const after = env.ids.event();
+    const later = env.ids.event();
+    expect(after > before).toBe(true);
+    expect(later > after).toBe(true);
+  });
+
+  it('refuses a start time that is not a date', () => {
+    expect(() => fixedEnv({ start: 'yesterday' })).toThrow(/not a date/);
+    expect(() => fixedEnv().set('never')).toThrow(/not a date/);
   });
 
   it('offers a real clock and real randomness for production', () => {

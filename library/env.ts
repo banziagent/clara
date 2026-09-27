@@ -3,6 +3,7 @@
  * same rules give the same answer in a test, a replay and production. Nothing in this file
  * imports a Node built-in: it runs in a browser and a GitHub Action as well.
  */
+import { fail } from './errors.js';
 
 export interface Clock {
   now(): Date;
@@ -64,31 +65,38 @@ function encodeTime(ms: number): string {
 }
 
 /**
- * ULIDs that never go backwards: two ids made in the same millisecond still sort in the
- * order they were made, which keeps the activity log stable under replay.
+ * ULIDs that never go backwards. Two ids made in the same millisecond still sort in the
+ * order they were made, and so do ids made after the clock steps back (a time sync, or a
+ * test that rewinds). That keeps the activity log stable under replay.
  */
 export function createIdGen(clock: Clock, random: Random): IdGen {
   let lastMs = -1;
   let lastTail: number[] = [];
   const freshTail = () => Array.from({ length: 16 }, () => Math.floor(random.next() * 32));
+  /** Adds one to the random part, carrying leftwards. False when every digit was at its top. */
+  const increment = (): boolean => {
+    for (let i = lastTail.length - 1; i >= 0; i--) {
+      const digit = (lastTail[i] as number) + 1;
+      if (digit < 32) {
+        lastTail[i] = digit;
+        return true;
+      }
+      lastTail[i] = 0;
+    }
+    return false;
+  };
   return {
     event() {
       const ms = clock.now().getTime();
-      if (ms === lastMs) {
-        // Same millisecond: add one to the random part, carrying leftwards.
-        for (let i = lastTail.length - 1; i >= 0; i--) {
-          const digit = (lastTail[i] as number) + 1;
-          if (digit < 32) {
-            lastTail[i] = digit;
-            break;
-          }
-          lastTail[i] = 0;
-        }
-      } else {
+      if (ms > lastMs) {
         lastMs = ms;
         lastTail = freshTail();
+      } else if (!increment()) {
+        // The random part is exhausted for this millisecond: borrow the next one.
+        lastMs += 1;
+        lastTail = freshTail();
       }
-      return encodeTime(ms) + lastTail.map((d) => CROCKFORD.charAt(d)).join('');
+      return encodeTime(lastMs) + lastTail.map((d) => CROCKFORD.charAt(d)).join('');
     },
     run() {
       let out = 'r_';
@@ -118,7 +126,14 @@ export interface FixedEnv extends Env {
 export function fixedEnv(
   options: { start?: string; stepMs?: number; seed?: number } = {},
 ): FixedEnv {
-  let current = new Date(options.start ?? '2026-11-16T09:00:00Z').getTime();
+  const parse = (iso: string): number => {
+    const ms = new Date(iso).getTime();
+    if (Number.isNaN(ms)) {
+      throw fail('INVALID_INPUT', `"${iso}" is not a date.`, 'Use ISO 8601: 2026-11-16T09:00:00Z.');
+    }
+    return ms;
+  };
+  let current = parse(options.start ?? '2026-11-16T09:00:00Z');
   const step = options.stepMs ?? 1000;
   const clock: Clock = {
     now() {
@@ -136,7 +151,7 @@ export function fixedEnv(
       current += ms;
     },
     set(iso) {
-      current = new Date(iso).getTime();
+      current = parse(iso);
     },
   };
 }
