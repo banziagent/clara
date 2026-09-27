@@ -3,6 +3,7 @@
 //
 //   node scripts/build.mjs            full build
 //   node scripts/build.mjs --no-types skip declarations (used by the test run)
+//   node scripts/build.mjs --analyze  also print what each bundle is made of
 import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
@@ -15,7 +16,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
+import { analyzeMetafile, build } from 'esbuild';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -62,6 +63,15 @@ const result = await build({
   alias: { yaml: join(root, 'node_modules/yaml/browser/index.js') },
 });
 
+// A warning here is a bug waiting to ship: esbuild only warns when it drops an import or
+// cannot resolve something, and the tests run the sources, so they would not notice.
+if (result.warnings.length > 0) {
+  console.error(
+    `The build produced ${result.warnings.length} warning(s). Fix them; none are allowed.`,
+  );
+  process.exit(1);
+}
+
 if (existsSync(join(dist, 'cli.js'))) chmodSync(join(dist, 'cli.js'), 0o755);
 
 // Licences of everything that was bundled.
@@ -81,7 +91,7 @@ writeFileSync(
   join(dist, 'THIRD-PARTY-LICENSES.txt'),
   `Clara bundles the following packages. Each is used under its own licence.\n\n${sections.join('\n')}`,
 );
-writeFileSync(join(dist, 'meta.json'), JSON.stringify(result.metafile));
+if (args.has('--analyze')) console.log(await analyzeMetafile(result.metafile));
 
 if (!args.has('--no-types')) {
   const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc');

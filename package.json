@@ -40,7 +40,8 @@
   "exports": {
     ".": {
       "types": "./dist/types/library/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./schemas/*": "./dist/schemas/*",
     "./package.json": "./package.json"
@@ -51,7 +52,6 @@
     "templates",
     ".claude-plugin"
   ],
-  "sideEffects": false,
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",

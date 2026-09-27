@@ -88,6 +88,15 @@ try {
   const libVersion = sh(process.execPath, [probe], { cwd: project, env, shell: false });
   if (libVersion !== pkg.version) throw new Error(`library VERSION is "${libVersion}"`);
   console.log(`import { VERSION } from '${pkg.name}' -> ${libVersion}`);
+
+  // CommonJS hosts (older tools, Jest) load it with require, where Node can require ES modules.
+  if (process.features.require_module) {
+    const cjs = join(project, 'probe.cjs');
+    writeFileSync(cjs, `console.log(require(${JSON.stringify(pkg.name)}).VERSION);\n`);
+    const required = sh(process.execPath, [cjs], { cwd: project, env, shell: false });
+    if (required !== pkg.version) throw new Error(`require() gave VERSION "${required}"`);
+    console.log(`require('${pkg.name}').VERSION -> ${required}`);
+  }
   if (!existsSync(join(installed, manifest.types)))
     throw new Error(`types entry ${manifest.types} is missing`);
   console.log(`types -> ${manifest.types}`);
