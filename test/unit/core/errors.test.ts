@@ -18,10 +18,17 @@ describe('errors', () => {
   });
 
   it('gives every code a kind and a meaning', () => {
+    const kinds = new Map<string, number>();
     for (const code of Object.keys(ERROR_CODES) as (keyof typeof ERROR_CODES)[]) {
       expect(['usage', 'refused', 'error']).toContain(kindOf(code));
       expect(ERROR_CODES[code].length).toBeGreaterThan(10);
+      kinds.set(kindOf(code), (kinds.get(kindOf(code)) ?? 0) + 1);
     }
+    // Every kind is in use, and the kinds named in the comments of the table hold.
+    expect([...kinds.keys()].sort()).toEqual(['error', 'refused', 'usage']);
+    expect(kindOf('UNKNOWN_COMMAND')).toBe('usage');
+    expect(kindOf('UNDO_CHANGED')).toBe('refused');
+    expect(kindOf('CONFLICT')).toBe('error');
   });
 
   it('serialises to code, kind, message and hint, with details only when present', () => {
@@ -71,5 +78,13 @@ describe('near-miss suggestions', () => {
     expect(closest('LIST', commands)).toBe('list');
     expect(closest('zzzzzz', commands)).toBeUndefined();
     expect(closest('x', [])).toBeUndefined();
+  });
+
+  it('prefers an exact match, then the nearest in length, and ignores empty strings', () => {
+    expect(closest('LIST', ['listing', 'list'])).toBe('list');
+    expect(closest('lis', ['listing', 'list'])).toBe('list');
+    expect(closest('', ['claim', 'list'])).toBeUndefined();
+    expect(closest('anything', ['', 'x'])).toBeUndefined();
+    expect(closest('clam', ['', 'claim'])).toBe('claim');
   });
 });

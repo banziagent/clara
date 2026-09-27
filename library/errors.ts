@@ -59,12 +59,38 @@ export const ERROR_CODES = {
 
 export type ErrorCode = keyof typeof ERROR_CODES;
 
-const KIND_BY_CODE: Partial<Record<ErrorCode, ErrorKind>> = {
+/** A full record on purpose: adding a code without choosing its kind does not compile. */
+const KIND_BY_CODE: Record<ErrorCode, ErrorKind> = {
   INVALID_INPUT: 'usage',
   INVALID_ID: 'usage',
   INVALID_PATH: 'usage',
   INVALID_QUERY: 'usage',
   UNKNOWN_COMMAND: 'usage',
+  CLAIM_HELD: 'refused',
+  CLAIM_DEPENDENCY: 'refused',
+  CLAIM_WIP_LIMIT: 'refused',
+  CLAIM_BACKLOG: 'refused',
+  CLAIM_EPIC: 'refused',
+  CLAIM_STATUS: 'refused',
+  MOVE_NOT_ALLOWED: 'refused',
+  NOT_HOLDER: 'refused',
+  PERSON_ONLY: 'refused',
+  AGENT_ONLY: 'refused',
+  APPROVE_SELF: 'refused',
+  APPROVE_MODE: 'refused',
+  APPROVE_STATUS: 'refused',
+  COMPLETE_UNVERIFIED: 'refused',
+  COMPLETE_STATUS: 'refused',
+  BLOCK_STATUS: 'refused',
+  ANSWER_STATUS: 'refused',
+  DEPENDENCY_CYCLE: 'refused',
+  HIERARCHY_CYCLE: 'refused',
+  SPRINT_ACTIVE_EXISTS: 'refused',
+  SPRINT_STATUS: 'refused',
+  WIP_LIMIT: 'refused',
+  UNDO_EMPTY: 'refused',
+  UNDO_CHANGED: 'refused',
+  NOT_TRUSTED: 'refused',
   NO_BOARD: 'error',
   BOARD_EXISTS: 'error',
   NOT_FOUND: 'error',
@@ -81,9 +107,9 @@ const KIND_BY_CODE: Partial<Record<ErrorCode, ErrorKind>> = {
   INTERNAL: 'error',
 };
 
-/** The kind of a code. Anything not listed above is a rule refusal. */
+/** The kind of a code: bad usage, a refusal by a rule of the board, or a failure. */
 export function kindOf(code: ErrorCode): ErrorKind {
-  return KIND_BY_CODE[code] ?? 'refused';
+  return KIND_BY_CODE[code];
 }
 
 export interface ErrorJson {
@@ -178,19 +204,31 @@ export function distance(a: string, b: string): number {
   return prev[b.length] as number;
 }
 
-/** The closest candidate to `input`, if one is near enough to be a plausible typo. */
+/**
+ * The closest candidate to `input`, if one is near enough to be a plausible typo. An exact
+ * match (ignoring case) wins, then a candidate that the input is the start of or that starts
+ * the input, then the smallest edit distance. Ties go to the nearer length, then the earlier
+ * candidate.
+ */
 export function closest(input: string, candidates: Iterable<string>): string | undefined {
   const needle = input.toLowerCase();
+  if (needle === '') return undefined;
+  const limit = Math.max(1, Math.floor(needle.length / 3));
   let best: string | undefined;
   let bestScore = Number.POSITIVE_INFINITY;
+  let bestGap = Number.POSITIVE_INFINITY;
   for (const candidate of candidates) {
     const hay = candidate.toLowerCase();
-    const score = hay.startsWith(needle) || needle.startsWith(hay) ? 0.5 : distance(needle, hay);
-    if (score < bestScore) {
+    if (hay === '') continue;
+    if (hay === needle) return candidate;
+    const prefix = hay.startsWith(needle) || needle.startsWith(hay);
+    const score = prefix ? 0.5 : distance(needle, hay);
+    const gap = Math.abs(hay.length - needle.length);
+    if (score < bestScore || (score === bestScore && gap < bestGap)) {
       bestScore = score;
+      bestGap = gap;
       best = candidate;
     }
   }
-  const limit = Math.max(1, Math.floor(needle.length / 3));
   return bestScore <= limit ? best : undefined;
 }
