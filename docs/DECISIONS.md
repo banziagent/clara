@@ -15,6 +15,7 @@ choice the brief left open.
 | D-004 | CI runs 3 OS x 3 Node on every push | Full matrix once the repo is public; reduced matrix while it is private |
 | D-005 | Permission mode `default` | Still the config value, but shown as "Manual"; headless runs deny by default, so the mode and the approval bridge are always passed explicitly |
 | D-012 | "An author never approves its own work in any mode" | Binding for agents; a person may approve their own work, recorded as self-approved |
+| D-028 | Watch a CI run after every push | CI runs on pull requests and when started by hand at the end of a milestone, by the owner's instruction, to save runner minutes |
 
 ---
 
@@ -164,4 +165,11 @@ choice the brief left open.
 
 **What.** Both workflows check visibility first and skip their work while the repository is private.
 **Why.** Code scanning uploads and the dependency graph need GitHub Advanced Security on private repositories; without it the jobs fail. The brief requires any workflow whose setting is absent to skip cleanly. Both start working the moment the repository is made public.
+
+### D-028. CI runs on pull requests and by hand, not on every push
+
+**What.** `ci.yml` and `codeql.yml` have no `push` trigger. CI runs on every pull request, and on `main` when someone starts it: `gh workflow run ci.yml --ref main`. During the build it is started at the end of each milestone, after `npm run ci` has passed locally.
+**Why.** The owner's instruction during the build: "pause the ci/cd as we have limited resources ... when done with feature, then run the cicd, dont waste cicd for all the pushes". The brief (B6) says to watch a CI run after each push; the owner's instruction wins. `main` is still kept green: the same gates run locally before every push, and the hosted run at the end of a milestone proves the other systems.
+**Consequence.** A push to `main` that breaks only Windows or only Bun is not caught until the next hosted run. `docs/LAUNCH-CHECKLIST.md` says how to turn push runs back on once the repository is public and standard runners are free.
+**Rejected.** `[skip ci]` in every commit message (noise in the history, easy to forget). Keeping the trigger and skipping every job (the runs still pile up in the Actions tab).
 

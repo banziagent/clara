@@ -3,6 +3,10 @@
 Resume protocol: read `SPEC.md`, `PLAN.md`, this file and `DECISIONS.md`, run `npm run ci`,
 then continue from "In flight". Never start over.
 
+Working rules set by the owner during the build: commit small and push often; no co-author
+trailer on commits; hosted CI is not run on every push, only by hand when a milestone is done
+(`gh workflow run ci.yml --ref main`, D-028). `npm run ci` must pass locally before each push.
+
 ## State of the world
 
 Build started 2026-11-16 in an empty folder against an empty private remote. The brief is
@@ -13,7 +17,7 @@ only errors, the deterministic environment and the version so far.
 
 ## Milestones
 
-- [x] M0. Foundations
+- [x] M0. Foundations (`d1d6428`, CI fix `cbffdb7`; hosted CI green on Linux, macOS, Windows and Bun)
 - [ ] M1. The library
 - [ ] M2. The CLI
 - [ ] M3. The agents' door

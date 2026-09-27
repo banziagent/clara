@@ -26,6 +26,10 @@ Do not make the README public before this is settled.
 - [ ] Make the repository public when ready. CI then runs the full matrix, and CodeQL and
       dependency review start working (D-004, D-027).
 - [ ] Protect `main`: require the check named "CI passed".
+- [ ] Turn CI on for pushes again (D-028). During the build it was limited to pull requests
+      and manual runs to save runner minutes. Once the repository is public, standard runners
+      are free: add `push: { branches: [main] }` under `on:` in `.github/workflows/ci.yml` and
+      `.github/workflows/codeql.yml`. Until then, run it with `gh workflow run ci.yml --ref main`.
 
 Later milestones add their steps below (npm trusted publishing, Vercel, the OAuth app,
 GitHub Pages, the first release).

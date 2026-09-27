@@ -3,10 +3,13 @@ name: CI
 # Runs the same gates as `npm run ci`. The matrix is chosen from the repository's visibility:
 # a public repository gets the full matrix (three systems, three Node versions, plus Bun);
 # a private one gets a smaller matrix so included minutes are not burned. See DECISIONS D-004.
+#
+# It does not run on every push to main: runner minutes are limited, so it runs on pull
+# requests and when someone starts it by hand at the end of a piece of work:
+#   gh workflow run ci.yml --ref main
+# `npm run ci` runs the same gates locally before every push. See DECISIONS D-028.
 
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
