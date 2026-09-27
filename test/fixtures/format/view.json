@@ -1,0 +1,6 @@
+{
+  "name": "my-bugs",
+  "query": "type:bug assignee:me sort:priority",
+  "layout": "list",
+  "group_by": "priority"
+}
