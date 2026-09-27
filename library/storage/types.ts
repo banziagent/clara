@@ -57,7 +57,7 @@ export interface StorageChangeEvent {
 }
 
 export interface Storage {
-  /** `memory`, `fs` or `github`. Used in messages, never in logic. */
+  /** `memory`, `disk` or `github`. Used in messages, never in logic. */
   readonly kind: string;
 
   /** The file's text and tag, or `null` when it does not exist. */

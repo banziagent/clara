@@ -148,8 +148,8 @@ export interface Check {
 }
 
 export interface Route {
-  /** A query (see `docs/QUERY.md`). The first matching route wins. */
-  when: string;
+  /** A query (see `docs/QUERY.md`). The first matching route wins; a route without one always matches. */
+  when?: string;
   agent: string;
   model?: string;
 }
@@ -175,8 +175,8 @@ export interface Routine {
 
 export interface ReviewConfig {
   mode: ReviewMode;
-  /** The agent that gives the second opinion, by profile name. */
-  reviewer?: string;
+  /** The agent that gives the second opinion, by profile name. `null` when there is none. */
+  reviewer: string | null;
 }
 
 export interface ConductorConfig {
