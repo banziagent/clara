@@ -26,7 +26,6 @@
     "api",
     "action",
     "test",
-    "scripts",
     "vitest.config.ts"
   ],
   "exclude": ["node_modules", "dist", "coverage", "test/fixtures/projects"]

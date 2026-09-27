@@ -8,7 +8,7 @@ Last updated at the end of milestone **M0** (2026-11-16).
 | Area | State | Proof |
 |---|---|---|
 | Toolchain, build, gates, CI workflows | done | `npm run ci`; `docs/EVIDENCE/M0.md` |
-| `clara --version`, unknown command exits 2 | done | `test/unit/core`, `scripts/pack-smoke.mjs`, `scripts/budgets.mjs` |
+| `clara --version`, `--help`, unknown command exits 2 | done | `test/unit/cli/run.test.ts`, `scripts/pack-smoke.mjs`, `scripts/budgets.mjs` |
 | Library: errors with code, message and hint | done | `test/unit/core/errors.test.ts` |
 | Library: deterministic clock, ids and randomness | done | `test/unit/core/env.test.ts` |
 | Library: model, file format, storage, rules, log, query, operations, doctor | not built | M1 |

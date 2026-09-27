@@ -18,6 +18,12 @@ export async function run(argv: string[], io: CliIO): Promise<number> {
     );
     return 0;
   }
+  if (first === '--version' || first === '-v' || first === '-V') {
+    io.stdout(
+      argv.includes('--json') ? `${JSON.stringify({ version: VERSION })}\n` : `${VERSION}\n`,
+    );
+    return 0;
+  }
   io.stderr(`Unknown command "${first}".\nRun \`clara --help\` to see what is available.\n`);
   return 2;
 }

@@ -111,7 +111,7 @@ choice the brief left open.
 
 ### D-017. Bun is verified in CI only
 
-**What.** Local evidence covers Node. Bun runs the CLI test suite in the CI job on Linux.
+**What.** Local evidence covers Node. In CI, on Linux, Bun runs the built CLI through `scripts/bun-smoke.mjs`: a short list of real commands whose output and exit codes are checked. It does not run the Vitest suite; that runs under Node.
 **Why.** Bun is not installed and B5 forbids global installs.
 
 ### D-018. The public API exposes no third-party types

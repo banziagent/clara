@@ -13,7 +13,14 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const bin = (name) => join(root, 'node_modules', name);
 const node = process.execPath;
 
-/** Each gate: a name, what it proves, and the command. A gate whose `when` is false is skipped. */
+/**
+ * Gates whose script does not exist yet. The list only ever shrinks: the milestone that adds
+ * a script removes its name here in the same commit. A gate that is not on this list always
+ * runs, so deleting or renaming its script later fails the run instead of quietly skipping it.
+ */
+const NOT_BUILT_YET = new Set(['web', 'docs', 'doctor', 'e2e']);
+
+/** Each gate: a name, what it proves, the command, and the file whose arrival means it is built. */
 const gates = [
   {
     name: 'lint',
@@ -24,6 +31,16 @@ const gates = [
     name: 'typecheck',
     what: 'TypeScript, strict',
     cmd: [node, bin('typescript/bin/tsc'), '-p', 'tsconfig.json', '--noEmit'],
+  },
+  {
+    name: 'portable',
+    what: 'The portable library compiles without Node or DOM types',
+    cmd: [node, bin('typescript/bin/tsc'), '-p', 'tsconfig.portable.json', '--noEmit'],
+  },
+  {
+    name: 'scripts',
+    what: 'The build and gate scripts type-check',
+    cmd: [node, bin('typescript/bin/tsc'), '-p', 'tsconfig.scripts.json', '--noEmit'],
   },
   { name: 'build', what: 'Bundles and type declarations', cmd: [node, 'scripts/build.mjs'] },
   {
@@ -40,7 +57,7 @@ const gates = [
     name: 'web',
     what: 'Web app build and bundle size gate',
     cmd: [node, 'scripts/build-web.mjs', '--check'],
-    when: () => existsSync(join(root, 'scripts/build-web.mjs')),
+    needs: 'scripts/build-web.mjs',
   },
   { name: 'budgets', what: 'Performance and size budgets', cmd: [node, 'scripts/budgets.mjs'] },
   {
@@ -52,19 +69,19 @@ const gates = [
     name: 'docs',
     what: 'Generated docs are current',
     cmd: [node, 'scripts/docs.mjs', '--check'],
-    when: () => existsSync(join(root, 'scripts/docs.mjs')),
+    needs: 'scripts/docs.mjs',
   },
   {
     name: 'doctor',
     what: "clara doctor on Clara's own board",
     cmd: [node, 'dist/cli.js', 'doctor'],
-    when: () => existsSync(join(root, '.clara/config.json')),
+    needs: '.clara/config.json',
   },
   {
     name: 'e2e',
     what: 'Browser journeys and accessibility',
     cmd: [node, 'scripts/e2e.mjs'],
-    when: () => existsSync(join(root, 'scripts/e2e.mjs')),
+    needs: 'scripts/e2e.mjs',
   },
 ];
 
@@ -75,7 +92,15 @@ if (argv.includes('--list')) {
 }
 const pick = (flag) => {
   const at = argv.indexOf(flag);
-  return at === -1 ? null : new Set((argv[at + 1] ?? '').split(',').filter(Boolean));
+  if (at === -1) return null;
+  const names = new Set((argv[at + 1] ?? '').split(',').filter(Boolean));
+  if (names.size === 0) {
+    console.error(
+      `${flag} needs gate names, such as ${flag} lint,test. Run with --list to see them.`,
+    );
+    process.exit(2);
+  }
+  return names;
 };
 const only = pick('--only');
 const skip = pick('--skip') ?? new Set();
@@ -91,7 +116,14 @@ for (const name of [...(only ?? []), ...skip]) {
 const results = [];
 for (const gate of gates) {
   if (only ? !only.has(gate.name) : skip.has(gate.name)) continue;
-  if (gate.when && !gate.when()) {
+  if (NOT_BUILT_YET.has(gate.name)) {
+    if (existsSync(join(root, gate.needs))) {
+      console.error(
+        `${gate.needs} exists, so the "${gate.name}" gate is built. Remove it from NOT_BUILT_YET in scripts/ci.mjs.`,
+      );
+      results.push({ name: gate.name, status: 'FAILED', ms: 0 });
+      break;
+    }
     results.push({ name: gate.name, status: 'not built yet', ms: 0 });
     continue;
   }
@@ -115,5 +147,9 @@ const failed = results.find((r) => r.status === 'FAILED');
 if (failed) {
   console.error(`\nThe "${failed.name}" gate failed. Fix it and run \`npm run ci\` again.`);
   process.exit(1);
+}
+if (!results.some((r) => r.status === 'passed')) {
+  console.error('\nNo gate ran.');
+  process.exit(2);
 }
 console.log('\nAll gates passed.');

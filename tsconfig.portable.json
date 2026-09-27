@@ -1,0 +1,22 @@
+{
+  // The portable part of the library (C4.3) compiled the way a browser or a GitHub Action
+  // sees it: no Node types and no DOM, only what every JavaScript runtime shares. A file here
+  // that imports `node:fs`, or reads `process` or `document`, does not compile.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "WebWorker", "WebWorker.Iterable"],
+    "types": []
+  },
+  "include": ["library"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "library/storage/fs.ts",
+    "library/storage/fs",
+    "library/git",
+    "library/conductor",
+    "library/doctor/node",
+    "library/node.ts",
+    "library/node"
+  ]
+}
