@@ -266,6 +266,7 @@ export const EVENT_KINDS = [
   'imported',
   'renumbered',
   'repaired',
+  'migrated',
   'synced',
   'run_started',
   'run_finished',
