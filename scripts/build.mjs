@@ -31,6 +31,7 @@ mkdirSync(dist, { recursive: true });
 const candidates = {
   cli: 'cli/main.ts',
   index: 'library/index.ts',
+  node: 'library/node.ts',
   mcp: 'mcp/stdio.ts',
   server: 'server/index.ts',
   action: 'action/main.ts',
