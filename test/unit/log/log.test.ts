@@ -1,0 +1,251 @@
+import { describe, expect, it } from 'vitest';
+import { fixedEnv } from '../../../library/env.js';
+import { serializeEvent } from '../../../library/format/events.js';
+import type { LogCache } from '../../../library/log/log.js';
+import {
+  cancelledBy,
+  cancelledIds,
+  concerns,
+  effectiveEvents,
+  highestAllocated,
+  loadLog,
+  makeEvent,
+} from '../../../library/log/log.js';
+import type { Event } from '../../../library/model/types.js';
+import { memoryStorage } from '../../../library/storage/memory.js';
+import type { Storage } from '../../../library/storage/types.js';
+
+function event(id: string, kind: string, extra: Partial<Event> = {}): Event {
+  return { v: 1, id, ts: '2026-11-16T09:00:00Z', actor: 'sherwin', kind, ...extra };
+}
+
+function lines(...events: Event[]): string {
+  return events.map((item) => `${serializeEvent(item)}\n`).join('');
+}
+
+/** Counts reads, to prove what the cache saves. */
+function counting(storage: Storage): { storage: Storage; reads: string[] } {
+  const reads: string[] = [];
+  return {
+    reads,
+    storage: {
+      ...storage,
+      read(path) {
+        reads.push(path);
+        return storage.read(path);
+      },
+    },
+  };
+}
+
+describe('makeEvent', () => {
+  it('stamps the event with the clock and a fresh id', () => {
+    const env = fixedEnv();
+    const first = makeEvent(env, 'sherwin', 'created', { ticket: 'GEN-1', data: { to: 'todo' } });
+    const second = makeEvent(env, 'agent:claude', 'claimed', { ticket: 'GEN-1' });
+    expect(first).toEqual({
+      v: 1,
+      id: first.id,
+      ts: '2026-11-16T09:00:00Z',
+      actor: 'sherwin',
+      kind: 'created',
+      ticket: 'GEN-1',
+      data: { to: 'todo' },
+    });
+    expect(first.id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+    expect(second.id > first.id).toBe(true);
+    expect(second.ts).toBe('2026-11-16T09:00:02Z');
+  });
+
+  it('leaves out the ticket and empty data', () => {
+    const made = makeEvent(fixedEnv(), 'system', 'board_created', { data: {} });
+    expect(Object.keys(made)).toEqual(['v', 'id', 'ts', 'actor', 'kind']);
+  });
+
+  it('uses the time it is given, so every event of one operation agrees', () => {
+    const env = fixedEnv();
+    const made = makeEvent(env, 'sherwin', 'moved', { ts: '2026-11-17T10:00:00Z' });
+    expect(made.ts).toBe('2026-11-17T10:00:00Z');
+  });
+});
+
+describe('undo', () => {
+  const created = event('01A', 'created', { ticket: 'GEN-1' });
+  const moved = event('01B', 'moved', { ticket: 'GEN-1', data: { to: 'in_progress' } });
+  const undone = event('01C', 'undone', { data: { events: ['01B', 7, null] } });
+
+  it('reads the ids an undone event cancels', () => {
+    expect(cancelledBy(undone)).toEqual(['01B']);
+    expect(cancelledBy(moved)).toEqual([]);
+    expect(cancelledBy(event('01D', 'undone'))).toEqual([]);
+    expect(cancelledBy(event('01E', 'undone', { data: { events: '01B' } }))).toEqual([]);
+    // Only an `undone` event cancels anything, whatever another event carries.
+    expect(cancelledBy(event('01F', 'moved', { data: { events: ['01A'] } }))).toEqual([]);
+  });
+
+  it('collects every cancelled id', () => {
+    expect(cancelledIds([created, moved, undone])).toEqual(new Set(['01B']));
+    expect(cancelledIds([created, moved])).toEqual(new Set());
+  });
+
+  it('drops cancelled events and keeps the undone event itself', () => {
+    expect(effectiveEvents([created, moved, undone])).toEqual([created, undone]);
+  });
+
+  it('returns a copy when nothing was undone', () => {
+    const all = [created, moved];
+    const effective = effectiveEvents(all);
+    expect(effective).toEqual(all);
+    expect(effective).not.toBe(all);
+  });
+});
+
+describe('concerns', () => {
+  it('matches the ticket field', () => {
+    expect(concerns(event('01A', 'moved', { ticket: 'GEN-1' }), 'GEN-1')).toBe(true);
+    expect(concerns(event('01A', 'moved', { ticket: 'GEN-1' }), 'GEN-2')).toBe(false);
+    expect(concerns(event('01A', 'config_changed'), 'GEN-1')).toBe(false);
+  });
+
+  it('matches tickets named in the data of an event about many tickets', () => {
+    const closed = event('01A', 'sprint_closed', {
+      data: { sprint: 'S1', done: ['GEN-1'], returned: ['GEN-2'] },
+    });
+    expect(concerns(closed, 'GEN-1')).toBe(true);
+    expect(concerns(closed, 'GEN-2')).toBe(true);
+    expect(concerns(closed, 'GEN-3')).toBe(false);
+    expect(concerns(event('01B', 'undone', { data: { tickets: ['GEN-3'] } }), 'GEN-3')).toBe(true);
+    expect(concerns(event('01C', 'undone', { data: { tickets: 'GEN-3' } }), 'GEN-3')).toBe(false);
+  });
+});
+
+describe('loadLog', () => {
+  const october = event('01A', 'created', { ts: '2026-10-30T12:00:00Z', ticket: 'GEN-1' });
+  const november = event('01B', 'moved', { ts: '2026-11-02T12:00:00Z', ticket: 'GEN-1' });
+  const later = event('01C', 'commented', { ts: '2026-11-03T12:00:00Z', ticket: 'GEN-1' });
+
+  it('reads every month, oldest first', async () => {
+    const storage = memoryStorage({
+      'activity/2026-11.jsonl': lines(later, november),
+      'activity/2026-10.jsonl': lines(october),
+    });
+    const log = await loadLog(storage);
+    expect(log.events.map((item) => item.id)).toEqual(['01A', '01B', '01C']);
+    expect(log.problems).toEqual([]);
+  });
+
+  it('is empty on a board with no activity', async () => {
+    expect(await loadLog(memoryStorage())).toEqual({ events: [], problems: [] });
+  });
+
+  it('drops a line a merge repeated', async () => {
+    const storage = memoryStorage({
+      'activity/2026-11.jsonl': lines(november, later, november),
+    });
+    expect((await loadLog(storage)).events.map((item) => item.id)).toEqual(['01B', '01C']);
+  });
+
+  it('reports a bad line with its file and keeps the rest', async () => {
+    const storage = memoryStorage({
+      'activity/2026-11.jsonl': `${serializeEvent(november)}\n{not json\n${serializeEvent(later)}\n`,
+    });
+    const log = await loadLog(storage);
+    expect(log.events.map((item) => item.id)).toEqual(['01B', '01C']);
+    expect(log.problems).toEqual([
+      {
+        path: 'activity/2026-11.jsonl',
+        message: 'Line 2 is not valid JSON.',
+        hint: 'Fix or delete that line. Every line of the log is one JSON object.',
+      },
+    ]);
+  });
+
+  it('ignores files in the folder that are not logs', async () => {
+    const storage = memoryStorage({
+      'activity/notes.txt': 'not a log',
+      'activity/2026-11.jsonl.orig': 'left by a merge tool',
+      'activity/2026-11.jsonl': lines(november),
+    });
+    const log = await loadLog(storage);
+    expect(log.events).toHaveLength(1);
+    expect(log.problems).toEqual([]);
+  });
+
+  it('reads only the files that changed since the last load', async () => {
+    const memory = memoryStorage({
+      'activity/2026-10.jsonl': lines(october),
+      'activity/2026-11.jsonl': lines(november),
+    });
+    const { storage, reads } = counting(memory);
+    const cache: LogCache = new Map();
+
+    await loadLog(storage, cache);
+    expect(reads).toEqual(['activity/2026-10.jsonl', 'activity/2026-11.jsonl']);
+
+    reads.length = 0;
+    await loadLog(storage, cache);
+    expect(reads).toEqual([]);
+
+    await memory.commit(
+      [{ type: 'append', path: 'activity/2026-11.jsonl', content: lines(later) }],
+      'more',
+    );
+    const log = await loadLog(storage, cache);
+    expect(reads).toEqual(['activity/2026-11.jsonl']);
+    expect(log.events.map((item) => item.id)).toEqual(['01A', '01B', '01C']);
+  });
+
+  it('forgets a file that is gone', async () => {
+    const memory = memoryStorage({
+      'activity/2026-10.jsonl': lines(october),
+      'activity/2026-11.jsonl': lines(november),
+    });
+    const cache: LogCache = new Map();
+    await loadLog(memory, cache);
+    await memory.commit([{ type: 'delete', path: 'activity/2026-10.jsonl' }], 'prune');
+    const log = await loadLog(memory, cache);
+    expect(log.events.map((item) => item.id)).toEqual(['01B']);
+    expect([...cache.keys()]).toEqual(['activity/2026-11.jsonl']);
+  });
+
+  it('survives a file that disappears between the listing and the read', async () => {
+    const memory = memoryStorage({
+      'activity/2026-10.jsonl': lines(october),
+      'activity/2026-11.jsonl': lines(november),
+    });
+    const storage: Storage = {
+      ...memory,
+      read: (path) =>
+        path === 'activity/2026-10.jsonl' ? Promise.resolve(null) : memory.read(path),
+    };
+    expect((await loadLog(storage)).events.map((item) => item.id)).toEqual(['01B']);
+  });
+});
+
+describe('highestAllocated', () => {
+  it('finds the highest ticket and sprint numbers ever used', () => {
+    const events = [
+      event('01A', 'created', { ticket: 'GEN-3' }),
+      event('01B', 'created', { ticket: 'GEN-12' }),
+      event('01C', 'created', { ticket: 'OTHER-90' }),
+      event('01D', 'created'),
+      event('01E', 'created', { ticket: 'not an id' }),
+      event('01F', 'moved', { ticket: 'GEN-40' }),
+      event('01G', 'sprint_created', { data: { sprint: 'S2' } }),
+      event('01H', 'sprint_created', { data: { sprint: 'S7' } }),
+      event('01J', 'sprint_created', { data: { sprint: 'sprint-9' } }),
+      event('01K', 'sprint_created'),
+    ];
+    expect(highestAllocated(events, 'GEN')).toEqual({ ticket: 12, sprint: 7 });
+    expect(highestAllocated([], 'GEN')).toEqual({ ticket: 0, sprint: 0 });
+  });
+
+  it('counts a create that was undone, so its number is never used again', () => {
+    const events = [
+      event('01A', 'created', { ticket: 'GEN-1' }),
+      event('01B', 'created', { ticket: 'GEN-2' }),
+      event('01C', 'undone', { data: { events: ['01B'] } }),
+    ];
+    expect(highestAllocated(events, 'GEN').ticket).toBe(2);
+  });
+});
