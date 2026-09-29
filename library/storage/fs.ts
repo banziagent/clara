@@ -79,7 +79,13 @@ const UNREADABLE_LOCK_MS = 2_000;
 /** A `lock.steal` marker older than this belongs to a process that died while stealing. */
 const ABANDONED_STEAL_MS = 5_000;
 const WATCH_DEBOUNCE_MS = 40;
+/** How often the version file is looked at when the system cannot watch the folder. */
 const WATCH_POLL_MS = 500;
+/**
+ * How often it is looked at while a watcher runs. A watcher can miss a change: macOS takes a
+ * moment to start one, and a commit in that moment is never reported.
+ */
+const WATCH_SAFETY_MS = 1_000;
 /** The first folder of a local key that belongs to the adapter itself. */
 const RESERVED_KEY = /^storage(\/|$)/i;
 
@@ -640,16 +646,6 @@ export function diskStorage(dir: string, options: DiskStorageOptions = {}): Disk
       let timer: NodeJS.Timeout | undefined;
       let poller: NodeJS.Timeout | undefined;
 
-      const flush = (): void => {
-        timer = undefined;
-        const paths = [...changed];
-        changed.clear();
-        listener({ paths });
-      };
-      // One commit touches several files: wait a moment and report them together.
-      const notify = (): void => {
-        timer ??= setTimeout(flush, WATCH_DEBOUNCE_MS).unref();
-      };
       const stamp = (): string => {
         try {
           return String(fs.lstatSync(disk.versionPath, { bigint: true }).mtimeNs);
@@ -658,15 +654,24 @@ export function diskStorage(dir: string, options: DiskStorageOptions = {}): Disk
         }
       };
       /** Every commit rewrites the version file, so its time shows that something changed. */
-      const poll = (): void => {
-        watcher?.close();
-        let last = stamp();
-        poller = setInterval(() => {
-          const now = stamp();
-          if (now === last) return;
-          last = now;
-          notify();
-        }, WATCH_POLL_MS).unref();
+      let last = stamp();
+      const flush = (): void => {
+        timer = undefined;
+        last = stamp();
+        const paths = [...changed];
+        changed.clear();
+        listener({ paths });
+      };
+      // One commit touches several files: wait a moment and report them together.
+      const notify = (): void => {
+        timer ??= setTimeout(flush, WATCH_DEBOUNCE_MS).unref();
+      };
+      const look = (): void => {
+        if (timer === undefined && stamp() !== last) notify();
+      };
+      const poll = (every: number): void => {
+        clearInterval(poller);
+        poller = setInterval(look, every).unref();
       };
 
       try {
@@ -681,11 +686,15 @@ export function diskStorage(dir: string, options: DiskStorageOptions = {}): Disk
           changed.add(path);
           notify();
         });
-        watcher.on('error', poll);
+        watcher.on('error', () => {
+          watcher?.close();
+          poll(WATCH_POLL_MS);
+        });
         watcher.unref();
+        poll(WATCH_SAFETY_MS);
       } catch {
         // The folder does not exist yet, or this platform cannot watch folders.
-        poll();
+        poll(WATCH_POLL_MS);
       }
 
       return () => {

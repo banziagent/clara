@@ -887,6 +887,18 @@ describe('watching a board on disk', () => {
     expect(watcher.close).toHaveBeenCalled();
   });
 
+  it('still reports a commit the watcher missed', async () => {
+    // macOS takes a moment to start a watcher, and says nothing of a commit made meanwhile.
+    fakeWatch();
+    const { storage } = board();
+    const { events } = listen(storage);
+    await storage.commit([write('a.md')], 'add');
+    await expect.poll(() => events.length, { timeout: 3000 }).toBe(1);
+    expect(events[0]).toEqual({ paths: [] });
+    await sleep(1_100);
+    expect(events).toHaveLength(1);
+  });
+
   it('falls back to looking at the version file when the watcher fails', async () => {
     const { watcher } = fakeWatch();
     const { storage } = board();
