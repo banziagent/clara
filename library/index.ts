@@ -1,7 +1,24 @@
 /**
  * Clara's library: everything Clara knows, with no UI and no argument parsing.
- * This file is the public API and a semver contract.
+ * This file is the public API and a semver contract. `test/fixtures/api/clara.txt` lists
+ * every name it exports and `test/unit/core/public-api.test.ts` holds it to that list, so
+ * nothing joins or leaves the API by accident.
+ *
+ * Most callers need three things: a storage, an environment and `execute`.
+ *
+ *   import { execute, memoryStorage, systemEnv, ticketCreate } from 'clara';
+ *   const session = { storage: memoryStorage(), env: systemEnv() };
+ *   const { value } = await execute(ticketCreate, session, 'sherwin', { title: 'Email links' });
+ *
+ * Every change to a board goes through an operation, so the rules, the activity log and
+ * the commit happen the same way from the CLI, the MCP server, the web board and here.
+ * Import `clara/node` for the storage that reads and writes a `.clara` folder on disk.
  */
+
+// The doctor: what `doctor.check` reports.
+export type { Finding, FindingCode } from './doctor/checks.js';
+export { FINDING_CODES } from './doctor/checks.js';
+// The environment: clock, ids and randomness, fixed in tests.
 export type { Clock, Env, FixedEnv, IdGen, Random } from './env.js';
 export {
   createIdGen,
@@ -12,6 +29,7 @@ export {
   seededRandom,
   systemEnv,
 } from './env.js';
+// Errors: every refusal has a code, a message and a hint.
 export type { ErrorCode, ErrorJson, ErrorKind } from './errors.js';
 export {
   ClaraError,
@@ -22,4 +40,195 @@ export {
   kindOf,
   toClaraError,
 } from './errors.js';
+// The file format: reading and writing each kind of file in `.clara`.
+export {
+  addCriteria,
+  CRITERIA_TITLE,
+  getSection,
+  HANDOFF_TITLE,
+  parseCriteria,
+  setCriteria,
+  setSection,
+} from './format/body.js';
+export { parseConfig, parseView, serializeConfig, serializeView } from './format/config.js';
+export type { LogProblem, ParsedLog } from './format/events.js';
+export { logPathFor, parseLog, serializeEvent, sortEvents } from './format/events.js';
+export type { BoardFiles, MigrationStep } from './format/migrate.js';
+export { applyMigration, MIGRATIONS, planMigration } from './format/migrate.js';
+export {
+  ACTIVITY_DIR,
+  AGENTS_DIR,
+  ARCHIVE_DIR,
+  agentPath,
+  archivePath,
+  CONFIG_PATH,
+  IDEA_PATH,
+  RELEASES_DIR,
+  releasePath,
+  SPRINTS_DIR,
+  sprintPath,
+  TICKETS_DIR,
+  ticketPath,
+  VIEWS_DIR,
+  viewPath,
+} from './format/paths.js';
+export {
+  parseAgent,
+  parseRelease,
+  parseSprint,
+  serializeAgent,
+  serializeRelease,
+  serializeSprint,
+} from './format/records.js';
+export { parseTicket, serializeTicket } from './format/ticket.js';
+// The activity log and replay.
+export type { LoadedLog } from './log/log.js';
+export { effectiveEvents, highestAllocated, loadLog } from './log/log.js';
+export type { ReplayedTicket, ReplayMismatch } from './log/replay.js';
+export { compareWithReplay, eventsUntil, replay } from './log/replay.js';
+// The model: what a board holds.
+export type { Board, TicketLookup } from './model/board.js';
+export { activeSprintOf, lookupIn } from './model/board.js';
+export { defaultConfig } from './model/defaults.js';
+export {
+  formatActor,
+  isAgentActor,
+  isAgentName,
+  isPersonName,
+  isSprintId,
+  isTicketId,
+  isValidKey,
+  normalizeSprintId,
+  normalizeTicketId,
+  parseActor,
+  SYSTEM,
+  slugify,
+  splitTicketId,
+  ticketId,
+  ticketNumber,
+  tryParseActor,
+} from './model/ids.js';
+export { jsonSchemas } from './model/schemas.js';
+export type {
+  Actor,
+  ActorKind,
+  AgentProfile,
+  Automations,
+  Check,
+  ConductorConfig,
+  Config,
+  Criterion,
+  Event,
+  EventKind,
+  Extra,
+  FileProblem,
+  NotifyFormat,
+  NotifyTarget,
+  OnApprove,
+  PermissionProfile,
+  Priority,
+  Release,
+  ReleaseStatus,
+  ReviewConfig,
+  ReviewMode,
+  Route,
+  Routine,
+  Runtime,
+  Sprint,
+  SprintCommitment,
+  SprintResult,
+  SprintStatus,
+  Status,
+  Ticket,
+  TicketLinks,
+  TicketType,
+  View,
+} from './model/types.js';
+export {
+  EVENT_KINDS,
+  NOTIFY_FORMATS,
+  ON_APPROVE,
+  PERMISSION_PROFILES,
+  PRIORITIES,
+  RELEASE_STATUSES,
+  REVIEW_MODES,
+  RUNTIMES,
+  SPRINT_STATUSES,
+  STATUSES,
+  TICKET_TYPES,
+} from './model/types.js';
+// Operations: every change to a board, and every read the tools share.
+export { activityInbox, activityList, activityUndo } from './ops/activity.js';
+export type { Door, Operation } from './ops/define.js';
+export { DOORS } from './ops/define.js';
+export { doctorCheck, doctorFix } from './ops/doctor.js';
+export type { Result, Session } from './ops/engine.js';
+export { execute } from './ops/engine.js';
+export type { BoardCache } from './ops/load.js';
+export { createBoardCache, loadBoard } from './ops/load.js';
+export {
+  configGet,
+  configSet,
+  projectInit,
+  projectMigrate,
+  projectShow,
+  viewDelete,
+  viewList,
+  viewSave,
+} from './ops/project.js';
+export type { AnyOperation } from './ops/registry.js';
+export { findOperation, OPERATIONS, operationsFor } from './ops/registry.js';
+export {
+  releaseCreate,
+  releaseList,
+  releaseShip,
+  sprintClose,
+  sprintCreate,
+  sprintList,
+  sprintShow,
+  sprintStart,
+  sprintUpdate,
+} from './ops/sprints.js';
+export {
+  ticketArchive,
+  ticketAssign,
+  ticketCreate,
+  ticketGet,
+  ticketLink,
+  ticketList,
+  ticketNext,
+  ticketRank,
+  ticketRestore,
+  ticketUnlink,
+  ticketUpdate,
+} from './ops/tickets.js';
+export {
+  ticketAnswer,
+  ticketApprove,
+  ticketBlock,
+  ticketCheckpoint,
+  ticketClaim,
+  ticketComment,
+  ticketComplete,
+  ticketMove,
+  ticketReject,
+  ticketRelease,
+  ticketRequestChanges,
+  verifyRecord,
+} from './ops/workflow.js';
+// The query language (docs/QUERY.md).
+export * from './query/index.js';
+// Storage: where a board's files live.
+export type { MemoryStorage } from './storage/memory.js';
+export { memoryLocalStore, memoryStorage } from './storage/memory.js';
+export { isSafePath } from './storage/paths.js';
+export type {
+  Change,
+  CommitResult,
+  LocalStore,
+  Storage,
+  StorageChangeEvent,
+  StorageEntry,
+  StorageFile,
+} from './storage/types.js';
 export { FORMAT_VERSION, PACKAGE_NAME, VERSION } from './version.js';
