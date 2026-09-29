@@ -12,14 +12,29 @@
  *   points     the new estimate, or null when it was cleared
  *
  * `created` and `renumbered` start a ticket from `status`, `assignee`, `sprint` and
- * `points`. `archived` and `restored` set the archive flag. `sprint_closed` takes the
- * tickets in `returned` out of the sprint, or moves them to the sprint named by `into`.
+ * `points`. A `renumbered` event names the `created` event it replaces in `event`, and that
+ * creation is then skipped: it is how `clara doctor` settles a number two branches both
+ * used. `archived` and `restored` set the archive flag. `repaired` records what the files
+ * said when doctor found them out of step with the log: it starts the ticket when the log
+ * never created it, sets `archived` when given, and drops the ticket when `removed` is true.
+ * `sprint_closed` takes the tickets in `returned` out of the sprint, or moves them to the
+ * sprint named by `into`.
  * Kinds the reducer does not know are read by the same conventions, so a newer Clara can add
  * kinds without breaking an older reader.
  */
 import type { Event, Status } from '../model/types.js';
 import { STATUSES } from '../model/types.js';
 import { effectiveEvents } from './log.js';
+
+/** The `created` events a `renumbered` event replaced. */
+function replacedCreations(events: readonly Event[]): Set<string> {
+  const replaced = new Set<string>();
+  for (const event of events) {
+    const from = event.data?.event;
+    if (event.kind === 'renumbered' && typeof from === 'string') replaced.add(from);
+  }
+  return replaced;
+}
 
 export interface ReplayedTicket {
   id: string;
@@ -60,7 +75,7 @@ function start(event: Event, id: string): ReplayedTicket {
   const ticket: ReplayedTicket = {
     id,
     status: isStatus(data.status) ? data.status : 'todo',
-    archived: false,
+    archived: data.archived === true,
     created: event.ts,
     updated: event.ts,
   };
@@ -82,7 +97,9 @@ function strings(value: unknown): string[] {
  */
 export function replay(events: readonly Event[]): Map<string, ReplayedTicket> {
   const tickets = new Map<string, ReplayedTicket>();
-  for (const event of effectiveEvents(events)) {
+  const effective = effectiveEvents(events);
+  const replaced = replacedCreations(effective);
+  for (const event of effective) {
     const data = event.data ?? {};
 
     if (event.kind === 'sprint_closed') {
@@ -101,8 +118,18 @@ export function replay(events: readonly Event[]): Map<string, ReplayedTicket> {
     if (id === undefined) continue;
 
     if (event.kind === 'created' || event.kind === 'renumbered') {
-      tickets.set(id, start(event, id));
+      if (!replaced.has(event.id)) tickets.set(id, start(event, id));
       continue;
+    }
+
+    if (event.kind === 'repaired') {
+      if (data.removed === true) {
+        tickets.delete(id);
+        continue;
+      }
+      if (!tickets.has(id)) tickets.set(id, start(event, id));
+      if (typeof data.archived === 'boolean')
+        (tickets.get(id) as ReplayedTicket).archived = data.archived;
     }
 
     const ticket = tickets.get(id);

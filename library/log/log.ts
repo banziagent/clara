@@ -129,7 +129,7 @@ export async function loadLog(storage: Storage, cache?: LogCache): Promise<Loade
 }
 
 export interface Allocated {
-  /** The highest ticket number a `created` event ever used for this key. */
+  /** The highest ticket number a `created` or `renumbered` event ever used for this key. */
   ticket: number;
   /** The highest sprint number a `sprint_created` event ever used. */
   sprint: number;
@@ -138,13 +138,14 @@ export interface Allocated {
 /**
  * The highest ticket and sprint numbers the log has ever seen (D-011). Numbers are never
  * reused, even after an undone create or a deleted file, so this looks at every event, the
- * cancelled ones included.
+ * cancelled ones included. A ticket gets its number from `created`, or from `renumbered`
+ * when doctor moves it off a number two branches both used.
  */
 export function highestAllocated(events: readonly Event[], key: string): Allocated {
   let ticket = 0;
   let sprint = 0;
   for (const event of events) {
-    if (event.kind === 'created' && event.ticket !== undefined) {
+    if ((event.kind === 'created' || event.kind === 'renumbered') && event.ticket !== undefined) {
       const parts = splitTicketId(event.ticket);
       if (parts && parts.key === key && parts.number > ticket) ticket = parts.number;
     } else if (event.kind === 'sprint_created') {

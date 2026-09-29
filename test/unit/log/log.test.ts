@@ -240,6 +240,14 @@ describe('highestAllocated', () => {
     expect(highestAllocated([], 'GEN')).toEqual({ ticket: 0, sprint: 0 });
   });
 
+  it('counts the numbers doctor renumbered tickets to', () => {
+    const events = [
+      event('01A', 'created', { ticket: 'GEN-2' }),
+      event('01B', 'renumbered', { ticket: 'GEN-15', data: { from: 'GEN-2' } }),
+    ];
+    expect(highestAllocated(events, 'GEN').ticket).toBe(15);
+  });
+
   it('counts a create that was undone, so its number is never used again', () => {
     const events = [
       event('01A', 'created', { ticket: 'GEN-1' }),

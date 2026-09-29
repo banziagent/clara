@@ -193,6 +193,49 @@ describe('replay', () => {
     ]);
     expect(tickets.get('GEN-9')).toMatchObject({ status: 'in_progress', assignee: 'bharat' });
   });
+
+  it('moves a creation to the new id when a renumber names it', () => {
+    const ours = on('GEN-2', 'created', { title: 'Password reset', status: 'backlog' });
+    const theirs = on('GEN-2', 'created', { title: 'Email links', status: 'todo' });
+    const renumbered = on('GEN-3', 'renumbered', {
+      from: 'GEN-2',
+      event: theirs.id,
+      status: 'todo',
+    });
+    const tickets = replay([ours, theirs, on('GEN-2', 'moved', { to: 'todo' }), renumbered]);
+    expect(tickets.get('GEN-2')).toMatchObject({ status: 'todo', created: ours.ts });
+    expect(tickets.get('GEN-3')).toMatchObject({ status: 'todo', created: renumbered.ts });
+    // Without the renumber, the later creation would have started GEN-2 over.
+    expect(replay([ours, theirs]).get('GEN-2')?.created).toBe(theirs.ts);
+  });
+
+  it('sets what a repair records, and starts a ticket the log had lost', () => {
+    const created = on('GEN-1', 'created', { status: 'todo', assignee: 'sherwin' });
+    const repaired = on('GEN-1', 'repaired', {
+      fix: 'replay',
+      to: 'done',
+      assignee: null,
+      sprint: 'S2',
+      archived: true,
+    });
+    const after = state([created, repaired]);
+    expect(after).toMatchObject({ status: 'done', sprint: 'S2', archived: true });
+    expect(after.assignee).toBeUndefined();
+    const found = on('GEN-5', 'repaired', { to: 'in_progress', assignee: 'agent:claude' });
+    expect(state([found], 'GEN-5')).toMatchObject({
+      status: 'in_progress',
+      assignee: 'agent:claude',
+      archived: false,
+    });
+  });
+
+  it('forgets a ticket a repair records as removed', () => {
+    const tickets = replay([
+      on('GEN-1', 'created', {}),
+      on('GEN-1', 'repaired', { fix: 'replay', removed: true }),
+    ]);
+    expect(tickets.has('GEN-1')).toBe(false);
+  });
 });
 
 describe('eventsUntil', () => {
