@@ -108,6 +108,8 @@ export class Transaction {
   private readonly hooks: Hook[] = [];
   private live: Map<string, Ticket> | undefined;
   private history: Promise<LoadedLog> | undefined;
+  /** The newest event in the log this transaction read: its own events sort after it. */
+  private newestRead: string | undefined;
 
   constructor(context: TransactionContext) {
     this.board = context.board;
@@ -333,6 +335,8 @@ export class Transaction {
       ticket: options.ticket,
       data: options.data,
       ts: this.ts,
+      // An operation that read the log acts on all of it, so its events come after all of it.
+      after: this.newestRead,
     });
     this.events.push(event);
     return event;
@@ -344,7 +348,10 @@ export class Transaction {
 
   /** The stored log, read once per transaction (and cached across them). */
   log(): Promise<LoadedLog> {
-    this.history ??= loadLog(this.storage, this.cache?.log);
+    this.history ??= loadLog(this.storage, this.cache?.log).then((loaded) => {
+      this.newestRead = loaded.events.at(-1)?.id;
+      return loaded;
+    });
     return this.history;
   }
 

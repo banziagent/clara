@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { fixedEnv } from '../../../library/env.js';
 import { fail } from '../../../library/errors.js';
+import { logPathFor, serializeEvent } from '../../../library/format/events.js';
 import { makeEvent } from '../../../library/log/log.js';
 import type { EventKind } from '../../../library/model/types.js';
 import { activityUndo } from '../../../library/ops/activity.js';
@@ -201,6 +202,26 @@ describe('commits', () => {
     expect((await board.refuse(liar, PERSON)).code).toBe('INTERNAL');
     const unchecked = await execute(liar, { ...board.session, checkOutput: false }, PERSON, {});
     expect(unchecked.value).toEqual({ count: 'three' });
+  });
+
+  it('puts the events of an operation that read the log after all of it', async () => {
+    // Another machine's clock ran an hour ahead. An undo here still happens after what it read.
+    const board = testBoard();
+    const id = await board.create('Email links');
+    const log = logPathFor('2026-11-16T09:00:00Z');
+    const ahead = fixedEnv({ start: '2026-11-16T10:30:00Z', seed: 7 });
+    const later = makeEvent(ahead, 'bharat', 'commented', { ticket: id, data: { text: 'Soon.' } });
+    const text = board.storage.snapshot()[log] as string;
+    await board.storage.commit(
+      [{ type: 'write', path: log, content: `${text}${serializeEvent(later)}\n` }],
+      'a comment from a clock ahead',
+    );
+
+    await board.run(activityUndo, PERSON, {});
+    const events = await board.events();
+    expect(events.map((event) => event.kind)).toEqual(['created', 'commented', 'undone']);
+    // It keeps this machine's time: only its place in the order moves.
+    expect(String(events.at(-1)?.ts) < later.ts).toBe(true);
   });
 });
 

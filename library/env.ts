@@ -15,8 +15,11 @@ export interface Random {
 }
 
 export interface IdGen {
-  /** A sortable id for an event: a ULID. */
-  event(): string;
+  /**
+   * A sortable id for an event: a ULID. Given `after`, the id sorts after it even when that
+   * id came from a clock ahead of this one, so an event never lands before one already seen.
+   */
+  event(after?: string): string;
   /** A short id for a run, such as `r_8f2c1a`. */
   run(): string;
 }
@@ -28,6 +31,7 @@ export interface Env {
 }
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 
 /** Mulberry32: small, fast, and good enough for simulations and test data. */
 export function seededRandom(seed: number): Random {
@@ -85,18 +89,29 @@ export function createIdGen(clock: Clock, random: Random): IdGen {
     }
     return false;
   };
+  const encode = () => encodeTime(lastMs) + lastTail.map((d) => CROCKFORD.charAt(d)).join('');
+  const next = () => {
+    if (!increment()) {
+      // The random part is exhausted for this millisecond: borrow the next one.
+      lastMs += 1;
+      lastTail = freshTail();
+    }
+  };
   return {
-    event() {
+    event(after) {
       const ms = clock.now().getTime();
       if (ms > lastMs) {
         lastMs = ms;
         lastTail = freshTail();
-      } else if (!increment()) {
-        // The random part is exhausted for this millisecond: borrow the next one.
-        lastMs += 1;
-        lastTail = freshTail();
+      } else next();
+      if (after !== undefined && ULID.test(after) && encode() <= after) {
+        // Carry on from the later id, as if this clock had been there all along.
+        const digits = [...after].map((char) => CROCKFORD.indexOf(char));
+        lastMs = digits.slice(0, 10).reduce((total, digit) => total * 32 + digit, 0);
+        lastTail = digits.slice(10);
+        next();
       }
-      return encodeTime(lastMs) + lastTail.map((d) => CROCKFORD.charAt(d)).join('');
+      return encode();
     },
     run() {
       let out = 'r_';

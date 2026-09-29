@@ -11,16 +11,19 @@ import { splitTicketId } from '../model/ids.js';
 import type { Event, EventKind, FileProblem } from '../model/types.js';
 import type { Storage } from '../storage/types.js';
 
-/** Builds one event. `ts` defaults to the clock; an operation passes its own so all its events agree. */
+/**
+ * Builds one event. `ts` defaults to the clock; an operation passes its own so all its events
+ * agree. `after` is the newest event the caller has read: the new one sorts after it.
+ */
 export function makeEvent(
   env: Env,
   actor: string,
   kind: EventKind,
-  options: { ticket?: string; data?: Record<string, unknown>; ts?: string } = {},
+  options: { ticket?: string; data?: Record<string, unknown>; ts?: string; after?: string } = {},
 ): Event {
   // The time is read before the id is made, so the id never sorts before its own timestamp.
   const ts = options.ts ?? isoSeconds(env.clock.now());
-  const event: Event = { v: 1, id: env.ids.event(), ts, actor, kind };
+  const event: Event = { v: 1, id: env.ids.event(options.after), ts, actor, kind };
   if (options.ticket !== undefined) event.ticket = options.ticket;
   if (options.data !== undefined && Object.keys(options.data).length > 0) {
     event.data = options.data;

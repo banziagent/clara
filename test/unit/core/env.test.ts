@@ -85,6 +85,36 @@ describe('deterministic environment', () => {
     expect(later > after).toBe(true);
   });
 
+  it('makes an id after one from a clock that runs ahead, and keeps going from there', () => {
+    const env = fixedEnv({ start: '2026-11-16T09:00:00Z', stepMs: 1000 });
+    const ahead = fixedEnv({ start: '2026-11-16T10:00:00Z', seed: 9 }).ids.event();
+    const first = env.ids.event(ahead);
+    const second = env.ids.event();
+    expect(first > ahead).toBe(true);
+    expect(first.slice(0, 10)).toBe(ahead.slice(0, 10));
+    expect(second > first).toBe(true);
+  });
+
+  it('ignores an id it is told to follow when it is already past it, or is not an id', () => {
+    const env = fixedEnv({ start: '2026-11-16T09:00:00Z', stepMs: 1000 });
+    const twin = fixedEnv({ start: '2026-11-16T09:00:00Z', stepMs: 1000 });
+    const behind = fixedEnv({ start: '2026-11-16T08:00:00Z', seed: 9 }).ids.event();
+    expect(env.ids.event(behind)).toBe(twin.ids.event());
+    expect(env.ids.event('not-an-id')).toBe(twin.ids.event());
+  });
+
+  it('borrows the next millisecond to follow an id at the top of its own', () => {
+    const top = { next: () => 0.999 };
+    const ahead = createIdGen({ now: () => new Date('2026-11-16T10:00:00Z') }, top);
+    const last = ahead.event();
+    expect(last.endsWith('Z'.repeat(16))).toBe(true);
+    const ids = createIdGen({ now: () => new Date('2026-11-16T09:00:00Z') }, { next: () => 0 });
+    const id = ids.event(last);
+    expect(id > last).toBe(true);
+    // The next millisecond, just as the faster clock would have used.
+    expect(id.slice(0, 10)).toBe(ahead.event().slice(0, 10));
+  });
+
   it('refuses a start time that is not a date', () => {
     expect(() => fixedEnv({ start: 'yesterday' })).toThrow(/not a date/);
     expect(() => fixedEnv().set('never')).toThrow(/not a date/);
