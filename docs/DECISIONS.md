@@ -180,3 +180,39 @@ choice the brief left open.
 **Why.** The brief asks for a claim race between real processes in which exactly one wins (M1), and for a commit that is whole or absent. Git is not involved at this layer; the folder is the board.
 **Consequences, accepted.** (1) A single commit that holds the lock longer than 30 s, on a very slow disk, can be taken over while it runs; a normal commit takes milliseconds, and the second writer still sees a consistent board because the journal is replayed first. (2) A `STORAGE_ERROR` after the journal is written means the commit may still complete when the next process takes the lock. Callers re-read, never retry blindly; the operations engine only retries on `CONFLICT`, and always from a fresh read. (3) The lock is not fair. A process can reach `LOCKED` after 10 s under continuous writes from others. (4) The tag of a file is its size and modification time in nanoseconds, so an outside edit that keeps the size within one clock tick is not seen as a change.
 **Rejected.** `proper-lockfile` and similar packages (a runtime dependency, and none handles the journal). A lock directory (`mkdir`) instead of an exclusive file (the same guarantee with no room for an owner record). Refreshing the lock while a commit runs (commits are synchronous once the lock is held, so nothing could refresh it).
+
+### D-030. Doctor repairs by adding events, never by editing old ones
+
+**What.** `doctor.fix` leaves every recorded event as it is. It settles a problem by adding events: `renumbered` when it moves a ticket to a new number, and `repaired` when it records what the files say. The data each carries is listed in `docs/FORMAT.md`. The one file it rewrites is a log file with conflict markers in it, and then it keeps every line from both sides.
+**Why.** The log is history that other clones share. Rewriting old events would make the next merge conflict again, and would hide what happened from anyone reading it later. C4 rule 5 asks that replay of the log equal the files; adding a later event keeps that true without touching the past.
+**Rejected.** Changing the ticket id inside old events (rewrites shared history). Deleting the events of a lost ticket (the number would then look free and be used a third time).
+
+### D-031. Of two tickets with one number, the one made first keeps it
+
+**What.** When two branches both made `GEN-7`, the ticket created first (by time, then by event id) keeps `GEN-7`, and the other gets the next number nobody has used. A ticket taken from a known side of a conflicted file has its references moved to that side's new numbers. Any other ticket that points at a moved number gets a warning, because doctor cannot know which branch it meant. Two edits of the same ticket are merged by taking the newer side's fields, then the log's status, holder, sprint and estimate; what the older side had and the result does not is listed as `dropped` in the `repaired` event.
+**Why.** The first-made ticket has had its number longest, so it is the one most likely to be in commit messages and branch names already. Doctor runs unattended, from agents and CI, so it cannot stop and ask.
+**Limits, accepted.** Without the merge base, a field changed only on the older side cannot be told apart from one left as it was; it is listed as dropped, and git history holds both versions.
+**Rejected.** Asking a person each time (doctor has to work without one). Suffixed numbers such as `GEN-7b` (they break the id format every tool reads).
+
+### D-032. Conflict markers in a ticket's description count, except in a code block
+
+**What.** A ticket file with `<<<<<<<`, `=======` and `>>>>>>>` lines is a conflict, wherever they are, unless they sit inside a fenced code block.
+**Why.** Git leaves the markers in the description as readily as in the front matter, and a description that still has them is not finished. A ticket about merges may quote markers, and a code block is where it would.
+
+### D-033. An operation's events sort after the log it read
+
+**What.** An event id can be made after a given id. A transaction that read the log makes its events after the newest one there. Each event keeps its own timestamp; only its place in the order moves.
+**Why.** Machines' clocks disagree. When another machine's clock ran ahead, its events sort after anything made here, even ones made later. Replay follows that order, so a doctor repair or an undo could be overruled by events that happened before it. Found by a test that merged a branch whose clock was an hour ahead.
+**Consequence.** An event's id can carry a later time than its `ts`. Readers order by id and show `ts`.
+**Rejected.** Moving `ts` forward too (it would misstate when the change was made). Refusing events stamped in the future (whose clock is right is not this machine's to judge).
+
+### D-034. A transaction sees the files an operation writes as they are
+
+**What.** When an operation writes a ticket file directly, as undo does, the transaction reads that file back for the rest of the operation, and the derived changes (epics following their tickets, approvals by gates) look at it too.
+**Why.** Undo put files back without the transaction knowing, so an undo that finished an epic's last ticket left the epic open. Found by the property that doctor finds nothing after any run of operations.
+
+### D-035. The disk watcher also checks the version file every second
+
+**What.** While a system watcher runs, the disk storage also looks at the version file's modification time once a second, and reports a change the watcher missed.
+**Why.** A watcher can miss a change. On macOS a commit made in the moment a watcher is starting is never reported. One `lstat` a second per open board costs nothing that matters.
+
