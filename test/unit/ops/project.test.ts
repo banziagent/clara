@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest';
+import {
+  configGet,
+  configSet,
+  projectMigrate,
+  projectShow,
+  viewDelete,
+  viewList,
+  viewSave,
+} from '../../../library/ops/project.js';
+import { sprintCreate, sprintStart } from '../../../library/ops/sprints.js';
+import { ticketArchive } from '../../../library/ops/tickets.js';
+import { ticketClaim } from '../../../library/ops/workflow.js';
+import { AGENT, PERSON, testBoard } from '../../helpers/board.js';
+
+describe('project.show', () => {
+  it('counts the board by status and names the active sprint', async () => {
+    const board = testBoard();
+    await board.run(sprintCreate, PERSON, { name: 'Sign-in week' });
+    const claimed = await board.create('Email links', { sprint: 'S1' });
+    await board.create('Sessions', { status: 'backlog' });
+    const gone = await board.create('Old');
+    await board.run(ticketArchive, PERSON, { id: gone });
+    await board.run(sprintStart, PERSON, { id: 'S1' });
+    await board.run(ticketClaim, AGENT, { id: claimed });
+
+    const { value } = await board.run(projectShow, AGENT, {});
+    expect(value).toMatchObject({
+      key: 'GEN',
+      name: 'Genesis',
+      people: ['sherwin', 'bharat'],
+      review: { mode: 'human', reviewer: null },
+      tickets: 2,
+      archived: 1,
+      counts: { backlog: 1, todo: 0, in_progress: 1, blocked: 0, in_review: 0, done: 0 },
+      active_sprint: { id: 'S1', name: 'Sign-in week' },
+      problems: [],
+    });
+  });
+
+  it('lists the files it could not read instead of failing', async () => {
+    const board = testBoard();
+    await board.create('Fine');
+    await board.storage.commit(
+      [{ type: 'write', path: 'tickets/GEN-7.md', content: '---\ntitle: [unclosed\n---\n' }],
+      'a bad merge',
+    );
+    const { value } = await board.run(projectShow, PERSON, {});
+    expect(value.tickets).toBe(1);
+    expect(value.active_sprint).toBeUndefined();
+    expect(value.problems.map((problem) => problem.path)).toEqual(['tickets/GEN-7.md']);
+  });
+});
+
+describe('project.migrate', () => {
+  it('does nothing to a board in the current format', async () => {
+    const board = testBoard();
+    const result = await board.run(projectMigrate, PERSON, {});
+    expect(result.value).toEqual({ from: 1, to: 1, steps: [], files: [] });
+    expect(result.changed).toBe(false);
+  });
+
+  it('is for people, from the command line or the SDK', async () => {
+    const board = testBoard();
+    expect((await board.refuse(projectMigrate, AGENT, {})).code).toBe('PERSON_ONLY');
+    expect(projectMigrate.doors).toEqual(['cli', 'sdk']);
+  });
+});
+
+describe('config.get and config.set', () => {
+  it('shows every setting with its default', async () => {
+    const { value } = await testBoard().run(configGet, AGENT, {});
+    expect(value.config).toMatchObject({ key: 'GEN', stale_after_minutes: expect.any(Number) });
+  });
+
+  it('sets one setting by its dotted name, and records the old and new value', async () => {
+    const board = testBoard();
+    const { value } = await board.run(configSet, PERSON, { key: 'review.mode', value: 'agent' });
+    expect(value.config.review).toEqual({ mode: 'agent', reviewer: null });
+    expect((await board.events()).at(-1)).toMatchObject({
+      kind: 'config_changed',
+      actor: PERSON,
+      data: { key: 'review.mode', from: 'human', to: 'agent' },
+    });
+    expect(board.storage.snapshot()['config.json']).toContain('"mode": "agent"');
+  });
+
+  it('creates and removes nested settings', async () => {
+    const board = testBoard();
+    await board.run(configSet, PERSON, { key: 'wip_limits.in_progress', value: 3 });
+    expect((await board.run(configGet, PERSON, {})).value.config.wip_limits).toEqual({
+      in_progress: 3,
+    });
+    await board.run(configSet, PERSON, { key: 'wip_limits.in_progress', unset: true });
+    expect((await board.run(configGet, PERSON, {})).value.config.wip_limits).toEqual({});
+    expect((await board.events()).at(-1)?.data).toEqual({
+      key: 'wip_limits.in_progress',
+      from: 3,
+      to: null,
+    });
+  });
+
+  it('does nothing when the value is already set, or when unsetting what is not there', async () => {
+    const board = testBoard();
+    expect(
+      (await board.run(configSet, PERSON, { key: 'review.mode', value: 'human' })).changed,
+    ).toBe(false);
+    expect(
+      (await board.run(configSet, PERSON, { key: 'notify_later.channel', unset: true })).changed,
+    ).toBe(false);
+  });
+
+  it('checks the whole file before it writes, and says what is wrong', async () => {
+    const board = testBoard();
+    const error = await board.refuse(configSet, PERSON, { key: 'review.mode', value: 'robots' });
+    expect(error.code).toBe('INVALID_INPUT');
+    expect(error.message).toContain('review.mode');
+    expect(error.details).toEqual({ key: 'review.mode' });
+  });
+
+  it('refuses the key and the version, prototype tricks, and names that are not settings', async () => {
+    const board = testBoard();
+    for (const key of [
+      'key',
+      'version',
+      '__proto__.polluted',
+      'review.constructor',
+      'Review.Mode',
+      'review..mode',
+      'review.mode ',
+    ]) {
+      const error = await board.refuse(configSet, PERSON, { key, value: 'x' });
+      expect(error.code, key).toBe('INVALID_INPUT');
+    }
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(board.storage.messages).toEqual([]);
+  });
+
+  it('wants a value or unset, not both and not neither', async () => {
+    const board = testBoard();
+    for (const input of [
+      { key: 'review.mode' },
+      { key: 'review.mode', value: 'agent', unset: true },
+    ]) {
+      expect((await board.refuse(configSet, PERSON, input)).code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('is for people', async () => {
+    const error = await testBoard().refuse(configSet, AGENT, {
+      key: 'review.mode',
+      value: 'agent',
+    });
+    expect(error.code).toBe('PERSON_ONLY');
+  });
+});
+
+describe('views', () => {
+  it('saves, lists and deletes a view', async () => {
+    const board = testBoard();
+    const { value } = await board.run(viewSave, PERSON, {
+      name: 'my-bugs',
+      query: 'type:bug assignee:me',
+      group_by: 'priority',
+    });
+    expect(value.view).toEqual({
+      name: 'my-bugs',
+      query: 'type:bug assignee:me',
+      layout: 'board',
+      group_by: 'priority',
+    });
+    await board.run(viewSave, PERSON, {
+      name: 'agents',
+      query: 'assignee:agent:*',
+      layout: 'list',
+    });
+    const listed = await board.run(viewList, AGENT, {});
+    expect(listed.value.views.map((view) => view.name)).toEqual(['agents', 'my-bugs']);
+
+    const deleted = await board.run(viewDelete, PERSON, { name: 'my-bugs' });
+    expect(deleted.value.deleted).toBe(true);
+    expect(Object.keys(board.storage.snapshot())).not.toContain('views/my-bugs.json');
+    expect((await board.events()).map((event) => event.kind)).toEqual([
+      'view_saved',
+      'view_saved',
+      'view_deleted',
+    ]);
+  });
+
+  it('does nothing when saving the same view or deleting a missing one', async () => {
+    const board = testBoard();
+    await board.run(viewSave, PERSON, { name: 'bugs', query: 'type:bug' });
+    expect((await board.run(viewSave, PERSON, { name: 'bugs', query: 'type:bug' })).changed).toBe(
+      false,
+    );
+    const missing = await board.run(viewDelete, PERSON, { name: 'nope' });
+    expect(missing.value.deleted).toBe(false);
+    expect(missing.changed).toBe(false);
+  });
+
+  it('refuses a query it cannot read, and a name that is not a slug', async () => {
+    const board = testBoard();
+    expect((await board.refuse(viewSave, PERSON, { name: 'bad', query: 'status:(' })).code).toBe(
+      'INVALID_QUERY',
+    );
+    for (const name of ['../config', 'My View', '']) {
+      expect((await board.refuse(viewSave, PERSON, { name, query: '' })).code).toBe(
+        'INVALID_INPUT',
+      );
+    }
+  });
+});

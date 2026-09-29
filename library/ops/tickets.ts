@@ -1,0 +1,650 @@
+/**
+ * Tickets as records: create, read, list, edit, link, order, archive. The lifecycle (claim,
+ * block, complete, review) is in `workflow.ts`.
+ */
+import { z } from 'zod';
+import { fail } from '../errors.js';
+import { addCriteria, parseCriteria } from '../format/body.js';
+import { activeSprintOf } from '../model/board.js';
+import { isAgentActor } from '../model/ids.js';
+import {
+  assigneeSchema,
+  branchSchema,
+  dateSchema,
+  labelSchema,
+  pointsSchema,
+  pullRequestSchema,
+  slugSchema,
+  titleSchema,
+} from '../model/schemas.js';
+import type { Ticket } from '../model/types.js';
+import { PRIORITIES, STATUSES, TICKET_TYPES } from '../model/types.js';
+import { unique } from '../model/values.js';
+import { mustParseQuery } from '../query/parser.js';
+import { runQuery } from '../query/run.js';
+import { isStale } from '../rules/claims.js';
+import {
+  dependents,
+  findDependencyCycle,
+  findParentCycle,
+  unmetDependencies,
+} from '../rules/deps.js';
+import { epicChildren, epicProgress } from '../rules/epics.js';
+import { compareRank, lastRank, rankAfter, rankBetween, spacedRanks } from '../rules/rank.js';
+import { isReady, readyTickets } from '../rules/ready.js';
+import { checkWip, idIn, sprintIn, ticketOut, ticketResult } from './common.js';
+import { defineOperation } from './define.js';
+import type { Transaction } from './tx.js';
+
+const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
+const PEOPLE = ['person'] as const;
+const EVERY_DOOR = ['cli', 'mcp', 'rest', 'sdk'] as const;
+const NO_MCP = ['cli', 'rest', 'sdk'] as const;
+
+const descriptionIn = z.string().max(100_000, 'must be at most 100000 characters');
+const criterionIn = z
+  .string()
+  .trim()
+  .min(1, 'must not be empty')
+  .max(500, 'must be at most 500 characters');
+
+// -----------------------------------------------------------------------------------------
+// Checks on the fields that point at other records
+// -----------------------------------------------------------------------------------------
+
+function existing(tx: Transaction, input: string): Ticket {
+  const id = tx.ticketId(input);
+  const ticket = tx.findTicket(id);
+  if (ticket) return ticket;
+  throw fail('NOT_FOUND', `There is no ticket ${id}.`, '`clara list --all` shows every ticket.', {
+    ticket: id,
+  });
+}
+
+function epicFor(tx: Transaction, ticket: Pick<Ticket, 'id' | 'type'>, input: string): string {
+  const epic = tx.ticket(input);
+  if (epic.type !== 'epic') {
+    throw fail(
+      'INVALID_INPUT',
+      `${epic.id} is a ${epic.type}, not an epic.`,
+      'Point `epic` at a ticket of type epic. `clara list type:epic` lists them.',
+      { epic: epic.id },
+    );
+  }
+  if (ticket.type === 'epic') {
+    throw fail(
+      'INVALID_INPUT',
+      `${ticket.id} is an epic, and an epic cannot belong to another epic.`,
+      'Use `parent` to nest work, or turn it into a story.',
+    );
+  }
+  return epic.id;
+}
+
+function parentFor(tx: Transaction, id: string, input: string): string {
+  const parent = existing(tx, input).id;
+  const loop = parent === id ? [id, id] : findParentCycle(id, parent, tx.lookup);
+  if (loop) {
+    throw fail(
+      'HIERARCHY_CYCLE',
+      `${id} cannot sit under ${parent}: that makes a loop, ${loop.join(' > ')}.`,
+      'Choose a parent that is not inside this ticket.',
+      { loop },
+    );
+  }
+  return parent;
+}
+
+function sprintFor(tx: Transaction, input: string): string {
+  const sprint = tx.sprint(input);
+  if (sprint.status === 'closed') {
+    throw fail(
+      'SPRINT_STATUS',
+      `${sprint.id} is closed; work cannot be added to it.`,
+      'Add it to the active or a planned sprint. `clara sprint list` shows them.',
+      { sprint: sprint.id, status: sprint.status },
+    );
+  }
+  return sprint.id;
+}
+
+function releaseFor(tx: Transaction, name: string): string {
+  if (tx.releases().has(name)) return name;
+  throw fail(
+    'NOT_FOUND',
+    `There is no release ${name}.`,
+    `Create it with \`clara release create ${name}\`, or pick one from \`clara release list\`.`,
+    { release: name },
+  );
+}
+
+function dependenciesFor(tx: Transaction, id: string, inputs: readonly string[]): string[] {
+  const ids = unique(inputs.map((input) => existing(tx, input).id));
+  if (ids.includes(id)) {
+    throw fail('DEPENDENCY_CYCLE', `${id} cannot depend on itself.`, 'Remove it from the list.', {
+      loop: [id, id],
+    });
+  }
+  const loop = findDependencyCycle(id, ids, tx.lookup);
+  if (loop) {
+    throw fail(
+      'DEPENDENCY_CYCLE',
+      `That makes a loop: ${loop.join(' > ')}.`,
+      'Remove one of those dependencies first. Work that waits on itself never starts.',
+      { loop },
+    );
+  }
+  return ids;
+}
+
+/** Spreads a column out again when two neighbours leave no room between them. */
+function respace(tx: Transaction, column: readonly Ticket[]): Ticket[] {
+  const ranks = spacedRanks(column.length);
+  return column.map((ticket, index) => tx.saveTicket({ ...ticket, rank: ranks[index] as string }));
+}
+
+function rankAtEnd(tx: Transaction): string {
+  const live = [...tx.liveTickets().values()];
+  const after = rankAfter(lastRank(live));
+  if (after !== undefined) return after;
+  const spaced = respace(tx, live.sort(compareRank));
+  return rankAfter(spaced.at(-1)?.rank) as string;
+}
+
+// -----------------------------------------------------------------------------------------
+// Create
+// -----------------------------------------------------------------------------------------
+
+export const ticketCreate = defineOperation({
+  name: 'ticket.create',
+  title: 'Create a ticket',
+  description:
+    'Adds a ticket with the next free id. People create in todo by default, agents in the backlog, where a person decides when it is ready.',
+  input: z.strictObject({
+    title: titleSchema,
+    type: z.enum(TICKET_TYPES).default('task'),
+    priority: z.enum(PRIORITIES).default('p2'),
+    status: z.enum(['backlog', 'todo']).optional(),
+    points: pointsSchema.optional(),
+    assignee: assigneeSchema.optional(),
+    labels: z.array(labelSchema).max(50).default([]),
+    epic: idIn.optional(),
+    parent: idIn.optional(),
+    sprint: sprintIn.optional(),
+    release: slugSchema.optional(),
+    depends_on: z.array(idIn).max(100).default([]),
+    due: dateSchema.optional(),
+    description: descriptionIn.default(''),
+    criteria: z.array(criterionIn).max(100).default([]),
+  }),
+  output: ticketResult,
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: false,
+  async run(tx, input) {
+    if (tx.isAgent && input.assignee !== undefined && input.assignee !== tx.actor) {
+      throw fail(
+        'PERSON_ONLY',
+        'Only a person can assign work to someone else.',
+        'Leave `assignee` out; a person or `clara next` hands the ticket out.',
+      );
+    }
+    const id = await tx.nextTicketId();
+    const ticket: Ticket = {
+      id,
+      title: input.title,
+      type: input.type,
+      status: input.status ?? (tx.isAgent ? 'backlog' : 'todo'),
+      priority: input.priority,
+      labels: unique(input.labels),
+      depends_on: dependenciesFor(tx, id, input.depends_on),
+      links: { relates: [], duplicates: [] },
+      rank: rankAtEnd(tx),
+      created: tx.ts,
+      updated: tx.ts,
+      body: addCriteria(input.description.trim(), input.criteria),
+    };
+    if (input.points !== undefined) ticket.points = input.points;
+    if (input.assignee !== undefined) ticket.assignee = input.assignee;
+    if (input.epic !== undefined) ticket.epic = epicFor(tx, ticket, input.epic);
+    if (input.parent !== undefined) ticket.parent = parentFor(tx, id, input.parent);
+    if (input.sprint !== undefined) ticket.sprint = sprintFor(tx, input.sprint);
+    if (input.release !== undefined) ticket.release = releaseFor(tx, input.release);
+    if (input.due !== undefined) ticket.due = input.due;
+    checkWip(tx, { ...ticket, status: 'backlog' }, ticket.status);
+
+    tx.saveTicket(ticket);
+    const data: Record<string, unknown> = {
+      title: ticket.title,
+      type: ticket.type,
+      status: ticket.status,
+      priority: ticket.priority,
+    };
+    if (ticket.assignee !== undefined) data.assignee = ticket.assignee;
+    if (ticket.sprint !== undefined) data.sprint = ticket.sprint;
+    if (ticket.points !== undefined) data.points = ticket.points;
+    if (ticket.epic !== undefined) data.epic = ticket.epic;
+    tx.emit('created', { ticket: id, data });
+    return { ticket };
+  },
+});
+
+// -----------------------------------------------------------------------------------------
+// Read
+// -----------------------------------------------------------------------------------------
+
+export const ticketGet = defineOperation({
+  name: 'ticket.get',
+  title: 'Show a ticket',
+  description:
+    'One ticket, live or archived, with what it waits for, what waits for it, its acceptance criteria and, for an epic, its progress.',
+  input: z.strictObject({ id: idIn }),
+  output: z.object({
+    ticket: ticketOut,
+    archived: z.boolean(),
+    waiting_for: z.array(z.string()),
+    blocks: z.array(z.string()),
+    criteria: z.array(z.object({ text: z.string(), done: z.boolean() })),
+    progress: z
+      .object({
+        total: z.number(),
+        done: z.number(),
+        points: z.number(),
+        points_done: z.number(),
+        percent: z.number(),
+      })
+      .optional(),
+  }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: true,
+  run(tx, input) {
+    const ticket = existing(tx, input.id);
+    const live = tx.liveTickets();
+    const result = {
+      ticket,
+      archived: tx.isArchived(ticket.id),
+      waiting_for: unmetDependencies(ticket, tx.lookup),
+      blocks: dependents(ticket.id, live.values()).map((other) => other.id),
+      criteria: parseCriteria(ticket.body),
+    };
+    return ticket.type === 'epic'
+      ? { ...result, progress: epicProgress(epicChildren(ticket.id, live.values())) }
+      : result;
+  },
+});
+
+export const ticketList = defineOperation({
+  name: 'ticket.list',
+  title: 'List tickets',
+  description:
+    'Tickets that match a query (see docs/QUERY.md), in the order it asks for. Without a query, every live ticket by priority and rank.',
+  input: z.strictObject({
+    query: z.string().default(''),
+    archived: z.boolean().default(false),
+  }),
+  output: z.object({ tickets: z.array(ticketOut), count: z.number() }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: true,
+  run(tx, input) {
+    const query = mustParseQuery(input.query);
+    const pool = [...tx.liveTickets().values()];
+    if (input.archived) pool.push(...tx.archivedTickets().values());
+    const tickets = runQuery(query, pool, {
+      now: tx.now,
+      me: tx.actor,
+      activeSprint: activeSprintOf(tx.sprints().values())?.id,
+      key: tx.config.key,
+      isReady: (ticket) => isReady(ticket, tx.lookup, tx.actor),
+      isStale: (ticket) => isStale(ticket, tx.config, tx.now),
+    });
+    return { tickets, count: tickets.length };
+  },
+});
+
+export const ticketNext = defineOperation({
+  name: 'ticket.next',
+  title: 'Find the next ticket to work on',
+  description:
+    'The best ready ticket for whoever asks: in todo, every dependency done, free or already theirs; the active sprint first, then priority, then rank. It does not claim it.',
+  input: z.strictObject({ limit: z.number().int().min(1).max(50).default(1) }),
+  output: z.object({ tickets: z.array(ticketOut), ready: z.number() }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: true,
+  run(tx, input) {
+    const ready = readyTickets(tx.liveTickets().values(), tx.lookup, {
+      asker: tx.actor,
+      activeSprint: activeSprintOf(tx.sprints().values())?.id,
+    });
+    return { tickets: ready.slice(0, input.limit), ready: ready.length };
+  },
+});
+
+// -----------------------------------------------------------------------------------------
+// Edit
+// -----------------------------------------------------------------------------------------
+
+const FIELDS = [
+  'title',
+  'type',
+  'priority',
+  'points',
+  'labels',
+  'epic',
+  'parent',
+  'sprint',
+  'release',
+  'due',
+  'branch',
+  'pr',
+  'body',
+] as const;
+
+export const ticketUpdate = defineOperation({
+  name: 'ticket.update',
+  title: 'Edit a ticket',
+  description:
+    'Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words.',
+  input: z.strictObject({
+    id: idIn,
+    title: titleSchema.optional(),
+    type: z.enum(TICKET_TYPES).optional(),
+    priority: z.enum(PRIORITIES).optional(),
+    points: pointsSchema.nullable().optional(),
+    labels: z.array(labelSchema).max(50).optional(),
+    add_labels: z.array(labelSchema).max(50).default([]),
+    remove_labels: z.array(labelSchema).max(50).default([]),
+    epic: idIn.nullable().optional(),
+    parent: idIn.nullable().optional(),
+    sprint: sprintIn.nullable().optional(),
+    release: slugSchema.nullable().optional(),
+    due: dateSchema.nullable().optional(),
+    branch: branchSchema.nullable().optional(),
+    pr: pullRequestSchema.nullable().optional(),
+    body: descriptionIn.optional(),
+  }),
+  output: ticketResult,
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: false,
+  run(tx, input) {
+    const ticket = tx.ticket(input.id);
+    const next: Ticket = { ...ticket };
+    const set = <K extends keyof Ticket>(key: K, value: Ticket[K] | null | undefined) => {
+      if (value === undefined) return;
+      if (value === null) delete next[key];
+      else next[key] = value;
+    };
+    if (input.title !== undefined) next.title = input.title;
+    if (input.priority !== undefined) next.priority = input.priority;
+    if (input.type !== undefined && input.type !== ticket.type) {
+      if (input.type === 'epic' && ticket.status !== 'todo' && ticket.status !== 'backlog') {
+        throw fail(
+          'INVALID_INPUT',
+          `${ticket.id} is ${ticket.status}; only work that has not started can become an epic.`,
+          'Release or finish it first. An epic is never worked on directly.',
+        );
+      }
+      if (ticket.type === 'epic' && epicChildren(ticket.id, tx.liveTickets().values()).length > 0) {
+        throw fail(
+          'INVALID_INPUT',
+          `${ticket.id} is an epic with tickets in it.`,
+          'Move those tickets to another epic first.',
+        );
+      }
+      next.type = input.type;
+    }
+    set('points', input.points);
+    set('due', input.due);
+    set('branch', input.branch);
+    set('pr', input.pr);
+    if (input.body !== undefined) next.body = input.body;
+    let labels = input.labels ?? ticket.labels;
+    labels = [...labels, ...input.add_labels].filter(
+      (label) => !input.remove_labels.includes(label),
+    );
+    next.labels = unique(labels);
+    if (input.epic !== undefined)
+      set('epic', input.epic === null ? null : epicFor(tx, next, input.epic));
+    if (input.parent !== undefined) {
+      set('parent', input.parent === null ? null : parentFor(tx, ticket.id, input.parent));
+    }
+    if (input.sprint !== undefined)
+      set('sprint', input.sprint === null ? null : sprintFor(tx, input.sprint));
+    if (input.release !== undefined) {
+      set('release', input.release === null ? null : releaseFor(tx, input.release));
+    }
+
+    const changed = FIELDS.filter(
+      (key) => JSON.stringify(next[key]) !== JSON.stringify(ticket[key]),
+    );
+    if (changed.length === 0) return { ticket };
+    tx.saveTicket(next);
+    const data: Record<string, unknown> = { fields: changed };
+    if (changed.includes('sprint')) data.sprint = next.sprint ?? null;
+    if (changed.includes('points')) data.points = next.points ?? null;
+    if (changed.includes('title')) data.title = next.title;
+    tx.emit('updated', { ticket: ticket.id, data });
+    return { ticket: next };
+  },
+});
+
+export const ticketAssign = defineOperation({
+  name: 'ticket.assign',
+  title: 'Assign a ticket',
+  description:
+    'Gives a ticket to a person or an agent, or takes it back with `null`. The status does not change.',
+  input: z.strictObject({ id: idIn, assignee: assigneeSchema.nullable() }),
+  output: ticketResult,
+  callers: PEOPLE,
+  doors: NO_MCP,
+  readOnly: false,
+  run(tx, input) {
+    const ticket = tx.ticket(input.id);
+    const assignee = input.assignee ?? undefined;
+    if (assignee === ticket.assignee) return { ticket };
+    if (assignee !== undefined && ticket.type === 'epic') {
+      throw fail(
+        'CLAIM_EPIC',
+        `${ticket.id} is an epic and cannot be assigned.`,
+        'Assign the tickets inside it.',
+      );
+    }
+    const next: Ticket = { ...ticket };
+    if (assignee === undefined) delete next.assignee;
+    else next.assignee = assignee;
+    tx.saveTicket(next);
+    const data: Record<string, unknown> = { assignee: assignee ?? null };
+    if (ticket.assignee !== undefined) data.was = ticket.assignee;
+    tx.emit('assigned', { ticket: ticket.id, data });
+    if (assignee !== undefined && isAgentActor(assignee) && !tx.agents().has(assignee.slice(6))) {
+      tx.warn(`There is no profile for ${assignee} yet; it will run with its adapter's defaults.`);
+    }
+    return { ticket: next };
+  },
+});
+
+// -----------------------------------------------------------------------------------------
+// Links
+// -----------------------------------------------------------------------------------------
+
+const LINK_KINDS = ['depends_on', 'relates', 'duplicates'] as const;
+type LinkKind = (typeof LINK_KINDS)[number];
+
+function linkList(ticket: Ticket, kind: LinkKind): string[] {
+  return kind === 'depends_on' ? ticket.depends_on : ticket.links[kind];
+}
+
+function withLinks(ticket: Ticket, kind: LinkKind, ids: string[]): Ticket {
+  return kind === 'depends_on'
+    ? { ...ticket, depends_on: ids }
+    : { ...ticket, links: { ...ticket.links, [kind]: ids } };
+}
+
+const linkInput = z.strictObject({ id: idIn, kind: z.enum(LINK_KINDS), target: idIn });
+
+export const ticketLink = defineOperation({
+  name: 'ticket.link',
+  title: 'Link two tickets',
+  description:
+    '`depends_on` makes a ticket wait for another (loops are refused). `relates` and `duplicates` are notes for people.',
+  input: linkInput,
+  output: ticketResult,
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: false,
+  run(tx, input) {
+    const ticket = tx.ticket(input.id);
+    const target = existing(tx, input.target).id;
+    const current = linkList(ticket, input.kind);
+    if (current.includes(target)) return { ticket };
+    if (target === ticket.id) {
+      throw fail(
+        'INVALID_INPUT',
+        `${ticket.id} cannot be linked to itself.`,
+        'Pick another ticket.',
+      );
+    }
+    const ids =
+      input.kind === 'depends_on'
+        ? dependenciesFor(tx, ticket.id, [...current, target])
+        : [...current, target];
+    const next = tx.saveTicket(withLinks(ticket, input.kind, ids));
+    tx.emit('linked', { ticket: ticket.id, data: { kind: input.kind, target } });
+    return { ticket: next };
+  },
+});
+
+export const ticketUnlink = defineOperation({
+  name: 'ticket.unlink',
+  title: 'Remove a link between two tickets',
+  description:
+    'Removes a `depends_on`, `relates` or `duplicates` link. Removing a missing link does nothing.',
+  input: linkInput,
+  output: ticketResult,
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: false,
+  run(tx, input) {
+    const ticket = tx.ticket(input.id);
+    const target = tx.ticketId(input.target);
+    const current = linkList(ticket, input.kind);
+    if (!current.includes(target)) return { ticket };
+    const next = tx.saveTicket(
+      withLinks(
+        ticket,
+        input.kind,
+        current.filter((id) => id !== target),
+      ),
+    );
+    tx.emit('unlinked', { ticket: ticket.id, data: { kind: input.kind, target } });
+    return { ticket: next };
+  },
+});
+
+// -----------------------------------------------------------------------------------------
+// Order
+// -----------------------------------------------------------------------------------------
+
+export const ticketRank = defineOperation({
+  name: 'ticket.rank',
+  title: 'Reorder a ticket',
+  description:
+    'Moves a ticket within its column: before or after another ticket, or to the top or bottom. Rank decides what is picked first among equal priorities.',
+  input: z
+    .strictObject({
+      id: idIn,
+      before: idIn.optional(),
+      after: idIn.optional(),
+      position: z.enum(['top', 'bottom']).optional(),
+    })
+    .refine(
+      (input) =>
+        [input.before, input.after, input.position].filter((value) => value !== undefined)
+          .length === 1,
+      'give exactly one of before, after or position',
+    ),
+  output: ticketResult,
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: false,
+  run(tx, input) {
+    const ticket = tx.ticket(input.id);
+    const anchor =
+      input.before !== undefined
+        ? tx.ticket(input.before)
+        : input.after !== undefined
+          ? tx.ticket(input.after)
+          : undefined;
+    if (anchor?.id === ticket.id) return { ticket };
+    const status = anchor?.status ?? ticket.status;
+    const column = [...tx.liveTickets().values()]
+      .filter((other) => other.status === status && other.id !== ticket.id)
+      .sort(compareRank);
+    let index: number;
+    if (anchor === undefined) index = input.position === 'top' ? 0 : column.length;
+    else index = column.findIndex((other) => other.id === anchor.id) + (input.after ? 1 : 0);
+
+    let rank = rankBetween(column[index - 1]?.rank, column[index]?.rank);
+    if (rank === undefined) {
+      const spaced = respace(tx, [...column.slice(0, index), ticket, ...column.slice(index)]);
+      rank = (spaced[index] as Ticket).rank;
+    }
+    if (rank === ticket.rank) return { ticket };
+    const next = tx.saveTicket({ ...ticket, rank });
+    const data: Record<string, unknown> = {};
+    if (input.before !== undefined) data.before = anchor?.id;
+    if (input.after !== undefined) data.after = anchor?.id;
+    if (input.position !== undefined) data.position = input.position;
+    tx.emit('ranked', { ticket: ticket.id, data });
+    return { ticket: next };
+  },
+});
+
+// -----------------------------------------------------------------------------------------
+// Archive
+// -----------------------------------------------------------------------------------------
+
+export const ticketArchive = defineOperation({
+  name: 'ticket.archive',
+  title: 'Archive a ticket',
+  description:
+    'Moves a ticket to `archive/`. It leaves the board and lists but keeps its history, and still counts as a finished dependency. `restore` brings it back.',
+  input: z.strictObject({ id: idIn }),
+  output: ticketResult,
+  callers: PEOPLE,
+  doors: NO_MCP,
+  readOnly: false,
+  run(tx, input) {
+    const ticket = tx.ticket(input.id);
+    tx.place(ticket.id, 'archive');
+    tx.emit('archived', { ticket: ticket.id, data: { status: ticket.status } });
+    if (ticket.status !== 'done') tx.warn(`${ticket.id} was ${ticket.status}, not done.`);
+    return { ticket };
+  },
+});
+
+export const ticketRestore = defineOperation({
+  name: 'ticket.restore',
+  title: 'Restore an archived ticket',
+  description: 'Brings an archived ticket back to the board, as it was when it was archived.',
+  input: z.strictObject({ id: idIn }),
+  output: ticketResult,
+  callers: PEOPLE,
+  doors: NO_MCP,
+  readOnly: false,
+  run(tx, input) {
+    const ticket = existing(tx, input.id);
+    if (!tx.isArchived(ticket.id)) {
+      throw fail('INVALID_INPUT', `${ticket.id} is not archived.`, 'It is on the board already.');
+    }
+    tx.place(ticket.id, 'live');
+    tx.emit('restored', { ticket: ticket.id });
+    return { ticket };
+  },
+});
+
+/** Every status, for help text and the board's columns. */
+export const TICKET_STATUSES = STATUSES;

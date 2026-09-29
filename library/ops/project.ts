@@ -1,0 +1,372 @@
+/**
+ * The board as a whole: setting it up, reading its state, upgrading its format, its
+ * settings and its saved views.
+ */
+import { z } from 'zod';
+import { fail, isClaraError } from '../errors.js';
+import { parseConfig, serializeConfig } from '../format/config.js';
+import { applyMigration, planMigration } from '../format/migrate.js';
+import {
+  ACTIVITY_DIR,
+  CONFIG_PATH,
+  GITATTRIBUTES_PATH,
+  GITATTRIBUTES_TEXT,
+  GITIGNORE_PATH,
+  GITIGNORE_TEXT,
+} from '../format/paths.js';
+import { activeSprintOf } from '../model/board.js';
+import { defaultConfig } from '../model/defaults.js';
+import { personNameSchema, slugSchema, titleSchema, viewSchema } from '../model/schemas.js';
+import type { Config, Status, View } from '../model/types.js';
+import { STATUSES } from '../model/types.js';
+import { mustParseQuery } from '../query/parser.js';
+import { configOut, sprintOut } from './common.js';
+import { defineOperation } from './define.js';
+
+const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
+const PEOPLE = ['person'] as const;
+const EVERY_DOOR = ['cli', 'mcp', 'rest', 'sdk'] as const;
+const NO_MCP = ['cli', 'rest', 'sdk'] as const;
+
+const keyIn = z
+  .string()
+  .trim()
+  .transform((key) => key.toUpperCase())
+  .pipe(z.string().regex(/^[A-Z][A-Z0-9]{1,7}$/, 'must be 2 to 8 letters or digits, such as GEN'));
+
+// -----------------------------------------------------------------------------------------
+// Init and show
+// -----------------------------------------------------------------------------------------
+
+const initInput = z.strictObject({
+  key: keyIn,
+  name: titleSchema,
+  people: z.array(personNameSchema).max(200).default([]),
+});
+
+export const projectInit = defineOperation({
+  name: 'project.init',
+  title: 'Set up a board',
+  description:
+    'Creates `.clara/` with its settings, a `.gitignore` for the machine-local folders, and a `.gitattributes` line so the activity log merges cleanly.',
+  input: initInput,
+  output: z.object({ config: configOut }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: ['cli', 'sdk'],
+  readOnly: false,
+  undoable: false,
+  createsBoard(input: z.infer<typeof initInput>): Config {
+    return defaultConfig(input.key, input.name, [...new Set(input.people)]);
+  },
+  run(tx) {
+    const config = tx.config;
+    tx.writeFile(CONFIG_PATH, serializeConfig(config), null);
+    tx.writeFile(GITIGNORE_PATH, GITIGNORE_TEXT, null);
+    tx.writeFile(GITATTRIBUTES_PATH, GITATTRIBUTES_TEXT, null);
+    tx.emit('board_created', { data: { key: config.key, name: config.name } });
+    return { config };
+  },
+});
+
+export const projectShow = defineOperation({
+  name: 'project.show',
+  title: 'Show the board',
+  description:
+    'The board at a glance: its name and key, how many tickets are in each status, the active sprint, the review mode, and any files that could not be read.',
+  input: z.strictObject({}),
+  output: z.object({
+    key: z.string(),
+    name: z.string(),
+    people: z.array(z.string()),
+    review: z.object({ mode: z.string(), reviewer: z.string().nullable() }),
+    checks: z.array(z.string()),
+    counts: z.record(z.string(), z.number()),
+    tickets: z.number(),
+    archived: z.number(),
+    active_sprint: sprintOut.optional(),
+    problems: z.array(z.object({ path: z.string(), message: z.string(), hint: z.string() })),
+  }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: true,
+  run(tx) {
+    const counts = Object.fromEntries(STATUSES.map((status) => [status, 0])) as Record<
+      Status,
+      number
+    >;
+    for (const ticket of tx.liveTickets().values()) counts[ticket.status] += 1;
+    const config = tx.config;
+    const active = activeSprintOf(tx.sprints().values());
+    const result = {
+      key: config.key,
+      name: config.name,
+      people: config.people,
+      review: config.review,
+      checks: config.checks.map((check) => check.name),
+      counts,
+      tickets: tx.liveTickets().size,
+      archived: tx.archivedTickets().size,
+      problems: [...tx.board.problems],
+    };
+    return active === undefined ? result : { ...result, active_sprint: active };
+  },
+});
+
+// -----------------------------------------------------------------------------------------
+// Migrate
+// -----------------------------------------------------------------------------------------
+
+export const projectMigrate = defineOperation({
+  name: 'project.migrate',
+  title: 'Upgrade the board format',
+  description:
+    'Rewrites a board made by an older Clara in the current format, one version at a time, and records what changed. Commit before running it, so the change is easy to review.',
+  input: z.strictObject({ dry_run: z.boolean().default(false) }),
+  output: z.object({
+    from: z.number(),
+    to: z.number(),
+    steps: z.array(z.string()),
+    files: z.array(z.string()),
+  }),
+  callers: PEOPLE,
+  doors: ['cli', 'sdk'],
+  readOnly: false,
+  undoable: false,
+  migratesBoard: true,
+  async run(tx, input) {
+    const from = tx.config.version;
+    const steps = planMigration(from);
+    const to = from + steps.length;
+    const summary = { from, to, steps: steps.map((step) => step.description) };
+    if (steps.length === 0) return { ...summary, files: [] };
+
+    const entries = (await tx.storage.list('')).filter(
+      (entry) =>
+        !entry.path.startsWith(`${ACTIVITY_DIR}/`) &&
+        !entry.path.startsWith('.cache/') &&
+        !entry.path.startsWith('.local/'),
+    );
+    const files = new Map<string, string>();
+    const tags = new Map<string, string>();
+    for (const entry of entries) {
+      const file = await tx.storage.read(entry.path);
+      if (file === null) continue;
+      files.set(entry.path, file.content);
+      tags.set(entry.path, file.tag);
+    }
+    const changes = applyMigration(files, steps);
+
+    // The version is the runner's to set, once every step has run.
+    const configText = changes.get(CONFIG_PATH) ?? files.get(CONFIG_PATH);
+    if (configText === undefined || configText === null) {
+      throw fail('INTERNAL', 'A migration step removed config.json.', 'This is a bug in Clara.');
+    }
+    const raw = JSON.parse(configText) as Record<string, unknown>;
+    raw.version = to;
+    let upgraded: Config;
+    try {
+      upgraded = parseConfig(JSON.stringify(raw));
+    } catch (error) {
+      if (!isClaraError(error)) throw error;
+      throw fail(
+        'INTERNAL',
+        `The upgraded config.json is not valid: ${error.message}`,
+        'This is a bug in Clara. Nothing was written.',
+      );
+    }
+    changes.set(CONFIG_PATH, serializeConfig(upgraded));
+    const paths = [...changes.keys()].sort();
+    if (input.dry_run) return { ...summary, files: paths };
+
+    for (const path of paths) {
+      tx.writeFile(path, changes.get(path) ?? null, tags.get(path) ?? null);
+    }
+    tx.emit('migrated', { data: { from, to, steps: summary.steps, files: paths.length } });
+    return { ...summary, files: paths };
+  },
+});
+
+// -----------------------------------------------------------------------------------------
+// Settings
+// -----------------------------------------------------------------------------------------
+
+export const configGet = defineOperation({
+  name: 'config.get',
+  title: 'Show the settings',
+  description: 'Every setting in `.clara/config.json`, with defaults filled in.',
+  input: z.strictObject({}),
+  output: z.object({ config: configOut }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: NO_MCP,
+  readOnly: true,
+  run(tx) {
+    return { config: tx.config };
+  },
+});
+
+const SEGMENT = /^(?:[a-z_][a-z0-9_]{0,40}|\d{1,3})$/;
+const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype']);
+const FIXED = new Set(['version', 'key']);
+
+function settingPath(key: string): string[] {
+  const parts = key.split('.');
+  if (parts.some((part) => !SEGMENT.test(part) || FORBIDDEN.has(part))) {
+    throw fail(
+      'INVALID_INPUT',
+      `${JSON.stringify(key)} is not a setting.`,
+      'Name a setting with dots, such as review.mode or wip_limits.in_progress.',
+    );
+  }
+  if (FIXED.has(parts[0] as string)) {
+    throw fail(
+      'INVALID_INPUT',
+      `${parts[0]} cannot be changed with \`clara config\`.`,
+      parts[0] === 'key'
+        ? 'Every ticket id carries the key, so changing it is a migration, not a setting.'
+        : '`clara migrate` sets the format version.',
+    );
+  }
+  return parts;
+}
+
+type Json = Record<string, unknown> | unknown[];
+
+function container(value: unknown): Json | undefined {
+  return value !== null && typeof value === 'object' ? (value as Json) : undefined;
+}
+
+export const configSet = defineOperation({
+  name: 'config.set',
+  title: 'Change a setting',
+  description:
+    'Sets one setting by its dotted name, such as `review.mode` or `wip_limits.in_progress`, or removes it with `unset`. The whole file is checked before it is written.',
+  input: z
+    .strictObject({
+      key: z.string().min(1).max(200),
+      value: z.unknown().optional(),
+      unset: z.boolean().default(false),
+    })
+    .refine(
+      (input) => input.unset !== (input.value !== undefined),
+      'give a value, or unset, but not both',
+    ),
+  output: z.object({ config: configOut }),
+  callers: PEOPLE,
+  doors: NO_MCP,
+  readOnly: false,
+  run(tx, input) {
+    const parts = settingPath(input.key);
+    const root = JSON.parse(serializeConfig(tx.config)) as Record<string, unknown>;
+    let node: Json = root;
+    for (const part of parts.slice(0, -1)) {
+      const child = container(
+        Object.hasOwn(node, part) ? (node as Record<string, unknown>)[part] : undefined,
+      );
+      if (child === undefined) {
+        if (input.unset) return { config: tx.config };
+        const created: Record<string, unknown> = {};
+        (node as Record<string, unknown>)[part] = created;
+        node = created;
+      } else {
+        node = child;
+      }
+    }
+    const last = parts.at(-1) as string;
+    const record = node as Record<string, unknown>;
+    const before = Object.hasOwn(record, last) ? record[last] : undefined;
+    if (input.unset) {
+      if (Array.isArray(node)) node.splice(Number(last), 1);
+      else delete record[last];
+    } else {
+      record[last] = input.value;
+    }
+    let config: Config;
+    try {
+      config = parseConfig(JSON.stringify(root));
+    } catch (error) {
+      if (!isClaraError(error)) throw error;
+      throw fail(
+        'INVALID_INPUT',
+        error.message.replace(/^config\.json is not valid\. /, ''),
+        error.hint,
+        {
+          key: input.key,
+        },
+      );
+    }
+    if (serializeConfig(config) === serializeConfig(tx.config)) return { config: tx.config };
+    tx.saveConfig(config);
+    const data: Record<string, unknown> = { key: input.key };
+    data.from = before === undefined ? null : before;
+    data.to = input.unset ? null : input.value;
+    tx.emit('config_changed', { data });
+    return { config };
+  },
+});
+
+// -----------------------------------------------------------------------------------------
+// Views
+// -----------------------------------------------------------------------------------------
+
+const viewOut = viewSchema.extend({ extra: z.record(z.string(), z.unknown()).optional() });
+
+export const viewList = defineOperation({
+  name: 'view.list',
+  title: 'List saved views',
+  description: 'The saved filters in `.clara/views/`, by name.',
+  input: z.strictObject({}),
+  output: z.object({ views: z.array(viewOut) }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: NO_MCP,
+  readOnly: true,
+  run(tx) {
+    const views = [...tx.views().values()].sort((a, b) => (a.name < b.name ? -1 : 1));
+    return { views };
+  },
+});
+
+export const viewSave = defineOperation({
+  name: 'view.save',
+  title: 'Save a view',
+  description: 'Saves a query under a name, for the board and `clara list --view`.',
+  input: z.strictObject({
+    name: slugSchema,
+    query: z.string().max(2000),
+    layout: z.enum(['board', 'list']).default('board'),
+    group_by: z.enum(['epic', 'assignee', 'priority']).optional(),
+  }),
+  output: z.object({ view: viewOut }),
+  callers: PEOPLE,
+  doors: NO_MCP,
+  readOnly: false,
+  run(tx, input) {
+    mustParseQuery(input.query);
+    const view: View = { name: input.name, query: input.query, layout: input.layout };
+    if (input.group_by !== undefined) view.group_by = input.group_by;
+    const current = tx.views().get(input.name);
+    if (current !== undefined && current.extra !== undefined) view.extra = current.extra;
+    if (current !== undefined && JSON.stringify(current) === JSON.stringify(view)) {
+      return { view: current };
+    }
+    tx.saveView(view.name, view);
+    tx.emit('view_saved', { data: { view: view.name, query: view.query } });
+    return { view };
+  },
+});
+
+export const viewDelete = defineOperation({
+  name: 'view.delete',
+  title: 'Delete a view',
+  description: 'Removes a saved view. The tickets it showed are not touched.',
+  input: z.strictObject({ name: slugSchema }),
+  output: z.object({ deleted: z.boolean() }),
+  callers: PEOPLE,
+  doors: NO_MCP,
+  readOnly: false,
+  run(tx, input) {
+    if (!tx.views().has(input.name)) return { deleted: false };
+    tx.saveView(input.name, null);
+    tx.emit('view_deleted', { data: { view: input.name } });
+    return { deleted: true };
+  },
+});

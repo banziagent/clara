@@ -1,0 +1,402 @@
+/**
+ * Sprints and releases (rule 11). Planning is for people; anyone may read a plan.
+ */
+import { z } from 'zod';
+import { fail } from '../errors.js';
+import { setSection } from '../format/body.js';
+import { activeSprintOf } from '../model/board.js';
+import { sprintNumber } from '../model/ids.js';
+import { dateSchema, noteSchema, slugSchema, titleSchema } from '../model/schemas.js';
+import type { Release, Sprint, Ticket } from '../model/types.js';
+import { compareRank } from '../rules/rank.js';
+import {
+  checkSprintClose,
+  checkSprintStart,
+  REPORT_TITLE,
+  sprintCommitment,
+  sprintReport,
+  sprintResult,
+  sprintTickets,
+} from '../rules/sprints.js';
+import { releaseOut, sprintIn, sprintOut, ticketOut } from './common.js';
+import { defineOperation } from './define.js';
+import type { Transaction } from './tx.js';
+
+const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
+const PEOPLE = ['person'] as const;
+const EVERY_DOOR = ['cli', 'mcp', 'rest', 'sdk'] as const;
+const NO_MCP = ['cli', 'rest', 'sdk'] as const;
+
+const sprintResultOut = z.object({ sprint: sprintOut });
+
+function checkWindow(start: string | undefined, end: string | undefined): void {
+  if (start !== undefined && end !== undefined && end < start) {
+    throw fail(
+      'INVALID_INPUT',
+      `The sprint ends (${end}) before it starts (${start}).`,
+      'Swap the dates, or leave one out.',
+    );
+  }
+}
+
+function sprintOrActive(tx: Transaction, input: string | undefined): Sprint {
+  if (input !== undefined) return tx.sprint(input);
+  const active = activeSprintOf(tx.sprints().values());
+  if (active) return active;
+  throw fail(
+    'NOT_FOUND',
+    'No sprint is active.',
+    'Name one, or start one with `clara sprint start <id>`. `clara sprint list` shows them all.',
+  );
+}
+
+function bySprintNumber(a: Sprint, b: Sprint): number {
+  return sprintNumber(a.id) - sprintNumber(b.id);
+}
+
+// -----------------------------------------------------------------------------------------
+// Sprints
+// -----------------------------------------------------------------------------------------
+
+export const sprintCreate = defineOperation({
+  name: 'sprint.create',
+  title: 'Plan a sprint',
+  description:
+    'Adds a planned sprint with the next free number. Add tickets with `clara update --sprint`.',
+  input: z.strictObject({
+    name: titleSchema.optional(),
+    goal: noteSchema.trim().optional(),
+    start: dateSchema.optional(),
+    end: dateSchema.optional(),
+  }),
+  output: sprintResultOut,
+  callers: PEOPLE,
+  doors: NO_MCP,
+  readOnly: false,
+  async run(tx, input) {
+    checkWindow(input.start, input.end);
+    const id = await tx.nextSprintId();
+    const sprint: Sprint = {
+      id,
+      name: input.name ?? `Sprint ${sprintNumber(id)}`,
+      status: 'planned',
+      created: tx.ts,
+      body: '',
+    };
+    if (input.goal !== undefined && input.goal !== '') sprint.goal = input.goal;
+    if (input.start !== undefined) sprint.start = input.start;
+    if (input.end !== undefined) sprint.end = input.end;
+    tx.saveSprint(sprint);
+    tx.emit('sprint_created', { data: { sprint: id, name: sprint.name } });
+    return { sprint };
+  },
+});
+
+export const sprintUpdate = defineOperation({
+  name: 'sprint.update',
+  title: 'Edit a sprint',
+  description: "Changes a sprint's name, goal or dates. `null` clears the goal or a date.",
+  input: z.strictObject({
+    id: sprintIn,
+    name: titleSchema.optional(),
+    goal: noteSchema.trim().nullable().optional(),
+    start: dateSchema.nullable().optional(),
+    end: dateSchema.nullable().optional(),
+    notes: z.string().max(100_000).optional(),
+  }),
+  output: sprintResultOut,
+  callers: PEOPLE,
+  doors: NO_MCP,
+  readOnly: false,
+  run(tx, input) {
+    const sprint = tx.sprint(input.id);
+    const next: Sprint = { ...sprint };
+    if (input.name !== undefined) next.name = input.name;
+    for (const key of ['goal', 'start', 'end'] as const) {
+      const value = input[key];
+      if (value === undefined) continue;
+      if (value === null || value === '') delete next[key];
+      else next[key] = value;
+    }
+    if (input.notes !== undefined) next.body = input.notes;
+    checkWindow(next.start, next.end);
+    const fields = (['name', 'goal', 'start', 'end', 'body'] as const).filter(
+      (key) => next[key] !== sprint[key],
+    );
+    if (fields.length === 0) return { sprint };
+    tx.saveSprint(next);
+    tx.emit('sprint_updated', { data: { sprint: sprint.id, fields } });
+    return { sprint: next };
+  },
+});
+
+export const sprintStart = defineOperation({
+  name: 'sprint.start',
+  title: 'Start a sprint',
+  description:
+    'Makes a planned sprint the active one and records its commitment: the open tickets and points in it right now. Only one sprint is active at a time.',
+  input: z.strictObject({ id: sprintIn }),
+  output: sprintResultOut,
+  callers: PEOPLE,
+  doors: NO_MCP,
+  readOnly: false,
+  run(tx, input) {
+    const sprint = tx.sprint(input.id);
+    checkSprintStart(sprint, tx.sprints().values());
+    const members = sprintTickets(sprint.id, tx.liveTickets().values());
+    const commitment = sprintCommitment(members);
+    const next = tx.saveSprint({
+      ...sprint,
+      status: 'active',
+      start: sprint.start ?? tx.today,
+      started: tx.ts,
+      commitment,
+    });
+    if (commitment.tickets.length === 0) tx.warn(`${sprint.id} starts with no open tickets in it.`);
+    tx.emit('sprint_started', {
+      data: { sprint: sprint.id, tickets: commitment.tickets, points: commitment.points },
+    });
+    return { sprint: next };
+  },
+});
+
+export const sprintClose = defineOperation({
+  name: 'sprint.close',
+  title: 'Close the active sprint',
+  description:
+    'Ends the active sprint: records what was done, writes a short report into the sprint, and takes unfinished tickets out of it, or carries them into a planned sprint. Their status does not change.',
+  input: z.strictObject({ id: sprintIn.optional(), into: sprintIn.optional() }),
+  output: sprintResultOut,
+  callers: PEOPLE,
+  doors: NO_MCP,
+  readOnly: false,
+  run(tx, input) {
+    const sprint = sprintOrActive(tx, input.id);
+    checkSprintClose(sprint);
+    let into: string | undefined;
+    if (input.into !== undefined) {
+      const target = tx.sprint(input.into);
+      if (target.status !== 'planned') {
+        throw fail(
+          'SPRINT_STATUS',
+          `${target.id} is ${target.status}; unfinished work can only move into a planned sprint.`,
+          'Create one with `clara sprint create`, or leave `into` out to return the work to the backlog.',
+          { sprint: target.id, status: target.status },
+        );
+      }
+      into = target.id;
+    }
+    const members = sprintTickets(sprint.id, tx.liveTickets().values());
+    const result = sprintResult(members);
+    for (const ticket of members) {
+      if (ticket.status === 'done') continue;
+      const next: Ticket = { ...ticket };
+      if (into === undefined) delete next.sprint;
+      else next.sprint = into;
+      tx.saveTicket(next);
+    }
+    const report = sprintReport(sprint, members, tx.today, into);
+    const next = tx.saveSprint({
+      ...sprint,
+      status: 'closed',
+      end: sprint.end ?? tx.today,
+      closed: tx.ts,
+      result,
+      body: setSection(sprint.body, REPORT_TITLE, report),
+    });
+    const data: Record<string, unknown> = {
+      sprint: sprint.id,
+      done: result.done,
+      returned: result.returned,
+      points: result.points,
+    };
+    if (into !== undefined) data.into = into;
+    tx.emit('sprint_closed', { data });
+    return { sprint: next };
+  },
+});
+
+export const sprintList = defineOperation({
+  name: 'sprint.list',
+  title: 'List sprints',
+  description:
+    'Every sprint, oldest first, with how many tickets each holds and how many are done.',
+  input: z.strictObject({}),
+  output: z.object({
+    sprints: z.array(
+      sprintOut.extend({ tickets: z.number(), done: z.number(), points: z.number() }),
+    ),
+  }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: true,
+  run(tx) {
+    const live = [...tx.liveTickets().values(), ...tx.archivedTickets().values()];
+    const sprints = [...tx.sprints().values()].sort(bySprintNumber).map((sprint) => {
+      const members = sprintTickets(sprint.id, live);
+      const done = members.filter((ticket) => ticket.status === 'done');
+      return {
+        ...sprint,
+        tickets: members.length,
+        done: done.length,
+        points: members.reduce((sum, ticket) => sum + (ticket.points ?? 0), 0),
+      };
+    });
+    return { sprints };
+  },
+});
+
+export const sprintShow = defineOperation({
+  name: 'sprint.show',
+  title: 'Show a sprint',
+  description: 'A sprint and its tickets in board order. Without an id, the active sprint.',
+  input: z.strictObject({ id: sprintIn.optional() }),
+  output: z.object({
+    sprint: sprintOut,
+    tickets: z.array(ticketOut),
+    done: z.number(),
+    points: z.number(),
+    points_done: z.number(),
+  }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: true,
+  run(tx, input) {
+    const sprint = sprintOrActive(tx, input.id);
+    const pool = [...tx.liveTickets().values(), ...tx.archivedTickets().values()];
+    const tickets = sprintTickets(sprint.id, pool).sort(compareRank);
+    const done = tickets.filter((ticket) => ticket.status === 'done');
+    const sum = (list: Ticket[]) => list.reduce((total, ticket) => total + (ticket.points ?? 0), 0);
+    return {
+      sprint,
+      tickets,
+      done: done.length,
+      points: sum(tickets),
+      points_done: sum(done),
+    };
+  },
+});
+
+// -----------------------------------------------------------------------------------------
+// Releases
+// -----------------------------------------------------------------------------------------
+
+const releaseResultOut = z.object({ release: releaseOut });
+
+export const releaseCreate = defineOperation({
+  name: 'release.create',
+  title: 'Plan a release',
+  description:
+    'Adds a planned release, such as `v0.3.0`. Tickets join it with `clara update --release`.',
+  input: z.strictObject({
+    id: slugSchema,
+    name: titleSchema.optional(),
+    date: dateSchema.optional(),
+  }),
+  output: releaseResultOut,
+  callers: PEOPLE,
+  doors: NO_MCP,
+  readOnly: false,
+  run(tx, input) {
+    if (tx.releases().has(input.id)) {
+      throw fail(
+        'ALREADY_EXISTS',
+        `There is a release ${input.id} already.`,
+        'Pick another name, or edit that one.',
+        { release: input.id },
+      );
+    }
+    const release: Release = { id: input.id, status: 'planned', created: tx.ts, body: '' };
+    if (input.name !== undefined) release.name = input.name;
+    if (input.date !== undefined) release.date = input.date;
+    tx.saveRelease(release);
+    tx.emit('release_created', { data: { release: release.id } });
+    return { release };
+  },
+});
+
+export const releaseShip = defineOperation({
+  name: 'release.ship',
+  title: 'Ship a release',
+  description:
+    'Marks a release as released today and writes its changelog from the done tickets in it. Unfinished tickets stay in it, with a warning.',
+  input: z.strictObject({ id: slugSchema }),
+  output: releaseResultOut,
+  callers: PEOPLE,
+  doors: NO_MCP,
+  readOnly: false,
+  run(tx, input) {
+    const release = tx.releases().get(input.id);
+    if (release === undefined) {
+      throw fail(
+        'NOT_FOUND',
+        `There is no release ${input.id}.`,
+        '`clara release list` shows them.',
+        {
+          release: input.id,
+        },
+      );
+    }
+    if (release.status === 'released') {
+      throw fail(
+        'INVALID_INPUT',
+        `${release.id} shipped on ${String(release.released).slice(0, 10)}.`,
+        'Plan the next release with `clara release create`.',
+      );
+    }
+    const pool = [...tx.liveTickets().values(), ...tx.archivedTickets().values()]
+      .filter((ticket) => ticket.release === release.id)
+      .sort(compareRank);
+    const done = pool.filter((ticket) => ticket.status === 'done');
+    const open = pool.filter((ticket) => ticket.status !== 'done');
+    if (open.length > 0) {
+      tx.warn(
+        `${open.length} ticket(s) in ${release.id} are not done: ${open.map((t) => t.id).join(', ')}.`,
+      );
+    }
+    const lines = done.map((ticket) => `- ${ticket.id} ${ticket.title} (${ticket.type})`);
+    const changelog =
+      lines.length === 0
+        ? `Released on ${tx.today}.`
+        : [`Released on ${tx.today}.`, '', ...lines].join('\n');
+    const next = tx.saveRelease({
+      ...release,
+      status: 'released',
+      released: tx.ts,
+      body: setSection(release.body, 'Changelog', changelog),
+    });
+    tx.emit('release_shipped', {
+      data: { release: release.id, tickets: done.map((ticket) => ticket.id) },
+    });
+    return { release: next };
+  },
+});
+
+export const releaseList = defineOperation({
+  name: 'release.list',
+  title: 'List releases',
+  description: 'Every release with how many tickets it holds and how many are done.',
+  input: z.strictObject({}),
+  output: z.object({
+    releases: z.array(releaseOut.extend({ tickets: z.number(), done: z.number() })),
+  }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: true,
+  run(tx) {
+    const pool = [...tx.liveTickets().values(), ...tx.archivedTickets().values()];
+    const releases = [...tx.releases().values()]
+      .sort((a, b) =>
+        a.created < b.created ? -1 : a.created > b.created ? 1 : a.id < b.id ? -1 : 1,
+      )
+      .map((release) => {
+        const members = pool.filter((ticket) => ticket.release === release.id);
+        return {
+          ...release,
+          tickets: members.length,
+          done: members.filter((ticket) => ticket.status === 'done').length,
+        };
+      });
+    return { releases };
+  },
+});

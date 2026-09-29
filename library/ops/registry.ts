@@ -1,0 +1,115 @@
+/**
+ * Every operation, in one list (C4.1). The CLI, the MCP server, the REST API, the SDK and
+ * the reference docs are all generated from it, and a test checks each door against it.
+ */
+import { activityInbox, activityList, activityUndo } from './activity.js';
+import type { Door, Operation } from './define.js';
+import {
+  configGet,
+  configSet,
+  projectInit,
+  projectMigrate,
+  projectShow,
+  viewDelete,
+  viewList,
+  viewSave,
+} from './project.js';
+import {
+  releaseCreate,
+  releaseList,
+  releaseShip,
+  sprintClose,
+  sprintCreate,
+  sprintList,
+  sprintShow,
+  sprintStart,
+  sprintUpdate,
+} from './sprints.js';
+import {
+  ticketArchive,
+  ticketAssign,
+  ticketCreate,
+  ticketGet,
+  ticketLink,
+  ticketList,
+  ticketNext,
+  ticketRank,
+  ticketRestore,
+  ticketUnlink,
+  ticketUpdate,
+} from './tickets.js';
+import {
+  ticketAnswer,
+  ticketApprove,
+  ticketBlock,
+  ticketCheckpoint,
+  ticketClaim,
+  ticketComment,
+  ticketComplete,
+  ticketMove,
+  ticketReject,
+  ticketRelease,
+  ticketRequestChanges,
+  verifyRecord,
+} from './workflow.js';
+
+/** An operation of any input and output type. */
+export type AnyOperation = Operation<unknown, unknown>;
+
+export const OPERATIONS: readonly AnyOperation[] = [
+  projectInit,
+  projectShow,
+  projectMigrate,
+  configGet,
+  configSet,
+  ticketCreate,
+  ticketGet,
+  ticketList,
+  ticketNext,
+  ticketUpdate,
+  ticketAssign,
+  ticketMove,
+  ticketClaim,
+  ticketRelease,
+  ticketBlock,
+  ticketAnswer,
+  ticketComment,
+  ticketCheckpoint,
+  ticketComplete,
+  verifyRecord,
+  ticketApprove,
+  ticketRequestChanges,
+  ticketReject,
+  ticketLink,
+  ticketUnlink,
+  ticketRank,
+  ticketArchive,
+  ticketRestore,
+  sprintCreate,
+  sprintUpdate,
+  sprintStart,
+  sprintClose,
+  sprintList,
+  sprintShow,
+  releaseCreate,
+  releaseShip,
+  releaseList,
+  viewList,
+  viewSave,
+  viewDelete,
+  activityList,
+  activityUndo,
+  activityInbox,
+];
+
+const BY_NAME = new Map(OPERATIONS.map((operation) => [operation.name, operation]));
+
+/** The operation with this name, or undefined. */
+export function findOperation(name: string): AnyOperation | undefined {
+  return BY_NAME.get(name);
+}
+
+/** The operations a door offers, in registry order. */
+export function operationsFor(door: Door): AnyOperation[] {
+  return OPERATIONS.filter((operation) => operation.doors.includes(door));
+}

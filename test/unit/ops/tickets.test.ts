@@ -1,0 +1,388 @@
+import { describe, expect, it } from 'vitest';
+import { sprintCreate, sprintStart } from '../../../library/ops/sprints.js';
+import {
+  ticketArchive,
+  ticketAssign,
+  ticketCreate,
+  ticketGet,
+  ticketLink,
+  ticketList,
+  ticketNext,
+  ticketRank,
+  ticketRestore,
+  ticketUnlink,
+  ticketUpdate,
+} from '../../../library/ops/tickets.js';
+import { ticketClaim } from '../../../library/ops/workflow.js';
+import { AGENT, OTHER_AGENT, PERSON, testBoard } from '../../helpers/board.js';
+
+describe('ticket.create', () => {
+  it('gives the next id, puts it at the end of its column and logs it', async () => {
+    const board = testBoard();
+    const first = await board.create('Add email sign-in', { points: 3, labels: ['auth', 'auth'] });
+    const second = await board.create('Rate-limit the login form', { type: 'bug', priority: 'p1' });
+    expect([first, second]).toEqual(['GEN-1', 'GEN-2']);
+
+    const ticket = await board.ticket(first);
+    expect(ticket).toMatchObject({
+      status: 'todo',
+      type: 'task',
+      priority: 'p2',
+      points: 3,
+      labels: ['auth'],
+    });
+    expect((await board.ticket(second)).rank > ticket.rank).toBe(true);
+    const [created] = await board.events();
+    expect(created).toMatchObject({
+      actor: PERSON,
+      kind: 'created',
+      ticket: first,
+      data: { title: 'Add email sign-in', type: 'task', status: 'todo', priority: 'p2', points: 3 },
+    });
+  });
+
+  it('puts what an agent creates in the backlog, for a person to triage', async () => {
+    const board = testBoard();
+    const { value } = await board.run(ticketCreate, AGENT, { title: 'Flaky retry test' });
+    expect(value.ticket.status).toBe('backlog');
+  });
+
+  it('writes acceptance criteria as a checklist under the description', async () => {
+    const board = testBoard();
+    const id = await board.create('Add email sign-in', {
+      description: 'People sign in with a link sent by email.',
+      criteria: ['A link signs you in once', 'Links expire after 15 minutes'],
+    });
+    const { value } = await board.run(ticketGet, PERSON, { id });
+    expect(value.criteria).toEqual([
+      { text: 'A link signs you in once', done: false },
+      { text: 'Links expire after 15 minutes', done: false },
+    ]);
+    expect(value.ticket.body).toContain('People sign in with a link sent by email.');
+  });
+
+  it('lets an agent assign itself, but no one else', async () => {
+    const board = testBoard();
+    const own = await board.run(ticketCreate, AGENT, { title: 'Mine', assignee: AGENT });
+    expect(own.value.ticket.assignee).toBe(AGENT);
+    const error = await board.refuse(ticketCreate, AGENT, { title: 'Yours', assignee: PERSON });
+    expect(error.code).toBe('PERSON_ONLY');
+  });
+
+  it('checks every reference before writing anything', async () => {
+    const board = testBoard();
+    const story = await board.create('A story');
+    expect((await board.refuse(ticketCreate, PERSON, { title: 'x', epic: story })).code).toBe(
+      'INVALID_INPUT',
+    );
+    expect((await board.refuse(ticketCreate, PERSON, { title: 'x', epic: 'GEN-99' })).code).toBe(
+      'NOT_FOUND',
+    );
+    expect((await board.refuse(ticketCreate, PERSON, { title: 'x', sprint: 'S9' })).code).toBe(
+      'NOT_FOUND',
+    );
+    expect((await board.refuse(ticketCreate, PERSON, { title: 'x', release: 'v9' })).code).toBe(
+      'NOT_FOUND',
+    );
+    expect(
+      (await board.refuse(ticketCreate, PERSON, { title: 'x', depends_on: ['GEN-99'] })).code,
+    ).toBe('NOT_FOUND');
+    expect(board.storage.messages).toHaveLength(1);
+  });
+
+  it('never reuses an id, even after a ticket is archived', async () => {
+    const board = testBoard();
+    const first = await board.create('First');
+    await board.run(ticketArchive, PERSON, { id: first });
+    expect(await board.create('Second')).toBe('GEN-2');
+  });
+});
+
+describe('ticket.get', () => {
+  it('shows what a ticket waits for and what waits for it', async () => {
+    const board = testBoard();
+    const schema = await board.create('Design the sessions table');
+    const api = await board.create('Session API', { depends_on: [schema] });
+    const { value } = await board.run(ticketGet, PERSON, { id: api });
+    expect(value).toMatchObject({ archived: false, waiting_for: [schema], blocks: [] });
+    const { value: upstream } = await board.run(ticketGet, PERSON, { id: schema });
+    expect(upstream.blocks).toEqual([api]);
+  });
+
+  it('accepts a lower-case id and finds archived tickets', async () => {
+    const board = testBoard();
+    const id = await board.create('Old work');
+    await board.run(ticketArchive, PERSON, { id });
+    const { value } = await board.run(ticketGet, AGENT, { id: id.toLowerCase() });
+    expect(value.archived).toBe(true);
+  });
+
+  it('reports the progress of an epic', async () => {
+    const board = testBoard();
+    const epic = await board.create('Sign-in', { type: 'epic' });
+    await board.create('Email links', { epic, points: 3 });
+    await board.create('Sessions', { epic, points: 5 });
+    const { value } = await board.run(ticketGet, PERSON, { id: epic });
+    expect(value).toMatchObject({
+      progress: { total: 2, done: 0, points: 8, points_done: 0 },
+    });
+  });
+
+  it('says so when there is no such ticket', async () => {
+    const error = await testBoard().refuse(ticketGet, PERSON, { id: 'GEN-404' });
+    expect(error.code).toBe('NOT_FOUND');
+    expect(error.hint).toContain('clara list');
+  });
+});
+
+describe('ticket.list and ticket.next', () => {
+  it('filters with the query language and leaves archived tickets out unless asked', async () => {
+    const board = testBoard();
+    await board.create('Login bug', { type: 'bug', priority: 'p1' });
+    await board.create('Docs', { type: 'chore' });
+    const gone = await board.create('Old bug', { type: 'bug' });
+    await board.run(ticketArchive, PERSON, { id: gone });
+
+    const bugs = await board.run(ticketList, PERSON, { query: 'type:bug' });
+    expect(bugs.value.tickets.map((ticket) => ticket.title)).toEqual(['Login bug']);
+    const all = await board.run(ticketList, PERSON, { query: 'type:bug', archived: true });
+    expect(all.value.count).toBe(2);
+  });
+
+  it('refuses a query it cannot read, and says where', async () => {
+    const error = await testBoard().refuse(ticketList, PERSON, { query: 'status:(todo' });
+    expect(error.code).toBe('INVALID_QUERY');
+  });
+
+  it('offers ready work: todo, unblocked, active sprint first, then priority', async () => {
+    const board = testBoard();
+    const waiting = await board.create('Needs the schema');
+    const schema = await board.create('Schema', { priority: 'p3' });
+    await board.run(ticketLink, PERSON, { id: waiting, kind: 'depends_on', target: schema });
+    const urgent = await board.create('Urgent', { priority: 'p0' });
+    await board.run(sprintCreate, PERSON, { name: 'Week 1' });
+    const planned = await board.create('Planned', { sprint: 'S1', priority: 'p3' });
+    await board.run(sprintStart, PERSON, { id: 'S1' });
+
+    const { value } = await board.run(ticketNext, AGENT, { limit: 5 });
+    expect(value.tickets.map((ticket) => ticket.id)).toEqual([planned, urgent, schema]);
+    expect(value.ready).toBe(3);
+  });
+
+  it('does not offer work someone else holds', async () => {
+    const board = testBoard();
+    const id = await board.create('Taken');
+    await board.run(ticketAssign, PERSON, { id, assignee: OTHER_AGENT });
+    expect((await board.run(ticketNext, AGENT, {})).value.tickets).toEqual([]);
+    expect((await board.run(ticketNext, OTHER_AGENT, {})).value.tickets[0]?.id).toBe(id);
+  });
+});
+
+describe('ticket.update', () => {
+  it('changes only the fields given, and null clears one', async () => {
+    const board = testBoard();
+    const id = await board.create('Sign-in', { points: 5, due: '2026-12-01', labels: ['auth'] });
+    const { value } = await board.run(ticketUpdate, PERSON, {
+      id,
+      title: 'Email sign-in',
+      points: null,
+      add_labels: ['web'],
+      remove_labels: ['auth'],
+    });
+    expect(value.ticket).toMatchObject({
+      title: 'Email sign-in',
+      due: '2026-12-01',
+      labels: ['web'],
+    });
+    expect(value.ticket.points).toBeUndefined();
+    const events = await board.events();
+    expect(events.at(-1)?.data).toEqual({
+      fields: ['title', 'points', 'labels'],
+      points: null,
+      title: 'Email sign-in',
+    });
+  });
+
+  it('records sprint changes so the burndown can replay them', async () => {
+    const board = testBoard();
+    await board.run(sprintCreate, PERSON, {});
+    const id = await board.create('Sign-in');
+    await board.run(ticketUpdate, PERSON, { id, sprint: 'S1' });
+    await board.run(ticketUpdate, PERSON, { id, sprint: null });
+    const data = (await board.events()).slice(-2).map((event) => event.data);
+    expect(data).toEqual([
+      { fields: ['sprint'], sprint: 'S1' },
+      { fields: ['sprint'], sprint: null },
+    ]);
+  });
+
+  it('only turns work that has not started into an epic', async () => {
+    const board = testBoard();
+    const id = await board.create('Started');
+    await board.run(ticketClaim, AGENT, { id });
+    expect((await board.refuse(ticketUpdate, PERSON, { id, type: 'epic' })).code).toBe(
+      'INVALID_INPUT',
+    );
+  });
+
+  it('keeps an epic with tickets in it an epic', async () => {
+    const board = testBoard();
+    const epic = await board.create('Sign-in', { type: 'epic' });
+    await board.create('Email links', { epic });
+    const error = await board.refuse(ticketUpdate, PERSON, { id: epic, type: 'story' });
+    expect(error.message).toContain('epic with tickets');
+  });
+
+  it('refuses a parent loop', async () => {
+    const board = testBoard();
+    const a = await board.create('A');
+    const b = await board.create('B', { parent: a });
+    expect((await board.refuse(ticketUpdate, PERSON, { id: a, parent: b })).code).toBe(
+      'HIERARCHY_CYCLE',
+    );
+  });
+
+  it('refuses a ticket in a closed sprint', async () => {
+    const board = testBoard();
+    await board.run(sprintCreate, PERSON, {});
+    await board.run(sprintStart, PERSON, { id: 'S1' });
+    const { sprintClose } = await import('../../../library/ops/sprints.js');
+    await board.run(sprintClose, PERSON, {});
+    const id = await board.create('Late');
+    expect((await board.refuse(ticketUpdate, PERSON, { id, sprint: 'S1' })).code).toBe(
+      'SPRINT_STATUS',
+    );
+  });
+});
+
+describe('ticket.assign', () => {
+  it('assigns and unassigns, recording who had it', async () => {
+    const board = testBoard();
+    const id = await board.create('Sign-in');
+    await board.run(ticketAssign, PERSON, { id, assignee: 'bharat' });
+    await board.run(ticketAssign, PERSON, { id, assignee: null });
+    const data = (await board.events()).slice(-2).map((event) => event.data);
+    expect(data).toEqual([{ assignee: 'bharat' }, { assignee: null, was: 'bharat' }]);
+    expect((await board.ticket(id)).assignee).toBeUndefined();
+  });
+
+  it('warns when an agent has no profile yet', async () => {
+    const board = testBoard();
+    const id = await board.create('Sign-in');
+    const { warnings } = await board.run(ticketAssign, PERSON, { id, assignee: AGENT });
+    expect(warnings).toEqual([
+      "There is no profile for agent:claude yet; it will run with its adapter's defaults.",
+    ]);
+  });
+
+  it('never assigns an epic', async () => {
+    const board = testBoard();
+    const epic = await board.create('Sign-in', { type: 'epic' });
+    expect((await board.refuse(ticketAssign, PERSON, { id: epic, assignee: 'bharat' })).code).toBe(
+      'CLAIM_EPIC',
+    );
+  });
+
+  it('is for people', async () => {
+    const board = testBoard();
+    const id = await board.create('Sign-in');
+    expect((await board.refuse(ticketAssign, AGENT, { id, assignee: AGENT })).code).toBe(
+      'PERSON_ONLY',
+    );
+  });
+});
+
+describe('ticket.link and ticket.unlink', () => {
+  it('links once, and unlinking a missing link does nothing', async () => {
+    const board = testBoard();
+    const a = await board.create('A');
+    const b = await board.create('B');
+    await board.run(ticketLink, AGENT, { id: a, kind: 'relates', target: b });
+    const again = await board.run(ticketLink, AGENT, { id: a, kind: 'relates', target: b });
+    expect(again.changed).toBe(false);
+    expect((await board.ticket(a)).links.relates).toEqual([b]);
+    await board.run(ticketUnlink, AGENT, { id: a, kind: 'relates', target: b });
+    const missing = await board.run(ticketUnlink, AGENT, { id: a, kind: 'relates', target: b });
+    expect(missing.changed).toBe(false);
+  });
+
+  it('refuses dependency loops of any length, and self-links', async () => {
+    const board = testBoard();
+    const a = await board.create('A');
+    const b = await board.create('B', { depends_on: [a] });
+    const c = await board.create('C', { depends_on: [b] });
+    expect(
+      (await board.refuse(ticketLink, PERSON, { id: a, kind: 'depends_on', target: c })).code,
+    ).toBe('DEPENDENCY_CYCLE');
+    expect(
+      (await board.refuse(ticketLink, PERSON, { id: a, kind: 'relates', target: a })).code,
+    ).toBe('INVALID_INPUT');
+  });
+});
+
+describe('ticket.rank', () => {
+  it('moves a ticket before, after, to the top and to the bottom', async () => {
+    const board = testBoard();
+    const [a, b, c] = [await board.create('A'), await board.create('B'), await board.create('C')];
+    const order = async () =>
+      (await board.run(ticketList, PERSON, { query: 'sort:rank' })).value.tickets.map(
+        (ticket) => ticket.id,
+      );
+    await board.run(ticketRank, PERSON, { id: c, before: a });
+    expect(await order()).toEqual([c, a, b]);
+    await board.run(ticketRank, PERSON, { id: c, after: b });
+    expect(await order()).toEqual([a, b, c]);
+    await board.run(ticketRank, PERSON, { id: b, position: 'top' });
+    expect(await order()).toEqual([b, a, c]);
+    await board.run(ticketRank, PERSON, { id: b, position: 'bottom' });
+    expect(await order()).toEqual([a, c, b]);
+  });
+
+  it('wants exactly one place to go', async () => {
+    const board = testBoard();
+    const a = await board.create('A');
+    const error = await board.refuse(ticketRank, PERSON, { id: a, position: 'top', after: a });
+    expect(error.code).toBe('INVALID_INPUT');
+  });
+
+  it('does nothing when the ticket is already there', async () => {
+    const board = testBoard();
+    const a = await board.create('A');
+    await board.create('B');
+    expect((await board.run(ticketRank, PERSON, { id: a, position: 'top' })).changed).toBe(false);
+    expect((await board.run(ticketRank, PERSON, { id: a, before: a })).changed).toBe(false);
+  });
+
+  it('respaces the column when two ranks have no room between them', async () => {
+    const board = testBoard();
+    const a = await board.create('A');
+    const b = await board.create('B');
+    for (let i = 0; i < 40; i++) {
+      await board.run(ticketRank, PERSON, { id: i % 2 === 0 ? b : a, after: i % 2 === 0 ? a : b });
+      await board.run(ticketRank, PERSON, { id: i % 2 === 0 ? a : b, position: 'top' });
+    }
+    const ranks = [(await board.ticket(a)).rank, (await board.ticket(b)).rank];
+    expect(Math.max(...ranks.map((rank) => rank.length))).toBeLessThanOrEqual(8);
+  });
+});
+
+describe('ticket.archive and ticket.restore', () => {
+  it('moves the file, keeps the ticket and warns when it was not done', async () => {
+    const board = testBoard();
+    const id = await board.create('Abandoned');
+    const { warnings } = await board.run(ticketArchive, PERSON, { id });
+    expect(warnings).toEqual([`${id} was todo, not done.`]);
+    const files = Object.keys(board.storage.snapshot());
+    expect(files).toContain(`archive/${id}.md`);
+    expect(files).not.toContain(`tickets/${id}.md`);
+    await board.run(ticketRestore, PERSON, { id });
+    expect(Object.keys(board.storage.snapshot())).toContain(`tickets/${id}.md`);
+  });
+
+  it('is for people, and restore wants an archived ticket', async () => {
+    const board = testBoard();
+    const id = await board.create('Here');
+    expect((await board.refuse(ticketArchive, AGENT, { id })).code).toBe('PERSON_ONLY');
+    expect((await board.refuse(ticketRestore, PERSON, { id })).code).toBe('INVALID_INPUT');
+  });
+});

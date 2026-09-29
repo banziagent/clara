@@ -167,8 +167,16 @@ async function loadKind<T extends object>(
   return records;
 }
 
+export interface LoadConfigOptions {
+  /** Accept a board in an older format, for `clara migrate`, which upgrades it. */
+  allowOlder?: boolean;
+}
+
 /** Reads `config.json`. Without it there is no board, so its problems are errors. */
-export async function loadConfig(storage: Storage): Promise<{ config: Config; tag: string }> {
+export async function loadConfig(
+  storage: Storage,
+  options: LoadConfigOptions = {},
+): Promise<{ config: Config; tag: string }> {
   const file = await storage.read(CONFIG_PATH);
   if (file === null) {
     throw fail(
@@ -186,7 +194,7 @@ export async function loadConfig(storage: Storage): Promise<{ config: Config; ta
     }
     throw error;
   }
-  if (config.version < FORMAT_VERSION) {
+  if (config.version < FORMAT_VERSION && options.allowOlder !== true) {
     throw fail(
       'MIGRATION_NEEDED',
       `The board uses format version ${config.version}; this Clara writes version ${FORMAT_VERSION}.`,
