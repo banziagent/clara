@@ -9,6 +9,11 @@ import { join } from 'node:path';
 import { setImmediate as nextTurn, setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { fixedEnv } from '../../library/env.js';
+import { loadLog } from '../../library/log/log.js';
+import { execute } from '../../library/ops/engine.js';
+import { projectInit } from '../../library/ops/project.js';
+import { ticketCreate, ticketGet } from '../../library/ops/tickets.js';
 import type { DiskStorage } from '../../library/storage/fs.js';
 import { diskStorage } from '../../library/storage/fs.js';
 import { tempDir } from '../helpers/tmp.js';
@@ -93,6 +98,29 @@ describe('disk storage across processes', () => {
     expect(await textOf(storage, 'tickets/GEN-1.md')).toBe(`holder ${winner}\n`);
     expect(await textOf(storage, 'activity/log.jsonl')).toBe(`claimed ${winner}\n`);
     expect(counter(await storage.version())).toBe(2);
+  });
+
+  it('gives a ticket to exactly one of eight agents claiming it at once', async () => {
+    const root = tempDir('clara-claim-');
+    const dir = join(root, '.clara');
+    const session = { storage: diskStorage(dir), env: fixedEnv() };
+    await execute(projectInit, session, 'sherwin', { key: 'GEN', name: 'Race' });
+    await execute(ticketCreate, session, 'sherwin', { title: 'Email links' });
+
+    const codes = await startTogether(8, 'claim', (index) => [dir, String(index)]);
+
+    const results = codes.map((_, index) => readFileSync(join(root, `result-${index}`), 'utf8'));
+    expect(codes.filter((code) => code === 0)).toHaveLength(1);
+    expect(codes.filter((code) => code === 3)).toHaveLength(7);
+    const winner = codes.indexOf(0);
+    expect(results.filter((result) => result === 'CLAIM_HELD')).toHaveLength(7);
+
+    const ticket = (await execute(ticketGet, session, 'sherwin', { id: 'GEN-1' })).value.ticket;
+    expect(ticket).toMatchObject({ status: 'in_progress', assignee: `agent:racer-${winner}` });
+    const { events } = await loadLog(session.storage);
+    expect(events.filter((event) => event.kind === 'claimed')).toMatchObject([
+      { actor: `agent:racer-${winner}`, ticket: 'GEN-1' },
+    ]);
   });
 
   it('loses no update when six processes append to one file', async () => {
