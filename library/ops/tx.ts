@@ -8,20 +8,23 @@
  */
 import type { Env } from '../env.js';
 import { isoDate, isoSeconds } from '../env.js';
-import { closest, fail } from '../errors.js';
+import { closest, fail, isClaraError } from '../errors.js';
 import { serializeConfig, serializeView } from '../format/config.js';
 import { logPathFor, serializeEvent } from '../format/events.js';
 import {
+  ARCHIVE_DIR,
   agentPath,
   archivePath,
   CONFIG_PATH,
+  nameIn,
   releasePath,
   sprintPath,
+  TICKETS_DIR,
   ticketPath,
   viewPath,
 } from '../format/paths.js';
 import { serializeAgent, serializeRelease, serializeSprint } from '../format/records.js';
-import { serializeTicket } from '../format/ticket.js';
+import { parseTicket, serializeTicket } from '../format/ticket.js';
 import type { LoadedLog } from '../log/log.js';
 import { highestAllocated, loadLog, makeEvent } from '../log/log.js';
 import type { Board, TicketLookup } from '../model/board.js';
@@ -29,6 +32,7 @@ import {
   normalizeSprintId,
   normalizeTicketId,
   parseActor,
+  splitTicketId,
   sprintNumber,
   ticketId,
   ticketNumber,
@@ -81,6 +85,17 @@ export interface Plan {
 
 type Hook = () => Promise<void>;
 
+/** The ticket a file holds, when it reads as the ticket its name says. */
+function readsAs(content: string, id: string): Ticket | undefined {
+  try {
+    const ticket = parseTicket(content);
+    return ticket.id === id ? ticket : undefined;
+  } catch (error) {
+    if (!isClaraError(error)) throw error;
+    return undefined;
+  }
+}
+
 export class Transaction {
   readonly board: Board;
   readonly storage: Storage;
@@ -99,12 +114,21 @@ export class Transaction {
 
   private readonly cache: BoardCache | undefined;
   private readonly tickets = new Map<string, Placed>();
+  /** Tickets written over a file the board could not read, such as one with conflict markers. */
+  private readonly recovered = new Set<string>();
   private readonly sprintChanges = new Map<string, Sprint>();
   private readonly releaseChanges = new Map<string, Release>();
   private readonly agentChanges = new Map<string, AgentProfile>();
   private readonly viewChanges = new Map<string, View | null>();
   private configChange: Config | undefined;
   private readonly raw = new Map<string, PlannedFile>();
+  /**
+   * The board's tickets with the ticket files written raw applied, as an undo puts them
+   * back, so that what runs after (derived changes, the plan) sees the board as it will be.
+   */
+  private baseLive: Map<string, Ticket> | undefined;
+  private baseArchived: Map<string, Ticket> | undefined;
+  private readonly rawTickets = new Set<string>();
   private readonly hooks: Hook[] = [];
   private live: Map<string, Ticket> | undefined;
   private history: Promise<LoadedLog> | undefined;
@@ -149,9 +173,9 @@ export class Transaction {
   private placed(id: string): Placed | undefined {
     const changed = this.tickets.get(id);
     if (changed) return changed;
-    const live = this.board.tickets.get(id);
+    const live = (this.baseLive ?? this.board.tickets).get(id);
     if (live) return { where: 'live', ticket: live };
-    const archived = this.board.archived.get(id);
+    const archived = (this.baseArchived ?? this.board.archived).get(id);
     return archived ? { where: 'archive', ticket: archived } : undefined;
   }
 
@@ -194,7 +218,7 @@ export class Transaction {
   /** Every live ticket by id, with this transaction's changes. */
   liveTickets(): ReadonlyMap<string, Ticket> {
     if (this.live) return this.live;
-    const live = new Map(this.board.tickets);
+    const live = new Map(this.baseLive ?? this.board.tickets);
     for (const [id, placed] of this.tickets) {
       if (placed.where === 'live') live.set(id, placed.ticket);
       else live.delete(id);
@@ -205,7 +229,7 @@ export class Transaction {
 
   /** Every archived ticket by id, with this transaction's changes. */
   archivedTickets(): ReadonlyMap<string, Ticket> {
-    const archived = new Map(this.board.archived);
+    const archived = new Map(this.baseArchived ?? this.board.archived);
     for (const [id, placed] of this.tickets) {
       if (placed.where === 'archive') archived.set(id, placed.ticket);
       else archived.delete(id);
@@ -223,6 +247,17 @@ export class Transaction {
     return ticket;
   }
 
+  /**
+   * Writes a ticket over a file the board could not read, such as one with conflict markers
+   * in it. The write is conditional on that file being unchanged since it was read.
+   */
+  recover(ticket: Ticket, where: Where): Ticket {
+    this.tickets.set(ticket.id, { where, ticket });
+    this.recovered.add(ticket.id);
+    this.live = undefined;
+    return ticket;
+  }
+
   /** Moves a ticket between `tickets/` and `archive/`. */
   place(id: string, where: Where): void {
     const placed = this.placed(id);
@@ -236,9 +271,15 @@ export class Transaction {
     this.live = undefined;
   }
 
-  /** Every ticket this transaction changed, with where it ends up. */
-  changedTickets(): ReadonlyMap<string, Placed> {
-    return this.tickets;
+  /**
+   * Every ticket whose file this transaction writes, through a record or raw, with where
+   * it ends up. A ticket whose file goes away, or no longer reads, has no place.
+   */
+  touchedTickets(): Map<string, Placed | undefined> {
+    const touched = new Map<string, Placed | undefined>();
+    for (const id of [...this.rawTickets].sort()) touched.set(id, this.placed(id));
+    for (const [id, placed] of this.tickets) touched.set(id, placed);
+    return touched;
   }
 
   // ---------------------------------------------------------------------------------------
@@ -320,6 +361,17 @@ export class Transaction {
    */
   writeFile(path: string, content: string | null, expected: string | null): void {
     this.raw.set(path, { path, expected, after: content });
+    const live = nameIn(path, TICKETS_DIR, '.md');
+    const id = live ?? nameIn(path, ARCHIVE_DIR, '.md');
+    if (id === undefined) return;
+    this.baseLive ??= new Map(this.board.tickets);
+    this.baseArchived ??= new Map(this.board.archived);
+    const place = live === undefined ? this.baseArchived : this.baseLive;
+    const ticket = content === null ? undefined : readsAs(content, id);
+    if (ticket === undefined) place.delete(id);
+    else place.set(id, ticket);
+    this.rawTickets.add(id);
+    this.live = undefined;
   }
 
   // ---------------------------------------------------------------------------------------
@@ -373,6 +425,12 @@ export class Transaction {
       ...this.tickets.keys(),
     ]) {
       highest = Math.max(highest, ticketNumber(id));
+    }
+    // A file the board could not read still holds its number.
+    for (const problem of this.board.problems) {
+      const name = /^(?:tickets|archive)\/([^/]+)\.md$/.exec(problem.path)?.[1];
+      const parts = name === undefined ? undefined : splitTicketId(name);
+      if (parts && parts.key === key) highest = Math.max(highest, parts.number);
     }
     return ticketId(key, highest + 1);
   }
@@ -433,13 +491,15 @@ export class Transaction {
         : this.board.archived.has(id)
           ? { where: 'archive' as Where, ticket: this.board.archived.get(id) as Ticket }
           : undefined;
+      // A file written raw and never recorded is written as it is, below.
+      if (!this.tickets.has(id) && this.rawTickets.has(id)) continue;
       const next = this.tickets.get(id) ?? original;
       if (next === undefined) continue;
       const path = next.where === 'live' ? ticketPath(id) : archivePath(id);
       if (original === undefined) {
         files.push({
           path,
-          expected: null,
+          expected: this.recovered.has(id) ? tag(path) : null,
           after: serializeTicket({ ...next.ticket, updated: this.ts }),
         });
         continue;
@@ -477,9 +537,25 @@ export class Transaction {
     if (this.configChange !== undefined) {
       record(CONFIG_PATH, serializeConfig(this.board.config), serializeConfig(this.configChange));
     }
-    for (const file of this.raw.values()) files.push(file);
+    for (const file of this.raw.values()) {
+      // A ticket recorded after its file was written raw is written from the record.
+      const id = nameIn(file.path, TICKETS_DIR, '.md') ?? nameIn(file.path, ARCHIVE_DIR, '.md');
+      if (id !== undefined && this.tickets.has(id)) continue;
+      files.push(file);
+    }
 
     files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    const logPath = logPathFor(this.ts);
+    const logText = `${this.events.map(serializeEvent).join('\n')}\n`;
+    // A repair that rewrites this month's log carries the new events in the same write.
+    const rewrite =
+      this.events.length > 0
+        ? files.find((file) => file.path === logPath && file.after !== null)
+        : undefined;
+    if (rewrite !== undefined) {
+      const text = rewrite.after as string;
+      rewrite.after = text === '' || text.endsWith('\n') ? text + logText : `${text}\n${logText}`;
+    }
     const changes: Change[] = files.map((file) =>
       file.after === null
         ? file.expected === null
@@ -487,12 +563,8 @@ export class Transaction {
           : { type: 'delete', path: file.path, ifTag: file.expected }
         : { type: 'write', path: file.path, content: file.after, ifTag: file.expected },
     );
-    if (this.events.length > 0) {
-      changes.push({
-        type: 'append',
-        path: logPathFor(this.ts),
-        content: `${this.events.map(serializeEvent).join('\n')}\n`,
-      });
+    if (this.events.length > 0 && rewrite === undefined) {
+      changes.push({ type: 'append', path: logPath, content: logText });
     }
     return { changes, files };
   }

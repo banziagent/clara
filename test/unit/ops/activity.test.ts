@@ -12,6 +12,7 @@ import {
   ticketClaim,
   ticketComment,
   ticketComplete,
+  ticketMove,
 } from '../../../library/ops/workflow.js';
 import { AGENT, OTHER_AGENT, OTHER_PERSON, PERSON, testBoard } from '../../helpers/board.js';
 
@@ -109,6 +110,30 @@ describe('activity.undo', () => {
     expect((await board.board()).tickets.has(id)).toBe(true);
     const replayed = replay(await board.events()).get(id);
     expect(replayed).toMatchObject({ status: ticket.status, assignee: PERSON, archived: false });
+  });
+
+  it('moves an epic to done when an undo finishes its last ticket', async () => {
+    // Regression: undo put the files back behind the transaction's back, so the epic stayed
+    // in todo with every ticket in it done. Found by the property that doctor finds nothing.
+    const board = testBoard();
+    const epic = await board.create('Sign-in', { type: 'epic' });
+    const links = await board.create('Email links', { epic });
+    const sessions = await board.create('Sessions', { epic });
+    await board.run(ticketMove, PERSON, { id: sessions, to: 'done' });
+    await board.run(ticketMove, PERSON, { id: sessions, to: 'backlog' });
+    await board.run(ticketMove, OTHER_PERSON, { id: links, to: 'done' });
+    expect((await board.ticket(epic)).status).toBe('todo');
+
+    await board.run(activityUndo, PERSON, {});
+    expect((await board.ticket(sessions)).status).toBe('done');
+    expect((await board.ticket(epic)).status).toBe('done');
+    expect((await board.events()).at(-1)).toMatchObject({
+      kind: 'moved',
+      ticket: epic,
+      actor: 'system',
+      data: { from: 'todo', to: 'done', reason: 'epic' },
+    });
+    expect(replay(effectiveEvents(await board.events())).get(epic)?.status).toBe('done');
   });
 
   it('is not available without a machine-local store', async () => {

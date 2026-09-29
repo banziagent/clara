@@ -65,9 +65,10 @@ async function approveByGates(tx: Transaction): Promise<void> {
 function followEpics(tx: Transaction): void {
   if (!tx.config.automations.epic_auto_done) return;
   const epics = new Set<string>();
-  for (const [id, placed] of tx.changedTickets()) {
+  // Undo writes files back as they were, so look at those as well as recorded changes.
+  for (const [id, placed] of tx.touchedTickets()) {
     const before = tx.board.tickets.get(id) ?? tx.board.archived.get(id);
-    if (placed.ticket.epic !== undefined) epics.add(placed.ticket.epic);
+    if (placed?.ticket.epic !== undefined) epics.add(placed.ticket.epic);
     if (before?.epic !== undefined) epics.add(before.epic);
   }
   const live = tx.liveTickets();

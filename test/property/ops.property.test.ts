@@ -6,18 +6,26 @@
  * - no ticket ever had two holders: a claim only ever took a ticket nobody else held;
  * - no ticket id was ever given out twice, even after an undo;
  * - nothing an agent did produced `done` without an approval the review mode allows;
- * - replaying the log gives the status, assignee, sprint and points in the files.
+ * - replaying the log gives the status, assignee, sprint and points in the files;
+ * - `clara doctor` finds nothing: Clara's own operations never leave what it repairs.
  *
  * Refusals are expected along the way; the properties are about what got through.
  */
 import { describe, expect, it } from 'vitest';
 import { isClaraError } from '../../library/errors.js';
+import {
+  GITATTRIBUTES_PATH,
+  GITATTRIBUTES_TEXT,
+  GITIGNORE_PATH,
+  GITIGNORE_TEXT,
+} from '../../library/format/paths.js';
 import { effectiveEvents } from '../../library/log/log.js';
 import { replay } from '../../library/log/replay.js';
 import { isAgentActor } from '../../library/model/ids.js';
 import type { Event, ReviewMode } from '../../library/model/types.js';
 import { activityUndo } from '../../library/ops/activity.js';
 import type { Operation } from '../../library/ops/define.js';
+import { doctorCheck } from '../../library/ops/doctor.js';
 import { sprintClose, sprintCreate, sprintStart } from '../../library/ops/sprints.js';
 import {
   ticketArchive,
@@ -242,6 +250,13 @@ async function seeded(mode: ReviewMode, reviewer: string | null): Promise<TestBo
     checks: mode === 'gates' ? [{ name: 'test', run: 'npm test', timeout_s: 600 }] : [],
     stale_after_minutes: 100_000,
   });
+  await board.storage.commit(
+    [
+      { type: 'write', path: GITIGNORE_PATH, content: GITIGNORE_TEXT },
+      { type: 'write', path: GITATTRIBUTES_PATH, content: GITATTRIBUTES_TEXT },
+    ],
+    'clara: set up git',
+  );
   await board.run(ticketCreate, PERSON, { title: 'Sign-in', type: 'epic' });
   for (const title of ['Email links', 'Sessions', 'Sign-out']) {
     await board.create(title, { epic: 'GEN-1', criteria: ['It works', 'It is tested'] });
@@ -379,6 +394,8 @@ describe('any sequence of operations', () => {
           checkHolders(events);
           checkIds(all);
           await checkReplay(board, events);
+          const { findings } = (await board.run(doctorCheck, PERSON, {})).value;
+          expect(findings).toEqual([]);
         },
       ),
       { numRuns: RUNS },

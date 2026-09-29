@@ -96,6 +96,17 @@ describe('ticket.create', () => {
     await board.run(ticketArchive, PERSON, { id: first });
     expect(await board.create('Second')).toBe('GEN-2');
   });
+
+  it('never takes the number of a ticket file it cannot read', async () => {
+    // Regression: a file a merge broke still holds its number, and handing it out again
+    // would overwrite it.
+    const board = testBoard();
+    await board.storage.commit(
+      [{ type: 'write', path: 'archive/GEN-4.md', content: '---\ntitle: [unclosed\n---\n' }],
+      'a bad merge',
+    );
+    expect(await board.create('Email links')).toBe('GEN-5');
+  });
 });
 
 describe('ticket.get', () => {

@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { fixedEnv } from '../../../library/env.js';
 import { fail } from '../../../library/errors.js';
 import { logPathFor, serializeEvent } from '../../../library/format/events.js';
+import { ticketPath } from '../../../library/format/paths.js';
+import { serializeTicket } from '../../../library/format/ticket.js';
 import { makeEvent } from '../../../library/log/log.js';
 import type { EventKind } from '../../../library/model/types.js';
 import { activityUndo } from '../../../library/ops/activity.js';
@@ -202,6 +204,59 @@ describe('commits', () => {
     expect((await board.refuse(liar, PERSON)).code).toBe('INTERNAL');
     const unchecked = await execute(liar, { ...board.session, checkOutput: false }, PERSON, {});
     expect(unchecked.value).toEqual({ count: 'three' });
+  });
+
+  it('sees a ticket file an operation writes as it is, and writes it once', async () => {
+    const board = testBoard();
+    const id = await board.create('Email links');
+    const put = await board.ticket(id);
+    const write = (title: string, record: boolean) =>
+      defineOperation({
+        name: 'test.put_back',
+        title: 'Put a file back',
+        description: 'Writes a ticket file as it is, as undo does.',
+        input: nothing,
+        output: z.object({ title: z.string() }),
+        callers: ['person'],
+        doors: [],
+        readOnly: false,
+        run(tx) {
+          const tag = tx.board.tags.get(ticketPath(id)) ?? null;
+          tx.writeFile(ticketPath(id), serializeTicket({ ...put, title }), tag);
+          const seen = tx.ticket(id);
+          if (record) tx.saveTicket({ ...seen, priority: 'p0' });
+          tx.emit('updated', { ticket: id, data: { fields: ['title'] } });
+          return { title: seen.title };
+        },
+      });
+
+    expect((await board.run(write('Magic links', false), PERSON)).value.title).toBe('Magic links');
+    expect(await board.ticket(id)).toMatchObject({ title: 'Magic links', updated: put.updated });
+
+    const recorded = await board.run(write('Sign-in links', true), PERSON);
+    expect(recorded.value.title).toBe('Sign-in links');
+    expect(await board.ticket(id)).toMatchObject({ title: 'Sign-in links', priority: 'p0' });
+    // A file the operation leaves unreadable is gone as far as the operation can see.
+    const broken = defineOperation({
+      name: 'test.break',
+      title: 'Break a file',
+      description: 'Writes a ticket file that does not read.',
+      input: nothing,
+      output: z.object({ found: z.boolean() }),
+      callers: ['person'],
+      doors: [],
+      readOnly: false,
+      run(tx) {
+        tx.writeFile(
+          ticketPath(id),
+          '---\nid: GEN-9\n---\n',
+          tx.board.tags.get(ticketPath(id)) ?? null,
+        );
+        tx.emit('updated', { ticket: id, data: { fields: ['id'] } });
+        return { found: tx.liveTickets().has(id) };
+      },
+    });
+    expect((await board.run(broken, PERSON)).value.found).toBe(false);
   });
 
   it('puts the events of an operation that read the log after all of it', async () => {

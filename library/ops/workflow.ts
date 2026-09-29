@@ -75,7 +75,8 @@ function claim(tx: Transaction, ticket: Ticket): Ticket {
   return next;
 }
 
-function release(tx: Transaction, ticket: Ticket, note?: string): Ticket {
+/** Clears the assignee and returns started work to todo. Shared with `doctor.fix`. */
+export function release(tx: Transaction, ticket: Ticket, note?: string): Ticket {
   const held = ticket.status === 'in_progress' || ticket.status === 'blocked';
   const next: Ticket = held ? enter(ticket, 'todo', tx.ts) : { ...ticket };
   delete next.assignee;

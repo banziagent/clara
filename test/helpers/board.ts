@@ -40,9 +40,17 @@ export interface TestBoard {
   create(title: string, input?: Record<string, unknown>): Promise<string>;
 }
 
-export function testBoard(config: Partial<Config> = {}): TestBoard {
-  const storage = memoryStorage({ 'config.json': serializeConfig(makeConfig(config)) });
-  const env = fixedEnv();
+export interface TestBoardOptions {
+  /** Start from these files instead of a new board made from `config`. */
+  files?: Record<string, string>;
+  env?: FixedEnv;
+}
+
+export function testBoard(config: Partial<Config> = {}, options: TestBoardOptions = {}): TestBoard {
+  const storage = memoryStorage(
+    options.files ?? { 'config.json': serializeConfig(makeConfig(config)) },
+  );
+  const env = options.env ?? fixedEnv();
   const local = memoryLocalStore();
   const sleeps: number[] = [];
   const session: Session = {

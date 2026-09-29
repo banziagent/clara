@@ -4,6 +4,7 @@
  */
 import { activityInbox, activityList, activityUndo } from './activity.js';
 import type { Door, Operation } from './define.js';
+import { doctorCheck, doctorFix } from './doctor.js';
 import {
   configGet,
   configSet,
@@ -100,6 +101,8 @@ export const OPERATIONS: readonly AnyOperation[] = [
   activityList,
   activityUndo,
   activityInbox,
+  doctorCheck,
+  doctorFix,
 ];
 
 const BY_NAME = new Map(OPERATIONS.map((operation) => [operation.name, operation]));
