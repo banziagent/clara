@@ -237,13 +237,20 @@ export async function loadBoard(storage: Storage, cache?: BoardCache): Promise<B
   ];
   const [tickets, archived, sprints, releases, agents, views] = all;
 
-  for (const id of [...tickets.keys(), ...archived.keys()]) {
-    const key = splitTicketId(id)?.key;
-    if (key !== config.key) {
+  // A ticket of another project is left off the board, so it is not listed, and its number
+  // does not push this board's numbers up (M1 review: OPS-900 made the next ticket GEN-901).
+  for (const [map, dir] of [
+    [tickets, TICKETS_DIR],
+    [archived, ARCHIVE_DIR],
+  ] as const) {
+    for (const id of [...map.keys()]) {
+      const key = splitTicketId(id)?.key;
+      if (key === config.key) continue;
+      map.delete(id);
       problems.push({
-        path: tickets.has(id) ? `${TICKETS_DIR}/${id}.md` : `${ARCHIVE_DIR}/${id}.md`,
+        path: `${dir}/${id}.md`,
         message: `${id} belongs to project ${String(key)}, but this board is ${config.key}.`,
-        hint: 'Move the file to the board it belongs to, or run `clara doctor` to renumber it.',
+        hint: `Move the file to the board of ${String(key)}. To keep it here, give it a free ${config.key} number in its file name and in its id.`,
       });
     }
   }

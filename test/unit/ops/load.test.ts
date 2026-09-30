@@ -11,6 +11,7 @@ import { defaultAgent } from '../../../library/model/defaults.js';
 import { createBoardCache, emptyBoard, loadBoard, loadConfig } from '../../../library/ops/load.js';
 import { memoryStorage } from '../../../library/storage/memory.js';
 import type { Storage } from '../../../library/storage/types.js';
+import { testBoard } from '../../helpers/board.js';
 import { makeConfig, makeSprint, makeTicket } from '../../helpers/factory.js';
 
 const CONFIG = serializeConfig(makeConfig());
@@ -141,6 +142,22 @@ describe('loading a board', () => {
       ['archive/OPS-5.md', 'OPS-5 belongs to project OPS, but this board is GEN.'],
       ['tickets/OPS-4.md', 'OPS-4 belongs to project OPS, but this board is GEN.'],
     ]);
+    expect(board.problems[1]?.hint).toBe(
+      'Move the file to the board of OPS. To keep it here, give it a free GEN number in its file name and in its id.',
+    );
+  });
+
+  // Regression (M1 review): the ticket stayed on the board, showed in lists, and its number
+  // counted, so the next ticket on a GEN board after OPS-900 was GEN-901 for good.
+  it('leaves a ticket of another project off the board, so its number does not count', async () => {
+    const board = testBoard();
+    await board.storage.commit(
+      [{ type: 'write', path: 'tickets/OPS-900.md', content: ticketFile('OPS-900') }],
+      'copied in',
+    );
+    const loaded = await board.board();
+    expect([...loaded.tickets.keys()]).toEqual([]);
+    expect(await board.create('Send sign-in links by email')).toBe('GEN-1');
   });
 
   it('keeps a ticket that is both live and archived live, and reports it', async () => {
