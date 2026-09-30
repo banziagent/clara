@@ -1,0 +1,1007 @@
+# The `.clara` folder format
+
+A Clara board is a folder named `.clara`, usually at the root of a git repository. Everything
+Clara knows about the board is a plain file in that folder: the settings are JSON, tickets,
+sprints, releases and agent profiles are Markdown with front matter, and the history is one
+line of JSON per event. This page describes every file and every field, how Clara writes each
+file, and how the format is versioned. Paths on this page are relative to `.clara/`.
+
+Operations are named the way the library names them, such as `ticket.claim`, `doctor.fix` or
+`project.migrate`. CLI commands for these operations arrive with the CLI.
+
+The examples on this page are the golden files in `test/fixtures/format/`. Tests read each one
+and write it back, and the bytes must not change.
+
+## The folder
+
+```text
+.clara/
+  config.json              settings
+  tickets/GEN-12.md        one file per ticket on the board
+  archive/GEN-3.md         one file per archived ticket
+  sprints/S2.md            one file per sprint
+  releases/v0.2.0.md       one file per release
+  agents/claude.md         one file per agent profile
+  views/my-bugs.json       one file per saved view
+  activity/2026-11.jsonl   the activity log, one file per month
+  .gitignore
+  .gitattributes
+  .local/                  this machine only
+  .cache/                  this machine only
+```
+
+| Path | In git | Written by |
+| --- | --- | --- |
+| `config.json` | yes | `project.init`, `config.set`, `project.migrate` |
+| `tickets/<ID>.md` | yes | the ticket operations, `sprint.close`, `ticket.restore`, `doctor.fix` |
+| `archive/<ID>.md` | yes | `ticket.archive` moves a ticket here; `ticket.restore` moves it back |
+| `sprints/<ID>.md` | yes | `sprint.create`, `sprint.update`, `sprint.start`, `sprint.close` |
+| `releases/<ID>.md` | yes | `release.create`, `release.ship` |
+| `agents/<name>.md` | yes | people, by hand. No operation writes agent profiles. |
+| `views/<name>.json` | yes | `view.save`; `view.delete` removes the file |
+| `activity/<YYYY-MM>.jsonl` | yes | every operation that changes the board |
+| `.gitignore` | yes | `project.init`; `doctor.fix` adds a missing line |
+| `.gitattributes` | yes | `project.init`; `doctor.fix` adds a missing line |
+| `.local/` | no | the disk storage and the undo records |
+| `.cache/` | no | nothing in this version |
+
+`project.init` writes this `.gitignore`:
+
+```text
+.cache/
+.local/
+```
+
+and this `.gitattributes`, so that git merges the activity log by keeping the lines of both
+sides:
+
+```text
+activity/*.jsonl merge=union
+```
+
+### How the folder is read
+
+- Clara reads only files directly inside each folder, with the right extension: `.md` in
+  `tickets/`, `archive/`, `sprints/`, `releases/` and `agents/`, `.json` in `views/`, and
+  `YYYY-MM.jsonl` in `activity/`. Files in sub-folders and files with another name are not
+  part of the board.
+- A file's name must match the id or name inside it: `tickets/GEN-12.md` holds `id: GEN-12`,
+  and `agents/claude.md` holds `name: claude`. A file whose name does not match is reported as
+  a problem and left out.
+- A file that cannot be read is reported with the reason and a hint. The rest of the board
+  still loads.
+- When a ticket has a file in both `tickets/` and `archive/`, the file in `tickets/` wins and
+  the other is reported.
+- A ticket whose key is not the board's key is left off the board and reported.
+- A missing `config.json` means there is no board, and every operation except `project.init`
+  fails with `NO_BOARD`.
+
+### Paths
+
+Every path goes through the same check before Clara reads or writes it. A path is relative,
+uses forward slashes, is at most 512 characters long, and each name in it is at most 200
+characters. Clara refuses a path that:
+
+- contains a control character or one of `< > : " | ? * \`;
+- has an empty name, or a name `.` or `..`;
+- has a name that starts or ends with a space, or ends with a dot;
+- has a name Windows reserves, such as `con`, `nul`, `com1` or `lpt1`, with or without an
+  extension;
+- starts with `.local`, `.cache` or `.git`. Those folders are never read or written as part of
+  the board.
+
+### `.local/`
+
+`.local/` holds state that belongs to one machine. git ignores it, and it never travels with
+the board.
+
+| Path | What it is |
+| --- | --- |
+| `.local/storage/` | The disk storage's own files: `lock`, `lock.steal`, `journal.json`, `version` and `tmp/`. |
+| `.local/undo/<event id>.json` | One undo record per operation a person ran on this machine. |
+
+A commit on disk takes the lock, writes a journal of every change, applies it, moves the
+version on and removes the journal. If a process stops half way, the next process that takes
+the lock finishes that commit first. So a commit is applied whole or not at all.
+
+An undo record is named after the first event the operation wrote. It is one line of JSON and
+a newline, with the fields `op`, `actor`, `ts`, `events` (the ids the operation wrote) and
+`files`. Each entry of `files` has `path`, `before` and `after`: the file's text before and
+after the operation, or `null` when the file did not exist. Clara keeps the last 50 records.
+Operations run by agents get no undo record.
+
+## `config.json`
+
+```json
+{
+  "version": 1,
+  "key": "GEN",
+  "name": "Genesis",
+  "people": [
+    "sherwin",
+    "bharat"
+  ],
+  "review": {
+    "mode": "human",
+    "reviewer": null
+  },
+  "checks": [
+    {
+      "name": "test",
+      "run": "npm test",
+      "timeout_s": 600
+    },
+    {
+      "name": "lint",
+      "run": "npm run lint",
+      "timeout_s": 120
+    }
+  ],
+  "conductor": {
+    "max_parallel": 3,
+    "max_minutes": 45,
+    "max_attempts": 2,
+    "daily_budget_usd": 20,
+    "base_branch": "main",
+    "setup": [
+      "npm ci"
+    ],
+    "on_approve": "pr"
+  },
+  "routing": [
+    {
+      "when": "label:docs or type:chore",
+      "agent": "claude",
+      "model": "haiku"
+    },
+    {
+      "when": "points>=8",
+      "agent": "claude",
+      "model": "opus"
+    },
+    {
+      "agent": "claude"
+    }
+  ],
+  "wip_limits": {
+    "in_progress": 5
+  },
+  "stale_after_minutes": 120,
+  "git": {
+    "auto_commit": false
+  },
+  "notify": [
+    {
+      "on": [
+        "blocked",
+        "in_review",
+        "run_failed"
+      ],
+      "webhook": "env:CLARA_WEBHOOK_URL",
+      "format": "slack"
+    }
+  ],
+  "automations": {
+    "epic_auto_done": true,
+    "flag_stale": true,
+    "sprint_digest": true
+  },
+  "routines": []
+}
+```
+
+Only `version`, `key` and `name` are required. Clara fills in every other setting with its
+default when it reads the file, and writes every section when it writes the file.
+
+### Top level
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `version` | whole number, 1 or more | required | The format version of the board. See [Versions and migration](#versions-and-migration). |
+| `key` | 2 to 8 capital letters or digits, starting with a letter | required | The prefix of every ticket id, such as `GEN`. |
+| `name` | title (see [Field types](#field-types)) | required | The board's name. |
+| `people` | list of person names | `[]` | The people on the board. A comment that mentions a name not on this list gets a warning. |
+| `review` | object | see below | How work in review is approved. |
+| `checks` | list | `[]` | The commands that check a piece of work. |
+| `conductor` | object | see below | Settings for running agents. |
+| `routing` | list | `[]` | Which agent and model take which tickets. |
+| `wip_limits` | map of status to whole number, 1 or more | `{}` | The most tickets allowed in a status. |
+| `stale_after_minutes` | number, more than 0, at most 525600 | `120` | How long an agent can hold a ticket in progress without the ticket changing before the claim counts as stale. `doctor.fix` releases a stale claim. |
+| `git` | object | see below | |
+| `notify` | list | `[]` | Webhooks to call on events. |
+| `automations` | object | see below | Switches for what Clara does by itself. |
+| `routines` | list | `[]` | Tickets to create on a schedule. |
+
+`version` and `key` cannot be changed with `config.set`. Every ticket id carries the key, and
+only `project.migrate` changes the version.
+
+### `review`
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `mode` | `human`, `agent` or `gates` | `human` | Who approves work in review. A person may approve in every mode. With `agent`, an agent may approve too, never its own work. With `gates`, passing checks approve. |
+| `reviewer` | agent name, or `null` | `null` | With `mode` set to `agent`, the only agent that may approve. `null` lets any agent approve. |
+
+With `mode` set to `gates` and at least one check, Clara approves a ticket in review by itself
+once the newest `verified` event for it passed on the commit its newest `completed` event
+named.
+
+### `checks`
+
+Each item:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | slug | required | The check's name. |
+| `run` | text, 1 to 2000 characters | required | The command to run. |
+| `timeout_s` | whole number, 1 to 86400 | `600` | Seconds the command may take. |
+
+When the board has checks, `ticket.complete` needs a commit, and the newest `verified` event for
+the ticket must have passed on that commit. Otherwise it fails with `COMPLETE_UNVERIFIED`.
+
+### `conductor`
+
+| Key | Type | Default |
+| --- | --- | --- |
+| `max_parallel` | whole number, 1 to 32 | `3` |
+| `max_minutes` | number, more than 0, at most 1440 | `45` |
+| `max_attempts` | whole number, 1 to 10 | `2` |
+| `daily_budget_usd` | number, 0 or more | `20` |
+| `base_branch` | branch name | `main` |
+| `setup` | list of text, 1 to 2000 characters each | `[]` |
+| `on_approve` | `pr`, `merge` or `none` | `pr` |
+
+### `routing`
+
+Each item:
+
+| Key | Type | Default |
+| --- | --- | --- |
+| `when` | text, at most 2000 characters | optional |
+| `agent` | agent name | required |
+| `model` | text, 1 to 100 characters | optional |
+
+### `wip_limits`
+
+A key is a status and a value is the most tickets that status may hold, such as
+`"in_progress": 5`. Clara writes the keys in status order. An agent that would go over a limit
+is refused with `WIP_LIMIT`, or `CLAIM_WIP_LIMIT` when it claims. A person gets a warning and
+the change goes ahead. Epics do not count.
+
+### `git`
+
+| Key | Type | Default |
+| --- | --- | --- |
+| `auto_commit` | true or false | `false` |
+
+### `notify`
+
+Each item:
+
+| Key | Type | Default |
+| --- | --- | --- |
+| `on` | list of event names, at least one | required |
+| `webhook` | `env:NAME`, or an `http://` or `https://` address up to 2000 characters | required |
+| `format` | `json`, `slack`, `discord` or `telegram` | `json` |
+
+### `automations`
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `epic_auto_done` | true or false | `true` | An epic moves to done when all its tickets are done, and back to in_progress when one of them reopens. |
+| `flag_stale` | true or false | `true` | |
+| `sprint_digest` | true or false | `true` | |
+
+### `routines`
+
+Each item:
+
+| Key | Type | Default |
+| --- | --- | --- |
+| `name` | slug | required |
+| `every` | `daily`, `weekly:<day>` with a day from `mon` to `sun`, or `monthly:<1 to 28>` | required |
+| `title` | title | required |
+| `type` | ticket type | optional |
+| `priority` | priority | optional |
+| `labels` | list of labels | optional |
+| `body` | text, at most 20000 characters | optional |
+| `assignee` | assignee | optional |
+
+### What reads each setting
+
+Clara checks every setting when it reads the file. In this version, operations read `people`,
+`review`, `checks`, `wip_limits`, `stale_after_minutes` and `automations.epic_auto_done`. The
+other settings (`conductor`, `routing`, `git`, `notify`, `routines`, `automations.flag_stale`
+and `automations.sprint_digest`) are checked and kept, and nothing reads them yet.
+
+### Keys Clara does not know
+
+A key Clara does not know survives every rewrite. An unknown key at the top level is written
+after the known ones. An unknown key inside a section, or inside an item of a list, is written
+after that section's known keys.
+
+`config.set` changes one setting by its dotted name, such as `review.mode` or
+`wip_limits.in_progress`, or removes it. It checks the whole file before writing it.
+
+## Tickets
+
+A ticket on the board is `tickets/<ID>.md`. An archived ticket is `archive/<ID>.md`, in the
+same format. This is a ticket in progress:
+
+```markdown
+---
+id: GEN-12
+title: Add email sign-in
+type: story
+status: in_progress
+priority: p1
+points: 3
+assignee: agent:claude
+labels: [auth, backend]
+epic: GEN-4
+sprint: S2
+depends_on: [GEN-9]
+branch: clara/gen-12-add-email-sign-in
+created: 2026-11-16T18:02:11Z
+updated: 2026-11-17T09:40:03Z
+started: 2026-11-17T09:31:55Z
+---
+
+People sign in with an email and a one-time code. No passwords.
+
+## Acceptance criteria
+
+- [x] Requesting a code sends one email, limited to 5 per hour
+- [ ] A correct code creates a session that lasts 30 days
+- [ ] A wrong or expired code shows a clear error
+
+## Handoff
+
+The code-request endpoint is done and tested. Next: session creation in
+src/auth/session.ts. The mailer is stubbed in tests with MAIL_TRANSPORT=memory.
+```
+
+The smallest ticket Clara writes:
+
+```markdown
+---
+id: GEN-1
+title: Write the README
+type: task
+status: backlog
+priority: p2
+created: 2026-11-16T18:02:11Z
+updated: 2026-11-16T18:02:11Z
+---
+```
+
+A ticket with every field, and three keys Clara does not know at the end:
+
+```markdown
+---
+id: GEN-40
+title: "Fix: sign-in fails when the code starts with 0"
+type: bug
+status: blocked
+priority: p0
+points: 0.5
+assignee: sherwin
+labels: [auth, good first issue, "c#", "area:auth"]
+epic: GEN-4
+parent: GEN-12
+sprint: S2
+release: v0.2.0
+depends_on: [GEN-9, GEN-12]
+links:
+  relates: [GEN-7]
+  duplicates: [GEN-3]
+due: 2026-12-01
+rank: hzzz
+branch: clara/gen-40-fix-leading-zero
+pr: "128"
+blocked_reason: Waiting on the mail provider's sandbox key
+blocked_question: "Which provider: Postmark or SES?"
+created: 2026-11-16T18:02:11Z
+updated: 2026-11-18T10:00:00Z
+started: 2026-11-17T09:31:55Z
+estimate_source: planning poker
+customer:
+  name: Acme
+  seats: 40
+reports: [{"from": "support", "count": 3}]
+---
+
+Codes are stored as numbers, so `042917` becomes `42917` and never matches.
+
+## Acceptance criteria
+
+- [ ] A code with a leading zero signs the person in
+- [ ] Codes are compared as text everywhere
+```
+
+### Fields
+
+In the order Clara writes them:
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `id` | ticket id | required | `KEY-n`. Must match the file name. |
+| `title` | title | required | One line. |
+| `type` | `epic`, `story`, `task`, `bug`, `chore` or `spike` | `task` | |
+| `status` | `backlog`, `todo`, `in_progress`, `blocked`, `in_review` or `done` | `backlog` | |
+| `priority` | `p0`, `p1`, `p2` or `p3` | `p2` | `p0` is the most urgent. |
+| `points` | number, 0 to 1000 | none | The estimate. Fractions are allowed. |
+| `assignee` | assignee | none | Who holds the ticket. |
+| `labels` | list of labels | `[]` | Repeats are dropped when read. |
+| `epic` | ticket id | none | The epic this ticket belongs to. |
+| `parent` | ticket id | none | The ticket this one is part of. |
+| `sprint` | sprint id | none | |
+| `release` | slug | none | The release this ticket ships in. |
+| `depends_on` | list of ticket ids | `[]` | Tickets that must be done first. Repeats are dropped when read. |
+| `links` | map with `relates` and `duplicates`, each a list of ticket ids | both empty | Other tickets this one relates to or duplicates. |
+| `due` | date | none | |
+| `rank` | rank | `""` | The order within a column. See [Rank](#rank). |
+| `branch` | branch name | none | The git branch for the work. |
+| `pr` | pull request | none | A pull request number or its address. |
+| `blocked_reason` | note | none | Why the ticket is blocked. |
+| `blocked_question` | note | none | What someone has to answer to unblock it. |
+| `created` | timestamp | required | When the ticket was created. |
+| `updated` | timestamp | `created` | When the file last changed. Clara always writes it. |
+| `started` | timestamp | none | When the ticket first moved to `in_progress`. |
+| `completed` | timestamp | none | When the ticket moved to `done`. |
+
+Clara keeps some fields in step with the status. `started` is set the first time a ticket
+enters `in_progress` and is never cleared. `completed` is set when the ticket enters `done` and
+removed when it leaves. `blocked_reason` and `blocked_question` are written by `ticket.block`
+and removed when the ticket moves to any other status. Every operation that writes a ticket
+sets `updated` to the operation's time. A ticket that an event names is always written, so a
+comment or a rank change also moves its `updated`.
+
+`ticket.create` puts a ticket a person creates in `todo` and a ticket an agent creates in
+`backlog`, unless the caller gives a status.
+
+When the file leaves a field out, it reads as the default. A field written with no value, such
+as `due:` on its own, reads as left out.
+
+### Field types
+
+| Type | Rule | Example |
+| --- | --- | --- |
+| ticket id | The board key, a dash and a number from 1 to 999999999 with no leading zero. | `GEN-12` |
+| sprint id | `S` and a number from 1 to 999999 with no leading zero. | `S2` |
+| title | 1 to 200 characters on one line, with no control characters and no space at either end. | `Add email sign-in` |
+| slug | 1 to 64 letters, digits, dots, dashes and underscores. It starts and ends with a letter or digit, has no `..`, and the part before the first dot is not a name Windows reserves. | `v0.2.0` |
+| person name | 1 to 40 letters of any script, digits, dots, dashes and underscores, starting and ending with a letter or digit. Not `system` or `agent`. | `sherwin` |
+| agent name | 1 to 40 of `a-z`, digits, dots, dashes and underscores, starting and ending with a letter or digit. No `..`, and not a name Windows reserves. | `claude` |
+| assignee | A person name, or `agent:` and an agent name. | `agent:claude` |
+| label | 1 to 49 characters: letters, digits, spaces and `. _ / + # : -`. It starts with a letter or digit and does not end with a space. | `good first issue` |
+| rank | 0 to 64 characters from `0-9a-z`. | `hzzz` |
+| branch name | Up to 200 letters, digits and `. _ / -`, starting with a letter or digit. No `..` or `//`, and it does not end in `/`, `.` or `.lock`. | `clara/gen-12-add-email-sign-in` |
+| pull request | A number from 1 to 999999999, or `https://` and up to 300 more characters. Always stored as text. | `"128"` |
+| note | Text up to 4000 characters. | |
+| date | A real calendar day, `YYYY-MM-DD`. | `2026-12-01` |
+| timestamp | `YYYY-MM-DDTHH:MM:SS`, optional fractions of a second, then `Z` or an offset such as `+05:30`. Clara reads any of these and writes UTC to the second. | `2026-11-16T18:02:11Z` |
+
+### Ids and keys
+
+A ticket id is the board key, a dash and a number: `GEN-12`. The key comes from `config.json`.
+Clara gives a new ticket the next number after the highest one it can find: in the files on
+the board and in the archive, in files it could not read, and in every `created` and
+`renumbered` event in the log for this key, cancelled ones included. So a number is never used
+twice, even after an undo or a deleted file. Sprint ids work the same way, from the sprint files
+and the `sprint_created` events.
+
+Two copies of Clara can pick the same number at the same moment. On one disk only one of them
+commits. The other is refused because the board changed since it read it, so it reads the
+board again and takes the next number. An operation tries up to 5 times and then fails with
+`CONFLICT`.
+
+Two git branches can also use the same number. After the merge, `doctor.check` reports it and
+`doctor.fix` settles it. The ticket created first keeps the number. The other one gets the next
+free number, and Clara writes a `renumbered` event for it. When both tickets were in the same
+file, as a git conflict, `doctor.fix` also rewrites `epic`, `parent`, `depends_on` and `links`
+in the tickets from the two sides of that conflict. It warns about other tickets that still
+point at the old number. When git merged the two files without a conflict and one ticket's file was
+lost, `doctor.fix` rebuilds that ticket from its `created` event under a new number. Its
+description is lost.
+
+When people type an id, Clara accepts `12`, `#12`, `gen-12` and `GEN-12` for a ticket, and
+`3`, `s3` and `S3` for a sprint. Files always hold the full form.
+
+### Rank
+
+`rank` orders the tickets in a column. It is a string of the digits `0-9a-z` that sorts as
+plain text. Moving a card between two others writes only that card's file, so two people
+reordering different cards never conflict.
+
+- An empty rank sorts first. Tickets with the same rank sort by ticket number.
+- The first rank on a board is `i001`. A new ticket goes after the highest rank on the board,
+  and `ticket.rank` with `position: "top"` goes before the lowest in its column. Both step a
+  four-character counter by 8, so ranks stay four characters long.
+- A ticket dropped between two others gets a rank halfway between them. That rank can grow
+  longer.
+- A usable rank never ends in `0` and is at most 64 characters long. When there is no room
+  between two ranks, Clara gives the whole column evenly spaced ranks again, in the same order.
+- `doctor.check` reports unusable ranks, and `doctor.fix` respaces every live ticket in its
+  current order.
+
+### The body
+
+Everything after the front matter is the body, in Markdown. Clara reads two sections of it and
+passes the rest through untouched.
+
+- The text before the first heading is the ticket's description.
+- **Acceptance criteria.** The first heading titled `Acceptance criteria`, `Acceptance` or
+  `Criteria`, at any level. The title matches without regard to case, extra spaces or a
+  trailing colon. Each checklist item in the section is one criterion: a line starting with
+  `-`, `*` or `+`, then `[ ]` for open or `[x]` or `[X]` for done, then the text. Criteria are
+  numbered from 1 in the order they appear. `ticket.create` writes new criteria as `- [ ] text`
+  after the last item, or in a new `## Acceptance criteria` section above `## Handoff`.
+  `ticket.checkpoint` ticks and unticks criteria by number.
+- **Handoff.** The section titled `Handoff`. It says what is done, what is next and what to
+  watch out for, so someone else can carry on. `ticket.checkpoint` replaces its text, and adds
+  `## Handoff` at the end of the body when there is none.
+
+A section runs to the next heading of the same or a higher level. Headings and checklist items
+inside fenced code blocks (three or more backticks or tildes) are text, not structure. When
+Clara writes a section that would leave a code block open, it closes the block first.
+
+### Keys Clara does not know
+
+Any other key in the front matter is kept. Clara writes it back after the known fields, in the
+order it was read, with the same value. The last example above shows three: a text value, a
+map and a list of maps. The same is true for sprints, releases, agent profiles and views.
+
+## Sprints
+
+`sprints/<ID>.md`. This is a closed sprint:
+
+```markdown
+---
+id: S2
+name: Sign-in works end to end
+goal: A new person can sign in with an email code
+status: closed
+start: 2026-11-16
+end: 2026-11-27
+started: 2026-11-16T09:00:00Z
+closed: 2026-11-27T17:30:00Z
+commitment:
+  tickets: [GEN-9, GEN-12, GEN-40]
+  points: 8.5
+result:
+  done: [GEN-9, GEN-12]
+  points: 8
+  returned: [GEN-40]
+created: 2026-11-13T15:20:00Z
+---
+
+## Report
+
+Two of three tickets shipped. GEN-40 went back to the backlog: blocked on the mail provider.
+```
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `id` | sprint id | required | Must match the file name. |
+| `name` | title | required | `sprint.create` uses `Sprint N` when no name is given. |
+| `goal` | note | none | |
+| `status` | `planned`, `active` or `closed` | `planned` | |
+| `start` | date | none | The first day. `sprint.start` sets it to the current date if it is missing. |
+| `end` | date | none | The last day. `sprint.close` sets it to the current date if it is missing. |
+| `started` | timestamp | none | When `sprint.start` ran. |
+| `closed` | timestamp | none | When `sprint.close` ran. |
+| `commitment` | map: `tickets`, a list of ticket ids, and `points`, a number 0 or more | none | The tickets in the sprint that were not done when it started, and their points. |
+| `result` | map: `done` and `returned`, lists of ticket ids, and `points`, a number 0 or more | none | What was done when the sprint closed, its points, and what was not done. |
+| `created` | timestamp | required | |
+
+Epics and archived tickets do not count as part of a sprint. The dates Clara sets are UTC
+dates.
+
+`sprint.close` writes a `## Report` section in the body. The tickets that are not done leave the
+sprint, or move to the planned sprint given as `into`.
+
+## Releases
+
+`releases/<ID>.md`:
+
+```markdown
+---
+id: v0.2.0
+name: Sign-in
+status: released
+date: 2026-12-01
+released: 2026-12-01T16:00:00Z
+created: 2026-11-16T18:02:11Z
+---
+
+## Changes
+
+- GEN-12 Add email sign-in
+```
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `id` | slug | required | Must match the file name. |
+| `name` | title | none | |
+| `status` | `planned` or `released` | `planned` | |
+| `date` | date | none | The planned release date. |
+| `released` | timestamp | none | When `release.ship` ran. |
+| `created` | timestamp | required | |
+
+`release.ship` writes a `## Changelog` section in the body: `Released on YYYY-MM-DD.`, then a
+line `- ID title (type)` for each done ticket in the release, live or archived, in rank order.
+The `## Changes` section in the example above was written by hand.
+
+## Agent profiles
+
+`agents/<name>.md`. The body is the agent's standing instructions.
+
+```markdown
+---
+name: claude
+adapter: claude-code
+model: null
+runtime: local
+max_parallel: 2
+permissions: guarded
+---
+
+You are a careful senior engineer on this project. Prefer small, tested changes.
+```
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | agent name | required | Must match the file name. Tickets name the agent as `agent:<name>`. |
+| `adapter` | slug | required | Which agent program runs it. |
+| `model` | text, 1 to 100 characters, or `null` | `null` | The model to use. `null` leaves it to the adapter. |
+| `runtime` | `local` or `actions` | `local` | |
+| `max_parallel` | whole number, 1 to 32 | `1` | |
+| `permissions` | `guarded`, `auto` or `open` | `guarded` | |
+
+`model` is the one field that is written as `null` rather than left out. People write agent
+profiles by hand; no operation writes them. `ticket.assign` warns when it assigns an agent that
+has no profile.
+
+## Saved views
+
+`views/<name>.json`:
+
+```json
+{
+  "name": "my-bugs",
+  "query": "type:bug assignee:me sort:priority",
+  "layout": "list",
+  "group_by": "priority"
+}
+```
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | slug | required | Must match the file name. |
+| `query` | text, at most 2000 characters | required | A query in the [query language](QUERY.md). `view.save` refuses one that does not parse. |
+| `layout` | `board` or `list` | `board` | |
+| `group_by` | `epic`, `assignee` or `priority` | none | |
+
+`view.save` keeps any keys Clara does not know that the file already had.
+
+## The activity log
+
+Every change to the board is one event, written as one line of JSON in
+`activity/<YYYY-MM>.jsonl`. The month comes from the event's `ts`. Events are appended and never
+edited.
+
+```json
+{"v":1,"id":"01JD3KQ8000000000000000001","ts":"2026-11-17T09:31:55Z","actor":"agent:claude","kind":"moved","ticket":"GEN-12","data":{"from":"todo","to":"in_progress"}}
+```
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `v` | the number `1` | The version of the line. |
+| `id` | ULID | Unique, and sorts by time. |
+| `ts` | timestamp | When it happened, in UTC to the second. |
+| `actor` | a person name, `agent:<name>` or `system` | Who did it. `system` is Clara itself. |
+| `kind` | lower-case word | What happened. See [Event kinds](#event-kinds). |
+| `ticket` | ticket id | The ticket it is about. Left out when there is none. |
+| `data` | object | The details. Left out when empty. |
+
+Clara writes the keys in this order, as compact JSON, with a newline after each line. All the
+events of one operation share one `ts` and go in the same commit as the files they describe.
+
+### Ids
+
+An event id is a ULID: 26 characters of Crockford base 32 (`0123456789ABCDEFGHJKMNPQRSTVWXYZ`).
+The first 10 characters are the time in milliseconds and the last 16 are random, so the first
+character is `0` to `7`. Clara writes ids in upper case and reads lower case as the same id.
+
+Ids from one process never go backwards, even within one millisecond or when the clock steps
+back. Before it writes, an operation also makes its ids sort after the newest event already in
+the log, even when that event came from a machine whose clock runs ahead. The event keeps this machine's time
+in `ts`, so `ts` order and id order can differ when clocks disagree.
+
+### Order and repeats
+
+Reading the log reads every month file, sorts all events by id and keeps each id once. The id
+order is the order of history. Replay and every number that comes from the log use it.
+
+A line that cannot be read is reported with its line number, and the other lines still count.
+The reasons are: it is not valid JSON, it is not a JSON object, `v` is not 1, the id is missing
+or is not a ULID, `ts` is not a valid time, or the actor or kind is missing. A `ticket` that is
+not text or a `data` that is not an object is ignored, and the rest of the event is kept.
+
+### After a git merge
+
+`.gitattributes` tells git to merge the log by keeping the lines of both sides. After such a
+merge, lines can be out of order or repeated. Reading sorts them by id and drops the repeats,
+so a merged log reads the same as one written in order.
+
+When a log file was merged without that rule and has conflict markers, the marker lines are
+reported as lines that are not valid JSON and the events on both sides still count.
+`doctor.fix` rewrites the file as the lines of both sides and records a `repaired` event with
+`fix: "log"`.
+
+### Undo
+
+`activity.undo` puts back the files of a person's last operation on this machine, and appends
+an `undone` event that lists the ids of the events it cancels in `data.events`. It fails with
+`UNDO_CHANGED` when one of those files changed since. The cancelled events stay in the log.
+Replay and every count leave them out, and the `undone` event itself changes no state.
+
+### Event kinds
+
+The events Clara writes, with the operation that writes each one and its `data`. A key marked
+"when set" is left out when it has no value.
+
+| Kind | Written by | `ticket` | `data` |
+| --- | --- | --- | --- |
+| `board_created` | `project.init` | no | `key`, `name` |
+| `created` | `ticket.create` | yes | `title`, `type`, `status`, `priority`; `assignee`, `sprint`, `points` and `epic` when set |
+| `updated` | `ticket.update` | yes | `fields`: the names of the changed fields; `sprint` and `points` (the new value or `null`) when they changed; `title` when it changed |
+| `moved` | `ticket.move`; Clara (`system`) and `doctor.fix` when an epic follows its tickets | yes | `from`, `to`; `assignee` when a person moved an unassigned ticket into `in_progress`, `blocked` or `in_review` and took it; `reason: "epic"` for an epic |
+| `assigned` | `ticket.assign` | yes | `assignee` (or `null`); `was` when it had one |
+| `claimed` | `ticket.claim`; `ticket.move` by an agent from `todo` to `in_progress` | yes | `from`, `to: "in_progress"`, `assignee` |
+| `released` | `ticket.release`; `ticket.move` by an agent back to `todo`; `doctor.fix` for a stale claim | yes | `from` and `to: "todo"` when the ticket was `in_progress` or `blocked`; `assignee: null`; `was` when it had one; `note` when given |
+| `blocked` | `ticket.block` | yes | `from: "in_progress"`, `to: "blocked"`, `reason`, `question` |
+| `answered` | `ticket.answer` | yes | `from: "blocked"`, `to: "in_progress"`, `answer`; `question` when the ticket had one |
+| `commented` | `ticket.comment` | yes | `text`; `mentions` when the text mentions anyone |
+| `checkpointed` | `ticket.checkpoint` | yes | `handoff: true` when the Handoff changed; `done` and `undone`, the criteria numbers, when given |
+| `completed` | `ticket.complete` | yes | `from: "in_progress"`, `to: "in_review"`, `summary`; `commit` and `pr` when given |
+| `verified` | `verify.record` | yes | `commit`, `passed`, `results`: one `{name, passed, exit_code, duration_ms, tail}` per check, where `tail` is the last 4000 characters of output at most |
+| `approved` | `ticket.approve`; `ticket.move` by a person from `in_review` to `done`; Clara (`system`) when checks pass in `gates` mode | yes | `from: "in_review"`, `to: "done"`; `self: true` when a person approved their own work; `note` when given; `via: "gates"` when the checks approved it |
+| `changes_requested` | `ticket.request_changes` | yes | `from: "in_review"`, `to: "in_progress"`, `note` |
+| `rejected` | `ticket.reject` | yes | `from: "in_review"`, `to: "todo"`, `assignee: null`, `note`; `was` when it had an assignee |
+| `linked` | `ticket.link` | yes | `kind` (`depends_on`, `relates` or `duplicates`), `target` |
+| `unlinked` | `ticket.unlink` | yes | `kind`, `target` |
+| `ranked` | `ticket.rank` | yes | one of `before` or `after` (the other ticket's id), or `position` (`top` or `bottom`) |
+| `archived` | `ticket.archive` | yes | `status` |
+| `restored` | `ticket.restore` | yes | none |
+| `sprint_created` | `sprint.create` | no | `sprint`, `name` |
+| `sprint_updated` | `sprint.update` | no | `sprint`, `fields` |
+| `sprint_started` | `sprint.start` | no | `sprint`, `tickets`, `points`: the commitment |
+| `sprint_closed` | `sprint.close` | no | `sprint`, `done`, `returned`, `points` (of the done tickets); `into` when given |
+| `release_created` | `release.create` | no | `release` |
+| `release_shipped` | `release.ship` | no | `release`, `tickets`: the done tickets |
+| `config_changed` | `config.set` | no | `key`, `from`, `to`; `from` is `null` when the setting was not in the file, and `to` is `null` when it was removed |
+| `view_saved` | `view.save` | no | `view`, `query` |
+| `view_deleted` | `view.delete` | no | `view` |
+| `renumbered` | `doctor.fix` | the new id | see below |
+| `repaired` | `doctor.fix` | for `replay` and `conflict` | see below |
+| `migrated` | `project.migrate` | no | `from`, `to`, `steps`: one sentence per step, `files`: the number of files written |
+| `undone` | `activity.undo` | no | `events`: the cancelled ids, `op`: the operation undone; `tickets`, sorted, when the cancelled events named any |
+
+These kinds are in the list of known kinds, `EVENT_KINDS`, and no operation in this version
+writes them: `reviewed`, `agent_saved`, `doc_saved`, `knowledge_proposed`, `knowledge_accepted`,
+`plan_applied`, `imported`, `synced`, `run_started` and `run_finished`.
+
+A reader must accept a kind it does not know. Clara reads such an event like any other and
+replays it by the conventions below.
+
+#### `renumbered`
+
+`doctor.fix` writes `renumbered` on the new id when it moves a ticket off a number that two
+tickets used.
+
+| Key | Meaning |
+| --- | --- |
+| `from` | The old id. |
+| `title` | The ticket's title. |
+| `status` | Its status. |
+| `assignee`, `sprint`, `points` | When the ticket has them. |
+| `archived` | `true` when the ticket is archived. Left out otherwise. |
+| `event` | The id of the `created` event this ticket came from. Replay then skips that event. |
+
+#### `repaired`
+
+`doctor.fix` writes `repaired` when it changes the board to repair it. `data.fix` says what it
+did.
+
+| `fix` | `ticket` | Other keys | When |
+| --- | --- | --- | --- |
+| `log` | no | `path`; `events`: how many events the repaired file holds | A log file had git conflict markers. |
+| `git` | no | `files`: the paths it added lines to | `.gitignore` or `.gitattributes` was missing a line. |
+| `ranks` | no | `tickets`: how many tickets got a new rank | A ticket on the board had an unusable rank. |
+| `conflict` | yes | `kept`: `ours` or `theirs`; `dropped`, when both sides were the same ticket; then the state keys below | A ticket file had git conflict markers. |
+| `replay` | yes | the state keys below | The ticket's file and the log disagreed. |
+
+When both sides of a conflicted ticket file are the same ticket, `doctor.fix` keeps the side
+that changed last and takes the status, assignee, sprint and points from the log. `kept` names
+that side, and `dropped` lists the fields whose value on the other side was not kept; git
+history still has them. When the two sides are two tickets that share a number, `kept` names
+the side of the ticket created first, and the other is renumbered.
+
+The state keys record what the file says: `to` (the status), `assignee`, `sprint` and `points`,
+each `null` when unset, and `archived` (`true` or `false`). When the ticket's file is gone, they
+are replaced by `removed: true`.
+
+### What replay reproduces
+
+Replaying the log from the first event gives, for every ticket, its status, assignee, sprint,
+points and whether it is archived. The board at a past moment comes from replaying the events
+up to that `ts`. `doctor.check` compares the replayed status, assignee, sprint and archive flag
+with the files, and reports a ticket that is only in the files or only in the log.
+
+Replay reads these keys in `data`, whatever the kind:
+
+| Key | Effect |
+| --- | --- |
+| `to` | The ticket's status, when it is a status. |
+| `assignee` | The assignee. `null` or empty clears it. |
+| `sprint` | The sprint. `null` or empty clears it. |
+| `points` | The estimate. `null` clears it. |
+
+Some kinds do more:
+
+- `created` and `renumbered` start the ticket from `status` (default `todo`), `assignee`,
+  `sprint`, `points` and `archived`. A `created` event named by a `renumbered` event's `event`
+  is skipped.
+- `archived` marks the ticket archived, and `restored` marks it live.
+- `repaired` with `removed: true` drops the ticket. Otherwise it starts the ticket if the log
+  never did, and sets the archive flag when `archived` is `true` or `false`.
+- `sprint_closed` takes each ticket in `returned` that is still in `sprint` out of it, or moves
+  it to `into`.
+- Events cancelled by an `undone` event are left out.
+
+Replay does not reproduce titles, bodies, labels or any other field. The files hold those.
+
+## How Clara writes files
+
+The same record always gives the same bytes, so a file changes only when its content changes
+and git diffs stay small.
+
+### Markdown files
+
+Tickets, sprints, releases and agent profiles are written as:
+
+- a line `---`;
+- the front matter, one key per line;
+- a line `---`;
+- when the body is not empty, a blank line, the body, and a newline.
+
+Leading blank lines and trailing whitespace of the body are removed. A file with no body ends
+right after the second `---`.
+
+### Front matter
+
+- **Key order.** The known fields in the order of the field tables on this page, then unknown
+  keys in the order they were read.
+- **Left out.** A field with no value. For tickets, also an empty `labels`, `depends_on` or
+  `rank`, empty `links`, and an empty list inside `links`. Fields that have a default, such as
+  `type`, `status` and `priority`, are always written. Agent `model` is written as `null`.
+- **Text** is written without quotes when every YAML reader reads it back as the same text. It
+  is put in double quotes, JSON style, when it:
+  - is empty or longer than 240 characters;
+  - starts with anything but a letter, digit or underscore, or contains a character outside
+    letters, digits, spaces and `_ . / @ + : ( ) ' ! ? = ~ * % $ ^ & ; < > , -`;
+  - ends with a space or `:`, or contains `: `;
+  - is `null`, `true`, `false`, `yes`, `no`, `on`, `off`, `y`, `n`, `nan` or `inf`, in any
+    case;
+  - looks like a number, a time or a version, such as `128` or `0.5`. A calendar date such as
+    `2026-12-01` is written without quotes.
+
+  Inside a list, `,` and `:` also need quotes. In the full ticket above, the title is quoted
+  because it contains `: `, `pr` because `128` looks like a number, and the labels `c#` and
+  `area:auth` because of `#` and `:`.
+- **Numbers** are written as JavaScript writes them: `3`, `0.5`, `8.5`. `-0` is written `0`.
+- **true, false and null** are written as such.
+- **A list** of plain values is written on one line: `[auth, backend]`.
+- **A map** whose values are plain values or lists of them is written as an indented block of
+  two spaces, as `links` and `commitment` are.
+- **Anything else**, such as a list of maps, is written on one line as JSON, with every key
+  quoted: `reports: [{"from": "support", "count": 3}]`.
+- **Keys** are written without quotes when they are a letter or underscore followed by letters,
+  digits, underscores and dashes, and are not one of the reserved words above. Other keys are
+  quoted. Front matter that uses `__proto__`, `constructor` or `prototype` as a key is
+  refused. In `config.json` and views those keys are ignored.
+
+Clara reads front matter in two ways. A fast reader understands exactly what the writer
+produces. Anything else, such as YAML a person wrote by hand, goes to a full YAML reader.
+
+### JSON files
+
+`config.json`, views and undo records are written by `JSON.stringify`. `config.json` and views
+are indented by two spaces, so each list item is on its own line, as in the examples above.
+Undo records are one line. Log lines are compact JSON, one event per line.
+
+### Line endings and the final newline
+
+Clara writes `\n` line endings only, and every file ends with exactly one newline. When it
+reads, it removes a byte order mark and turns `\r\n` and `\r` into `\n`, so a file that an
+editor saved with other line endings still reads.
+
+## Versions and migration
+
+### The format version
+
+The format version is `FORMAT_VERSION` in the library. It is `1`. `config.json` records the
+version of each board in `version`, and every log line carries `v: 1`.
+
+- A board with a higher version than this Clara reads is refused with `UNSUPPORTED_VERSION`
+  before anything else in `config.json` is checked. The hint says to upgrade Clara.
+- A board with a lower version is refused with `MIGRATION_NEEDED` by every operation except
+  `project.migrate`, which upgrades it.
+- A log line whose `v` is not `1` is reported and skipped.
+
+### Migration steps
+
+`MIGRATIONS` is the list of steps, oldest first. It is empty, because version 1 is the first
+format. A step has:
+
+| Field | Meaning |
+| --- | --- |
+| `from` | The version it reads. It writes version `from + 1`. |
+| `description` | One sentence that says what it changes. |
+| `migrate(files)` | Takes every file of the board by path, as text, and returns the files it changes: new text, or `null` to remove a file. |
+
+A step must not change `version` in `config.json`. The runner sets it once every step has run.
+
+### `project.migrate`
+
+`project.migrate` takes the board from its version to `FORMAT_VERSION`, one step at a time.
+
+- It plans the steps from the board's `version`. A version that is not a whole number of 1 or
+  more fails with `PARSE_ERROR`. A version newer than this Clara fails with
+  `UNSUPPORTED_VERSION`. A missing step is a bug in Clara and fails with `INTERNAL`.
+- When the board is already current, it returns `from` and `to` with no steps and no files, and
+  writes nothing.
+- Otherwise it reads every file of the board except `activity/`, `.cache/` and `.local/`, and
+  runs the steps in order. Each step sees what the steps before it wrote.
+- It sets `version` in `config.json`, checks the new `config.json`, and writes the files that
+  changed in one commit with a `migrated` event.
+- It returns `from`, `to`, `steps` (the descriptions) and `files` (the paths that changed,
+  sorted).
+- With `dry_run: true` it returns the same and writes nothing.
+
+Only a person can run it, and it cannot be undone. Commit the board before running it, so the
+change is easy to review. The log is never migrated.
+
+## JSON Schemas
+
+Clara publishes a JSON Schema for each kind of file, for editors and other tools. The package
+exports them as `clara/schemas/<name>.schema.json`, and `jsonSchemas()` returns the same objects
+in code.
+
+| File | Title | Describes |
+| --- | --- | --- |
+| `clara/schemas/config.schema.json` | Clara board config | `config.json` |
+| `clara/schemas/ticket.schema.json` | Clara ticket | the front matter of `tickets/<ID>.md` and `archive/<ID>.md` |
+| `clara/schemas/sprint.schema.json` | Clara sprint | the front matter of `sprints/<ID>.md` |
+| `clara/schemas/release.schema.json` | Clara release | the front matter of `releases/<ID>.md` |
+| `clara/schemas/agent.schema.json` | Clara agent profile | the front matter of `agents/<name>.md` |
+| `clara/schemas/view.schema.json` | Clara saved view | `views/<name>.json` |
+| `clara/schemas/event.schema.json` | Clara activity event | one line of `activity/<YYYY-MM>.jsonl` |
+
+Each schema uses JSON Schema draft 2020-12 and has a `title` and a `description`. The guarantee,
+as `jsonSchemas()` states it:
+
+> JSON Schemas for the files in `.clara`, for editors and other tools. Every file Clara writes
+> passes. Clara reads a little more than they allow, to forgive hand edits: an empty optional
+> field, and a bare number where text belongs, such as a title of 404. The build publishes
+> them as `clara/schemas/<name>.schema.json`.
+
+- The schemas come from the same definitions Clara uses to read files, so the field names,
+  types, defaults, allowed values, number ranges and lengths are the ones on this page.
+- Every schema allows keys it does not list. Clara keeps such keys in every file except a log
+  line, where it ignores them.
+- Some of Clara's checks are code, not patterns, and are not in the schemas. A timestamp, a
+  date, a name, a label, a branch, a pull request, an assignee and a single-line title are
+  plain strings in the schemas. A file can pass a schema and still be refused by Clara.

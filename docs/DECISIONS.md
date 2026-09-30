@@ -216,3 +216,16 @@ choice the brief left open.
 **What.** While a system watcher runs, the disk storage also looks at the version file's modification time once a second, and reports a change the watcher missed.
 **Why.** A watcher can miss a change. On macOS a commit made in the moment a watcher is starting is never reported. One `lstat` a second per open board costs nothing that matters.
 
+
+### D-036. The format as built differs from D1 in these ways, and FORMAT.md describes what is built
+
+**What.** `docs/FORMAT.md` describes the files the code reads and writes, and a test holds it to the code: every event kind and every key must be named there. Where the build differs from the brief's D1:
+- There is no `idea.md`, and no `docs/`, `playbooks/`, `templates/`, `prompts/` or `attachments/` folder yet. They arrive with the features that use them (planning, agents, attachments), each with its migration step if it changes a file that exists.
+- `.cache/` is ignored by git but nothing writes it yet. `.local/` holds the disk storage's lock and journal and the undo records.
+- The config adds `automations` and `routines`. Settings for features not built yet (`conductor`, `routing`, `git`, `notify`, `routines`) are checked and kept, and nothing reads them.
+- Ticket numbers come from conditional commits that retry (five times, then `CONFLICT`), not from a lock held while choosing (D-029).
+- The log has four kinds D1 does not list: `renumbered`, `repaired`, `migrated` and `undone`. Kinds for features not built yet are known, so a newer Clara's log reads cleanly, and nothing writes them.
+- Ranks are base-36 strings that sort as text (D1 leaves the format open).
+- A ticket whose key is another project's is left off the board and reported, rather than loaded.
+**Why.** The format is the product's contract with every tool and person that reads the files. A page that describes the brief instead of the code would mislead exactly the people who rely on it.
+**Rejected.** Writing the empty folders now so the tree matches D1 (empty folders do not survive git, and folders with nothing in them promise features that do not exist).
