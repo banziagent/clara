@@ -128,6 +128,35 @@ export async function loadLog(storage: Storage, cache?: LogCache): Promise<Loade
   return { events: sortEvents(events), problems };
 }
 
+/**
+ * The newest event id in the latest log files: the month this transaction writes to and the
+ * newest month on the board, which differ when a teammate's clock runs ahead. A new event
+ * must sort after it, or replay would put it before something that happened earlier (C4.5).
+ * Only these files are read, and a file whose tag has not changed comes from the cache.
+ */
+export async function newestLoggedId(
+  storage: Storage,
+  writingTo: string,
+  cache?: LogCache,
+): Promise<string | undefined> {
+  const entries = (await storage.list(ACTIVITY_DIR)).filter((entry) => isLogPath(entry.path));
+  const latest = entries.at(-1);
+  const wanted = entries.filter((entry) => entry === latest || entry.path === writingTo);
+  let newest: string | undefined;
+  for (const entry of wanted) {
+    let known = cache?.get(entry.path);
+    if (known === undefined || known.tag !== entry.tag) {
+      const file = await storage.read(entry.path);
+      if (file === null) continue;
+      known = readLogFile(entry.path, file.content, file.tag);
+      cache?.set(entry.path, known);
+    }
+    for (const event of known.events)
+      if (newest === undefined || event.id > newest) newest = event.id;
+  }
+  return newest;
+}
+
 export interface Allocated {
   /** The highest ticket number a `created` or `renumbered` event ever used for this key. */
   ticket: number;

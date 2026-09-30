@@ -417,3 +417,59 @@ describe('undo records', () => {
     ]);
   });
 });
+
+// Regression (M1 review): an operation that did not read the log stamped its events with its
+// own clock alone. After merging work from a laptop whose clock ran an hour fast, a move made
+// later in real time sorted before the merged one, and replay disagreed with the file.
+describe('event order across machines', () => {
+  it('puts a write after the newest event even when that came from a clock running ahead', async () => {
+    const base = testBoard();
+    const id = await base.create('Send sign-in links by email');
+    const ahead = testBoard(
+      {},
+      { files: base.storage.snapshot(), env: fixedEnv({ start: '2026-11-16T10:10:00Z' }) },
+    );
+    await ahead.run(ticketClaim, PERSON, { id });
+    const fast = (await ahead.events()).at(-1);
+
+    const main = testBoard(
+      {},
+      {
+        files: ahead.storage.snapshot(),
+        env: fixedEnv({ start: '2026-11-16T09:30:00Z', seed: 9 }),
+      },
+    );
+    const moved = await main.run(ticketUpdate, PERSON, { id, title: 'Send sign-in links' });
+    const mine = moved.events.at(-1);
+    expect(fast?.kind).toBe('claimed');
+    expect(mine && fast && mine.id > fast.id).toBe(true);
+    expect(mine?.ts).toBe('2026-11-16T09:30:00Z');
+  });
+
+  it('reads only the month it writes to and the newest month, not the whole log', async () => {
+    const board = testBoard();
+    const id = await board.create('Expire links after fifteen minutes');
+    const old = makeEvent(fixedEnv({ start: '2026-09-01T09:00:00Z' }), PERSON, 'commented', {
+      ticket: id,
+    });
+    await board.storage.commit(
+      [{ type: 'write', path: logPathFor(old.ts), content: `${serializeEvent(old)}\n` }],
+      'old',
+    );
+    const reads: string[] = [];
+    const storage: Storage = {
+      ...board.storage,
+      read: (path) => {
+        reads.push(path);
+        return board.storage.read(path);
+      },
+    };
+    await execute(ticketUpdate, { ...board.session, storage }, PERSON, {
+      id,
+      title: 'Expire links',
+    });
+    expect(reads.filter((path) => path.startsWith('activity/'))).toEqual([
+      logPathFor('2026-11-16T09:00:00Z'),
+    ]);
+  });
+});

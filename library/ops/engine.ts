@@ -180,6 +180,7 @@ export async function execute<I, O>(
       cache: session.cache,
       local: session.local,
     });
+    if (!operation.readOnly) await tx.followLog();
     const value = await operation.run(tx, input);
     if (session.checkOutput) {
       const checked = operation.output.safeParse(value);

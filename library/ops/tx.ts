@@ -26,7 +26,7 @@ import {
 import { serializeAgent, serializeRelease, serializeSprint } from '../format/records.js';
 import { parseTicket, serializeTicket } from '../format/ticket.js';
 import type { LoadedLog } from '../log/log.js';
-import { highestAllocated, loadLog, makeEvent } from '../log/log.js';
+import { highestAllocated, loadLog, makeEvent, newestLoggedId } from '../log/log.js';
 import type { Board, TicketLookup } from '../model/board.js';
 import {
   normalizeSprintId,
@@ -401,10 +401,26 @@ export class Transaction {
   /** The stored log, read once per transaction (and cached across them). */
   log(): Promise<LoadedLog> {
     this.history ??= loadLog(this.storage, this.cache?.log).then((loaded) => {
-      this.newestRead = loaded.events.at(-1)?.id;
+      this.follow(loaded.events.at(-1)?.id);
       return loaded;
     });
     return this.history;
+  }
+
+  /**
+   * Makes this transaction's events sort after every event in the newest log files. Without
+   * it, a teammate whose clock runs fast leaves events that sort after ours for as long as
+   * their clock is ahead, and replay would undo our changes (M1 review). The engine calls it
+   * before every write.
+   */
+  async followLog(): Promise<void> {
+    this.follow(await newestLoggedId(this.storage, logPathFor(this.ts), this.cache?.log));
+  }
+
+  private follow(id: string | undefined): void {
+    if (id !== undefined && (this.newestRead === undefined || id > this.newestRead)) {
+      this.newestRead = id;
+    }
   }
 
   /** The stored log followed by this transaction's events. */
