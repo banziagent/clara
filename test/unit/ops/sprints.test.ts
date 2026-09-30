@@ -217,3 +217,47 @@ describe('releases', () => {
     ]);
   });
 });
+
+// Regression (M1 review): a file that is there but cannot be read made every create of that
+// kind fail with CONFLICT and "Run the command again", which never helped.
+describe('creating next to a file that cannot be read', () => {
+  const conflicted =
+    '---\nname: <<<<<<< HEAD\n  Week 1\n=======\n  First week\n>>>>>>> theirs\n---\n';
+
+  it('gives a new sprint the next number after an unreadable sprint file', async () => {
+    const board = testBoard();
+    await board.storage.commit(
+      [{ type: 'write', path: 'sprints/S1.md', content: conflicted }],
+      'merge',
+    );
+    const created = await board.run(sprintCreate, PERSON, { name: 'Sign-in week' });
+    expect(created.value.sprint.id).toBe('S2');
+    expect(board.storage.snapshot()['sprints/S1.md']).toBe(conflicted);
+  });
+
+  it('refuses to write over an unreadable release, names the file, and does not retry', async () => {
+    const board = testBoard();
+    await board.storage.commit(
+      [{ type: 'write', path: 'releases/v0.3.0.md', content: conflicted }],
+      'merge',
+    );
+    const error = await board.refuse(releaseCreate, PERSON, { id: 'v0.3.0' });
+    expect(error.code).toBe('PARSE_ERROR');
+    expect(error.message).toBe(
+      'releases/v0.3.0.md is already there but cannot be read, so Clara will not write over it.',
+    );
+    expect(error.hint).toContain('`clara doctor` lists every file it cannot read.');
+    expect(board.sleeps).toEqual([]);
+    expect(board.storage.snapshot()['releases/v0.3.0.md']).toBe(conflicted);
+  });
+
+  it('refuses a release whose name differs only in case from one that exists', async () => {
+    const board = testBoard();
+    await board.run(releaseCreate, PERSON, { id: 'v1-beta' });
+    const error = await board.refuse(releaseCreate, PERSON, { id: 'V1-Beta' });
+    expect(error.code).toBe('ALREADY_EXISTS');
+    expect(error.message).toBe(
+      'releases/V1-Beta.md would clash with releases/v1-beta.md: the names differ only in case, and on macOS and Windows they are one file.',
+    );
+  });
+});

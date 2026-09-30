@@ -204,6 +204,19 @@ export class Transaction {
         { ticket: id, archived: true },
       );
     }
+    // A file that is there but cannot be read is not a missing ticket (M1 review): an agent
+    // told "there is no ticket" would give up on work that only needs a repair.
+    const unreadable = this.board.problems.find(
+      (problem) => problem.path === ticketPath(id) || problem.path === archivePath(id),
+    );
+    if (unreadable !== undefined) {
+      throw fail(
+        'PARSE_ERROR',
+        `${id} cannot be read. ${unreadable.message}`,
+        `${unreadable.hint} \`clara doctor\` lists every file it cannot read.`,
+        { ticket: id, path: unreadable.path },
+      );
+    }
     const near = closest(id, this.liveTickets().keys());
     throw fail(
       'NOT_FOUND',
@@ -455,6 +468,11 @@ export class Transaction {
   async nextSprintId(): Promise<string> {
     let highest = highestAllocated(await this.allEvents(), this.config.key).sprint;
     for (const id of this.sprints().keys()) highest = Math.max(highest, sprintNumber(id));
+    // A sprint file the board could not read still holds its number, as with tickets.
+    for (const problem of this.board.problems) {
+      const number = /^sprints\/S([1-9][0-9]{0,5})\.md$/.exec(problem.path)?.[1];
+      if (number !== undefined) highest = Math.max(highest, Number(number));
+    }
     return `S${highest + 1}`;
   }
 
@@ -493,8 +511,35 @@ export class Transaction {
   plan(): Plan {
     const files: PlannedFile[] = [];
     const tag = (path: string): string | null => this.board.tags.get(path) ?? null;
+    const taken = new Map<string, string>();
+    for (const path of this.board.tags.keys()) taken.set(path.toLowerCase(), path);
+    /**
+     * A new file must not land on one that is there already. Without this, a file the board
+     * could not read made every create fail with CONFLICT and "run it again", which never
+     * helps (M1 review). Names that differ only in case are one file on macOS and Windows.
+     */
+    const mustBeNew = (path: string): void => {
+      const other = taken.get(path.toLowerCase());
+      if (other === undefined) return;
+      if (other === path) {
+        const problem = this.board.problems.find((candidate) => candidate.path === path);
+        throw fail(
+          'PARSE_ERROR',
+          `${path} is already there but cannot be read, so Clara will not write over it.`,
+          `${problem ? `${problem.message} ` : ''}Fix or remove that file. \`clara doctor\` lists every file it cannot read.`,
+          { path },
+        );
+      }
+      throw fail(
+        'ALREADY_EXISTS',
+        `${path} would clash with ${other}: the names differ only in case, and on macOS and Windows they are one file.`,
+        'Choose a name that differs in more than case.',
+        { path, existing: other },
+      );
+    };
     const record = (path: string, before: string | undefined, after: string | null) => {
       if (after === (before ?? null)) return;
+      if (before === undefined) mustBeNew(path);
       files.push({ path, expected: before === undefined ? null : tag(path), after });
     };
 
@@ -513,6 +558,7 @@ export class Transaction {
       if (next === undefined) continue;
       const path = next.where === 'live' ? ticketPath(id) : archivePath(id);
       if (original === undefined) {
+        if (!this.recovered.has(id)) mustBeNew(path);
         files.push({
           path,
           expected: this.recovered.has(id) ? tag(path) : null,

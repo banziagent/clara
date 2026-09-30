@@ -397,3 +397,35 @@ describe('ticket.archive and ticket.restore', () => {
     expect((await board.refuse(ticketRestore, PERSON, { id })).code).toBe('INVALID_INPUT');
   });
 });
+
+// Regression (M1 review): a ticket whose file could not be read was reported as missing, so
+// an agent concluded the work was gone instead of asking for a repair.
+describe('a ticket whose file cannot be read', () => {
+  it('is reported as unreadable, with what is wrong, not as missing', async () => {
+    const board = testBoard();
+    const id = await board.create('Send sign-in links by email');
+    const path = `tickets/${id}.md`;
+    const text = board.storage.snapshot()[path] as string;
+    await board.storage.commit(
+      [
+        {
+          type: 'write',
+          path,
+          content: text
+            .replace(/^labels:.*\n/m, '')
+            .replace(/^priority: p2$/m, 'priority: p2\nlabels: bug'),
+        },
+      ],
+      'hand edit',
+    );
+    for (const error of [
+      await board.refuse(ticketClaim, AGENT, { id }),
+      await board.refuse(ticketUpdate, PERSON, { id, priority: 'p1' }),
+    ]) {
+      expect(error.code).toBe('PARSE_ERROR');
+      expect(error.message).toMatch(/^GEN-1 cannot be read\. tickets\/GEN-1\.md: .*labels/);
+      expect(error.hint).toContain('`clara doctor` lists every file it cannot read.');
+      expect(error.details).toEqual({ ticket: 'GEN-1', path: 'tickets/GEN-1.md' });
+    }
+  });
+});
