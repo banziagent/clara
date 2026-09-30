@@ -392,13 +392,32 @@ export function describeIssues(issues: readonly SchemaIssue[], limit = 3): strin
   return shown.join('; ') + more;
 }
 
+/** What each published schema describes, by its file name in `clara/schemas`. */
+const SCHEMA_TITLES = {
+  config: [
+    'Clara board config',
+    '`.clara/config.json`: the project key, people, workflow and rules.',
+  ],
+  ticket: [
+    'Clara ticket',
+    'The front matter of `.clara/tickets/<ID>.md` and `.clara/archive/<ID>.md`.',
+  ],
+  sprint: ['Clara sprint', 'The front matter of `.clara/sprints/<ID>.md`.'],
+  release: ['Clara release', 'The front matter of `.clara/releases/<ID>.md`.'],
+  agent: ['Clara agent profile', 'The front matter of `.clara/agents/<name>.md`.'],
+  view: ['Clara saved view', '`.clara/views/<name>.json`: a named query and how to show it.'],
+  event: ['Clara activity event', 'One line of `.clara/activity/<YYYY-MM>.jsonl`.'],
+} as const;
+
 /**
- * JSON Schemas for the files a person edits by hand, for editors and other tools. They
- * describe what Clara accepts on read.
+ * JSON Schemas for the files in `.clara`, for editors and other tools. Every file Clara
+ * writes passes. Clara reads a little more than they allow, to forgive hand edits: an empty
+ * optional field, and a bare number where text belongs, such as a title of 404. The build
+ * publishes them as `clara/schemas/<name>.schema.json`.
  */
-export function jsonSchemas(): Record<string, unknown> {
+export function jsonSchemas(): Record<keyof typeof SCHEMA_TITLES, Record<string, unknown>> {
   const options = { io: 'input', unrepresentable: 'any' } as const;
-  return {
+  const raw = {
     config: z.toJSONSchema(z.looseObject(configShape), options),
     ticket: z.toJSONSchema(z.looseObject(ticketShape), options),
     sprint: z.toJSONSchema(z.looseObject(sprintShape), options),
@@ -406,5 +425,19 @@ export function jsonSchemas(): Record<string, unknown> {
     agent: z.toJSONSchema(z.looseObject(agentShape), options),
     view: z.toJSONSchema(z.looseObject(viewShape), options),
     event: z.toJSONSchema(eventSchema, options),
+  };
+  const titled = (name: keyof typeof SCHEMA_TITLES) => {
+    const { $schema, ...rest } = raw[name] as Record<string, unknown>;
+    const [title, description] = SCHEMA_TITLES[name];
+    return { $schema, title, description, ...rest };
+  };
+  return {
+    config: titled('config'),
+    ticket: titled('ticket'),
+    sprint: titled('sprint'),
+    release: titled('release'),
+    agent: titled('agent'),
+    view: titled('view'),
+    event: titled('event'),
   };
 }
