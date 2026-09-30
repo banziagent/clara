@@ -82,6 +82,14 @@ describe('near-miss suggestions', () => {
     expect(closest('stauts', ['status', 'standup'])).toBe('status');
   });
 
+  it('does not let a two-letter alias win as a prefix', () => {
+    // Regression: `clara lsit` suggested `clara ls`, because "lsit" begins with "ls".
+    expect(closest('lsit', ['list', 'ls'])).toBe('list');
+    expect(closest('lsit', ['ls', 'list'])).toBe('list');
+    expect(closest('listt', ['ls', 'list'])).toBe('list');
+    expect(closest('a', ['assignee', 'ls'])).toBe('assignee');
+  });
+
   it('measures the same distance both ways, and never more than the longer length', () => {
     fc.assert(
       fc.property(fc.string({ maxLength: 12 }), fc.string({ maxLength: 12 }), (a, b) => {

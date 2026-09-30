@@ -239,7 +239,9 @@ export function closest(input: string, candidates: Iterable<string>): string | u
     const hay = candidate.toLowerCase();
     if (hay === '') continue;
     if (hay === needle) return candidate;
-    const prefix = hay.startsWith(needle) || needle.startsWith(hay);
+    // Typing the start of a name is a strong hint, and so is a name with a letter too many,
+    // but not over a two-letter alias: "lsit" begins with "ls", yet it is "list" swapped.
+    const prefix = hay.startsWith(needle) || (hay.length >= 3 && needle.startsWith(hay));
     const score = prefix ? 0.5 : distance(needle, hay);
     const gap = Math.abs(hay.length - needle.length);
     if (score < bestScore || (score === bestScore && gap < bestGap)) {
