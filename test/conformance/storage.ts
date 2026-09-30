@@ -151,6 +151,31 @@ export function storageConformance(name: string, harness: StorageHarness): void 
       expect((await storage.read('activity/2026-11.jsonl'))?.content).toBe('{"n":1}\n{"n":2}\n');
     });
 
+    it('appends on a line of its own when the file does not end with a newline', async () => {
+      const storage = await harness.create();
+      // An editor saved one log without its final newline. The others end as they should.
+      await storage.commit(
+        [
+          { type: 'write', path: 'activity/2026-11.jsonl', content: '{"n":1}' },
+          { type: 'write', path: 'activity/2026-10.jsonl', content: '{"n":1}\r\n' },
+          { type: 'write', path: 'activity/2026-09.jsonl', content: '' },
+        ],
+        'saved by hand',
+      );
+      await storage.commit(
+        [
+          { type: 'append', path: 'activity/2026-11.jsonl', content: '{"n":2}\n' },
+          { type: 'append', path: 'activity/2026-10.jsonl', content: '{"n":2}\r\n' },
+          { type: 'append', path: 'activity/2026-09.jsonl', content: '{"n":2}\n' },
+        ],
+        'two',
+      );
+      const text = async (path: string) => (await storage.read(path))?.content;
+      expect(await text('activity/2026-11.jsonl')).toBe('{"n":1}\n{"n":2}\n');
+      expect(await text('activity/2026-10.jsonl')).toBe('{"n":1}\r\n{"n":2}\r\n');
+      expect(await text('activity/2026-09.jsonl')).toBe('{"n":2}\n');
+    });
+
     it('deletes a file, and treats deleting a missing file as nothing to do', async () => {
       const storage = await harness.create();
       await storage.commit([{ type: 'write', path: 'a.md', content: 'a' }], 'a');

@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
-import { hostname, tmpdir } from 'node:os';
+import os, { hostname, tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -55,6 +55,17 @@ async function textOf(storage: Storage, path: string): Promise<string | undefine
 
 async function pathsOf(storage: Storage): Promise<string[]> {
   return (await storage.list('')).map((entry) => entry.path);
+}
+
+/** Every file of the board and its text, read straight from the folder, without `.local`. */
+function filesIn(dir: string): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const name of fs.readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
+    const path = name.split(sep).join('/');
+    if (path.startsWith('.local') || !fs.statSync(join(dir, name)).isFile()) continue;
+    files[path] = fs.readFileSync(join(dir, name), 'utf8');
+  }
+  return files;
 }
 
 /** The ClaraError that `run` fails with. Any other outcome fails the test. */
@@ -260,6 +271,51 @@ describe('disk storage', () => {
     expect(await storage.list('')).toEqual([]);
   });
 
+  it.skipIf(!canLink)('refuses a board folder that is itself a link', async () => {
+    const root = tempDir('clara-disk-');
+    const outside = join(root, 'outside');
+    fs.mkdirSync(outside);
+    fs.writeFileSync(join(outside, 'a.md'), 'outside');
+    // What a cloned repo can hold: a `.clara` that points somewhere else.
+    const dir = join(root, 'repo', '.clara');
+    fs.mkdirSync(dirname(dir));
+    fs.symlinkSync(join('..', 'outside'), dir, 'dir');
+    const storage = diskStorage(dir);
+    const store = diskLocalStore(dir);
+
+    for (const run of [
+      () => storage.commit([write('tickets/GEN-1.md')], 'add'),
+      () => storage.commit([], 'nothing'),
+      () => storage.version(),
+      () => storage.read('a.md'),
+      () => storage.readBytes('a.md'),
+      () => storage.list(''),
+      () => storage.list('tickets'),
+      () => store.set('plan.json', '{}'),
+      () => store.get('plan.json'),
+      () => store.keys(''),
+    ]) {
+      const error = await failure(run);
+      expect(error.code).toBe('INVALID_PATH');
+      expect(error.message).toContain(dir);
+      expect(error.message).toContain('symbolic link');
+      expect(error.hint).toContain('real .clara folder');
+    }
+    expect(fs.readdirSync(outside)).toEqual(['a.md']);
+    expect(fs.readFileSync(join(outside, 'a.md'), 'utf8')).toBe('outside');
+  });
+
+  it.skipIf(!canLink)('works in a real board folder below a folder that is a link', async () => {
+    // As on macOS, where /tmp is a link to /private/tmp.
+    const root = tempDir('clara-disk-');
+    fs.mkdirSync(join(root, 'real'));
+    fs.symlinkSync(join(root, 'real'), join(root, 'linked'), 'dir');
+    const storage = diskStorage(join(root, 'linked', '.clara'));
+    await storage.commit([write('a.md', 'a')], 'add');
+    expect(await textOf(storage, 'a.md')).toBe('a');
+    expect(fs.readFileSync(join(root, 'real', '.clara', 'a.md'), 'utf8')).toBe('a');
+  });
+
   it('leaves out a file that is removed while the folder is listed', async () => {
     const { dir, storage } = board();
     await storage.commit([write('a.md'), write('b.md')], 'seed');
@@ -302,6 +358,22 @@ describe('disk storage', () => {
     await fast.commit(changes, 'fast');
     expect(flushes).not.toHaveBeenCalled();
     expect(await textOf(fast, 'log.jsonl')).toBe('x\n');
+  });
+
+  it('starts a new line when it appends to a file saved without its last newline', async () => {
+    const { dir, storage } = board();
+    const append = (content: string): Change => ({
+      type: 'append',
+      path: 'activity/2026-11.jsonl',
+      content,
+    });
+    await storage.commit([append('{"n":1}\n')], 'one');
+    // An editor saves the log and drops its final newline.
+    const file = join(dir, 'activity', '2026-11.jsonl');
+    fs.writeFileSync(file, '{"n":1}');
+    await storage.commit([append('{"n":2}\n')], 'two');
+    await storage.commit([append('{"n":3}\n')], 'three');
+    expect(fs.readFileSync(file, 'utf8')).toBe('{"n":1}\n{"n":2}\n{"n":3}\n');
   });
 });
 
@@ -457,15 +529,30 @@ describe('the lock of the disk adapter', () => {
     expect(fs.existsSync(lock)).toBe(false);
   });
 
-  it('takes over a lock that is older than staleLockMs, even from a living process', async () => {
-    const { storage, lock } = board();
-    lockAs(lock, { at: Date.now() - 31_000 });
-    await storage.commit([write('a.md')], 'add');
-    expect(fs.existsSync(lock)).toBe(false);
+  it('never takes over the lock of a living process on this machine because of its age', async () => {
+    // The machine has run for a day, so every lock below was written after it started.
+    vi.spyOn(os, 'uptime').mockReturnValue(86_400);
+    // A slow commit: a laptop asleep in the middle of it, or a migration of thousands of files.
+    const { storage, lock } = board({ lockTimeoutMs: 80 });
+    const held = lockAs(lock, { at: Date.now() - 31_000 });
+    expect(await codeOf(() => storage.commit([write('a.md')], 'add'))).toBe('LOCKED');
+    expect(fs.readFileSync(lock, 'utf8')).toBe(held);
+    expect(await storage.list('')).toEqual([]);
 
-    const patient = board({ staleLockMs: 60_000, lockTimeoutMs: 80 });
-    lockAs(patient.lock, { at: Date.now() - 31_000 });
-    expect(await codeOf(() => patient.storage.commit([write('a.md')], 'add'))).toBe('LOCKED');
+    // staleLockMs is for locks from other machines only.
+    const impatient = board({ staleLockMs: 10, lockTimeoutMs: 80 });
+    lockAs(impatient.lock, { at: Date.now() - 1_000 });
+    expect(await codeOf(() => impatient.storage.commit([write('a.md')], 'add'))).toBe('LOCKED');
+  });
+
+  it('takes over a lock written before this machine last started', async () => {
+    // The machine started 5 seconds ago, so the process with that id now is another one.
+    vi.spyOn(os, 'uptime').mockReturnValue(5);
+    const { storage, lock } = board({ lockTimeoutMs: 200 });
+    lockAs(lock, { at: Date.now() - 20_000 });
+    const { version } = await storage.commit([write('a.md')], 'add');
+    expect(counter(version)).toBe(1);
+    expect(fs.existsSync(lock)).toBe(false);
   });
 
   it('fails with LOCKED when a living process keeps the lock', async () => {
@@ -587,10 +674,52 @@ describe('the lock of the disk adapter', () => {
         if (step === 'journaled') theirs = lockAs(lock, { nonce: 'the-new-holder' });
       },
     });
-    await slow.commit([write('a.md')], 'add');
+    // The commit stops as soon as it sees that the lock is no longer its own.
+    expect(await codeOf(() => slow.commit([write('a.md')], 'add'))).toBe('LOCKED');
     expect(theirs).toContain('the-new-holder');
     expect(fs.readFileSync(lock, 'utf8')).toBe(theirs);
+    expect(fs.existsSync(join(dir, 'a.md'))).toBe(false);
   });
+
+  it.each(['applied-one', 'applied-all'] as const)(
+    'stops a commit whose lock was taken over at "%s" without writing the version',
+    async (at) => {
+      const { dir, lock, journal } = board();
+      const seed = await diskStorage(dir).commit(
+        [write('a.md', 'old a'), write('b.md', 'old b')],
+        'seed',
+      );
+      const versionFile = join(dir, '.local', 'storage', 'version');
+      const gone = deadPid();
+      const slow = diskStorage(dir, {
+        onStep: (step) => {
+          // Another process judged the lock abandoned and took it, then died in its turn.
+          if (step === at) lockAs(lock, { pid: gone, nonce: 'the-new-holder' });
+        },
+      });
+
+      const error = await failure(() =>
+        slow.commit([write('a.md', 'new a'), write('b.md', 'new b')], 'slow'),
+      );
+      expect(error.code).toBe('LOCKED');
+      expect(error.message).toContain(lock);
+      expect(error.hint).not.toBe('');
+      // The version did not move, and the journal is left for whoever holds the lock now.
+      expect(fs.readFileSync(versionFile, 'utf8')).toBe(seed.version);
+      expect(fs.existsSync(journal)).toBe(true);
+      expect(fs.readFileSync(join(dir, 'b.md'), 'utf8')).toBe(
+        at === 'applied-one' ? 'old b' : 'new b',
+      );
+      expect(fs.readFileSync(lock, 'utf8')).toContain('the-new-holder');
+
+      // The next holder finishes the commit, because no file changed in between.
+      const next = diskStorage(dir);
+      expect(counter(await next.version())).toBe(2);
+      expect(await textOf(next, 'a.md')).toBe('new a');
+      expect(await textOf(next, 'b.md')).toBe('new b');
+      expect(fs.existsSync(journal)).toBe(false);
+    },
+  );
 
   it('clears the temporary files a dead process left behind', async () => {
     const { storage, tmp } = board();
@@ -714,6 +843,8 @@ describe('the disk adapter where files can be busy, as on Windows', () => {
 });
 
 describe('a commit of the disk adapter that is cut short', () => {
+  /** Every point after the journal is written, where a commit can stop and be finished later. */
+  const STEPS = ['journaled', 'applied-one', 'applied-all', 'versioned'] as const;
   const SHOT = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff]);
   const INTERRUPTED: Change[] = [
     write('tickets/GEN-2.md', 'new ticket\n'),
@@ -830,6 +961,180 @@ describe('a commit of the disk adapter that is cut short', () => {
     fs.rmSync(journal);
     expect(await storage.version()).toBe(version);
   });
+
+  it.each(STEPS)(
+    'adds the missing newline exactly once when a commit that stopped at "%s" is finished',
+    async (step) => {
+      const { dir, journal } = await seeded();
+      const log = join(dir, 'activity', 'log.jsonl');
+      fs.writeFileSync(log, 'first');
+      const changes: Change[] = [
+        { type: 'append', path: 'activity/log.jsonl', content: 'second\n' },
+        write('tickets/GEN-2.md', 'new ticket\n'),
+      ];
+      await failure(() => failingAt(dir, step).commit(changes, 'interrupted'));
+      const record = fs.readFileSync(journal, 'utf8');
+
+      expect(counter(await diskStorage(dir).version())).toBe(2);
+      expect(fs.readFileSync(log, 'utf8')).toBe('first\nsecond\n');
+      // Finishing it once more writes the very same bytes.
+      fs.writeFileSync(journal, record);
+      expect(counter(await diskStorage(dir).version())).toBe(2);
+      expect(fs.readFileSync(log, 'utf8')).toBe('first\nsecond\n');
+    },
+  );
+
+  /** A board at version 1 whose next commit can touch a file in every way there is. */
+  async function busy() {
+    const made = board();
+    const { version } = await made.storage.commit(
+      [
+        write('tickets/GEN-1.md', 'old ticket\n'),
+        write('docs/old.md', 'old doc\n'),
+        { type: 'append', path: 'activity/log.jsonl', content: 'first\n' },
+      ],
+      'seed',
+    );
+    return { ...made, version };
+  }
+
+  /** Edits a file, creates one, appends to one, deletes one and deletes one that is missing. */
+  const EVERY_KIND: Change[] = [
+    write('tickets/GEN-1.md', 'edited ticket\n'),
+    write('tickets/GEN-2.md', 'new ticket\n'),
+    { type: 'append', path: 'activity/log.jsonl', content: 'second\n' },
+    { type: 'delete', path: 'docs/old.md' },
+    { type: 'delete', path: 'docs/never.md' },
+  ];
+
+  const FINISHED = {
+    'activity/log.jsonl': 'first\nsecond\n',
+    'tickets/GEN-1.md': 'edited ticket\n',
+    'tickets/GEN-2.md': 'new ticket\n',
+  };
+
+  it.each(STEPS)(
+    'finishes a commit that stopped at "%s" while every file is as it was or as the commit left it',
+    async (step) => {
+      const { dir, journal } = await busy();
+      await failure(() => failingAt(dir, step).commit(EVERY_KIND, 'interrupted'));
+      expect(fs.existsSync(journal)).toBe(true);
+
+      expect(counter(await diskStorage(dir).version())).toBe(2);
+      expect(filesIn(dir)).toEqual(FINISHED);
+      expect(fs.existsSync(journal)).toBe(false);
+    },
+  );
+
+  it('finishes an append that stopped part way through its text', async () => {
+    const { dir } = await busy();
+    await failure(() => failingAt(dir, 'applied-all').commit(EVERY_KIND, 'interrupted'));
+    // Only the first bytes of the new line reached the disk.
+    fs.truncateSync(join(dir, 'activity', 'log.jsonl'), 'first\nsec'.length);
+
+    expect(counter(await diskStorage(dir).version())).toBe(2);
+    expect(filesIn(dir)).toEqual(FINISHED);
+  });
+
+  const log = (dir: string): string => join(dir, 'activity', 'log.jsonl');
+  const ticket = (dir: string, n: number): string => join(dir, 'tickets', `GEN-${n}.md`);
+
+  it.each([
+    // What `git pull` does to the log when teammates added events.
+    [
+      'lines were added to a log',
+      'journaled',
+      'activity/log.jsonl',
+      (dir: string) => fs.appendFileSync(log(dir), 'theirs\n'),
+    ],
+    [
+      'lines were added after the commit wrote its own',
+      'applied-all',
+      'activity/log.jsonl',
+      (dir: string) => fs.appendFileSync(log(dir), 'theirs\n'),
+    ],
+    [
+      'a log was rewritten',
+      'journaled',
+      'activity/log.jsonl',
+      (dir: string) => fs.writeFileSync(log(dir), 'rewritten\nlog\n'),
+    ],
+    [
+      'a log was emptied',
+      'journaled',
+      'activity/log.jsonl',
+      (dir: string) => fs.writeFileSync(log(dir), ''),
+    ],
+    [
+      'a file it writes was changed',
+      'journaled',
+      'tickets/GEN-1.md',
+      (dir: string) => fs.writeFileSync(ticket(dir, 1), 'their ticket\n'),
+    ],
+    [
+      'a file it writes was removed',
+      'journaled',
+      'tickets/GEN-1.md',
+      (dir: string) => fs.rmSync(ticket(dir, 1)),
+    ],
+    [
+      'a file it creates appeared',
+      'journaled',
+      'tickets/GEN-2.md',
+      (dir: string) => fs.writeFileSync(ticket(dir, 2), 'their ticket\n'),
+    ],
+    [
+      'a file it created was changed',
+      'applied-all',
+      'tickets/GEN-2.md',
+      (dir: string) => fs.writeFileSync(ticket(dir, 2), 'their ticket\n'),
+    ],
+    [
+      'a file it deletes was changed',
+      'journaled',
+      'docs/old.md',
+      (dir: string) => fs.writeFileSync(join(dir, 'docs', 'old.md'), 'their doc\n'),
+    ],
+    [
+      'a missing file it deletes appeared',
+      'journaled',
+      'docs/never.md',
+      (dir: string) => fs.writeFileSync(join(dir, 'docs', 'never.md'), 'their doc\n'),
+    ],
+  ] as const)(
+    'finishes nothing of a commit that stopped when %s since',
+    async (_what, step, path, change) => {
+      const { dir, journal, version } = await busy();
+      await failure(() => failingAt(dir, step).commit(EVERY_KIND, 'interrupted'));
+      change(dir);
+      const changed = filesIn(dir);
+      const storage = diskStorage(dir);
+
+      for (const run of [
+        () => storage.version(),
+        () => storage.commit([write('late.md')], 'late'),
+      ]) {
+        const error = await failure(run);
+        expect(error.code).toBe('STORAGE_ERROR');
+        expect(error.message).toContain(journal);
+        expect(error.message).toContain(`"${path}"`);
+        for (const other of EVERY_KIND.filter((change) => change.path !== path)) {
+          expect(error.message).not.toContain(`"${other.path}"`);
+        }
+        expect(error.hint).toContain('Look at those files');
+        expect(error.hint).toContain('clara doctor');
+      }
+      // Nothing more was applied, and the record stays for a person to look at.
+      expect(filesIn(dir)).toEqual(changed);
+      expect(fs.existsSync(journal)).toBe(true);
+
+      // Once the record is removed, as the hint says, the board can be used again.
+      fs.rmSync(journal);
+      expect(await storage.version()).toBe(version);
+      await storage.commit([write('late.md')], 'late');
+      expect(filesIn(dir)).toEqual({ ...changed, 'late.md': 'x' });
+    },
+  );
 });
 
 describe('watching a board on disk', () => {

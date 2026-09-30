@@ -40,7 +40,12 @@ export type Change =
       ifTag?: string;
     }
   | {
-      /** Adds text to the end of a file, creating it when missing. Used for the activity log. */
+      /**
+       * Adds text to the end of a file on a line of its own, creating the file when missing.
+       * Used for the activity log. When the file exists, is not empty and does not end in
+       * `\n` (an editor saved it without its final newline), the adapter writes `\n` before
+       * the text, so the text never runs on from the last line of the file.
+       */
       type: 'append';
       path: string;
       content: string;

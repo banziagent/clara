@@ -5,14 +5,16 @@
  * journal of everything it is about to do, applies it, moves the version on and removes the
  * journal. A process that dies half way leaves the journal behind, and whoever takes the
  * lock next finishes that commit before doing anything else. So a commit is applied whole
- * or not at all, also across a crash.
+ * or not at all, also across a crash. The journal also says how each file looked before the
+ * commit, and a commit is only finished while no file it touches was changed by anything
+ * else since, such as a `git pull`: finishing it then would undo that change.
  *
  * The adapter's own files live in `.local/storage/`, which the storage interface can never
  * address: `lock`, `lock.steal`, `journal.json`, `version` and `tmp/`.
  */
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
-import { hostname } from 'node:os';
+import os from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { clearInterval, clearTimeout, setInterval, setTimeout } from 'node:timers';
 import { ClaraError, fail } from '../errors.js';
@@ -33,9 +35,11 @@ export interface DiskStorageOptions {
   /** How long to wait for another process's lock before failing with LOCKED. Default 10_000. */
   lockTimeoutMs?: number;
   /**
-   * A lock older than this is treated as abandoned, even when a process with its id still
-   * exists, because ids are reused after a restart. A lock whose process is gone is taken
-   * over at once. Default 30_000.
+   * A lock written on another machine, through a shared folder, is treated as abandoned
+   * once it is older than this, because this machine cannot ask whether that process still
+   * runs. A lock written on this machine is never abandoned for its age, however slow its
+   * commit: only once its process is gone, or when it was written before this machine last
+   * started, since process ids are given out again after a restart. Default 30_000.
    */
   staleLockMs?: number;
   /** @internal Test hook, called at named points inside commit. Throwing or exiting here simulates a crash. */
@@ -49,12 +53,26 @@ export interface DiskStorage extends Storage {
 
 type Step = Parameters<NonNullable<DiskStorageOptions['onStep']>>[0];
 
-/** One change as the journal keeps it: enough to apply it again after a crash. */
+/**
+ * One change as the journal keeps it: enough to apply it again after a crash, and to tell
+ * whether that is still safe. `before` is the file's tag before the commit, or `null` when
+ * it did not exist.
+ */
 type JournalChange =
-  | { type: 'write'; path: string; encoding: 'utf8' | 'base64'; content: string }
-  | { type: 'delete'; path: string }
-  /** `size` is the file's length before the append, so applying it twice adds the text once. */
-  | { type: 'append'; path: string; content: string; size: number };
+  | {
+      type: 'write';
+      path: string;
+      encoding: 'utf8' | 'base64';
+      content: string;
+      before: string | null;
+    }
+  | { type: 'delete'; path: string; before: string | null }
+  /**
+   * `size` is the file's length before the append, so applying it twice adds the text once,
+   * and `hash` is the SHA-256 of those first `size` bytes. `content` already starts with the
+   * newline the append adds to a file that did not end in one.
+   */
+  | { type: 'append'; path: string; content: string; size: number; hash: string };
 
 interface Journal {
   /** The version the board has once this commit is applied. */
@@ -78,6 +96,14 @@ const BUSY_ATTEMPTS = 6;
 const UNREADABLE_LOCK_MS = 2_000;
 /** A `lock.steal` marker older than this belongs to a process that died while stealing. */
 const ABANDONED_STEAL_MS = 5_000;
+/**
+ * A lock counts as written before this machine last started only when it is older than the
+ * start by this much, because `os.uptime()` counts whole seconds on some systems.
+ */
+const BOOT_SLACK_MS = 10_000;
+/** At most this many changed files are named when an unfinished commit cannot be finished. */
+const NAMED_FILES = 10;
+const NEWLINE = 0x0a;
 const WATCH_DEBOUNCE_MS = 40;
 /** How often the version file is looked at when the system cannot watch the folder. */
 const WATCH_POLL_MS = 500;
@@ -144,6 +170,15 @@ function lstat(full: string): fs.BigIntStats | undefined {
   return fs.lstatSync(full, { bigint: true, throwIfNoEntry: false });
 }
 
+function hashOf(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+/** When this machine last started, in milliseconds since 1970. */
+function bootedAt(): number {
+  return Date.now() - os.uptime() * 1000;
+}
+
 function readText(full: string): string | undefined {
   try {
     return fs.readFileSync(full, 'utf8');
@@ -168,15 +203,46 @@ function isGone(pid: number): boolean {
   }
 }
 
-/** The owner written in a lock file, or nothing while the file is empty or half written. */
+/**
+ * The owner written in a lock file, or nothing while the file is empty or half written, or
+ * when it does not say which process on which machine holds it.
+ */
 function ownerOf(text: string): LockOwner | undefined {
   try {
-    const value = JSON.parse(text) as LockOwner | null;
-    if (typeof value?.at === 'number') return value;
+    const value = JSON.parse(text) as Partial<LockOwner> | null;
+    const { pid, host, at } = value ?? {};
+    if (typeof pid === 'number' && typeof host === 'string' && typeof at === 'number') {
+      return { pid, host, at };
+    }
   } catch {
     // Not JSON: the owner has not finished writing it, or never will.
   }
   return undefined;
+}
+
+/** True when `change` has the shape of a change this adapter journals, with a safe path. */
+function isJournalChange(change: JournalChange): boolean {
+  if (!isSafePath(change.path)) return false;
+  const isTag = (value: unknown): boolean => value === null || typeof value === 'string';
+  switch (change.type) {
+    case 'write':
+      return (
+        typeof change.content === 'string' &&
+        (change.encoding === 'utf8' || change.encoding === 'base64') &&
+        isTag(change.before)
+      );
+    case 'delete':
+      return isTag(change.before);
+    case 'append':
+      return (
+        typeof change.content === 'string' &&
+        Number.isSafeInteger(change.size) &&
+        change.size >= 0 &&
+        typeof change.hash === 'string'
+      );
+    default:
+      return false;
+  }
 }
 
 /**
@@ -187,8 +253,13 @@ function ownerOf(text: string): LockOwner | undefined {
 function journalOf(text: string): Journal | undefined {
   try {
     const value = JSON.parse(text) as Journal;
-    const safe = (change: JournalChange): boolean => isSafePath(change.path);
-    if (typeof value.version === 'string' && value.changes.every(safe)) return value;
+    if (
+      typeof value.version === 'string' &&
+      Array.isArray(value.changes) &&
+      value.changes.every(isJournalChange)
+    ) {
+      return value;
+    }
   } catch {
     // Not JSON, or not the shape of a journal.
   }
@@ -227,12 +298,27 @@ function writeAll(fd: number, bytes: Uint8Array, position: number): void {
 }
 
 /**
+ * Refuses a board folder that is itself a symbolic link, or a Windows junction, which looks
+ * the same here: a cloned repo could point its `.clara` anywhere. Links above the folder are
+ * fine (on macOS `/tmp` is one), and so is a folder that does not exist yet.
+ */
+function assertRealFolder(root: string): void {
+  if (!lstat(root)?.isSymbolicLink()) return;
+  throw fail(
+    'INVALID_PATH',
+    `The board folder ${root} is a symbolic link. Clara only works in a real .clara folder, so it does not follow the link.`,
+    'Replace the link with a real .clara folder, or run Clara in the project that holds the folder it points to.',
+  );
+}
+
+/**
  * Looks at every part of `path` below `root` without following links. Returns what is at
- * the end, or nothing when it or a folder above it is missing. A symbolic link anywhere is
- * refused, so no path can lead out of the board. With `creating`, a file standing where a
- * folder is needed is an error instead of "missing".
+ * the end, or nothing when it or a folder above it is missing. A symbolic link anywhere,
+ * `root` itself included, is refused, so no path can lead out of the board. With
+ * `creating`, a file standing where a folder is needed is an error instead of "missing".
  */
 function find(root: string, path: string, creating: boolean): fs.BigIntStats | undefined {
+  assertRealFolder(root);
   let full = root;
   let stat: fs.BigIntStats | undefined;
   for (const name of path.split('/')) {
@@ -357,7 +443,26 @@ function open(folder: string, options: DiskStorageOptions) {
   const journalPath = join(home, 'journal.json');
   const versionPath = join(home, 'version');
   const tmpDir = join(home, 'tmp');
-  const host = hostname();
+  const host = os.hostname();
+  /** What this handle wrote to the lock file, while it holds the lock. */
+  let held: string | undefined;
+
+  /** True while the lock file is still the one this handle wrote. */
+  const holdsLock = (): boolean => held !== undefined && readText(lockPath) === held;
+
+  /**
+   * Stops a commit whose lock was taken over by a process that judged it abandoned. Going
+   * on would write over that process's work. The journal stays behind, and the new holder
+   * finishes the commit from it as long as no file changed in between.
+   */
+  const keepLock = (): void => {
+    if (holdsLock()) return;
+    throw fail(
+      'LOCKED',
+      `Another Clara process took over the lock at ${lockPath} while this commit was running, so the commit stopped part way.`,
+      'The process that holds the lock now finishes the commit. Read the board again to see whether your change is there before you try again.',
+    );
+  };
 
   /** Replaces a file in one step: readers see the old bytes or the new ones, never a mix. */
   const put = (full: string, bytes: Uint8Array): void => {
@@ -408,19 +513,58 @@ function open(folder: string, options: DiskStorageOptions) {
     else append(full, change.size, encoder.encode(change.content));
   };
 
-  /** Everything after the journal is written. Running it again gives the same board. */
+  /**
+   * Everything after the journal is written. Running it again gives the same board. Each
+   * write waits until this handle has checked that it still holds the lock.
+   */
   const finish = (journal: Journal, step: (name: Step) => void): void => {
     journal.changes.forEach((change, index) => {
+      keepLock();
       apply(change);
       if (index === 0) step('applied-one');
     });
     step('applied-all');
+    keepLock();
     put(versionPath, encoder.encode(journal.version));
     step('versioned');
-    fs.rmSync(journalPath, { force: true });
+    // The commit is complete. If the lock changed hands just now, the journal at this path
+    // may be the new holder's: it is left for that holder, who finds nothing left to do.
+    if (holdsLock()) fs.rmSync(journalPath, { force: true });
   };
 
-  /** Finishes the commit of a process that died after writing its journal. */
+  /**
+   * True when the file of `change` is as it was before the commit, or as the commit leaves
+   * it: then finishing the commit undoes nothing that happened since.
+   */
+  const isUntouched = (change: JournalChange): boolean => {
+    try {
+      fileAt(dir, change.path, change.type !== 'delete');
+      const now = readFile(dir, change.path);
+      if (change.type === 'append') {
+        const bytes = now?.bytes ?? Buffer.alloc(0);
+        if (bytes.length < change.size) return false;
+        if (hashOf(bytes.subarray(0, change.size)) !== change.hash) return false;
+        // After the old end there can only be the start of this commit's own text.
+        const own = encoder.encode(change.content);
+        const tail = bytes.subarray(change.size);
+        return tail.length <= own.length && tail.equals(own.subarray(0, tail.length));
+      }
+      if (now === undefined) return change.type === 'delete' || change.before === null;
+      if (now.tag === change.before) return true;
+      return (
+        change.type === 'write' && now.bytes.equals(Buffer.from(change.content, change.encoding))
+      );
+    } catch (error) {
+      // A link, a folder or a file now stands where the commit needs its file.
+      if (error instanceof ClaraError) return false;
+      throw error;
+    }
+  };
+
+  /**
+   * Finishes the commit of a process that died after writing its journal, or that stopped
+   * because its lock was taken over. Every file is checked before anything is written.
+   */
   const recover = (): void => {
     const text = readText(journalPath);
     if (text === undefined) return;
@@ -432,13 +576,27 @@ function open(folder: string, options: DiskStorageOptions) {
         'Remove that file, then run `clara doctor`: the commit it describes may be half applied.',
       );
     }
+    const changed = journal.changes.filter((change) => !isUntouched(change));
+    if (changed.length > 0) {
+      const named = changed.slice(0, NAMED_FILES).map((change) => `"${change.path}"`);
+      if (changed.length > NAMED_FILES) named.push(`${changed.length - NAMED_FILES} more`);
+      throw fail(
+        'STORAGE_ERROR',
+        `A commit that stopped part way left its record at ${journalPath}, but these files changed since it began: ${named.join(', ')}. Clara did not finish the commit, because that would undo those changes.`,
+        `Look at those files and keep the changes you want. Then delete ${journalPath} and run \`clara doctor\`.`,
+      );
+    }
     finish(journal, quiet);
   };
 
   const isStale = (text: string): boolean => {
     const owner = ownerOf(text);
     if (owner === undefined) return olderThan(lockPath, UNREADABLE_LOCK_MS);
-    return (owner.host === host && isGone(owner.pid)) || Date.now() - owner.at > staleLockMs;
+    // This machine cannot ask another one whether that process still runs.
+    if (owner.host !== host) return Date.now() - owner.at > staleLockMs;
+    // A living process may hold the lock as long as its commit takes. Its id is given out
+    // again after a restart, so a lock from before the last start is abandoned in any case.
+    return isGone(owner.pid) || owner.at < bootedAt() - BOOT_SLACK_MS;
   };
 
   /**
@@ -493,6 +651,7 @@ function open(folder: string, options: DiskStorageOptions) {
   const attempt = <T>(run: () => T): T | typeof WAIT => {
     const mine = takeLock();
     if (mine === undefined) return WAIT;
+    held = mine;
     try {
       // Temporary files only exist while the lock is held, so any found now are leftovers.
       for (const name of fs.readdirSync(tmpDir)) {
@@ -501,6 +660,7 @@ function open(folder: string, options: DiskStorageOptions) {
       recover();
       return run();
     } finally {
+      held = undefined;
       // A lock that was taken over in the meantime belongs to someone else now.
       if (readText(lockPath) === mine) insist(() => fs.rmSync(lockPath, { force: true }));
     }
@@ -544,24 +704,39 @@ export function diskStorage(dir: string, options: DiskStorageOptions = {}): Disk
   const disk = open(dir, options);
   const step = options.onStep ?? quiet;
 
-  /** Checks one change against the board and turns it into its journal form. */
+  /**
+   * Checks one change against the board and turns it into its journal form, together with
+   * how the file looks now. Runs under the lock, so the board cannot change in between.
+   */
   const record = (change: Change): JournalChange => {
     const { path } = change;
     const stat = fileAt(disk.dir, path, change.type !== 'delete');
     if (change.type === 'append') {
-      return { type: 'append', path, content: change.content, size: Number(stat?.size ?? 0) };
+      const bytes = readFile(disk.dir, path)?.bytes ?? Buffer.alloc(0);
+      // Decided here and kept in the journal, so finishing the commit later writes the
+      // same bytes, whatever the file ends in by then.
+      const newline = bytes.length > 0 && bytes[bytes.length - 1] !== NEWLINE;
+      return {
+        type: 'append',
+        path,
+        content: newline ? `\n${change.content}` : change.content,
+        size: bytes.length,
+        hash: hashOf(bytes),
+      };
     }
-    if (change.ifTag !== undefined && change.ifTag !== (stat ? tagOf(stat) : null)) {
+    const before = stat ? tagOf(stat) : null;
+    if (change.ifTag !== undefined && change.ifTag !== before) {
       conflict(`"${path}" changed since it was read.`);
     }
-    if (change.type === 'delete') return { type: 'delete', path };
+    if (change.type === 'delete') return { type: 'delete', path, before };
     return typeof change.content === 'string'
-      ? { type: 'write', path, encoding: 'utf8', content: change.content }
+      ? { type: 'write', path, encoding: 'utf8', content: change.content, before }
       : {
           type: 'write',
           path,
           encoding: 'base64',
           content: Buffer.from(change.content).toString('base64'),
+          before,
         };
   };
 
@@ -593,7 +768,9 @@ export function diskStorage(dir: string, options: DiskStorageOptions = {}): Disk
     list(prefix): Promise<StorageEntry[]> {
       return guard(`list "${prefix}" in ${disk.dir}`, () => {
         const folder = assertSafePrefix(prefix);
-        if (folder !== '' && !find(disk.dir, folder, false)?.isDirectory()) return [];
+        // `find` checks the board folder itself for every other folder.
+        if (folder === '') assertRealFolder(disk.dir);
+        else if (!find(disk.dir, folder, false)?.isDirectory()) return [];
         // Only paths that `read` accepts are listed, which leaves out the private folders.
         return tree(disk.dir, folder, isSafePath);
       });

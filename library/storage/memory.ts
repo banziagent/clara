@@ -21,6 +21,7 @@ interface Stored {
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+const NEWLINE = 0x0a;
 
 function conflict(message: string): never {
   throw fail(
@@ -115,7 +116,9 @@ export function memoryStorage(initial: Record<string, string> = {}): MemoryStora
           store(change.path, bytes);
         } else {
           const before = files.get(change.path)?.bytes ?? new Uint8Array(0);
-          const extra = encoder.encode(change.content);
+          // A file saved without its final newline still gets the text on a line of its own.
+          const newline = before.length > 0 && before[before.length - 1] !== NEWLINE;
+          const extra = encoder.encode(newline ? `\n${change.content}` : change.content);
           const joined = new Uint8Array(before.length + extra.length);
           joined.set(before, 0);
           joined.set(extra, before.length);

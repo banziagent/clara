@@ -4,7 +4,7 @@
  * looks while a writer writes. The child processes are the scripts in `test/fixtures/storage`.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setImmediate as nextTurn, setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -216,6 +216,57 @@ describe('disk storage across processes', () => {
     expect(counter(next.version)).toBe(2);
     expect(await textOf(storage, 'tickets/GEN-3.md')).toBe('still usable\n');
     expect(existsSync(join(dir, '.local', 'storage', 'lock'))).toBe(false);
+  });
+
+  it('does not finish the commit of a dead process over a file that changed since', async () => {
+    const { dir, version } = await seeded();
+    const journal = join(dir, '.local', 'storage', 'journal.json');
+    expect(await start('crash', dir, 'journaled').done).toBe(7);
+    // Before Clara runs again, a `git pull` brings a teammate's events into the log.
+    const log = join(dir, 'activity', 'log.jsonl');
+    writeFileSync(log, 'first\ntheirs\n');
+
+    const storage = diskStorage(dir);
+    await expect(storage.version()).rejects.toMatchObject({
+      code: 'STORAGE_ERROR',
+      message: expect.stringContaining('"activity/log.jsonl"'),
+    });
+    // The teammate's line is kept, and nothing else of the dead commit was applied either.
+    expect(readFileSync(log, 'utf8')).toBe('first\ntheirs\n');
+    expect(await textOf(storage, 'tickets/GEN-1.md')).toBe('old ticket\n');
+    expect(await storage.read('tickets/GEN-2.md')).toBeNull();
+    expect(existsSync(journal)).toBe(true);
+
+    rmSync(journal);
+    expect(await storage.version()).toBe(version);
+  });
+
+  it('waits for a living process whose commit is slow instead of taking its lock', async () => {
+    const dir = join(tempDir('clara-slow-'), '.clara');
+    const control = tempDir('clara-control-');
+    // One commit that stops after its first file until the test lets it go on.
+    const writer = start('writer', dir, '1', '1', control);
+    while (!existsSync(join(control, 'mid-1'))) {
+      if (writer.ended()) throw new Error('The writer ended before its commit was half done.');
+      await sleep(2);
+    }
+    await sleep(50);
+
+    // The lock is far older than staleLockMs, but the process that holds it still runs.
+    const storage = diskStorage(dir, { staleLockMs: 10, lockTimeoutMs: 300 });
+    const late = { type: 'write', path: 'pair/right.md', content: 'late\n' } as const;
+    try {
+      await expect(storage.commit([late], 'impatient')).rejects.toMatchObject({ code: 'LOCKED' });
+    } finally {
+      // The writer goes on in any case, so a failing test leaves no process behind.
+      writeFileSync(join(control, 'go-1'), '');
+    }
+    expect(await writer.done).toBe(0);
+    expect(counter(await storage.version())).toBe(1);
+    expect(await textOf(storage, 'pair/right.md')).toBe('1\n');
+    const { version } = await storage.commit([late], 'patient');
+    expect(counter(version)).toBe(2);
+    expect(await textOf(storage, 'pair/right.md')).toBe('late\n');
   });
 
   it('never shows a reader half a commit', async () => {
