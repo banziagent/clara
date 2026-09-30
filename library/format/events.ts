@@ -3,6 +3,7 @@
  * file by union, so after a merge lines can be out of order or repeated; reading sorts them
  * by id and drops repeats.
  */
+import { ULID } from '../env.js';
 import type { Event } from '../model/types.js';
 import { normalizeText } from './frontmatter.js';
 
@@ -53,10 +54,15 @@ function readLine(line: string): Event | string {
   const raw = value as Record<string, unknown>;
   if (raw.v !== 1) return 'has a version this Clara does not read';
   if (typeof raw.id !== 'string' || raw.id === '') return 'has no id';
+  // Replay orders events by id, so an id that is not a ULID would sort wherever its text
+  // falls, and a line such as `"id":"zz"` would have the last word forever. ULIDs are
+  // case-insensitive; Clara writes them in upper case and reads either.
+  const id = raw.id.toUpperCase();
+  if (!ULID.test(id)) return 'has an id that is not a ULID';
   if (typeof raw.ts !== 'string' || Number.isNaN(Date.parse(raw.ts))) return 'has no valid time';
   if (typeof raw.actor !== 'string' || raw.actor === '') return 'has no actor';
   if (typeof raw.kind !== 'string' || raw.kind === '') return 'has no kind';
-  const event: Event = { v: 1, id: raw.id, ts: raw.ts, actor: raw.actor, kind: raw.kind };
+  const event: Event = { v: 1, id, ts: raw.ts, actor: raw.actor, kind: raw.kind };
   if (typeof raw.ticket === 'string') event.ticket = raw.ticket;
   if (typeof raw.data === 'object' && raw.data !== null && !Array.isArray(raw.data)) {
     event.data = raw.data as Record<string, unknown>;

@@ -70,21 +70,38 @@ describe('makeEvent', () => {
 });
 
 describe('undo', () => {
-  const created = event('01A', 'created', { ticket: 'GEN-1' });
-  const moved = event('01B', 'moved', { ticket: 'GEN-1', data: { to: 'in_progress' } });
-  const undone = event('01C', 'undone', { data: { events: ['01B', 7, null] } });
+  const created = event('01JD3KQ800000000000000001A', 'created', { ticket: 'GEN-1' });
+  const moved = event('01JD3KQ800000000000000001B', 'moved', {
+    ticket: 'GEN-1',
+    data: { to: 'in_progress' },
+  });
+  const undone = event('01JD3KQ800000000000000001C', 'undone', {
+    data: { events: ['01JD3KQ800000000000000001B', 7, null] },
+  });
 
   it('reads the ids an undone event cancels', () => {
-    expect(cancelledBy(undone)).toEqual(['01B']);
+    expect(cancelledBy(undone)).toEqual(['01JD3KQ800000000000000001B']);
     expect(cancelledBy(moved)).toEqual([]);
-    expect(cancelledBy(event('01D', 'undone'))).toEqual([]);
-    expect(cancelledBy(event('01E', 'undone', { data: { events: '01B' } }))).toEqual([]);
+    expect(cancelledBy(event('01JD3KQ800000000000000001D', 'undone'))).toEqual([]);
+    expect(
+      cancelledBy(
+        event('01JD3KQ800000000000000001E', 'undone', {
+          data: { events: '01JD3KQ800000000000000001B' },
+        }),
+      ),
+    ).toEqual([]);
     // Only an `undone` event cancels anything, whatever another event carries.
-    expect(cancelledBy(event('01F', 'moved', { data: { events: ['01A'] } }))).toEqual([]);
+    expect(
+      cancelledBy(
+        event('01JD3KQ800000000000000001F', 'moved', {
+          data: { events: ['01JD3KQ800000000000000001A'] },
+        }),
+      ),
+    ).toEqual([]);
   });
 
   it('collects every cancelled id', () => {
-    expect(cancelledIds([created, moved, undone])).toEqual(new Set(['01B']));
+    expect(cancelledIds([created, moved, undone])).toEqual(new Set(['01JD3KQ800000000000000001B']));
     expect(cancelledIds([created, moved])).toEqual(new Set());
   });
 
@@ -102,27 +119,50 @@ describe('undo', () => {
 
 describe('concerns', () => {
   it('matches the ticket field', () => {
-    expect(concerns(event('01A', 'moved', { ticket: 'GEN-1' }), 'GEN-1')).toBe(true);
-    expect(concerns(event('01A', 'moved', { ticket: 'GEN-1' }), 'GEN-2')).toBe(false);
-    expect(concerns(event('01A', 'config_changed'), 'GEN-1')).toBe(false);
+    expect(
+      concerns(event('01JD3KQ800000000000000001A', 'moved', { ticket: 'GEN-1' }), 'GEN-1'),
+    ).toBe(true);
+    expect(
+      concerns(event('01JD3KQ800000000000000001A', 'moved', { ticket: 'GEN-1' }), 'GEN-2'),
+    ).toBe(false);
+    expect(concerns(event('01JD3KQ800000000000000001A', 'config_changed'), 'GEN-1')).toBe(false);
   });
 
   it('matches tickets named in the data of an event about many tickets', () => {
-    const closed = event('01A', 'sprint_closed', {
+    const closed = event('01JD3KQ800000000000000001A', 'sprint_closed', {
       data: { sprint: 'S1', done: ['GEN-1'], returned: ['GEN-2'] },
     });
     expect(concerns(closed, 'GEN-1')).toBe(true);
     expect(concerns(closed, 'GEN-2')).toBe(true);
     expect(concerns(closed, 'GEN-3')).toBe(false);
-    expect(concerns(event('01B', 'undone', { data: { tickets: ['GEN-3'] } }), 'GEN-3')).toBe(true);
-    expect(concerns(event('01C', 'undone', { data: { tickets: 'GEN-3' } }), 'GEN-3')).toBe(false);
+    expect(
+      concerns(
+        event('01JD3KQ800000000000000001B', 'undone', { data: { tickets: ['GEN-3'] } }),
+        'GEN-3',
+      ),
+    ).toBe(true);
+    expect(
+      concerns(
+        event('01JD3KQ800000000000000001C', 'undone', { data: { tickets: 'GEN-3' } }),
+        'GEN-3',
+      ),
+    ).toBe(false);
   });
 });
 
 describe('loadLog', () => {
-  const october = event('01A', 'created', { ts: '2026-10-30T12:00:00Z', ticket: 'GEN-1' });
-  const november = event('01B', 'moved', { ts: '2026-11-02T12:00:00Z', ticket: 'GEN-1' });
-  const later = event('01C', 'commented', { ts: '2026-11-03T12:00:00Z', ticket: 'GEN-1' });
+  const october = event('01JD3KQ800000000000000001A', 'created', {
+    ts: '2026-10-30T12:00:00Z',
+    ticket: 'GEN-1',
+  });
+  const november = event('01JD3KQ800000000000000001B', 'moved', {
+    ts: '2026-11-02T12:00:00Z',
+    ticket: 'GEN-1',
+  });
+  const later = event('01JD3KQ800000000000000001C', 'commented', {
+    ts: '2026-11-03T12:00:00Z',
+    ticket: 'GEN-1',
+  });
 
   it('reads every month, oldest first', async () => {
     const storage = memoryStorage({
@@ -130,7 +170,11 @@ describe('loadLog', () => {
       'activity/2026-10.jsonl': lines(october),
     });
     const log = await loadLog(storage);
-    expect(log.events.map((item) => item.id)).toEqual(['01A', '01B', '01C']);
+    expect(log.events.map((item) => item.id)).toEqual([
+      '01JD3KQ800000000000000001A',
+      '01JD3KQ800000000000000001B',
+      '01JD3KQ800000000000000001C',
+    ]);
     expect(log.problems).toEqual([]);
   });
 
@@ -142,7 +186,10 @@ describe('loadLog', () => {
     const storage = memoryStorage({
       'activity/2026-11.jsonl': lines(november, later, november),
     });
-    expect((await loadLog(storage)).events.map((item) => item.id)).toEqual(['01B', '01C']);
+    expect((await loadLog(storage)).events.map((item) => item.id)).toEqual([
+      '01JD3KQ800000000000000001B',
+      '01JD3KQ800000000000000001C',
+    ]);
   });
 
   it('reports a bad line with its file and keeps the rest', async () => {
@@ -150,7 +197,10 @@ describe('loadLog', () => {
       'activity/2026-11.jsonl': `${serializeEvent(november)}\n{not json\n${serializeEvent(later)}\n`,
     });
     const log = await loadLog(storage);
-    expect(log.events.map((item) => item.id)).toEqual(['01B', '01C']);
+    expect(log.events.map((item) => item.id)).toEqual([
+      '01JD3KQ800000000000000001B',
+      '01JD3KQ800000000000000001C',
+    ]);
     expect(log.problems).toEqual([
       {
         path: 'activity/2026-11.jsonl',
@@ -192,7 +242,11 @@ describe('loadLog', () => {
     );
     const log = await loadLog(storage, cache);
     expect(reads).toEqual(['activity/2026-11.jsonl']);
-    expect(log.events.map((item) => item.id)).toEqual(['01A', '01B', '01C']);
+    expect(log.events.map((item) => item.id)).toEqual([
+      '01JD3KQ800000000000000001A',
+      '01JD3KQ800000000000000001B',
+      '01JD3KQ800000000000000001C',
+    ]);
   });
 
   it('forgets a file that is gone', async () => {
@@ -204,7 +258,7 @@ describe('loadLog', () => {
     await loadLog(memory, cache);
     await memory.commit([{ type: 'delete', path: 'activity/2026-10.jsonl' }], 'prune');
     const log = await loadLog(memory, cache);
-    expect(log.events.map((item) => item.id)).toEqual(['01B']);
+    expect(log.events.map((item) => item.id)).toEqual(['01JD3KQ800000000000000001B']);
     expect([...cache.keys()]).toEqual(['activity/2026-11.jsonl']);
   });
 
@@ -218,23 +272,25 @@ describe('loadLog', () => {
       read: (path) =>
         path === 'activity/2026-10.jsonl' ? Promise.resolve(null) : memory.read(path),
     };
-    expect((await loadLog(storage)).events.map((item) => item.id)).toEqual(['01B']);
+    expect((await loadLog(storage)).events.map((item) => item.id)).toEqual([
+      '01JD3KQ800000000000000001B',
+    ]);
   });
 });
 
 describe('highestAllocated', () => {
   it('finds the highest ticket and sprint numbers ever used', () => {
     const events = [
-      event('01A', 'created', { ticket: 'GEN-3' }),
-      event('01B', 'created', { ticket: 'GEN-12' }),
-      event('01C', 'created', { ticket: 'OTHER-90' }),
-      event('01D', 'created'),
-      event('01E', 'created', { ticket: 'not an id' }),
-      event('01F', 'moved', { ticket: 'GEN-40' }),
-      event('01G', 'sprint_created', { data: { sprint: 'S2' } }),
-      event('01H', 'sprint_created', { data: { sprint: 'S7' } }),
-      event('01J', 'sprint_created', { data: { sprint: 'sprint-9' } }),
-      event('01K', 'sprint_created'),
+      event('01JD3KQ800000000000000001A', 'created', { ticket: 'GEN-3' }),
+      event('01JD3KQ800000000000000001B', 'created', { ticket: 'GEN-12' }),
+      event('01JD3KQ800000000000000001C', 'created', { ticket: 'OTHER-90' }),
+      event('01JD3KQ800000000000000001D', 'created'),
+      event('01JD3KQ800000000000000001E', 'created', { ticket: 'not an id' }),
+      event('01JD3KQ800000000000000001F', 'moved', { ticket: 'GEN-40' }),
+      event('01JD3KQ800000000000000001G', 'sprint_created', { data: { sprint: 'S2' } }),
+      event('01JD3KQ800000000000000001H', 'sprint_created', { data: { sprint: 'S7' } }),
+      event('01JD3KQ800000000000000001J', 'sprint_created', { data: { sprint: 'sprint-9' } }),
+      event('01JD3KQ800000000000000001K', 'sprint_created'),
     ];
     expect(highestAllocated(events, 'GEN')).toEqual({ ticket: 12, sprint: 7 });
     expect(highestAllocated([], 'GEN')).toEqual({ ticket: 0, sprint: 0 });
@@ -242,17 +298,22 @@ describe('highestAllocated', () => {
 
   it('counts the numbers doctor renumbered tickets to', () => {
     const events = [
-      event('01A', 'created', { ticket: 'GEN-2' }),
-      event('01B', 'renumbered', { ticket: 'GEN-15', data: { from: 'GEN-2' } }),
+      event('01JD3KQ800000000000000001A', 'created', { ticket: 'GEN-2' }),
+      event('01JD3KQ800000000000000001B', 'renumbered', {
+        ticket: 'GEN-15',
+        data: { from: 'GEN-2' },
+      }),
     ];
     expect(highestAllocated(events, 'GEN').ticket).toBe(15);
   });
 
   it('counts a create that was undone, so its number is never used again', () => {
     const events = [
-      event('01A', 'created', { ticket: 'GEN-1' }),
-      event('01B', 'created', { ticket: 'GEN-2' }),
-      event('01C', 'undone', { data: { events: ['01B'] } }),
+      event('01JD3KQ800000000000000001A', 'created', { ticket: 'GEN-1' }),
+      event('01JD3KQ800000000000000001B', 'created', { ticket: 'GEN-2' }),
+      event('01JD3KQ800000000000000001C', 'undone', {
+        data: { events: ['01JD3KQ800000000000000001B'] },
+      }),
     ];
     expect(highestAllocated(events, 'GEN').ticket).toBe(2);
   });

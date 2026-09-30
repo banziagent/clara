@@ -156,11 +156,17 @@ describe('the activity log', () => {
   const event: fc.Arbitrary<Event> = fc.record(
     {
       v: fc.constant(1 as const),
-      id: fc.string({
-        unit: chars('0123456789ABCDEFGHJKMNPQRSTVWXYZ'),
-        minLength: 26,
-        maxLength: 26,
-      }),
+      // A ULID: its first character keeps the time within 48 bits, so it is 0 to 7.
+      id: fc
+        .tuple(
+          fc.string({ unit: chars('01234567'), minLength: 1, maxLength: 1 }),
+          fc.string({
+            unit: chars('0123456789ABCDEFGHJKMNPQRSTVWXYZ'),
+            minLength: 25,
+            maxLength: 25,
+          }),
+        )
+        .map(([first, rest]) => first + rest),
       ts: timestamp,
       actor: fc.constantFrom('sherwin', 'agent:claude', 'system'),
       kind: fc.constantFrom('created', 'moved', 'commented', 'a_kind_from_the_future'),

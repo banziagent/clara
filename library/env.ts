@@ -31,7 +31,8 @@ export interface Env {
 }
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
+/** A ULID in its canonical, upper-case form. The first character keeps it within 48 bits of time. */
+export const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 
 /** Mulberry32: small, fast, and good enough for simulations and test data. */
 export function seededRandom(seed: number): Random {

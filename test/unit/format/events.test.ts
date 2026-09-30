@@ -88,9 +88,11 @@ describe('reading a log file', () => {
       '"text"',
       '{"v":2,"id":"x","ts":"2026-11-17T09:33:00Z","actor":"sherwin","kind":"moved"}',
       '{"v":1,"ts":"2026-11-17T09:33:00Z","actor":"sherwin","kind":"moved"}',
-      '{"v":1,"id":"x","ts":"yesterday","actor":"sherwin","kind":"moved"}',
-      '{"v":1,"id":"x","ts":"2026-11-17T09:33:00Z","kind":"moved"}',
-      '{"v":1,"id":"x","ts":"2026-11-17T09:33:00Z","actor":"sherwin"}',
+      '{"v":1,"id":"01JD3KQ8000000000000000007","ts":"yesterday","actor":"sherwin","kind":"moved"}',
+      '{"v":1,"id":"01JD3KQ8000000000000000008","ts":"2026-11-17T09:33:00Z","kind":"moved"}',
+      '{"v":1,"id":"01JD3KQ8000000000000000009","ts":"2026-11-17T09:33:00Z","actor":"sherwin"}',
+      '{"v":1,"id":"zz-merged","ts":"2026-11-17T09:33:00Z","actor":"sherwin","kind":"moved"}',
+      '{"v":1,"id":"81JD3KQ8000000000000000000","ts":"2026-11-17T09:33:00Z","actor":"sherwin","kind":"moved"}',
       serializeEvent({ ...moved, id: '01JD3KQ8000000000000000005' }),
     ];
     const { events, problems } = parseLog(lines.join('\n'));
@@ -108,7 +110,19 @@ describe('reading a log file', () => {
       { line: 8, message: 'Line 8 has no valid time.' },
       { line: 9, message: 'Line 9 has no actor.' },
       { line: 10, message: 'Line 10 has no kind.' },
+      { line: 11, message: 'Line 11 has an id that is not a ULID.' },
+      { line: 12, message: 'Line 12 has an id that is not a ULID.' },
     ]);
+  });
+
+  // Regression (M1 review): replay sorts by id, so a line with an id such as "zz-merged"
+  // sorted after every real event and had the last word on the ticket forever.
+  it('reads a ULID written in lower case as the same event in upper case', () => {
+    const line = serializeEvent({ ...moved, id: '01JD3KQ8000000000000000006' }).replace(
+      '01JD3KQ8000000000000000006',
+      '01jd3kq8000000000000000006',
+    );
+    expect(parseLog(line).events.map((event) => event.id)).toEqual(['01JD3KQ8000000000000000006']);
   });
 
   it('ignores a ticket or data of the wrong shape rather than losing the event', () => {

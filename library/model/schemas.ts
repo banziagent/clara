@@ -8,6 +8,7 @@
  * a task, a missing list is empty). Writing is always complete and in a fixed order.
  */
 import { z } from 'zod';
+import { ULID } from '../env.js';
 import { isAgentName, isPersonName, isSlug, tryParseActor } from './ids.js';
 import type {
   AgentProfile,
@@ -220,7 +221,7 @@ export type ViewFront = Omit<View, 'extra'>;
 
 const eventShape = {
   v: z.literal(1),
-  id: z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/, 'must be a ULID'),
+  id: z.string().regex(ULID, 'must be a ULID'),
   ts: timestampSchema,
   actor: z
     .string()
