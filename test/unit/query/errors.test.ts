@@ -18,7 +18,7 @@ const UNKNOWN_FIELD: Row[] = [
   ['stauts:todo', 0, 6, 'status', 'Unknown field "stauts". The fields are: status, type,'],
   ['Stauts:todo', 0, 6, 'status', 'Unknown field "Stauts"'],
   ['type:bug stauts:todo', 9, 6, 'status', 'Unknown field "stauts"'],
-  ['lable:x', 0, 5, NONE, 'Unknown field "lable"'],
+  ['lable:x', 0, 5, 'label', 'Unknown field "lable"'],
   ['a:b', 0, 1, 'assignee', 'Unknown field "a"'],
   ['x:', 0, 1, NONE, 'Unknown field "x"'],
   ['_x:1', 0, 2, NONE, 'Unknown field "_x"'],

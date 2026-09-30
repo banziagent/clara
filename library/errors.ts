@@ -183,25 +183,41 @@ export function toClaraError(value: unknown): ClaraError {
   );
 }
 
-/** Levenshtein distance, used for "did you mean" on ids, commands and field values. */
+/**
+ * Edit distance, used for "did you mean" on ids, commands and field values: the fewest
+ * insertions, deletions, substitutions and swaps of two neighbouring characters that turn
+ * `a` into `b` (optimal string alignment). A swap counts as one edit because it is the
+ * most common slip on a keyboard: `mvoe` is one edit from `move`, not two.
+ */
 export function distance(a: string, b: string): number {
   if (a === b) return 0;
   if (!a.length) return b.length;
   if (!b.length) return a.length;
-  // Two rows of the classic table. Every index below is in range by construction.
+  // Three rows of the classic table: the one before last is needed for swaps. Every index
+  // below is in range by construction.
+  let older = new Uint32Array(b.length + 1);
   let prev = Uint32Array.from({ length: b.length + 1 }, (_, i) => i);
   let row = new Uint32Array(b.length + 1);
   for (let i = 1; i <= a.length; i++) {
     row[0] = i;
     for (let j = 1; j <= b.length; j++) {
       const cost = a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1;
-      row[j] = Math.min(
+      let best = Math.min(
         (prev[j] as number) + 1,
         (row[j - 1] as number) + 1,
         (prev[j - 1] as number) + cost,
       );
+      if (
+        i > 1 &&
+        j > 1 &&
+        a.charCodeAt(i - 1) === b.charCodeAt(j - 2) &&
+        a.charCodeAt(i - 2) === b.charCodeAt(j - 1)
+      ) {
+        best = Math.min(best, (older[j - 2] as number) + 1);
+      }
+      row[j] = best;
     }
-    [prev, row] = [row, prev];
+    [older, prev, row] = [prev, row, older];
   }
   return prev[b.length] as number;
 }

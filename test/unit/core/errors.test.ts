@@ -1,3 +1,4 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   ClaraError,
@@ -69,6 +70,28 @@ describe('near-miss suggestions', () => {
     expect(distance('abc', '')).toBe(3);
     expect(distance('clam', 'claim')).toBe(1);
     expect(distance('kitten', 'sitting')).toBe(3);
+  });
+
+  it('counts a swap of two neighbouring letters as one edit', () => {
+    // Regression: `clara mvoe` offered nothing, because a swap cost two edits.
+    expect(distance('mvoe', 'move')).toBe(1);
+    expect(distance('ab', 'ba')).toBe(1);
+    expect(distance('stauts', 'status')).toBe(1);
+    expect(distance('ca', 'abc')).toBe(3);
+    expect(closest('mvoe', ['move', 'show', 'list'])).toBe('move');
+    expect(closest('stauts', ['status', 'standup'])).toBe('status');
+  });
+
+  it('measures the same distance both ways, and never more than the longer length', () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 12 }), fc.string({ maxLength: 12 }), (a, b) => {
+        const there = distance(a, b);
+        expect(distance(b, a)).toBe(there);
+        expect(there).toBeLessThanOrEqual(Math.max(a.length, b.length));
+        expect(there).toBeGreaterThanOrEqual(Math.abs(a.length - b.length));
+        expect(there === 0).toBe(a === b);
+      }),
+    );
   });
 
   it('suggests the closest candidate when it is plausibly a typo', () => {
