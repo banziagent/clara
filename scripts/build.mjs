@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { analyzeMetafile, build } from 'esbuild';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -93,6 +93,17 @@ writeFileSync(
   `Clara bundles the following packages. Each is used under its own licence.\n\n${sections.join('\n')}`,
 );
 if (args.has('--analyze')) console.log(await analyzeMetafile(result.metafile));
+
+// The JSON Schemas of the file format, published as `clara/schemas/<name>.schema.json`.
+// They come from the bundle just built, so they describe exactly what ships.
+const library = await import(pathToFileURL(join(dist, 'index.js')).href);
+mkdirSync(join(dist, 'schemas'), { recursive: true });
+for (const [name, schema] of Object.entries(library.jsonSchemas())) {
+  writeFileSync(
+    join(dist, 'schemas', `${name}.schema.json`),
+    `${JSON.stringify(schema, null, 2)}\n`,
+  );
+}
 
 if (!args.has('--no-types')) {
   const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc');

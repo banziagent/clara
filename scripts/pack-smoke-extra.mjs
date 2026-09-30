@@ -1,5 +1,6 @@
-// Checks on the installed package that need the library (M1): `clara/node` loads, and a
-// board made through it on disk reads back the same from a second process.
+// Checks on the installed package that need the library (M1): `clara/node` loads, a board
+// made through it on disk reads back the same from a second process, and the format's JSON
+// Schemas resolve as `clara/schemas/<name>.schema.json`.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -34,4 +35,18 @@ console.log(value.ticket.status + ' ' + value.ticket.assignee);
   const seen = sh(process.execPath, [read], { cwd: project, env, shell: false });
   if (seen !== 'in_progress agent:claude') throw new Error(`clara/node read back "${seen}"`);
   console.log(`clara/node board on disk -> GEN-1 ${seen}`);
+
+  // The format's JSON Schemas resolve through the package's exports.
+  const schemaName = `${pkg.name}/schemas/ticket.schema.json`;
+  const schema = join(project, 'schema.mjs');
+  writeFileSync(
+    schema,
+    `import { readFileSync } from 'node:fs';
+const url = import.meta.resolve(${JSON.stringify(schemaName)});
+console.log(JSON.parse(readFileSync(new URL(url), 'utf8')).title);
+`,
+  );
+  const title = sh(process.execPath, [schema], { cwd: project, env, shell: false });
+  if (title !== 'Clara ticket') throw new Error(`${schemaName} has the title "${title}"`);
+  console.log(`${schemaName} -> ${title}`);
 }
