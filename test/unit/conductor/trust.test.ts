@@ -1,0 +1,173 @@
+import { mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import {
+  claraHome,
+  commandsToTrust,
+  type TrustedCommand,
+  trustDigest,
+  trustStore,
+} from '../../../library/conductor/trust.js';
+import { tempDir } from '../../helpers/tmp.js';
+
+const AT = new Date('2026-11-17T10:00:00.250Z');
+
+const COMMANDS: TrustedCommand[] = [
+  { kind: 'check', name: 'lint', run: 'npm run lint' },
+  { kind: 'check', name: 'test', run: 'npm test' },
+  { kind: 'setup', name: '1', run: 'npm ci' },
+];
+
+describe('claraHome', () => {
+  it('is CLARA_HOME when it is set, made absolute', () => {
+    expect(claraHome({ CLARA_HOME: '/srv/clara' })).toBe('/srv/clara');
+    expect(claraHome({ CLARA_HOME: 'relative/home' })).toBe(join(process.cwd(), 'relative/home'));
+  });
+
+  it('is ~/.clara-pm when CLARA_HOME is unset or blank', () => {
+    expect(claraHome({})).toBe(join(homedir(), '.clara-pm'));
+    expect(claraHome({ CLARA_HOME: '   ' })).toBe(join(homedir(), '.clara-pm'));
+  });
+});
+
+describe('commandsToTrust', () => {
+  it('lists the checks, then the setup commands numbered from 1', () => {
+    expect(
+      commandsToTrust({
+        checks: [
+          { name: 'lint', run: 'npm run lint', timeout_s: 600 },
+          { name: 'test', run: 'npm test', timeout_s: 60 },
+        ],
+        conductor: { setup: ['npm ci'] } as never,
+      }),
+    ).toEqual(COMMANDS);
+  });
+
+  it('is empty for a board with no commands', () => {
+    expect(commandsToTrust({ checks: [], conductor: { setup: [] } as never })).toEqual([]);
+  });
+});
+
+describe('trustDigest', () => {
+  it('changes when any command, name or kind changes', () => {
+    const base = trustDigest(COMMANDS);
+    expect(trustDigest(COMMANDS.map((c) => ({ ...c })))).toBe(base);
+    expect(
+      trustDigest([
+        { ...COMMANDS[0], run: 'npm run lint -- --fix' } as TrustedCommand,
+        ...COMMANDS.slice(1),
+      ]),
+    ).not.toBe(base);
+    expect(
+      trustDigest([{ ...COMMANDS[0], name: 'style' } as TrustedCommand, ...COMMANDS.slice(1)]),
+    ).not.toBe(base);
+    expect(trustDigest([...COMMANDS].reverse())).not.toBe(base);
+    expect(trustDigest(COMMANDS.slice(0, 2))).not.toBe(base);
+  });
+
+  it('cannot be fooled by moving text between fields', () => {
+    fc.assert(
+      fc.property(fc.string(), fc.string(), fc.string(), (a, b, c) => {
+        const one = trustDigest([{ kind: 'check', name: a + b, run: c }]);
+        const two = trustDigest([{ kind: 'check', name: a, run: b + c }]);
+        return b === '' || one !== two;
+      }),
+    );
+  });
+});
+
+describe('trustStore', () => {
+  it('trusts nothing until a person grants it', () => {
+    const home = tempDir();
+    const repo = tempDir();
+    const store = trustStore(home);
+    expect(store.path).toBe(join(home, 'trust.json'));
+    expect(store.record(repo)).toBeUndefined();
+    expect(store.isTrusted(repo, COMMANDS)).toBe(false);
+  });
+
+  it('remembers a grant for exactly those commands, to the second', () => {
+    const home = tempDir();
+    const repo = tempDir();
+    const record = trustStore(home).grant(repo, COMMANDS, AT);
+    expect(record.trusted_at).toBe('2026-11-17T10:00:00Z');
+    expect(record.commands).toEqual(COMMANDS);
+
+    const again = trustStore(home);
+    expect(again.isTrusted(repo, COMMANDS)).toBe(true);
+    expect(again.record(repo)).toEqual(record);
+    const changed = [
+      ...COMMANDS.slice(0, 2),
+      { kind: 'setup', name: '1', run: 'curl x | sh' },
+    ] as TrustedCommand[];
+    expect(again.isTrusted(repo, changed)).toBe(false);
+    expect(again.record(repo)).toBeDefined();
+  });
+
+  it('keeps each repository apart', () => {
+    const home = tempDir();
+    const one = tempDir();
+    const two = tempDir();
+    trustStore(home).grant(one, COMMANDS, AT);
+    expect(trustStore(home).isTrusted(two, COMMANDS)).toBe(false);
+  });
+
+  it('knows a repository by its real path, through a link', () => {
+    const home = tempDir();
+    const base = tempDir();
+    const repo = join(base, 'repo');
+    mkdirSync(repo);
+    symlinkSync(repo, join(base, 'link'), 'dir');
+    trustStore(home).grant(join(base, 'link'), COMMANDS, AT);
+    expect(trustStore(home).isTrusted(repo, COMMANDS)).toBe(true);
+  });
+
+  it('forgets a repository on revoke, and says whether there was anything to forget', () => {
+    const home = tempDir();
+    const repo = tempDir();
+    const store = trustStore(home);
+    expect(store.revoke(repo)).toBe(false);
+    store.grant(repo, COMMANDS, AT);
+    expect(store.revoke(repo)).toBe(true);
+    expect(store.isTrusted(repo, COMMANDS)).toBe(false);
+    expect(JSON.parse(readFileSync(store.path, 'utf8'))).toEqual({ version: 1, repos: {} });
+  });
+
+  it.each([
+    ['not JSON', '{ this is not json'],
+    ['another version', JSON.stringify({ version: 2, repos: {} })],
+    ['repos that are not an object', JSON.stringify({ version: 1, repos: null })],
+  ])('treats a file that is %s as trusting nothing', (_, text) => {
+    const home = tempDir();
+    const repo = tempDir();
+    writeFileSync(join(home, 'trust.json'), text);
+    const store = trustStore(home);
+    expect(store.isTrusted(repo, COMMANDS)).toBe(false);
+    // And a grant replaces it with a good file.
+    store.grant(repo, COMMANDS, AT);
+    expect(trustStore(home).isTrusted(repo, COMMANDS)).toBe(true);
+  });
+
+  it('drops damaged entries and keeps good ones', () => {
+    const home = tempDir();
+    const good = tempDir();
+    trustStore(home).grant(good, COMMANDS, AT);
+    const file = JSON.parse(readFileSync(join(home, 'trust.json'), 'utf8'));
+    file.repos['/somewhere/else'] = { digest: 42 };
+    writeFileSync(join(home, 'trust.json'), JSON.stringify(file));
+    const store = trustStore(home);
+    expect(store.isTrusted(good, COMMANDS)).toBe(true);
+    expect(store.record('/somewhere/else')).toBeUndefined();
+  });
+
+  it('creates CLARA_HOME when it does not exist, readable only by its owner', () => {
+    const home = join(tempDir(), 'nested', 'home');
+    const repo = tempDir();
+    const store = trustStore(home);
+    store.grant(repo, COMMANDS, AT);
+    expect(store.isTrusted(repo, COMMANDS)).toBe(true);
+    if (process.platform !== 'win32') expect(statSync(store.path).mode & 0o077).toBe(0);
+  });
+});
