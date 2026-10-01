@@ -1,0 +1,498 @@
+/**
+ * What each command prints when it succeeds, as readable text. `--json` prints the
+ * operation's result instead, unchanged, so scripts never parse this text.
+ *
+ * A write says what changed in one line and, where it helps, what to do next. `--quiet`
+ * keeps the line that answers the command (`add -q` prints only the new id) and drops the
+ * rest.
+ */
+import type { Event, Release, Sprint, Ticket, View } from '../library/model/types.js';
+import type { CommandSpec } from './commands.js';
+import {
+  colourPriority,
+  colourStatus,
+  eventTable,
+  heading,
+  indent,
+  type Printer,
+  plural,
+  statusWord,
+  table,
+  ticketLine,
+  ticketTable,
+  when,
+} from './print.js';
+import type { Context } from './run.js';
+
+type Value = Record<string, unknown>;
+
+const LINK_WORDS: Record<string, [string, string]> = {
+  depends_on: ['depends on', 'no longer depends on'],
+  relates: ['relates to', 'no longer relates to'],
+  duplicates: ['duplicates', 'no longer duplicates'],
+};
+
+/** The readable output of a command that runs one operation. */
+export function readable(
+  context: Context,
+  spec: CommandSpec,
+  input: Value,
+  value: Value,
+  changed = true,
+): string[] {
+  const pr = context.printer;
+  const p = pr.paint;
+  const quiet = context.globals.quiet;
+  const ticket = value.ticket as Ticket | undefined;
+  const hint = (line: string): string[] => (quiet ? [] : [p.dim(line)]);
+  // A write that found the ticket already as asked says so, rather than claiming it acted.
+  if (!changed && ticket !== undefined && spec.name !== 'add') {
+    return [`Nothing to do: ${ticketLine(pr, ticket)} is already that way.`];
+  }
+  switch (spec.name) {
+    case 'add': {
+      const created = ticket as Ticket;
+      if (quiet) return [created.id];
+      return [`Created ${ticketLine(pr, created)}`, ...hint(`Next: clara show ${created.id}`)];
+    }
+    case 'show':
+      return showTicket(pr, value);
+    case 'list':
+    case 'next':
+      return listTickets(context, value, spec.name === 'next');
+    case 'edit':
+      return [`Updated ${ticketLine(pr, ticket as Ticket)}`];
+    case 'move':
+    case 'release':
+    case 'answer':
+    case 'approve':
+    case 'request-changes':
+    case 'reject':
+    case 'complete':
+    case 'claim':
+      return [
+        `${pastTense(spec.name)} ${ticketLine(pr, ticket as Ticket)}`,
+        ...nextStep(spec.name, ticket as Ticket, hint),
+      ];
+    case 'assign': {
+      const t = ticket as Ticket;
+      return [
+        t.assignee
+          ? `${p.bold(t.id)} is assigned to ${t.assignee}.`
+          : `${p.bold(t.id)} has no assignee now.`,
+      ];
+    }
+    case 'block': {
+      const t = ticket as Ticket;
+      return [
+        `${p.bold(t.id)} is ${colourStatus(p, 'blocked')}: ${t.blocked_question ?? t.blocked_reason ?? ''}`,
+        ...hint(`A person answers with: clara answer ${t.id} <answer>`),
+      ];
+    }
+    case 'comment':
+      return [`Commented on ${p.bold((ticket as Ticket).id)}.`];
+    case 'checkpoint':
+      return [`Saved a checkpoint on ${p.bold((ticket as Ticket).id)}.`];
+    case 'link':
+    case 'unlink': {
+      const words = LINK_WORDS[String(input.kind)] ?? [
+        String(input.kind),
+        `no longer ${String(input.kind)}`,
+      ];
+      // A bare number names a ticket of this board, as it did for the operation.
+      const id = (ticket as Ticket).id;
+      const raw = String(input.target).trim();
+      const target = /^[0-9]+$/.test(raw)
+        ? `${id.slice(0, id.lastIndexOf('-'))}-${Number(raw)}`
+        : raw.toUpperCase();
+      return [
+        `${p.bold((ticket as Ticket).id)} ${spec.name === 'link' ? words[0] : words[1]} ${target}.`,
+      ];
+    }
+    case 'rank':
+      return [`Ranked ${p.bold((ticket as Ticket).id)}.`];
+    case 'archive':
+      return [
+        `Archived ${ticketLine(pr, ticket as Ticket)}`,
+        ...hint(`Bring it back with: clara restore ${(ticket as Ticket).id}`),
+      ];
+    case 'restore':
+      return [`Restored ${ticketLine(pr, ticket as Ticket)}`];
+    case 'undo': {
+      const tickets = value.tickets as string[];
+      const on = tickets.length > 0 ? ` on ${tickets.join(', ')}` : '';
+      return [
+        `Undid ${value.op as string}${on}: ${plural(value.events as number, 'event')} reversed.`,
+      ];
+    }
+    case 'inbox':
+      return inbox(pr, value);
+    case 'log':
+      return log(pr, value);
+    case 'status':
+      return status(pr, value);
+    case 'migrate':
+      return migrate(pr, input, value);
+    default:
+      return groupOutput(context, spec, value, hint);
+  }
+}
+
+function pastTense(command: string): string {
+  return (
+    {
+      move: 'Moved',
+      release: 'Released',
+      answer: 'Answered',
+      approve: 'Approved',
+      'request-changes': 'Asked for changes on',
+      reject: 'Rejected',
+      complete: 'Completed',
+      claim: 'Claimed',
+    }[command] ?? command
+  );
+}
+
+function nextStep(command: string, ticket: Ticket, hint: (line: string) => string[]): string[] {
+  if (command === 'claim') {
+    return hint(`When it is done: clara complete ${ticket.id} "<what you did>"`);
+  }
+  if (command === 'complete' && ticket.status === 'in_review') {
+    return hint(`A reviewer approves with: clara approve ${ticket.id}`);
+  }
+  return [];
+}
+
+function showTicket(pr: Printer, value: Value): string[] {
+  const p = pr.paint;
+  const t = value.ticket as Ticket & { body: string };
+  const facts = [
+    t.type,
+    colourPriority(p, t.priority),
+    colourStatus(p, t.status),
+    ...(t.assignee ? [t.assignee] : []),
+    ...(value.archived ? [p.yellow('archived')] : []),
+  ];
+  const lines = [`${p.bold(t.id)}  ${p.bold(t.title)}`, facts.join(p.dim(' · '))];
+  const details: [string, string | undefined][] = [
+    ['Labels', t.labels.length > 0 ? t.labels.join(', ') : undefined],
+    ['Points', t.points === undefined ? undefined : String(t.points)],
+    ['Epic', t.epic],
+    ['Parent', t.parent],
+    ['Sprint', t.sprint],
+    ['Release', t.release],
+    ['Due', t.due],
+    ['Branch', t.branch],
+    ['PR', t.pr],
+    ['Waiting for', (value.waiting_for as string[]).join(', ') || undefined],
+    ['Blocks', (value.blocks as string[]).join(', ') || undefined],
+  ];
+  const shown = details.filter((row): row is [string, string] => row[1] !== undefined);
+  if (shown.length > 0) {
+    lines.push(
+      '',
+      ...table(
+        shown.map(([name, text]) => [p.dim(name), text]),
+        pr.columns,
+        1,
+      ),
+    );
+  }
+  if (t.status === 'blocked') {
+    lines.push('', `${p.red('Blocked')}: ${t.blocked_reason ?? ''}`);
+    if (t.blocked_question) lines.push(`${p.bold('Question')}: ${t.blocked_question}`);
+  }
+  const progress = value.progress as { done: number; total: number; percent: number } | undefined;
+  if (progress !== undefined) {
+    lines.push(
+      '',
+      `${p.dim('Progress')}  ${progress.done} of ${progress.total} done (${progress.percent}%)`,
+    );
+  }
+  const body = t.body.trim();
+  if (body !== '') lines.push('', ...body.split('\n'));
+  lines.push('', p.dim(`Created ${when(t.created)} · updated ${when(t.updated)} (UTC)`));
+  return lines;
+}
+
+function listTickets(context: Context, value: Value, next: boolean): string[] {
+  const pr = context.printer;
+  const p = pr.paint;
+  const tickets = value.tickets as Ticket[];
+  if (tickets.length === 0) {
+    if (next) {
+      return [
+        'Nothing is ready to pick up.',
+        ...(context.globals.quiet
+          ? []
+          : [
+              p.dim(
+                'Tickets in todo with nothing left to wait for show up here. See them all with: clara board',
+              ),
+            ]),
+      ];
+    }
+    return ['No tickets match.'];
+  }
+  const lines = ticketTable(pr, tickets);
+  if (context.globals.quiet) return lines;
+  const count = (next ? (value.ready as number) : (value.count as number)) ?? tickets.length;
+  if (next) {
+    const more = count - tickets.length;
+    const take = `${tickets.length === 1 ? 'Take it' : 'Take one'} with: clara claim ${tickets[0]?.id}`;
+    return [
+      heading(p, 'Ready to pick up', count),
+      ...lines,
+      p.dim(more > 0 ? `${take} · ${more} more ready: clara next -n ${count}` : take),
+    ];
+  }
+  if (count > tickets.length) return [...lines, p.dim(`${tickets.length} of ${count} shown`)];
+  return [...lines, p.dim(plural(count, 'ticket'))];
+}
+
+function inbox(pr: Printer, value: Value): string[] {
+  const p = pr.paint;
+  const blocked = value.blocked as Ticket[];
+  const review = value.review as Ticket[];
+  const mentions = value.mentions as { ticket: Ticket; event: Event }[];
+  if (blocked.length + review.length + mentions.length === 0) return ['Nothing needs you.'];
+  const lines: string[] = [];
+  if (blocked.length > 0) {
+    lines.push(heading(p, 'Questions to answer', blocked.length));
+    lines.push(
+      ...table(
+        blocked.map((t) => [
+          `  ${p.bold(t.id)}`,
+          t.blocked_question ?? t.blocked_reason ?? t.title,
+        ]),
+        pr.columns,
+        1,
+      ),
+    );
+  }
+  if (review.length > 0) {
+    if (lines.length > 0) lines.push('');
+    lines.push(heading(p, 'Waiting for review', review.length));
+    lines.push(
+      ...table(
+        review.map((t) => [`  ${p.bold(t.id)}`, t.title, t.assignee ?? '']),
+        pr.columns,
+        1,
+      ),
+    );
+  }
+  if (mentions.length > 0) {
+    if (lines.length > 0) lines.push('');
+    lines.push(heading(p, 'Mentions', mentions.length));
+    lines.push(
+      ...table(
+        mentions.map(({ ticket, event }) => [
+          `  ${p.bold(ticket.id)}`,
+          event.actor,
+          String((event.data as { text?: string } | undefined)?.text ?? '').split('\n')[0] ?? '',
+        ]),
+        pr.columns,
+        2,
+      ),
+    );
+  }
+  return lines;
+}
+
+function log(pr: Printer, value: Value): string[] {
+  const events = value.events as Event[];
+  if (events.length === 0) return ['Nothing has happened yet.'];
+  const lines = eventTable(pr, events);
+  if (value.more)
+    lines.push(pr.paint.dim('Older events not shown. Show more with: clara log -n 200'));
+  return lines;
+}
+
+function status(pr: Printer, value: Value): string[] {
+  const p = pr.paint;
+  const counts = value.counts as Record<string, number>;
+  const review = value.review as { mode: string; reviewer: string | null };
+  const lines = [`${p.bold(value.name as string)} ${p.dim(`(${value.key as string})`)}`, ''];
+  const rows = Object.entries(counts).map(([name, count]) => [
+    `  ${colourStatus(p, name)}`,
+    String(count),
+  ]);
+  lines.push(heading(p, 'Tickets', value.tickets as number), ...table(rows, pr.columns, 0));
+  if ((value.archived as number) > 0)
+    lines.push(p.dim(`  and ${value.archived as number} archived`));
+  const sprint = value.active_sprint as Sprint | undefined;
+  lines.push(
+    '',
+    `${p.bold('Sprint')}   ${sprint ? `${sprint.id} ${sprint.name}${sprint.end ? p.dim(`, ends ${sprint.end}`) : ''}` : p.dim('none active')}`,
+  );
+  lines.push(
+    `${p.bold('Review')}   ${review.mode}${review.reviewer ? ` by ${review.reviewer}` : ''}`,
+  );
+  const checks = value.checks as string[];
+  lines.push(`${p.bold('Checks')}   ${checks.length > 0 ? checks.join(', ') : p.dim('none')}`);
+  const people = value.people as string[];
+  lines.push(
+    `${p.bold('People')}   ${people.length > 0 ? people.join(', ') : p.dim('none listed')}`,
+  );
+  const problems = value.problems as { path: string; message: string }[];
+  if (problems.length > 0) {
+    lines.push(
+      '',
+      `${p.yellow(plural(problems.length, 'file'))} cannot be read. Run ${p.bold('clara doctor')} for how to fix them.`,
+    );
+  }
+  return lines;
+}
+
+function migrate(pr: Printer, input: Value, value: Value): string[] {
+  const p = pr.paint;
+  const steps = value.steps as string[];
+  if (steps.length === 0) return [`The board is already at format version ${value.to as number}.`];
+  const verb = input.dry_run ? 'Would upgrade' : 'Upgraded';
+  return [
+    `${verb} the board from format version ${value.from as number} to ${value.to as number}:`,
+    ...steps.map((step) => `  ${step}`),
+    p.dim(
+      `${plural((value.files as string[]).length, 'file')} ${input.dry_run ? 'would change' : 'changed'}.`,
+    ),
+  ];
+}
+
+/** Sprints, releases and views. */
+function groupOutput(
+  context: Context,
+  spec: CommandSpec,
+  value: Value,
+  hint: (line: string) => string[],
+): string[] {
+  const pr = context.printer;
+  const p = pr.paint;
+  const sprint = value.sprint as Sprint | undefined;
+  const release = value.release as Release | undefined;
+  switch (spec.name) {
+    case 'sprint create':
+      return [
+        `Created sprint ${p.bold(sprintName(sprint as Sprint))}`,
+        ...hint(`Start it with: clara sprint start ${(sprint as Sprint).id}`),
+      ];
+    case 'sprint edit':
+      return [`Updated sprint ${p.bold(sprintName(sprint as Sprint))}`];
+    case 'sprint start':
+      return [
+        `Started sprint ${p.bold(sprintName(sprint as Sprint))}${sprint?.end ? p.dim(`, ends ${sprint.end}`) : ''}`,
+      ];
+    case 'sprint close': {
+      const s = sprint as Sprint;
+      const result = s.result;
+      const lines = [`Closed sprint ${p.bold(sprintName(s))}`];
+      if (result !== undefined) {
+        lines.push(
+          `  ${plural(result.done.length, 'ticket')} done, ${plural(result.points, 'point')}`,
+        );
+        if (result.returned.length > 0)
+          lines.push(
+            `  ${plural(result.returned.length, 'ticket')} not finished: ${result.returned.join(', ')}`,
+          );
+      }
+      return lines;
+    }
+    case 'sprint show': {
+      const s = sprint as Sprint;
+      const tickets = value.tickets as Ticket[];
+      const lines = [
+        `${p.bold(sprintName(s))} ${p.dim(`(${s.status})`)}`,
+        ...(s.goal ? [s.goal] : []),
+        p.dim(
+          [s.start && `from ${s.start}`, s.end && `to ${s.end}`].filter(Boolean).join(' ') ||
+            'no dates set',
+        ),
+        '',
+        tickets.length === 0
+          ? `No tickets in it yet. Add one with: clara edit <id> --sprint ${s.id}`
+          : `${value.done as number} of ${plural(tickets.length, 'ticket')} done · ${value.points_done as number} of ${plural(value.points as number, 'point')}`,
+      ];
+      if (tickets.length > 0) lines.push('', ...ticketTable(pr, tickets));
+      return lines;
+    }
+    case 'sprint list': {
+      const sprints = value.sprints as (Sprint & {
+        tickets: number;
+        done: number;
+        points: number;
+      })[];
+      if (sprints.length === 0)
+        return [
+          'There are no sprints yet.',
+          ...hint('Create one with: clara sprint create "<name>"'),
+        ];
+      return table(
+        sprints.map((s) => [
+          p.bold(s.id),
+          s.status === 'active' ? p.green(s.status) : s.status,
+          s.name,
+          `${s.done}/${s.tickets} done`,
+          s.end ? p.dim(`ends ${s.end}`) : '',
+        ]),
+        pr.columns,
+        2,
+      );
+    }
+    case 'release create':
+      return [
+        `Created release ${p.bold((release as Release).id)}${release?.date ? p.dim(`, planned for ${release.date}`) : ''}`,
+      ];
+    case 'release ship':
+      return [
+        `Shipped ${p.bold((release as Release).id)}${release?.released ? p.dim(` on ${release.released}`) : ''}`,
+      ];
+    case 'release list': {
+      const releases = value.releases as (Release & { tickets: number; done: number })[];
+      if (releases.length === 0)
+        return [
+          'There are no releases yet.',
+          ...hint('Create one with: clara release create v0.1.0'),
+        ];
+      return table(
+        releases.map((r) => [
+          p.bold(r.id),
+          r.status === 'released' ? p.green(r.status) : r.status,
+          r.name ?? '',
+          `${r.done}/${r.tickets} done`,
+          r.released ?? r.date ?? '',
+        ]),
+        pr.columns,
+        2,
+      );
+    }
+    case 'view list': {
+      const views = value.views as View[];
+      if (views.length === 0)
+        return [
+          'There are no saved views.',
+          ...hint('Save one with: clara view save mine assignee:me is:open'),
+        ];
+      return table(
+        views.map((v) => [p.bold(v.name), v.query, p.dim(v.layout)]),
+        pr.columns,
+        1,
+      );
+    }
+    case 'view save': {
+      const view = value.view as View;
+      return [
+        `Saved view ${p.bold(view.name)}: ${view.query}`,
+        ...hint(`Use it with: clara list --view ${view.name}`),
+      ];
+    }
+    case 'view delete':
+      return [`Deleted view ${p.bold(String((value.deleted as string | undefined) ?? ''))}.`];
+    default:
+      return [JSON.stringify(value, null, 2)];
+  }
+}
+
+function sprintName(sprint: Sprint): string {
+  return sprint.name ? `${sprint.id} ${sprint.name}` : sprint.id;
+}
+
+export { indent, statusWord };

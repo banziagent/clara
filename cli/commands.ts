@@ -1,0 +1,490 @@
+/**
+ * Every command of the `clara` CLI, as data. A command either runs one operation from the
+ * registry, with its flags taken from that operation's input schema, or is one of the few
+ * commands that combine operations (`board`, `standup`) or work outside the board
+ * (`completion`). `test/unit/cli/commands.test.ts` checks that every operation offered at the
+ * CLI door has a command here, and that every command here runs something that exists.
+ */
+import type { FlagKind, Positional } from './args.js';
+
+export const GROUPS = [
+  'Setup',
+  'Tickets',
+  'Review',
+  'Flow',
+  'Sprints and releases',
+  'Views',
+] as const;
+export type Group = (typeof GROUPS)[number];
+
+/** A flag a combining command takes, written out because no single schema describes it. */
+export interface ExtraFlag {
+  key: string;
+  kind: FlagKind;
+  description: string;
+  choices?: string[];
+  short?: string;
+}
+
+export interface CommandSpec {
+  /** As typed: `add`, `sprint create`. */
+  name: string;
+  group: Group;
+  /** The operation it runs. Absent for combining commands, which say what they do instead. */
+  op?: string;
+  /** Overrides the operation's title in help. */
+  summary?: string;
+  /** What it does and when to use it, for a command with no operation to describe it. */
+  description?: string;
+  args?: Positional[];
+  /** One-letter forms of input fields: `{ priority: 'p' }`. */
+  shorts?: Record<string, string>;
+  /** Flags of a combining command, or flags a command adds to its operation's. */
+  flags?: ExtraFlag[];
+  examples?: string[];
+  /** Other names that run the same command. */
+  aliases?: string[];
+  /**
+   * The operations a combining command runs, so a test can hold every one of them to the
+   * registry. A command with `op` runs that one, and may name more here.
+   */
+  uses?: string[];
+}
+
+const id: Positional = { key: 'id' };
+
+export const COMMANDS: readonly CommandSpec[] = [
+  // Setup ----------------------------------------------------------------------------------
+  {
+    name: 'init',
+    group: 'Setup',
+    summary: 'Set up a board in this repository',
+    description:
+      'Creates `.clara/` with the board settings, finds the checks your project already runs and the agent CLIs on this machine, and asks what it needs. With --yes, or with no terminal to ask in, it takes the defaults and the flags given. Commit `.clara/` to share the board.',
+    uses: ['project.init'],
+    flags: [
+      { key: 'key', kind: 'text', description: 'Ticket prefix, 2 to 8 letters: GEN makes GEN-1.' },
+      { key: 'name', kind: 'text', description: 'The project name. Default: the folder name.' },
+      {
+        key: 'yes',
+        kind: 'switch',
+        short: 'y',
+        description: 'Take every default without asking.',
+      },
+    ],
+    examples: ['clara init', 'clara init --key WEB --name "Web app" --yes'],
+  },
+  {
+    name: 'doctor',
+    group: 'Setup',
+    summary: 'Find what a merge or a hand edit broke, and repair it with --fix',
+    description:
+      'Reads every file of the board and lists what is wrong: merge conflicts, files that do not parse, two tickets with one id, references to tickets that are gone, dependency loops, stale claims, and tickets that disagree with the log. --fix repairs what it can without guessing and says what it left for you.',
+    uses: ['doctor.check', 'doctor.fix'],
+    flags: [{ key: 'fix', kind: 'switch', description: 'Repair what can be repaired.' }],
+    examples: ['clara doctor', 'clara doctor --fix'],
+  },
+  {
+    name: 'migrate',
+    group: 'Setup',
+    op: 'project.migrate',
+    examples: ['clara migrate --dry-run', 'clara migrate'],
+  },
+  {
+    name: 'config',
+    group: 'Setup',
+    summary: 'Show or change the board settings',
+    description:
+      'With no key, prints every setting. With a key, prints its value. With a key and a value, changes it; a value in JSON sets a list or an object. --unset puts a setting back to its default.',
+    uses: ['config.get', 'config.set'],
+    args: [
+      { key: 'key', optional: true },
+      { key: 'value', optional: true },
+    ],
+    flags: [{ key: 'unset', kind: 'switch', description: 'Remove the setting.' }],
+    examples: [
+      'clara config',
+      'clara config review.mode',
+      'clara config review.mode agent',
+      'clara config wip_limits.in_progress 3',
+      'clara config wip_limits.in_progress --unset',
+    ],
+  },
+  {
+    name: 'completion',
+    group: 'Setup',
+    summary: 'Print a shell completion script for bash, zsh or fish',
+    description:
+      "Prints a completion script for your shell. Load it from your shell's startup file, as the examples show, and Tab completes commands, flags and ticket ids.",
+    args: [{ key: 'shell' }],
+    uses: [],
+    examples: [
+      'clara completion bash >> ~/.bashrc',
+      "echo 'source <(clara completion zsh)' >> ~/.zshrc",
+      'clara completion fish > ~/.config/fish/completions/clara.fish',
+    ],
+  },
+  {
+    name: 'trust',
+    group: 'Setup',
+    summary: 'Read the commands this board runs, and trust them on this machine',
+    description:
+      "Checks and setup commands come from the repository's settings, so Clara runs none of them until you have read them and said yes on this machine. It asks again whenever they change. The answer is stored under CLARA_HOME, never in the repository.",
+    uses: ['config.get'],
+    flags: [
+      {
+        key: 'yes',
+        kind: 'switch',
+        short: 'y',
+        description: 'Trust them without asking, once you have read them. For scripts and CI.',
+      },
+      { key: 'revoke', kind: 'switch', description: 'Stop trusting them on this machine.' },
+    ],
+    examples: ['clara trust', 'clara trust --yes', 'clara trust --revoke'],
+  },
+
+  // Tickets --------------------------------------------------------------------------------
+  {
+    name: 'add',
+    group: 'Tickets',
+    op: 'ticket.create',
+    args: [{ key: 'title', rest: true }],
+    shorts: { type: 't', priority: 'p', labels: 'l', description: 'd', assignee: 'a' },
+    examples: [
+      'clara add "Send sign-in links by email"',
+      'clara add Fix the flaky upload test -t bug -p p1 -l ci,tests',
+      'clara add "Expire links" --depends-on 12 --points 2',
+    ],
+  },
+  {
+    name: 'show',
+    group: 'Tickets',
+    op: 'ticket.get',
+    args: [id],
+    examples: ['clara show 12', 'clara show GEN-12 --json'],
+  },
+  {
+    name: 'list',
+    group: 'Tickets',
+    op: 'ticket.list',
+    aliases: ['ls'],
+    args: [{ key: 'query', rest: true, optional: true }],
+    flags: [{ key: 'view', kind: 'text', description: 'Use the query of a saved view.' }],
+    examples: [
+      'clara list',
+      'clara list status:todo assignee:me',
+      'clara list "type:bug or label:urgent" sort:-priority',
+      'clara list --view mine',
+    ],
+  },
+  {
+    name: 'edit',
+    group: 'Tickets',
+    op: 'ticket.update',
+    args: [id],
+    shorts: { type: 't', priority: 'p', labels: 'l' },
+    examples: [
+      'clara edit 12 --title "Send sign-in links"',
+      'clara edit 12 -p p1 --add-labels auth',
+      'clara edit 12 --sprint none',
+    ],
+  },
+  {
+    name: 'move',
+    group: 'Tickets',
+    op: 'ticket.move',
+    args: [id, { key: 'to' }],
+    examples: ['clara move 12 todo', 'clara move 12 in_review'],
+  },
+  {
+    name: 'assign',
+    group: 'Tickets',
+    op: 'ticket.assign',
+    args: [id, { key: 'assignee' }],
+    examples: ['clara assign 12 ada', 'clara assign 12 agent:claude', 'clara assign 12 none'],
+  },
+  { name: 'claim', group: 'Tickets', op: 'ticket.claim', args: [id], examples: ['clara claim 12'] },
+  {
+    name: 'release',
+    group: 'Tickets',
+    op: 'ticket.release',
+    args: [id, { key: 'note', rest: true, optional: true }],
+    examples: ['clara release 12', 'clara release 12 Out of time today; the tests are written'],
+  },
+  {
+    name: 'block',
+    group: 'Tickets',
+    op: 'ticket.block',
+    args: [id, { key: 'reason', rest: true }],
+    examples: [
+      'clara block 12 "The expiry is not decided" --question "How long should a link live?"',
+    ],
+  },
+  {
+    name: 'answer',
+    group: 'Tickets',
+    op: 'ticket.answer',
+    args: [id, { key: 'answer', rest: true }],
+    examples: ['clara answer 12 Fifteen minutes'],
+  },
+  {
+    name: 'comment',
+    group: 'Tickets',
+    op: 'ticket.comment',
+    args: [id, { key: 'text', rest: true }],
+    examples: ['clara comment 12 "Use the existing mailer, @ada knows it"'],
+  },
+  {
+    name: 'checkpoint',
+    group: 'Tickets',
+    op: 'ticket.checkpoint',
+    args: [id, { key: 'handoff', rest: true, optional: true }],
+    examples: ['clara checkpoint 12 "Links send; expiry is next" --done 1,2'],
+  },
+  {
+    name: 'complete',
+    group: 'Tickets',
+    op: 'ticket.complete',
+    args: [id, { key: 'summary', rest: true }],
+    examples: ['clara complete 12 "Links expire after 15 minutes" --pr 41'],
+  },
+  {
+    name: 'link',
+    group: 'Tickets',
+    op: 'ticket.link',
+    args: [id, { key: 'kind' }, { key: 'target' }],
+    examples: ['clara link 13 depends_on 12', 'clara link 13 relates 9'],
+  },
+  {
+    name: 'unlink',
+    group: 'Tickets',
+    op: 'ticket.unlink',
+    args: [id, { key: 'kind' }, { key: 'target' }],
+    examples: ['clara unlink 13 depends_on 12'],
+  },
+  {
+    name: 'rank',
+    group: 'Tickets',
+    op: 'ticket.rank',
+    args: [id],
+    examples: ['clara rank 12 --before 9', 'clara rank 12 --position top'],
+  },
+  {
+    name: 'archive',
+    group: 'Tickets',
+    op: 'ticket.archive',
+    args: [id],
+    examples: ['clara archive 12'],
+  },
+  {
+    name: 'restore',
+    group: 'Tickets',
+    op: 'ticket.restore',
+    args: [id],
+    examples: ['clara restore 12'],
+  },
+  {
+    name: 'undo',
+    group: 'Tickets',
+    op: 'activity.undo',
+    examples: ['clara undo'],
+  },
+  {
+    name: 'open',
+    group: 'Tickets',
+    summary: 'Open a ticket file in your editor',
+    description:
+      "Opens the ticket's Markdown file in $VISUAL or $EDITOR. Without a terminal it prints the file's path instead, for a script to use.",
+    uses: ['ticket.get'],
+    args: [id],
+    examples: ['clara open 12', 'EDITOR=nano clara open 12'],
+  },
+
+  // Review ---------------------------------------------------------------------------------
+  {
+    name: 'verify',
+    group: 'Review',
+    summary: "Run the board's checks on the current commit and record the results",
+    description:
+      "Runs each check from the board's settings in this checkout, in order, and records the results on the ticket for the commit it is on. When the board has checks, `clara complete` needs a passing run for that commit. The checkout must have no uncommitted changes outside .clara. The commands run only once they are trusted; see `clara trust`.",
+    args: [id],
+    uses: ['config.get', 'ticket.get', 'verify.record'],
+    examples: ['clara verify 12'],
+  },
+  {
+    name: 'approve',
+    group: 'Review',
+    op: 'ticket.approve',
+    args: [id, { key: 'note', rest: true, optional: true }],
+    examples: ['clara approve 12', 'clara approve 12 Nice and small'],
+  },
+  {
+    name: 'request-changes',
+    group: 'Review',
+    op: 'ticket.request_changes',
+    args: [id, { key: 'note', rest: true }],
+    examples: ['clara request-changes 12 "Links must not work twice"'],
+  },
+  {
+    name: 'reject',
+    group: 'Review',
+    op: 'ticket.reject',
+    args: [id, { key: 'note', rest: true }],
+    examples: ['clara reject 12 "We are not doing email sign-in after all"'],
+  },
+
+  // Flow -----------------------------------------------------------------------------------
+  {
+    name: 'next',
+    group: 'Flow',
+    op: 'ticket.next',
+    shorts: { limit: 'n' },
+    examples: ['clara next', 'clara next -n 5'],
+  },
+  {
+    name: 'board',
+    group: 'Flow',
+    summary: 'Show the board in columns',
+    description:
+      'Prints one column per status with its tickets in rank order, and only the first ten of backlog and done. A query narrows it, the same as for `clara list`.',
+    uses: ['ticket.list'],
+    args: [{ key: 'query', rest: true, optional: true }],
+    examples: ['clara board', 'clara board sprint:active', 'clara board label:auth'],
+  },
+  { name: 'inbox', group: 'Flow', op: 'activity.inbox', examples: ['clara inbox'] },
+  {
+    name: 'standup',
+    group: 'Flow',
+    summary: 'What was done, what is in progress and what is stuck',
+    description:
+      'Lists what was done in the period, 24h unless --since says otherwise, then what waits for review, what is in progress, and what is blocked and on what question.',
+    uses: ['ticket.list'],
+    flags: [
+      {
+        key: 'since',
+        kind: 'text',
+        description: 'How far back to look: a duration such as 24h or 3d. Default 24h.',
+      },
+    ],
+    examples: ['clara standup', 'clara standup --since 3d'],
+  },
+  {
+    name: 'log',
+    group: 'Flow',
+    op: 'activity.list',
+    args: [{ key: 'ticket', optional: true }],
+    shorts: { limit: 'n' },
+    examples: ['clara log', 'clara log 12', 'clara log --actor agent:claude -n 20'],
+  },
+  {
+    name: 'search',
+    group: 'Flow',
+    summary: 'Find tickets by the words in their id, title or description',
+    description:
+      'Finds tickets whose id, title or description contains every word given, each anywhere and in any case. Archived tickets are left out unless you add --archived.',
+    uses: ['ticket.list'],
+    args: [{ key: 'text', rest: true }],
+    flags: [{ key: 'archived', kind: 'switch', description: 'Search archived tickets too.' }],
+    examples: ['clara search sign-in link', 'clara search --archived mailer'],
+  },
+  { name: 'status', group: 'Flow', op: 'project.show', examples: ['clara status'] },
+
+  // Sprints and releases -------------------------------------------------------------------
+  {
+    name: 'sprint create',
+    group: 'Sprints and releases',
+    op: 'sprint.create',
+    args: [{ key: 'name', rest: true, optional: true }],
+    examples: ['clara sprint create "Sign-in week" --goal "People can sign in" --end 2026-12-04'],
+  },
+  {
+    name: 'sprint edit',
+    group: 'Sprints and releases',
+    op: 'sprint.update',
+    args: [id],
+    examples: ['clara sprint edit 3 --goal "People can sign in and out"'],
+  },
+  {
+    name: 'sprint start',
+    group: 'Sprints and releases',
+    op: 'sprint.start',
+    args: [id],
+    examples: ['clara sprint start 3'],
+  },
+  {
+    name: 'sprint close',
+    group: 'Sprints and releases',
+    op: 'sprint.close',
+    args: [{ key: 'id', optional: true }],
+    examples: ['clara sprint close', 'clara sprint close --into S4'],
+  },
+  {
+    name: 'sprint show',
+    group: 'Sprints and releases',
+    op: 'sprint.show',
+    args: [{ key: 'id', optional: true }],
+    examples: ['clara sprint show', 'clara sprint show 3'],
+  },
+  {
+    name: 'sprint list',
+    group: 'Sprints and releases',
+    op: 'sprint.list',
+    examples: ['clara sprint list'],
+  },
+  {
+    name: 'release create',
+    group: 'Sprints and releases',
+    op: 'release.create',
+    args: [id, { key: 'name', rest: true, optional: true }],
+    examples: ['clara release create v0.3.0 Sign-in --date 2026-12-01'],
+  },
+  {
+    name: 'release show',
+    group: 'Sprints and releases',
+    summary: 'Show a release and its tickets',
+    description:
+      'Prints the release, when it is planned or shipped, how much of it is done, and its tickets.',
+    uses: ['release.list', 'ticket.list'],
+    args: [id],
+    examples: ['clara release show v0.3.0'],
+  },
+  {
+    name: 'release ship',
+    group: 'Sprints and releases',
+    op: 'release.ship',
+    args: [id],
+    examples: ['clara release ship v0.3.0'],
+  },
+  {
+    name: 'release list',
+    group: 'Sprints and releases',
+    op: 'release.list',
+    examples: ['clara release list'],
+  },
+
+  // Views ----------------------------------------------------------------------------------
+  { name: 'view list', group: 'Views', op: 'view.list', examples: ['clara view list'] },
+  {
+    name: 'view save',
+    group: 'Views',
+    op: 'view.save',
+    args: [{ key: 'name' }, { key: 'query', rest: true }],
+    examples: ['clara view save mine assignee:me is:open sort:rank'],
+  },
+  {
+    name: 'view delete',
+    group: 'Views',
+    op: 'view.delete',
+    args: [{ key: 'name' }],
+    examples: ['clara view delete mine'],
+  },
+];
+
+/** Words that start a two-word command: `sprint`, `release`, `view`. */
+export const PARENTS = [
+  ...new Set(COMMANDS.filter((c) => c.name.includes(' ')).map((c) => c.name.split(' ')[0])),
+] as string[];
+
+export function findCommand(name: string): CommandSpec | undefined {
+  return COMMANDS.find((command) => command.name === name || command.aliases?.includes(name));
+}

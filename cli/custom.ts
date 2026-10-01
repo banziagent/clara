@@ -1,0 +1,683 @@
+/**
+ * The commands that are more than one operation: the home screen, `init`, `doctor`,
+ * `config`, `board`, `standup`, `search`, `open`, `release show`, `list --view` and
+ * `completion`, and from `gates.ts`, `trust` and `verify`. Each still changes the board only through `execute`, so every rule holds.
+ * Each one's `uses` in `commands.ts` names the operations it runs.
+ */
+import { spawnSync } from 'node:child_process';
+import { basename, join } from 'node:path';
+import { closest, fail } from '../library/errors.js';
+import { ARCHIVE_DIR, TICKETS_DIR } from '../library/format/paths.js';
+import type { Config, Release, Ticket, View } from '../library/model/types.js';
+import { STATUSES } from '../library/model/types.js';
+import { type AnyOperation, findOperation } from '../library/ops/registry.js';
+import { findCommand } from './commands.js';
+import { completionScript, SHELLS } from './completion.js';
+import { findAgentCommands, proposeChecks, proposeKey } from './detect.js';
+import { trust, verify } from './gates.js';
+import { readable } from './output.js';
+import {
+  colourPriority,
+  colourStatus,
+  heading,
+  type Printer,
+  plural,
+  table,
+  ticketTable,
+} from './print.js';
+import type { Context } from './run.js';
+
+export type Custom = (context: Context, input: Record<string, unknown>) => Promise<number>;
+
+type Value = Record<string, unknown>;
+
+function op(name: string): AnyOperation {
+  return findOperation(name) as AnyOperation;
+}
+
+async function value<T = Value>(context: Context, name: string, input: Value = {}): Promise<T> {
+  return (await context.call<T>(op(name), input)).value;
+}
+
+const listOf = async (context: Context, query: string, archived = false) =>
+  value<{ tickets: Ticket[]; count: number }>(context, 'ticket.list', { query, archived });
+
+/** A value written into a query as one quoted term, whatever it holds. */
+export function quoted(text: string): string {
+  return `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\*/g, '\\*')}"`;
+}
+
+// ------------------------------------------------------------------------------------------
+// The home screen: `clara` on its own
+// ------------------------------------------------------------------------------------------
+
+const home: Custom = async (context) => {
+  const p = context.printer.paint;
+  if (!context.place.exists) {
+    if (context.globals.json) {
+      context.json({ board: null });
+      return 0;
+    }
+    const ask = context.io.ask;
+    if (ask !== undefined && context.io.isTTY) {
+      context.out(['There is no Clara board here.']);
+      const answer = (await ask('Set one up now? [Y/n] ')) ?? 'n';
+      if (/^(y|yes|)$/i.test(answer.trim())) return init(context, {});
+      return 0;
+    }
+    context.out([
+      'There is no Clara board here.',
+      `Set one up with ${p.bold('clara init')}, or see every command with ${p.bold('clara help')}.`,
+    ]);
+    return 0;
+  }
+  const show = await value(context, 'project.show');
+  const inbox = await value<{ blocked: Ticket[]; review: Ticket[]; mentions: Value[] }>(
+    context,
+    'activity.inbox',
+  );
+  const progress = await listOf(context, 'status:in_progress');
+  const next = await value<{ tickets: Ticket[]; ready: number }>(context, 'ticket.next', {
+    limit: 5,
+  });
+  if (context.globals.json) {
+    context.json({
+      board: { key: show.key, name: show.name },
+      needs_you: inbox,
+      in_progress: progress.tickets,
+      ready: next.tickets,
+    });
+    return 0;
+  }
+  const pr = context.printer;
+  const sprint = show.active_sprint as { id: string; name: string; end?: string } | undefined;
+  const lines = [
+    `${p.bold(show.name as string)} ${p.dim(`(${show.key as string})`)}${sprint ? p.dim(` · sprint ${sprint.id} ${sprint.name}${sprint.end ? `, ends ${sprint.end}` : ''}`) : ''}`,
+  ];
+  const needs = inbox.blocked.length + inbox.review.length + inbox.mentions.length;
+  lines.push('', heading(p, 'Needs you', needs));
+  if (needs === 0) lines.push(p.dim('  Nothing.'));
+  for (const ticket of inbox.blocked) {
+    lines.push(
+      `  ${p.bold(ticket.id)}  ${colourStatus(p, 'blocked')}  ${ticket.blocked_question ?? ticket.blocked_reason ?? ticket.title}`,
+    );
+  }
+  for (const ticket of inbox.review) {
+    lines.push(`  ${p.bold(ticket.id)}  ${colourStatus(p, 'in_review')}  ${ticket.title}`);
+  }
+  for (const mention of inbox.mentions) {
+    const ticket = mention.ticket as Ticket;
+    const event = mention.event as { actor: string };
+    lines.push(`  ${p.bold(ticket.id)}  ${event.actor} mentioned you  ${p.dim(ticket.title)}`);
+  }
+  lines.push('', heading(p, 'In progress', progress.count));
+  lines.push(
+    ...(progress.count === 0 ? [p.dim('  Nothing.')] : indented(ticketTable(pr, progress.tickets))),
+  );
+  lines.push('', heading(p, 'Ready', next.ready));
+  lines.push(
+    ...(next.tickets.length === 0
+      ? [p.dim('  Nothing is ready to pick up.')]
+      : indented(ticketTable(pr, next.tickets))),
+  );
+  if (!context.globals.quiet) {
+    const problems = show.problems as unknown[];
+    if (problems.length > 0) {
+      lines.push(
+        '',
+        p.yellow(`${plural(problems.length, 'file')} cannot be read. Run clara doctor.`),
+      );
+    }
+    lines.push('', p.dim('clara help shows every command.'));
+  }
+  context.out(lines);
+  return 0;
+};
+
+const indented = (lines: string[]): string[] => lines.map((line) => `  ${line}`);
+
+// ------------------------------------------------------------------------------------------
+// Setup
+// ------------------------------------------------------------------------------------------
+
+const init: Custom = async (context, input) => {
+  const p = context.printer.paint;
+  const root = context.place.root;
+  if (context.place.exists) {
+    throw fail(
+      'BOARD_EXISTS',
+      `There is a board here already: ${context.place.dir}.`,
+      'Run `clara` to see it, or `clara doctor` if it seems broken.',
+    );
+  }
+  const folder = basename(root);
+  let key = typeof input.key === 'string' ? input.key : proposeKey(folder);
+  let name = typeof input.name === 'string' ? input.name : folder;
+  let checks = proposeChecks(root);
+  const agents = findAgentCommands(context.io.env);
+  const ask = context.io.ask;
+  if (input.yes !== true && ask !== undefined && context.io.isTTY && !context.globals.json) {
+    if (typeof input.name !== 'string')
+      name = ((await ask(`Project name [${name}]: `)) ?? '').trim() || name;
+    if (typeof input.key !== 'string')
+      key = ((await ask(`Ticket prefix [${key}]: `)) ?? '').trim() || key;
+    if (checks.length > 0) {
+      context.out([
+        'Checks that must pass before work is reviewed:',
+        ...checks.map((check) => `  ${check.name}: ${check.run}`),
+      ]);
+      const keep = ((await ask('Use these checks? [Y/n] ')) ?? '').trim();
+      if (/^(n|no)$/i.test(keep)) checks = [];
+    }
+  }
+  const actor = context.actor();
+  const people = actor.startsWith('agent:') ? [] : [actor];
+  const result = await context.call<{ config: Config }>(
+    op('project.init'),
+    { key, name, people, checks },
+    { creating: true },
+  );
+  if (context.globals.json) {
+    context.json({ ...result.value, agents });
+    return 0;
+  }
+  const config = result.value.config;
+  const lines = [
+    `Created a board for ${p.bold(config.name)} ${p.dim(`(${config.key})`)} in .clara/`,
+  ];
+  if (context.globals.quiet) {
+    context.out(lines);
+    return 0;
+  }
+  lines.push(
+    '',
+    ...table(
+      [
+        [
+          '  Checks',
+          config.checks.length > 0
+            ? config.checks.map((check) => `${check.name} (${check.run})`).join(', ')
+            : p.dim(
+                'none found. Add them later with clara config checks \'[{"name":"test","run":"npm test"}]\'',
+              ),
+        ],
+        [
+          '  Agents',
+          agents.length > 0
+            ? `${agents.join(', ')} found on this machine`
+            : p.dim('none found on this machine'),
+        ],
+        ['  People', config.people.length > 0 ? config.people.join(', ') : p.dim('none yet')],
+      ],
+      context.printer.columns,
+      1,
+    ),
+    '',
+    p.bold('Next'),
+    `  clara add "The first thing to do"`,
+    '  git add .clara && git commit -m "chore: set up Clara"',
+  );
+  context.out(lines);
+  return 0;
+};
+
+interface Finding {
+  code: string;
+  severity: 'error' | 'warning';
+  message: string;
+  hint: string;
+  fix?: string;
+}
+
+const doctor: Custom = async (context, input) => {
+  const p = context.printer.paint;
+  const line = (finding: Finding): string[] => [
+    `${finding.severity === 'error' ? p.red('error  ') : p.yellow('warning')}  ${finding.message}`,
+    ...(finding.hint ? [`         ${p.dim(finding.hint)}`] : []),
+  ];
+  if (input.fix === true) {
+    const result = await value<{ fixed: { message: string }[]; left: Finding[] }>(
+      context,
+      'doctor.fix',
+    );
+    const errors = result.left.filter((finding) => finding.severity === 'error').length;
+    if (context.globals.json) {
+      context.json(result);
+      return errors > 0 ? 1 : 0;
+    }
+    const lines: string[] = [];
+    if (result.fixed.length === 0) lines.push('There was nothing to fix.');
+    else {
+      lines.push(heading(p, 'Fixed', result.fixed.length));
+      lines.push(...result.fixed.map((fixed) => `  ${p.green('fixed')}  ${fixed.message}`));
+    }
+    if (result.left.length > 0) {
+      lines.push('', heading(p, 'Left for a person', result.left.length));
+      lines.push(...result.left.flatMap(line));
+    } else if (result.fixed.length > 0) {
+      lines.push('', 'The board is healthy now. Commit the fix so everyone gets it.');
+    }
+    context.out(lines);
+    return errors > 0 ? 1 : 0;
+  }
+  const result = await value<{
+    findings: Finding[];
+    errors: number;
+    warnings: number;
+    fixable: number;
+  }>(context, 'doctor.check');
+  if (context.globals.json) {
+    context.json(result);
+    return result.errors > 0 ? 1 : 0;
+  }
+  if (result.findings.length === 0) {
+    context.out(['The board is healthy.']);
+    return 0;
+  }
+  const counts = [
+    ...(result.errors > 0 ? [plural(result.errors, 'error')] : []),
+    ...(result.warnings > 0 ? [plural(result.warnings, 'warning')] : []),
+  ].join(' and ');
+  const lines = [...result.findings.flatMap(line), ''];
+  lines.push(
+    result.fixable > 0
+      ? `${counts}. ${p.bold('clara doctor --fix')} can fix ${result.fixable === result.findings.length ? (result.fixable === 1 ? 'it' : 'all of them') : `${result.fixable} of them`}.`
+      : `${counts}. None of them can be fixed for you; each says what to do.`,
+  );
+  context.out(lines);
+  return result.errors > 0 ? 1 : 0;
+};
+
+/** Every setting as `dotted.key = value`, the way `clara config <key> <value>` writes it. */
+export function flattenConfig(config: Value): [string, unknown][] {
+  const rows: [string, unknown][] = [];
+  const walk = (prefix: string, node: unknown) => {
+    if (
+      node !== null &&
+      typeof node === 'object' &&
+      !Array.isArray(node) &&
+      Object.keys(node).length > 0
+    ) {
+      for (const [key, child] of Object.entries(node))
+        walk(prefix === '' ? key : `${prefix}.${key}`, child);
+    } else rows.push([prefix, node]);
+  };
+  const { extra, ...known } = config;
+  walk('', known);
+  if (extra !== null && typeof extra === 'object') walk('', extra);
+  return rows;
+}
+
+const shown = (setting: unknown): string =>
+  typeof setting === 'string' ? setting : JSON.stringify(setting);
+
+/** What a value typed on the command line means: JSON when it reads as JSON, else text. */
+function settingValue(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return raw;
+  }
+}
+
+const config: Custom = async (context, input) => {
+  const p = context.printer.paint;
+  const key = input.key as string | undefined;
+  const raw = input.value as string | undefined;
+  if (key === undefined) {
+    const result = await value<{ config: Value }>(context, 'config.get');
+    if (context.globals.json) context.json(result);
+    else {
+      const rows = flattenConfig(result.config).map(([name, setting]) => [
+        p.bold(name),
+        shown(setting),
+      ]);
+      context.out(table(rows, context.printer.columns, 1));
+    }
+    return 0;
+  }
+  if (raw !== undefined && input.unset === true) {
+    throw fail(
+      'INVALID_INPUT',
+      'Give a value or --unset, not both.',
+      `Write \`clara config ${key} <value>\` to change it, or \`clara config ${key} --unset\` to remove it.`,
+    );
+  }
+  if (raw === undefined && input.unset !== true) {
+    const result = await value<{ config: Value }>(context, 'config.get');
+    const { extra, ...known } = result.config;
+    let node: unknown = { ...(extra as Value | undefined), ...known };
+    for (const part of key.split('.')) {
+      node =
+        node !== null && typeof node === 'object' && !Array.isArray(node)
+          ? (node as Value)[part]
+          : undefined;
+    }
+    if (node === undefined) {
+      const names = flattenConfig(result.config).map(([name]) => name);
+      const near = closest(key, names);
+      throw fail(
+        'NOT_FOUND',
+        `There is no setting "${key}".`,
+        near !== undefined
+          ? `Did you mean ${near}? Run \`clara config\` to see them all.`
+          : 'Run `clara config` to see every setting.',
+      );
+    }
+    if (context.globals.json) context.json({ key, value: node });
+    else
+      context.out([
+        typeof node === 'object' && node !== null ? JSON.stringify(node, null, 2) : shown(node),
+      ]);
+    return 0;
+  }
+  const change =
+    input.unset === true ? { key, unset: true } : { key, value: settingValue(raw as string) };
+  const result = await value<{ config: Value }>(context, 'config.set', change);
+  if (context.globals.json) context.json(result);
+  else
+    context.out([
+      input.unset === true
+        ? `Removed ${p.bold(key)}.`
+        : `Set ${p.bold(key)} to ${shown(settingValue(raw as string))}.`,
+    ]);
+  return 0;
+};
+
+const completion: Custom = async (context, input) => {
+  const shell = String(input.shell);
+  if (!(SHELLS as readonly string[]).includes(shell)) {
+    const near = closest(shell, [...SHELLS]);
+    throw fail(
+      'INVALID_INPUT',
+      `There is no completion for "${shell}".`,
+      `${near !== undefined ? `Did you mean ${near}? ` : ''}Clara has completions for ${SHELLS.join(', ')}.`,
+    );
+  }
+  context.io.stdout(completionScript(shell as (typeof SHELLS)[number]));
+  return 0;
+};
+
+// ------------------------------------------------------------------------------------------
+// Tickets
+// ------------------------------------------------------------------------------------------
+
+/** The program a person edits files with, and its own arguments, from VISUAL or EDITOR. */
+export function editorOf(
+  env: Record<string, string | undefined>,
+  platform = process.platform,
+): string[] {
+  const text = (env.VISUAL ?? env.EDITOR ?? '').trim();
+  if (text === '') return [platform === 'win32' ? 'notepad' : 'vi'];
+  return text.split(/\s+/);
+}
+
+function launchProgram(command: string, args: string[]): number {
+  const result = spawnSync(command, args, { stdio: 'inherit' });
+  if (result.error !== undefined) {
+    throw fail(
+      'INVALID_INPUT',
+      `Could not start the editor "${command}": ${result.error.message}`,
+      'Set EDITOR to the program you edit files with, such as EDITOR="code --wait".',
+    );
+  }
+  return result.status ?? 1;
+}
+
+const open: Custom = async (context, input) => {
+  const got = await value<{ ticket: Ticket; archived: boolean }>(context, 'ticket.get', {
+    id: input.id,
+  });
+  const path = join(
+    context.place.dir,
+    got.archived ? ARCHIVE_DIR : TICKETS_DIR,
+    `${got.ticket.id}.md`,
+  );
+  // An editor needs a terminal. Without one, as in a script, an agent or a pipe, Clara
+  // says where the file is instead of starting a program nobody can see.
+  if (!context.io.isTTY || context.globals.json) {
+    if (context.globals.json) context.json({ path, opened: false });
+    else context.out([path]);
+    return 0;
+  }
+  const [command, ...args] = editorOf(context.io.env);
+  const launch = context.io.launch ?? launchProgram;
+  const code = launch(command as string, [...args, path]);
+  return code === 0 ? 0 : 1;
+};
+
+const list: Custom = async (context, input) => {
+  const spec = findCommand('list');
+  let query = typeof input.query === 'string' ? input.query : '';
+  if (typeof input.view === 'string') {
+    const views = (await value<{ views: View[] }>(context, 'view.list')).views;
+    const view = views.find((candidate) => candidate.name === input.view);
+    if (view === undefined) {
+      const near = closest(
+        input.view,
+        views.map((candidate) => candidate.name),
+      );
+      throw fail(
+        'NOT_FOUND',
+        `There is no saved view "${input.view}".`,
+        near !== undefined
+          ? `Did you mean ${near}? Run \`clara view list\` to see them all.`
+          : 'Run `clara view list` to see the saved views.',
+      );
+    }
+    query = query === '' ? view.query : `(${view.query}) ${query}`;
+  }
+  const result = await listOf(context, query, input.archived === true);
+  if (context.globals.json) context.json(result);
+  else if (spec !== undefined) context.out(readable(context, spec, { ...input, query }, result));
+  return 0;
+};
+
+const search: Custom = async (context, input) => {
+  const text = String(input.text).trim();
+  // Each word on its own, so `search sign links` finds "Send sign-in links".
+  const words = text.split(/\s+/).filter((word) => word !== '');
+  const query = words.map((word) => `text:${quoted(word)}`).join(' ');
+  const result = await listOf(context, query, input.archived === true);
+  if (context.globals.json) {
+    context.json(result);
+    return 0;
+  }
+  if (result.count === 0) {
+    context.out([`No ticket mentions "${text}".`]);
+    return 0;
+  }
+  context.out([
+    ...ticketTable(context.printer, result.tickets),
+    ...(context.globals.quiet ? [] : [context.printer.paint.dim(plural(result.count, 'ticket'))]),
+  ]);
+  return 0;
+};
+
+// ------------------------------------------------------------------------------------------
+// Flow
+// ------------------------------------------------------------------------------------------
+
+/** At most this many tickets of backlog and done are shown on the board. */
+const BOARD_TAIL = 10;
+
+function boardRows(pr: Printer, tickets: readonly Ticket[]): string[] {
+  const p = pr.paint;
+  return table(
+    tickets.map((ticket) => [
+      `  ${p.bold(ticket.id)}`,
+      colourPriority(p, ticket.priority),
+      ticket.type === 'task' ? ticket.title : `${p.dim(`${ticket.type}:`)} ${ticket.title}`,
+      ticket.assignee === undefined
+        ? ''
+        : ticket.assignee === pr.actor
+          ? p.bold(`${ticket.assignee} (you)`)
+          : ticket.assignee,
+    ]),
+    pr.columns,
+    2,
+  );
+}
+
+const board: Custom = async (context, input) => {
+  const query = typeof input.query === 'string' ? input.query : '';
+  const result = await listOf(context, query === '' ? 'sort:rank' : query);
+  const columns = STATUSES.map((status) => ({
+    status,
+    tickets: result.tickets.filter((ticket) => ticket.status === status),
+  }));
+  if (context.globals.json) {
+    context.json({
+      columns: columns.map((column) => ({ ...column, count: column.tickets.length })),
+    });
+    return 0;
+  }
+  const p = context.printer.paint;
+  const lines: string[] = [];
+  for (const { status, tickets } of columns) {
+    if (lines.length > 0) lines.push('');
+    lines.push(`${colourStatus(p, status)} ${p.dim(`(${tickets.length})`)}`);
+    const long = (status === 'backlog' || status === 'done') && tickets.length > BOARD_TAIL;
+    const shownTickets = long ? tickets.slice(0, BOARD_TAIL) : tickets;
+    lines.push(...boardRows(context.printer, shownTickets));
+    if (long) {
+      lines.push(
+        p.dim(
+          `  and ${tickets.length - BOARD_TAIL} more: clara list status:${status}${query === '' ? '' : ` ${query}`}`,
+        ),
+      );
+    }
+  }
+  context.out(lines);
+  return 0;
+};
+
+const standup: Custom = async (context, input) => {
+  const since = typeof input.since === 'string' ? input.since : '24h';
+  if (!/^[1-9][0-9]{0,5}[mhdw]$/.test(since)) {
+    throw fail(
+      'INVALID_INPUT',
+      `--since takes a duration such as 24h or 3d, not "${since}".`,
+      'Write a whole number and m, h, d or w: 90m, 24h, 3d, 1w.',
+    );
+  }
+  const done = await listOf(context, `status:done completed<=${since} sort:-completed`);
+  const review = await listOf(context, 'status:in_review sort:-updated');
+  const progress = await listOf(context, 'status:in_progress');
+  const blocked = await listOf(context, 'status:blocked');
+  const stale = new Set((await listOf(context, 'is:stale')).tickets.map((ticket) => ticket.id));
+  if (context.globals.json) {
+    context.json({
+      since,
+      done: done.tickets,
+      in_review: review.tickets,
+      in_progress: progress.tickets,
+      blocked: blocked.tickets,
+      stale: [...stale].sort(),
+    });
+    return 0;
+  }
+  const p = context.printer.paint;
+  const pr = context.printer;
+  const section = (
+    title: string,
+    tickets: Ticket[],
+    note?: (ticket: Ticket) => string | undefined,
+  ): string[] => {
+    const rows = tickets.map((ticket) => [
+      `  ${p.bold(ticket.id)}`,
+      ticket.title,
+      ticket.assignee ?? '',
+      note?.(ticket) ?? '',
+    ]);
+    return [
+      '',
+      heading(p, title, tickets.length),
+      ...(tickets.length === 0 ? [p.dim('  Nothing.')] : table(rows, pr.columns, 1)),
+    ];
+  };
+  const lines = [p.bold(`Standup: the last ${since}`)];
+  lines.push(...section('Done', done.tickets));
+  lines.push(...section('Waiting for review', review.tickets));
+  lines.push(
+    ...section('In progress', progress.tickets, (ticket) =>
+      stale.has(ticket.id) ? p.yellow('no news for a while') : undefined,
+    ),
+  );
+  lines.push(
+    ...section('Blocked', blocked.tickets, (ticket) =>
+      ticket.blocked_question ? p.dim(ticket.blocked_question) : undefined,
+    ),
+  );
+  context.out(lines);
+  return 0;
+};
+
+// ------------------------------------------------------------------------------------------
+// Releases
+// ------------------------------------------------------------------------------------------
+
+const releaseShow: Custom = async (context, input) => {
+  const wanted = String(input.id);
+  const releases = (
+    await value<{ releases: (Release & { tickets: number; done: number })[] }>(
+      context,
+      'release.list',
+    )
+  ).releases;
+  const release = releases.find((candidate) => candidate.id.toLowerCase() === wanted.toLowerCase());
+  if (release === undefined) {
+    const near = closest(
+      wanted,
+      releases.map((candidate) => candidate.id),
+    );
+    throw fail(
+      'NOT_FOUND',
+      `There is no release "${wanted}".`,
+      near !== undefined
+        ? `Did you mean ${near}? Run \`clara release list\` to see them all.`
+        : 'Run `clara release list` to see the releases.',
+    );
+  }
+  const tickets = (await listOf(context, `release:${quoted(release.id)}`)).tickets;
+  const { tickets: count, done, ...record } = release;
+  if (context.globals.json) {
+    context.json({ release: record, tickets, done });
+    return 0;
+  }
+  const p = context.printer.paint;
+  const when =
+    release.status === 'released'
+      ? `released${release.released ? ` ${release.released}` : ''}`
+      : release.date
+        ? `planned for ${release.date}`
+        : 'planned, no date set';
+  const lines = [
+    `${p.bold(release.id)}${release.name ? ` ${release.name}` : ''} ${p.dim(`(${when})`)}`,
+  ];
+  lines.push(
+    count === 0
+      ? `No tickets in it yet. Add one with: clara edit <id> --release ${release.id}`
+      : `${done} of ${plural(count, 'ticket')} done`,
+  );
+  if (tickets.length > 0) lines.push('', ...ticketTable(context.printer, tickets));
+  context.out(lines);
+  return 0;
+};
+
+/** The commands that run their own code, by name. */
+export const CUSTOM: Record<string, Custom> = {
+  home,
+  init,
+  doctor,
+  config,
+  completion,
+  open,
+  list,
+  search,
+  board,
+  standup,
+  'release show': releaseShow,
+  trust,
+  verify,
+};

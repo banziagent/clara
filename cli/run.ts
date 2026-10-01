@@ -1,4 +1,34 @@
+/**
+ * The command line: from words to an operation and back to text. It owns nothing a rule
+ * depends on. Every change goes through the library's `execute`, so the CLI, the MCP
+ * server and the web board agree by construction.
+ *
+ *   clara [global flags] <command> [arguments] [flags]
+ *
+ * Global flags may come anywhere before `--`. Exit codes: 0 success, 1 error, 2 bad usage,
+ * 3 refused by a rule.
+ */
+import { execFileSync } from 'node:child_process';
+import { userInfo } from 'node:os';
+import { resolve } from 'node:path';
+import { type Env, systemEnv } from '../library/env.js';
+import { type ClaraError, closest, fail, isClaraError, toClaraError } from '../library/errors.js';
+import { execute, type Result, type Session } from '../library/ops/engine.js';
+import { type AnyOperation, findOperation } from '../library/ops/registry.js';
+import { diskLocalStore, diskStorage } from '../library/storage/fs.js';
 import { VERSION } from '../library/version.js';
+import { resolveActor } from './actor.js';
+import { placePositionals, tokenize } from './args.js';
+import { paint, wantsColour } from './colour.js';
+import { COMMANDS, type CommandSpec, findCommand, PARENTS } from './commands.js';
+import { completeWords } from './completion.js';
+import { CUSTOM, type Custom } from './custom.js';
+import { commandFlags } from './flags.js';
+import { currentCommit } from './gates.js';
+import { commandHelp, groupHelp, mainHelp, synopsis } from './help.js';
+import { readable } from './output.js';
+import type { Printer } from './print.js';
+import { type BoardPlace, findBoard } from './where.js';
 
 /** Everything the CLI touches in the outside world, so tests can drive it in-process. */
 export interface CliIO {
@@ -7,23 +37,333 @@ export interface CliIO {
   env: Record<string, string | undefined>;
   cwd: string;
   isTTY: boolean;
+  /** The terminal width. Default 100. */
+  columns?: number;
+  /** The clock, ids and randomness. Tests pass a fixed one. Default: the system's. */
+  clock?: Env;
+  /** `git config user.name`. Tests pass their own. */
+  gitName?: () => string | undefined;
+  /** The login name of the machine. Tests pass their own. */
+  loginName?: () => string | undefined;
+  /** Runs a program with the terminal attached and returns its exit code, for `clara open`. */
+  launch?: (command: string, args: string[]) => number;
+  /**
+   * Asks the person a question and returns the line they type, or nothing when input has
+   * ended. Only set when both input and output are a terminal; without it Clara never asks.
+   */
+  ask?: (question: string) => Promise<string | undefined>;
+}
+
+export interface Globals {
+  json: boolean;
+  quiet: boolean;
+  colour?: boolean;
+  as?: string;
+  dir?: string;
+  help: boolean;
+}
+
+export interface CallOptions {
+  /** The operation creates the board, so there need not be one yet. */
+  creating?: boolean;
+}
+
+/** One run of one command: where, who, and how to print. */
+export interface Context {
+  io: CliIO;
+  globals: Globals;
+  printer: Printer;
+  place: BoardPlace;
+  /**
+   * The session on the board, opened on first use. Fails with NO_BOARD when there is none,
+   * unless `creating`: `clara init` opens a session on the folder it is about to create.
+   */
+  session(creating?: boolean): Session;
+  actor(): string;
+  /** Runs an operation and prints its warnings. */
+  call<O>(op: AnyOperation, input: unknown, options?: CallOptions): Promise<Result<O>>;
+  out(lines: readonly string[]): void;
+  json(value: unknown): void;
+}
+
+/** Takes the global flags out of the words, wherever they are before `--`. */
+export function splitGlobals(argv: readonly string[]): { globals: Globals; rest: string[] } {
+  const globals: Globals = { json: false, quiet: false, help: false };
+  const rest: string[] = [];
+  const value = (i: number, name: string): string => {
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith('-')) {
+      throw fail('INVALID_INPUT', `${name} needs a value.`, `Write ${name} <value>.`);
+    }
+    return next;
+  };
+  for (let i = 0; i < argv.length; i += 1) {
+    const word = argv[i] as string;
+    if (word === '--') {
+      rest.push(...argv.slice(i));
+      break;
+    }
+    if (word === '--json') globals.json = true;
+    else if (word === '--quiet' || word === '-q') globals.quiet = true;
+    else if (word === '--no-color' || word === '--no-colour') globals.colour = false;
+    else if (word === '--color' || word === '--colour') globals.colour = true;
+    else if (word === '--help' || word === '-h') globals.help = true;
+    else if (word === '--as') {
+      globals.as = value(i, '--as');
+      i += 1;
+    } else if (word.startsWith('--as=')) globals.as = word.slice(5);
+    else if (word === '-C') {
+      globals.dir = value(i, '-C');
+      i += 1;
+    } else rest.push(word);
+  }
+  return { globals, rest };
+}
+
+function gitUserName(cwd: string): string | undefined {
+  try {
+    const name = execFileSync('git', ['config', 'user.name'], {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 2000,
+    }).trim();
+    return name === '' ? undefined : name;
+  } catch {
+    return undefined;
+  }
+}
+
+function machineLogin(): string | undefined {
+  try {
+    return userInfo().username;
+  } catch {
+    return undefined;
+  }
+}
+
+function makeContext(io: CliIO, globals: Globals): Context {
+  const place = findBoard(globals.dir === undefined ? io.cwd : resolve(io.cwd, globals.dir));
+  const on = wantsColour(io.env, io.isTTY, globals.colour);
+  let session: Session | undefined;
+  let actor: string | undefined;
+  const context: Context = {
+    io,
+    globals,
+    place,
+    printer: { paint: paint(on), columns: io.columns ?? 100 },
+    session(creating = false) {
+      if (session !== undefined) return session;
+      if (!place.exists && !creating) {
+        throw fail(
+          'NO_BOARD',
+          'There is no Clara board here.',
+          place.worktree !== undefined
+            ? `This is a git worktree; its board is ${place.dir}, which does not exist yet. Run \`clara init\` in the main checkout.`
+            : 'Run `clara init` to set one up, or run Clara inside the repository that has one.',
+        );
+      }
+      session = {
+        storage: diskStorage(place.dir),
+        local: diskLocalStore(place.dir),
+        env: io.clock ?? systemEnv(),
+      };
+      return session;
+    },
+    actor() {
+      if (actor !== undefined) return actor;
+      actor = resolveActor({
+        flag: globals.as,
+        env: io.env,
+        gitName: io.gitName ?? (() => gitUserName(place.root)),
+        loginName: io.loginName ?? machineLogin,
+      });
+      context.printer.actor = actor;
+      return actor;
+    },
+    async call<O>(op: AnyOperation, input: unknown, options: CallOptions = {}): Promise<Result<O>> {
+      const opened = context.session(options.creating === true);
+      const result = (await execute(op, opened, context.actor(), input)) as Result<O>;
+      if (!globals.quiet) for (const warning of result.warnings) io.stderr(`warning: ${warning}\n`);
+      return result;
+    },
+    out(lines) {
+      if (lines.length > 0) io.stdout(`${lines.join('\n')}\n`);
+    },
+    json(value) {
+      io.stdout(`${JSON.stringify(value, null, 2)}\n`);
+    },
+  };
+  return context;
+}
+
+/** Every name a command can be typed as, for "did you mean". */
+function commandWords(): string[] {
+  const words = new Set<string>(['help']);
+  for (const command of COMMANDS) {
+    words.add(command.name.split(' ')[0] as string);
+    for (const alias of command.aliases ?? []) words.add(alias);
+  }
+  return [...words];
+}
+
+/** Finds the command the words name, and the words left for it. */
+function pick(words: readonly string[]): { spec?: CommandSpec; parent?: string; rest: string[] } {
+  const [first, second] = words;
+  if (first === undefined) return { rest: [] };
+  if (PARENTS.includes(first)) {
+    const subs = COMMANDS.filter((command) => command.name.startsWith(`${first} `));
+    const sub = subs.find((command) => command.name === `${first} ${second}`);
+    if (sub !== undefined) return { spec: sub, rest: words.slice(2) };
+    // `release` is also the ticket command `clara release 12`.
+    const own = findCommand(first);
+    if (own !== undefined && second !== undefined && !second.startsWith('-')) {
+      if (!/^[a-z-]+$/.test(second) || closest(second, subs.map(tail)) === undefined) {
+        return { spec: own, rest: words.slice(1) };
+      }
+    }
+    if (second === undefined || second.startsWith('-'))
+      return { parent: first, rest: words.slice(1) };
+    const near = closest(second, subs.map(tail));
+    throw fail(
+      'UNKNOWN_COMMAND',
+      `Unknown command "${first} ${second}".`,
+      near !== undefined
+        ? `Did you mean \`clara ${first} ${near}\`? Run \`clara ${first} --help\` to see them all.`
+        : `Run \`clara ${first} --help\` to see what it can do.`,
+    );
+  }
+  const spec = findCommand(first);
+  if (spec !== undefined) return { spec, rest: words.slice(1) };
+  if (first.startsWith('-')) {
+    throw fail(
+      'INVALID_INPUT',
+      `Unknown flag ${first}.`,
+      'Run `clara --help` to see the flags every command takes.',
+    );
+  }
+  const near = closest(first, commandWords());
+  throw fail(
+    'UNKNOWN_COMMAND',
+    `Unknown command "${first}".`,
+    near !== undefined
+      ? `Did you mean \`clara ${near}\`? Run \`clara --help\` to see every command.`
+      : 'Run `clara --help` to see every command.',
+  );
+}
+
+const tail = (command: CommandSpec): string => command.name.split(' ').slice(1).join(' ');
+
+/** Reads the words after a command into its input. */
+export function parseCommand(spec: CommandSpec, words: readonly string[]): Record<string, unknown> {
+  const flags = commandFlags(spec);
+  const parsed = tokenize(words, flags, spec.name);
+  return placePositionals(parsed, spec.args ?? [], flags, spec.name, synopsis(spec));
 }
 
 /** Runs one command and returns its exit code: 0 success, 1 error, 2 bad usage, 3 refused. */
 export async function run(argv: string[], io: CliIO): Promise<number> {
-  const [first] = argv;
-  if (first === undefined || first === 'help' || first === '--help' || first === '-h') {
-    io.stdout(
-      `clara ${VERSION}\nProject management for software teams that work with coding agents.\n`,
-    );
+  if (argv[0] === '__complete') return complete(argv.slice(1), io);
+  let globals: Globals = { json: argv.includes('--json'), quiet: false, help: false };
+  try {
+    const split = splitGlobals(argv);
+    globals = split.globals;
+    const words = split.rest;
+    if (words[0] === '--version' || words[0] === '-v' || words[0] === '-V') {
+      io.stdout(globals.json ? `${JSON.stringify({ version: VERSION })}\n` : `${VERSION}\n`);
+      return 0;
+    }
+    const context = makeContext(io, globals);
+    if (words[0] === 'help') return help(context, words.slice(1));
+    if (words.length === 0) {
+      if (globals.help) return help(context, []);
+      return await (CUSTOM.home as Custom)(context, {});
+    }
+    const { spec, parent, rest } = pick(words);
+    if (spec === undefined) {
+      context.out(groupHelp(context.printer.paint, parent as string));
+      return 0;
+    }
+    if (globals.help) {
+      context.out(commandHelp(context.printer.paint, spec));
+      return 0;
+    }
+    const input = parseCommand(spec, rest);
+    const custom = CUSTOM[spec.name];
+    if (custom !== undefined) return await custom(context, input);
+    return await runOperation(context, spec, input);
+  } catch (error) {
+    return report(io, globals, error);
+  }
+}
+
+async function runOperation(
+  context: Context,
+  spec: CommandSpec,
+  input: Record<string, unknown>,
+): Promise<number> {
+  const op = findOperation(spec.op as string) as AnyOperation;
+  // `clara complete` hands in the commit the checkout is on: the one `clara verify` checked.
+  if (op.name === 'ticket.complete' && input.commit === undefined && context.place.exists) {
+    const commit = currentCommit(context);
+    if (commit !== undefined) input.commit = commit;
+  }
+  const result = await context.call<Record<string, unknown>>(op, input);
+  if (context.globals.json) {
+    context.json(result.value);
     return 0;
   }
-  if (first === '--version' || first === '-v' || first === '-V') {
-    io.stdout(
-      argv.includes('--json') ? `${JSON.stringify({ version: VERSION })}\n` : `${VERSION}\n`,
-    );
+  context.out(readable(context, spec, input, result.value, op.readOnly || result.changed));
+  return 0;
+}
+
+/**
+ * `clara __complete <words...>`: what the completion scripts call on every Tab. Prints one
+ * candidate per line, and nothing at all when anything goes wrong.
+ */
+function complete(words: readonly string[], io: CliIO): number {
+  try {
+    const at = words.indexOf('-C');
+    const folder =
+      at >= 0 && at < words.length - 2 ? resolve(io.cwd, words[at + 1] as string) : io.cwd;
+    const place = findBoard(folder);
+    const candidates = completeWords(words, place.exists ? place.dir : undefined);
+    if (candidates.length > 0) io.stdout(`${candidates.join('\n')}\n`);
+  } catch {
+    // A completion that fails offers nothing rather than printing an error into the prompt.
+  }
+  return 0;
+}
+
+function help(context: Context, words: readonly string[]): number {
+  const p = context.printer.paint;
+  if (words.length === 0) {
+    context.out(mainHelp(p));
     return 0;
   }
-  io.stderr(`Unknown command "${first}".\nRun \`clara --help\` to see what is available.\n`);
-  return 2;
+  const { spec, parent } = pick(words);
+  context.out(spec === undefined ? groupHelp(p, parent as string) : commandHelp(p, spec));
+  return 0;
+}
+
+/** Prints an error to stderr and returns its exit code. */
+export function report(io: CliIO, globals: Globals, raw: unknown): number {
+  const error: ClaraError = isClaraError(raw) ? raw : toClaraError(raw);
+  if (globals.json) {
+    io.stderr(`${JSON.stringify({ error: error.toJSON() })}\n`);
+    return error.exitCode;
+  }
+  const p = paint(wantsColour(io.env, io.isTTY, globals.colour));
+  const label = error.kind === 'refused' ? 'refused' : 'error';
+  const lines = [`${p.red(p.bold(`${label}:`))} ${error.message}`];
+  if (error.hint) lines.push(p.dim(error.hint));
+  if (!isClaraError(raw)) {
+    lines.push(
+      p.dim('This is a bug in Clara. Please report it, with the command you ran:'),
+      p.dim('https://github.com/sherwinvishesh/Clara/issues'),
+    );
+    if (io.env.CLARA_DEBUG && raw instanceof Error && raw.stack) lines.push(raw.stack);
+  }
+  io.stderr(`${lines.join('\n')}\n`);
+  return error.exitCode;
 }

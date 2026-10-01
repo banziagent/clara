@@ -1,0 +1,183 @@
+/**
+ * What people see. Every command prints data as readable text by default and as JSON with
+ * `--json`; this file is the readable side. It is plain functions from values to lines, so
+ * golden files can hold its output exactly.
+ */
+import type { Event, Status, Ticket } from '../library/model/types.js';
+import { type Paint, pad, truncate, width } from './colour.js';
+
+export interface Printer {
+  paint: Paint;
+  /** The width of the terminal, or 100 when output is not a terminal. */
+  columns: number;
+  /** The actor running the command, to mark what is theirs. */
+  actor?: string;
+}
+
+type TicketLike = Pick<Ticket, 'id' | 'title' | 'status' | 'priority' | 'type'> &
+  Partial<Pick<Ticket, 'assignee' | 'points' | 'labels' | 'blocked_question' | 'sprint'>>;
+
+const STATUS_WORDS: Record<Status, string> = {
+  backlog: 'backlog',
+  todo: 'todo',
+  in_progress: 'in progress',
+  blocked: 'blocked',
+  in_review: 'in review',
+  done: 'done',
+};
+
+export function statusWord(status: string): string {
+  return STATUS_WORDS[status as Status] ?? status;
+}
+
+export function colourStatus(p: Paint, status: string): string {
+  const word = statusWord(status);
+  switch (status) {
+    case 'backlog':
+      return p.dim(word);
+    case 'in_progress':
+      return p.cyan(word);
+    case 'blocked':
+      return p.red(word);
+    case 'in_review':
+      return p.magenta(word);
+    case 'done':
+      return p.green(word);
+    default:
+      return word;
+  }
+}
+
+export function colourPriority(p: Paint, priority: string): string {
+  if (priority === 'p0') return p.red(p.bold(priority));
+  if (priority === 'p1') return p.yellow(priority);
+  if (priority === 'p3') return p.dim(priority);
+  return priority;
+}
+
+/** Lays out rows as columns separated by two spaces. The last column takes what is left. */
+export function table(rows: string[][], columns: number, flexible: number): string[] {
+  if (rows.length === 0) return [];
+  const count = Math.max(...rows.map((row) => row.length));
+  const widths = Array.from({ length: count }, (_, index) =>
+    Math.max(...rows.map((row) => width(row[index] ?? ''))),
+  );
+  const fixed = widths.reduce((sum, w, index) => (index === flexible ? sum : sum + w), 0);
+  const room = Math.max(12, columns - fixed - 2 * (count - 1));
+  widths[flexible] = Math.min(widths[flexible] ?? 0, room);
+  return rows.map((row) =>
+    row
+      .map((cell, index) => {
+        const cut = index === flexible ? truncate(cell, widths[index] ?? 0) : cell;
+        return index === row.length - 1 ? cut : pad(cut, widths[index] ?? 0);
+      })
+      .join('  ')
+      .trimEnd(),
+  );
+}
+
+/** One line per ticket: id, status, priority, title, and who holds it. */
+export function ticketTable(pr: Printer, tickets: readonly TicketLike[]): string[] {
+  const p = pr.paint;
+  const rows = tickets.map((ticket) => [
+    p.bold(ticket.id),
+    colourStatus(p, ticket.status),
+    colourPriority(p, ticket.priority),
+    ticket.type === 'task' ? ticket.title : `${p.dim(`${ticket.type}:`)} ${ticket.title}`,
+    holder(pr, ticket.assignee),
+  ]);
+  return table(rows, pr.columns, 3);
+}
+
+function holder(pr: Printer, assignee: string | undefined): string {
+  if (assignee === undefined) return '';
+  return assignee === pr.actor ? pr.paint.bold(`${assignee} (you)`) : assignee;
+}
+
+/** `GEN-12 Send sign-in links (in progress, agent:claude)` */
+export function ticketLine(pr: Printer, ticket: TicketLike): string {
+  const p = pr.paint;
+  const where = [colourStatus(p, ticket.status)];
+  if (ticket.assignee) where.push(ticket.assignee);
+  return `${p.bold(ticket.id)} ${ticket.title} ${p.dim('(')}${where.join(p.dim(', '))}${p.dim(')')}`;
+}
+
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** A moment as people read it in a list: `2026-11-17 09:31`. Always UTC, marked as such. */
+export function when(iso: string | undefined): string {
+  if (iso === undefined) return '';
+  return `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
+}
+
+/** What an event says, in a few words: `claimed`, `moved to in review`, `commented: "…"` */
+export function eventText(event: Event): string {
+  const data = (event.data ?? {}) as Record<string, unknown>;
+  const text = (key: string) => (typeof data[key] === 'string' ? (data[key] as string) : '');
+  const quoted = (value: string) => (value === '' ? '' : `: "${firstLine(value, 70)}"`);
+  switch (event.kind) {
+    case 'created':
+      return `created${quoted(text('title'))}`;
+    case 'moved':
+      return `moved to ${statusWord(text('to'))}`;
+    case 'commented':
+      return `commented${quoted(text('text'))}`;
+    case 'blocked':
+      return `blocked${quoted(text('question') || text('reason'))}`;
+    case 'answered':
+      return `answered${quoted(text('answer'))}`;
+    case 'completed':
+      return `completed${quoted(text('summary'))}`;
+    case 'checkpointed':
+      return 'saved a checkpoint';
+    case 'assigned':
+      return typeof data.assignee === 'string' ? `assigned to ${data.assignee}` : 'unassigned';
+    case 'changes_requested':
+      return `requested changes${quoted(text('note'))}`;
+    // Board-wide events have no ticket column, so they name what they changed.
+    case 'sprint_created':
+    case 'sprint_updated':
+    case 'sprint_started':
+    case 'sprint_closed':
+      return `${event.kind.slice('sprint_'.length)} sprint ${text('sprint')}`.trimEnd();
+    case 'release_created':
+    case 'release_shipped':
+      return `${event.kind === 'release_created' ? 'created' : 'shipped'} release ${text('release')}`.trimEnd();
+    case 'view_saved':
+    case 'view_deleted':
+      return `${event.kind === 'view_saved' ? 'saved' : 'deleted'} view ${text('view')}`.trimEnd();
+    default:
+      return event.kind.replaceAll('_', ' ');
+  }
+}
+
+export function firstLine(text: string, max: number): string {
+  const line = text.split('\n')[0] ?? '';
+  return truncate(line, max);
+}
+
+/** One line per event: time, who, ticket, what. */
+export function eventTable(pr: Printer, events: readonly Event[]): string[] {
+  const p = pr.paint;
+  return table(
+    events.map((event) => [
+      p.dim(when(event.ts)),
+      event.actor,
+      event.ticket ?? '',
+      eventText(event),
+    ]),
+    pr.columns,
+    3,
+  );
+}
+
+/** Indents every line of a block of text. */
+export function indent(text: string, by = '  '): string[] {
+  return text.split('\n').map((line) => (line === '' ? '' : `${by}${line}`));
+}
+
+export function heading(p: Paint, text: string, count?: number): string {
+  return count === undefined ? p.bold(text) : `${p.bold(text)} ${p.dim(`(${count})`)}`;
+}

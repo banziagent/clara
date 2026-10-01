@@ -7,6 +7,23 @@ import { VERSION } from '../library/version.js';
 
 const argv = process.argv.slice(2);
 
+/** One question on the terminal. Resolves with nothing when input ends, as with Ctrl-D. */
+async function ask(question: string): Promise<string | undefined> {
+  const { createInterface } = await import('node:readline');
+  const lines = createInterface({ input: process.stdin, output: process.stdout });
+  return new Promise((resolve) => {
+    let answered = false;
+    lines.question(question, (answer) => {
+      answered = true;
+      lines.close();
+      resolve(answer);
+    });
+    lines.on('close', () => {
+      if (!answered) resolve(undefined);
+    });
+  });
+}
+
 if (argv.length === 1 && (argv[0] === '--version' || argv[0] === '-v' || argv[0] === '-V')) {
   process.stdout.write(`${VERSION}\n`);
 } else {
@@ -17,5 +34,7 @@ if (argv.length === 1 && (argv[0] === '--version' || argv[0] === '-v' || argv[0]
     env: process.env,
     cwd: process.cwd(),
     isTTY: Boolean(process.stdout.isTTY),
+    columns: process.stdout.columns,
+    ask: process.stdin.isTTY && process.stdout.isTTY ? ask : undefined,
   });
 }
