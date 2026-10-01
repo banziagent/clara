@@ -137,7 +137,7 @@ describe('ticket.release', () => {
     const id = await inReview(board);
     const error = await board.refuse(ticketRelease, AGENT, { id });
     expect(error.code).toBe('MOVE_NOT_ALLOWED');
-    expect(error.hint).toContain('clara review');
+    expect(error.hint).toContain('clara approve');
   });
 });
 

@@ -141,7 +141,7 @@ export const ticketRelease = defineOperation({
         ticket,
         'only work that is assigned or in progress can be released',
         ticket.status === 'in_review'
-          ? 'Work in review is approved or sent back with `clara review`.'
+          ? 'Work in review is accepted with `clara approve` or sent back with `clara request-changes`.'
           : 'A person can reopen it by moving it back to todo.',
       );
     }

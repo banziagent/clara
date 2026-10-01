@@ -62,7 +62,7 @@ export const sprintCreate = defineOperation({
   name: 'sprint.create',
   title: 'Plan a sprint',
   description:
-    'Adds a planned sprint with the next free number. Add tickets with `clara update --sprint`.',
+    'Adds a planned sprint with the next free number. Add tickets with `clara edit <id> --sprint`.',
   input: z.strictObject({
     name: titleSchema.optional(),
     goal: noteSchema.trim().optional(),
@@ -287,7 +287,7 @@ export const releaseCreate = defineOperation({
   name: 'release.create',
   title: 'Plan a release',
   description:
-    'Adds a planned release, such as `v0.3.0`. Tickets join it with `clara update --release`.',
+    'Adds a planned release, such as `v0.3.0`. Tickets join it with `clara edit <id> --release`.',
   input: z.strictObject({
     id: slugSchema,
     name: titleSchema.optional(),
