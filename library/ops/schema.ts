@@ -1,0 +1,128 @@
+/**
+ * The JSON Schema of an operation's input, as the doors read it. The command line turns its
+ * fields into flags and the MCP server offers it as a tool's input, so each field carries a
+ * description written once here: the CLI help, the MCP tool list and `docs/CLI.md` all say
+ * the same thing about `--depends-on`.
+ */
+import { z } from 'zod';
+import type { AnyOperation } from './registry.js';
+
+/** What a field means, by its name. Most fields mean the same thing in every operation. */
+const FIELDS: Record<string, string> = {
+  id: 'The ticket: 12, gen-12 or GEN-12.',
+  title: 'One line saying what the work is.',
+  type: 'epic, story, task, bug, chore or spike.',
+  priority: 'p0 is the most urgent, p3 the least.',
+  status: 'Where the ticket starts: backlog or todo.',
+  points: 'An estimate of size. none clears it.',
+  assignee: 'A person by name, or an agent as agent:<name>. none clears it.',
+  labels: 'Labels, separated by commas.',
+  add_labels: 'Labels to add, separated by commas.',
+  remove_labels: 'Labels to remove, separated by commas.',
+  epic: 'The epic this belongs to. none clears it.',
+  parent: 'The ticket this is a part of. none clears it.',
+  sprint: 'The sprint: 3 or S3. none clears it.',
+  release: 'The release, such as v0.3.0. none clears it.',
+  depends_on: 'Tickets that must be done first, separated by commas.',
+  due: 'The due date, YYYY-MM-DD. none clears it.',
+  description: 'What the work is and why, in Markdown.',
+  criteria: 'Acceptance criteria, separated by commas. Repeat the flag for one with a comma in it.',
+  body: 'The whole Markdown body of the ticket, replacing what is there.',
+  branch: 'The git branch with the work.',
+  pr: 'The pull request: a number or a URL.',
+  commit: 'The commit with the work.',
+  to: 'The status: backlog, todo, in_progress, blocked, in_review or done.',
+  note: 'A note for the log, in a sentence or two.',
+  reason: 'What is in the way.',
+  question: 'The question a person must answer before the work can go on.',
+  answer: 'The answer to the question the ticket is blocked on.',
+  text: 'The comment, in Markdown. Mention people with @name.',
+  handoff: 'Where the work stands, for whoever picks it up next.',
+  done: 'Numbers of the acceptance criteria that are now met, separated by commas.',
+  undone: 'Numbers of the acceptance criteria that are no longer met, separated by commas.',
+  summary: 'What was done, in a sentence or two, for the reviewer.',
+  kind: 'depends_on, relates or duplicates.',
+  target: 'The other ticket.',
+  before: 'Put it just above this ticket.',
+  after: 'Put it just below this ticket.',
+  position: 'top or bottom of the backlog.',
+  query: 'A query, such as status:todo label:auth. See docs/QUERY.md.',
+  archived: 'Look at archived tickets too.',
+  limit: 'At most this many.',
+  name: 'The name.',
+  goal: 'What the sprint is for, in one sentence. none clears it.',
+  start: 'The first day, YYYY-MM-DD. none clears it.',
+  end: 'The last day, YYYY-MM-DD. none clears it.',
+  notes: 'Notes on the sprint, in Markdown.',
+  into: 'The sprint that gets the unfinished tickets. Without it they go back to the backlog.',
+  date: 'The planned day, YYYY-MM-DD.',
+  layout: 'board or list.',
+  group_by: 'epic, assignee or priority.',
+  ticket: 'Only events on this ticket.',
+  actor: 'Only events by this person or agent.',
+  key: 'The setting, with dots: review.mode or wip_limits.in_progress.',
+  value: 'The new value. Numbers, true, false and JSON are read as such; anything else is text.',
+  unset: 'Remove the setting.',
+  dry_run: 'Say what would change, and change nothing.',
+  people: 'The people on the team, separated by commas.',
+  checks: 'The commands that must pass before work is reviewed.',
+  results: 'The result of each check.',
+};
+
+/** Where an operation means something narrower than the shared wording. */
+const OVERRIDES: Record<string, string> = {
+  'project.init.key': 'The ticket prefix, 2 to 8 letters or digits: GEN makes GEN-1.',
+  'project.init.name': 'The project name.',
+  'release.create.id': 'The release name as it appears in ids, such as v0.3.0.',
+  'release.create.name': 'A longer name, such as "Sign-in".',
+  'release.ship.id': 'The release, such as v0.3.0.',
+  'sprint.create.name': 'The sprint name, such as "Sign-in week".',
+  'sprint.update.id': 'The sprint: 3 or S3.',
+  'sprint.update.name': 'The new sprint name.',
+  'sprint.start.id': 'The sprint: 3 or S3.',
+  'sprint.close.id': 'The sprint: 3 or S3. Default: the active sprint.',
+  'sprint.show.id': 'The sprint: 3 or S3. Default: the active sprint.',
+  'view.save.name': 'The view name: letters, digits, dots, dashes and underscores.',
+  'view.save.query': 'The query the view runs. See docs/QUERY.md.',
+  'view.delete.name': 'The view to delete.',
+  'ticket.update.title': 'A new title.',
+  'ticket.update.labels': 'Replace every label with these, separated by commas.',
+  'ticket.release.note': 'Why you let it go, for whoever picks it up.',
+  'ticket.approve.note': 'A note for the log.',
+  'ticket.request_changes.note': 'What must change, so the next attempt gets it right.',
+  'ticket.reject.note': 'Why the work is not wanted.',
+  'ticket.list.query': 'A query, such as status:todo assignee:me. See docs/QUERY.md.',
+  'ticket.next.limit': 'How many tickets to suggest, best first. Default 1.',
+  'activity.list.limit': 'How many events, newest first. Default 50.',
+};
+
+/** The description of one input field of an operation. */
+export function describeField(operation: string, field: string): string | undefined {
+  return OVERRIDES[`${operation}.${field}`] ?? FIELDS[field];
+}
+
+export interface JsonSchemaObject {
+  type?: string;
+  properties?: Record<string, Record<string, unknown>>;
+  required?: string[];
+  [key: string]: unknown;
+}
+
+const cache = new WeakMap<AnyOperation, JsonSchemaObject>();
+
+/** The JSON Schema of what an operation takes, with every field described. */
+export function inputJsonSchema(operation: AnyOperation): JsonSchemaObject {
+  const known = cache.get(operation);
+  if (known !== undefined) return known;
+  const schema = z.toJSONSchema(operation.input, {
+    io: 'input',
+    unrepresentable: 'any',
+  }) as JsonSchemaObject;
+  delete schema.$schema;
+  for (const [key, field] of Object.entries(schema.properties ?? {})) {
+    const text = describeField(operation.name, key);
+    if (text !== undefined && field.description === undefined) field.description = text;
+  }
+  cache.set(operation, schema);
+  return schema;
+}
