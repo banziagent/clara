@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import { type CliIO, run } from '../../../cli/run.js';
 import { VERSION } from '../../../library/version.js';
+import { tempDir } from '../../helpers/tmp.js';
 
 function io(): CliIO & { out: string; err: string } {
   const capture = {
@@ -21,15 +22,23 @@ function io(): CliIO & { out: string; err: string } {
 }
 
 describe('clara', () => {
-  it.each([[[]], [['help']], [['--help']], [['-h']]])(
-    'prints help for %j and exits 0',
-    async (argv) => {
-      const capture = io();
-      expect(await run(argv, capture)).toBe(0);
-      expect(capture.out).toContain(`clara ${VERSION}`);
-      expect(capture.err).toBe('');
-    },
-  );
+  // `clara` on its own was help until the home screen existed. D4 makes it the home screen:
+  // with no board here it says so and how to make one, and exits 0.
+  it('shows the home screen for [] and says how to set up a board', async () => {
+    const capture = io();
+    capture.cwd = tempDir('clara-run-');
+    expect(await run([], capture)).toBe(0);
+    expect(capture.out).toContain('There is no Clara board here.');
+    expect(capture.out).toContain('clara init');
+    expect(capture.err).toBe('');
+  });
+
+  it.each([[['help']], [['--help']], [['-h']]])('prints help for %j and exits 0', async (argv) => {
+    const capture = io();
+    expect(await run(argv, capture)).toBe(0);
+    expect(capture.out).toContain(`clara ${VERSION}`);
+    expect(capture.err).toBe('');
+  });
 
   it.each([[['--version']], [['-v']], [['-V']], [['--version', '--json']]])(
     'prints the version for %j',

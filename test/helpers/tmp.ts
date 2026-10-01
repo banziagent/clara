@@ -10,9 +10,19 @@ import { onTestFinished } from 'vitest';
  */
 export function tempDir(prefix = 'clara-'): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
-  onTestFinished(() => {
-    // Windows can hold on to a file for a moment after its handle is closed.
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
-  });
+  onTestFinished(() => removeDir(dir));
   return dir;
+}
+
+/**
+ * Makes a folder that outlives one test, for a `beforeAll` that sets up something several
+ * tests read. The caller removes it with `removeDir` in the matching `afterAll`.
+ */
+export function sharedTempDir(prefix = 'clara-'): string {
+  return mkdtempSync(join(tmpdir(), prefix));
+}
+
+export function removeDir(dir: string): void {
+  // Windows can hold on to a file for a moment after its handle is closed.
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 }
