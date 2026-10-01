@@ -409,7 +409,8 @@ export const verifyRecord = defineOperation({
   input: z.strictObject({
     id: idIn,
     commit: commitIn,
-    results: z.array(checkResult).max(50),
+    // A run that checked nothing proves nothing, so it cannot count as passing.
+    results: z.array(checkResult).min(1, 'must hold at least one result').max(50),
   }),
   output: ticketResult.extend({ passed: z.boolean() }),
   callers: PEOPLE_AND_AGENTS,

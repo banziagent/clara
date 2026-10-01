@@ -311,6 +311,18 @@ describe('ticket.complete', () => {
       expect((await board.ticket(id)).status).toBe('in_review');
     });
 
+    // Regression: a run with no results recorded `passed: true`, so recording nothing
+    // would have let a ticket through its checks.
+    it('refuses to record a run that checked nothing', async () => {
+      const board = testBoard({ checks: CHECKS });
+      const id = await started(board);
+      const empty = await board.refuse(verifyRecord, AGENT, { id, commit: COMMIT, results: [] });
+      expect(empty.code).toBe('INVALID_INPUT');
+      expect(
+        (await board.refuse(ticketComplete, AGENT, { id, summary: 'S', commit: COMMIT })).code,
+      ).toBe('COMPLETE_UNVERIFIED');
+    });
+
     it('approves on passing checks in gates mode, as system, in the same commit', async () => {
       const board = testBoard({ checks: CHECKS, review: { mode: 'gates', reviewer: null } });
       const id = await started(board);
