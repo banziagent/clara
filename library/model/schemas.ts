@@ -246,6 +246,9 @@ const checkShape = {
   timeout_s: z.number().int().min(1).max(86_400).default(600),
 };
 
+/** A command that must pass before work is reviewed: `{ name: 'test', run: 'npm test' }`. */
+export const checkSchema = z.strictObject(checkShape);
+
 const routeShape = {
   when: z.string().max(2000).optional(),
   agent: agentNameSchema,

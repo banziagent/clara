@@ -357,6 +357,27 @@ describe('creating a board', () => {
     expect(storage.messages).toEqual(['clara: board created (sherwin)']);
   });
 
+  it('keeps the checks it is given, and refuses two with the same name', async () => {
+    const session = { storage: memoryStorage(), env: testBoard().env };
+    const checks = [
+      { name: 'lint', run: 'npm run lint' },
+      { name: 'test', run: 'npm test', timeout_s: 120 },
+    ];
+    const result = await execute(projectInit, session, PERSON, { key: 'GEN', name: 'G', checks });
+    expect(result.value.config.checks).toEqual([
+      { name: 'lint', run: 'npm run lint', timeout_s: 600 },
+      { name: 'test', run: 'npm test', timeout_s: 120 },
+    ]);
+
+    const twice = await execute(
+      projectInit,
+      { storage: memoryStorage(), env: testBoard().env },
+      PERSON,
+      { key: 'GEN', name: 'G', checks: [checks[0], { name: 'lint', run: 'eslint .' }] },
+    ).catch((caught: unknown) => caught);
+    expect(twice).toMatchObject({ code: 'INVALID_INPUT' });
+  });
+
   it('refuses to make a second board over the first', async () => {
     const board = testBoard();
     const error = await board.refuse(projectInit, PERSON, { key: 'GEN', name: 'Again' });

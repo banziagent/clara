@@ -16,7 +16,13 @@ import {
 } from '../format/paths.js';
 import { activeSprintOf } from '../model/board.js';
 import { defaultConfig } from '../model/defaults.js';
-import { personNameSchema, slugSchema, titleSchema, viewSchema } from '../model/schemas.js';
+import {
+  checkSchema,
+  personNameSchema,
+  slugSchema,
+  titleSchema,
+  viewSchema,
+} from '../model/schemas.js';
 import type { Config, Status, View } from '../model/types.js';
 import { STATUSES } from '../model/types.js';
 import { mustParseQuery } from '../query/parser.js';
@@ -42,6 +48,14 @@ const initInput = z.strictObject({
   key: keyIn,
   name: titleSchema,
   people: z.array(personNameSchema).max(200).default([]),
+  checks: z
+    .array(checkSchema)
+    .max(50)
+    .default([])
+    .refine(
+      (checks) => new Set(checks.map((check) => check.name)).size === checks.length,
+      'must have a different name for each check',
+    ),
 });
 
 export const projectInit = defineOperation({
@@ -56,7 +70,10 @@ export const projectInit = defineOperation({
   readOnly: false,
   undoable: false,
   createsBoard(input: z.infer<typeof initInput>): Config {
-    return defaultConfig(input.key, input.name, [...new Set(input.people)]);
+    return {
+      ...defaultConfig(input.key, input.name, [...new Set(input.people)]),
+      checks: input.checks,
+    };
   },
   run(tx) {
     const config = tx.config;
