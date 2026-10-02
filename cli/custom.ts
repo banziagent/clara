@@ -170,7 +170,7 @@ const init: Custom = async (context, input) => {
       if (/^(n|no)$/i.test(keep)) checks = [];
     }
   }
-  const actor = context.actor();
+  const actor = await context.actor();
   const people = actor.startsWith('agent:') ? [] : [actor];
   const result = await context.call<{ config: Config }>(
     op('project.init'),

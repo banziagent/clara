@@ -8,12 +8,13 @@
  * Global flags may come anywhere before `--`. Exit codes: 0 success, 1 error, 2 bad usage,
  * 3 refused by a rule.
  */
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { userInfo } from 'node:os';
 import { resolve } from 'node:path';
 import { type Env, systemEnv } from '../library/env.js';
 import { type ClaraError, closest, fail, isClaraError, toClaraError } from '../library/errors.js';
 import { execute, type Result, type Session } from '../library/ops/engine.js';
+import { createBoardCache, loadBoard } from '../library/ops/load.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { diskLocalStore, diskStorage } from '../library/storage/fs.js';
 import { VERSION } from '../library/version.js';
@@ -79,7 +80,8 @@ export interface Context {
    * unless `creating`: `clara init` opens a session on the folder it is about to create.
    */
   session(creating?: boolean): Session;
-  actor(): string;
+  /** Who is running the command. Looking it up may ask git, so it is a promise. */
+  actor(): Promise<string>;
   /** Runs an operation and prints its warnings. */
   call<O>(op: AnyOperation, input: unknown, options?: CallOptions): Promise<Result<O>>;
   out(lines: readonly string[]): void;
@@ -120,18 +122,19 @@ export function splitGlobals(argv: readonly string[]): { globals: Globals; rest:
   return { globals, rest };
 }
 
-function gitUserName(cwd: string): string | undefined {
-  try {
-    const name = execFileSync('git', ['config', 'user.name'], {
-      cwd,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-      timeout: 2000,
-    }).trim();
-    return name === '' ? undefined : name;
-  } catch {
-    return undefined;
-  }
+/** `git config user.name` in `cwd`, or nothing when git or the setting is missing. */
+function gitUserName(cwd: string): Promise<string | undefined> {
+  return new Promise((done) => {
+    execFile(
+      'git',
+      ['config', 'user.name'],
+      { cwd, encoding: 'utf8', timeout: 2000, windowsHide: true },
+      (error, stdout) => {
+        const name = error ? '' : stdout.trim();
+        done(name === '' ? undefined : name);
+      },
+    );
+  });
 }
 
 function machineLogin(): string | undefined {
@@ -146,7 +149,9 @@ function makeContext(io: CliIO, globals: Globals): Context {
   const place = findBoard(globals.dir === undefined ? io.cwd : resolve(io.cwd, globals.dir));
   const on = wantsColour(io.env, io.isTTY, globals.colour);
   let session: Session | undefined;
-  let actor: string | undefined;
+  let actor: Promise<string> | undefined;
+  // Set while the actor is being looked up with git, which takes tens of milliseconds.
+  let lookingUp = false;
   const context: Context = {
     io,
     globals,
@@ -167,23 +172,40 @@ function makeContext(io: CliIO, globals: Globals): Context {
         storage: diskStorage(place.dir),
         local: diskLocalStore(place.dir),
         env: io.clock ?? systemEnv(),
+        cache: createBoardCache(),
       };
       return session;
     },
     actor() {
       if (actor !== undefined) return actor;
-      actor = resolveActor({
-        flag: globals.as,
-        env: io.env,
-        gitName: io.gitName ?? (() => gitUserName(place.root)),
-        loginName: io.loginName ?? machineLogin,
-      });
-      context.printer.actor = actor;
+      const sources = { flag: globals.as, env: io.env, loginName: io.loginName ?? machineLogin };
+      const named = globals.as ?? io.env.CLARA_ACTOR;
+      if ((named !== undefined && named !== '') || io.gitName !== undefined) {
+        actor = Promise.resolve().then(() => resolveActor({ ...sources, gitName: io.gitName }));
+      } else {
+        lookingUp = true;
+        actor = gitUserName(place.root)
+          .then((name) => resolveActor({ ...sources, gitName: () => name }))
+          .finally(() => {
+            lookingUp = false;
+          });
+      }
+      actor.then(
+        (name) => {
+          context.printer.actor = name;
+        },
+        () => undefined,
+      );
       return actor;
     },
     async call<O>(op: AnyOperation, input: unknown, options: CallOptions = {}): Promise<Result<O>> {
       const opened = context.session(options.creating === true);
-      const result = (await execute(op, opened, context.actor(), input)) as Result<O>;
+      const asking = context.actor();
+      // While git says who is asking, read the board into the session's cache, so the two
+      // overlap instead of adding up. Anything wrong with the board is reported by the
+      // operation itself, which reads it again from the cache.
+      if (lookingUp && place.exists) await loadBoard(opened.storage, opened.cache).catch(() => {});
+      const result = (await execute(op, opened, await asking, input)) as Result<O>;
       if (!globals.quiet) for (const warning of result.warnings) io.stderr(`warning: ${warning}\n`);
       return result;
     },
