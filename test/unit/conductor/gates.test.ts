@@ -1,8 +1,8 @@
 import { join } from 'node:path';
-import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { type CheckRun, runChecks, TAIL_CHARS, tailOf } from '../../../library/conductor/gates.js';
 import type { Check } from '../../../library/model/types.js';
+import { fc } from '../../helpers/property.js';
 import { tempDir } from '../../helpers/tmp.js';
 
 /** A check that runs a short Node script, the same on every system. */

@@ -7,6 +7,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll } from 'vitest';
+// Seeds fast-check for every file, also one that imports it directly (E1).
+import './property.js';
 
 const sandbox = mkdtempSync(join(tmpdir(), 'clara-test-'));
 const home = join(sandbox, 'home');

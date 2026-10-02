@@ -1,7 +1,6 @@
 import { mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   claraHome,
@@ -10,6 +9,7 @@ import {
   trustDigest,
   trustStore,
 } from '../../../library/conductor/trust.js';
+import { fc } from '../../helpers/property.js';
 import { tempDir } from '../../helpers/tmp.js';
 
 const AT = new Date('2026-11-17T10:00:00.250Z');

@@ -1,4 +1,3 @@
-import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   ClaraError,
@@ -10,6 +9,7 @@ import {
   kindOf,
   toClaraError,
 } from '../../../library/errors.js';
+import { fc } from '../../helpers/property.js';
 
 describe('errors', () => {
   it('maps kinds to the CLI exit codes 2, 3 and 1', () => {
