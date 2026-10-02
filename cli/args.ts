@@ -188,8 +188,15 @@ export function tokenize(
     const long = word.startsWith('--');
     const eq = word.indexOf('=');
     const name = long ? word.slice(2, eq === -1 ? undefined : eq) : word.slice(1, 2);
-    const inline =
-      eq === -1 ? (long || word.length === 2 ? undefined : word.slice(2)) : word.slice(eq + 1);
+    // `--title=a=b` splits at the first "=". A short flag's value is everything after the
+    // letter, less one "=" written straight after it: `-ta=b` and `-t=a=b` are both "a=b".
+    const inline = long
+      ? eq === -1
+        ? undefined
+        : word.slice(eq + 1)
+      : word.length === 2
+        ? undefined
+        : word.slice(word[2] === '=' ? 3 : 2);
     let flag = long ? byName.get(name) : byShort.get(name);
     let negated = false;
     if (flag === undefined && long && name.startsWith('no-')) {

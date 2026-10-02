@@ -1,0 +1,487 @@
+import { describe, expect, it } from 'vitest';
+import {
+  convert,
+  type Flag,
+  flagName,
+  flagsOf,
+  type InputSchema,
+  type Positional,
+  placePositionals,
+  tokenize,
+} from '../../../cli/args.js';
+import { findCommand } from '../../../cli/commands.js';
+import { commandFlags } from '../../../cli/flags.js';
+import { ClaraError } from '../../../library/errors.js';
+import { fc } from '../../helpers/property.js';
+
+/** A schema with one field of every kind the command line knows. */
+const SCHEMA: InputSchema = {
+  properties: {
+    title: { type: 'string', description: 'The title.' },
+    priority: { type: 'string', enum: ['p0', 'p1', 'p2', 'p3'] },
+    points: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+    limit: { type: 'integer' },
+    labels: { type: 'array', items: { type: 'string' } },
+    done: { type: 'array', items: { type: 'integer' } },
+    archived: { type: 'boolean' },
+    depends_on: { type: 'array', items: { type: 'string' } },
+    sprint: { type: ['string', 'null'] },
+    extra: {},
+  },
+  required: ['title'],
+};
+const FLAGS = flagsOf(SCHEMA, { priority: 'p', labels: 'l', title: 't', archived: 'a' });
+
+const parse = (words: string[], flags: readonly Flag[] = FLAGS) => tokenize(words, flags, 'add');
+
+/** The ClaraError a call throws, or a test failure when it throws nothing or something else. */
+function caught(run: () => unknown): ClaraError {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof ClaraError) return error;
+    throw error;
+  }
+  throw new Error('expected a ClaraError, but nothing was thrown');
+}
+
+function usageError(run: () => unknown, message: string, hint: string): void {
+  const error = caught(run);
+  expect(error.code).toBe('INVALID_INPUT');
+  expect(error.kind).toBe('usage');
+  expect(error.exitCode).toBe(2);
+  expect(error.message).toBe(message);
+  expect(error.hint).toBe(hint);
+}
+
+describe('flagsOf', () => {
+  it('turns each input field into a flag, in schema order, with dashes for underscores', () => {
+    expect(FLAGS.map((flag) => flag.name)).toEqual([
+      'title',
+      'priority',
+      'points',
+      'limit',
+      'labels',
+      'done',
+      'archived',
+      'depends-on',
+      'sprint',
+      'extra',
+    ]);
+    expect(FLAGS.find((flag) => flag.name === 'depends-on')?.key).toBe('depends_on');
+    expect(flagName('wip_limits_in_progress')).toBe('wip-limits-in-progress');
+  });
+
+  it('reads the kind of each field, looking through anyOf and nullable type lists', () => {
+    const by = new Map(FLAGS.map((flag) => [flag.key, flag]));
+    expect(by.get('title')).toEqual({
+      key: 'title',
+      name: 'title',
+      kind: 'text',
+      nullable: false,
+      required: true,
+      short: 't',
+      description: 'The title.',
+    });
+    expect(by.get('priority')).toMatchObject({ kind: 'text', choices: ['p0', 'p1', 'p2', 'p3'] });
+    expect(by.get('points')).toMatchObject({ kind: 'number', nullable: true, required: false });
+    expect(by.get('limit')).toMatchObject({ kind: 'integer', nullable: false });
+    expect(by.get('labels')).toMatchObject({ kind: 'list' });
+    expect(by.get('labels')?.item).toBeUndefined();
+    expect(by.get('done')).toMatchObject({ kind: 'list', item: 'integer' });
+    expect(by.get('archived')).toMatchObject({ kind: 'switch', short: 'a' });
+    expect(by.get('sprint')).toMatchObject({ kind: 'text', nullable: true });
+    expect(by.get('extra')).toMatchObject({ kind: 'json', nullable: false });
+  });
+
+  it('makes no flags from a schema without properties', () => {
+    expect(flagsOf({})).toEqual([]);
+  });
+});
+
+describe('tokenize', () => {
+  it('takes the next word as the value of a flag', () => {
+    expect(parse(['--title', 'Fix it'])).toEqual({ values: { title: 'Fix it' }, positionals: [] });
+  });
+
+  it('takes --x=y as the value of x, keeping any later equals signs', () => {
+    expect(parse(['--title=a=b']).values).toEqual({ title: 'a=b' });
+    expect(parse(['--title=']).values).toEqual({ title: '' });
+  });
+
+  it('takes a short flag with its value as the next word or attached', () => {
+    expect(parse(['-p', 'p1']).values).toEqual({ priority: 'p1' });
+    expect(parse(['-pp1']).values).toEqual({ priority: 'p1' });
+    expect(parse(['-p=p1']).values).toEqual({ priority: 'p1' });
+  });
+
+  it('keeps an attached short value that has an equals sign in it whole', () => {
+    expect(parse(['-ta=b']).values).toEqual({ title: 'a=b' });
+    expect(parse(['-t=a=b']).values).toEqual({ title: 'a=b' });
+    expect(parse(['--title=a=b']).values).toEqual({ title: 'a=b' });
+  });
+
+  it('reads a switch on its own as true, and --no-x as false', () => {
+    expect(parse(['--archived']).values).toEqual({ archived: true });
+    expect(parse(['-a']).values).toEqual({ archived: true });
+    expect(parse(['--no-archived']).values).toEqual({ archived: false });
+  });
+
+  it('reads --x=value of a switch as true or false', () => {
+    for (const word of ['true', 'yes', '1', 'TRUE', 'Yes']) {
+      expect(parse([`--archived=${word}`]).values).toEqual({ archived: true });
+    }
+    for (const word of ['false', 'no', '0', 'False', 'NO']) {
+      expect(parse([`--archived=${word}`]).values).toEqual({ archived: false });
+    }
+  });
+
+  it('does not take the next word as the value of a switch', () => {
+    expect(parse(['--archived', 'false'])).toEqual({
+      values: { archived: true },
+      positionals: ['false'],
+    });
+  });
+
+  it('refuses a switch value that is not true or false', () => {
+    usageError(
+      () => parse(['--archived=maybe']),
+      '--archived is true or false, not "maybe".',
+      'Write --archived or --no-archived.',
+    );
+  });
+
+  it('refuses a value given to --no-x', () => {
+    usageError(
+      () => parse(['--no-archived=true']),
+      '--no-archived takes no value.',
+      'Write --no-archived on its own.',
+    );
+  });
+
+  it('only gives --no- forms to switches', () => {
+    usageError(
+      () => parse(['--no-title']),
+      'Unknown flag --no-title for `clara add`.',
+      'See `clara add --help` for its flags.',
+    );
+  });
+
+  it('reads a negative number as the value of a number flag', () => {
+    expect(parse(['--points', '-1']).values).toEqual({ points: -1 });
+    expect(parse(['--points=-2.5']).values).toEqual({ points: -2.5 });
+    expect(parse(['--limit', '-3']).values).toEqual({ limit: -3 });
+  });
+
+  it('takes a word that only looks like a short flag as the value of a text flag', () => {
+    expect(parse(['--title', '-p']).values).toEqual({ title: '-p' });
+    expect(parse(['--title', '-']).values).toEqual({ title: '-' });
+  });
+
+  it('reads negative numbers and a lone dash as positionals', () => {
+    expect(parse(['-1', '-', '-2x'])).toEqual({ values: {}, positionals: ['-1', '-', '-2x'] });
+  });
+
+  it('refuses a number flag given something that is not a number', () => {
+    usageError(
+      () => parse(['--points', 'lots']),
+      '--points takes a number, not "lots".',
+      'Write a number, or none to clear it.',
+    );
+    usageError(
+      () => parse(['--limit', '2.5']),
+      '--limit takes a whole number, not "2.5".',
+      'Write a number, such as 3.',
+    );
+    usageError(
+      () => parse(['--limit', ' ']),
+      '--limit takes a whole number, not " ".',
+      'Write a number, such as 3.',
+    );
+    usageError(
+      () => parse(['--limit=Infinity']),
+      '--limit takes a whole number, not "Infinity".',
+      'Write a number, such as 3.',
+    );
+  });
+
+  it('reads none as null for a field that can be cleared, and as text otherwise', () => {
+    expect(parse(['--points', 'none']).values).toEqual({ points: null });
+    expect(parse(['--sprint', 'none']).values).toEqual({ sprint: null });
+    expect(parse(['--title', 'none']).values).toEqual({ title: 'none' });
+  });
+
+  it('splits a list on commas, trims each item and drops empty ones', () => {
+    expect(parse(['--labels', ' a, b ,,c,']).values).toEqual({ labels: ['a', 'b', 'c'] });
+    expect(parse(['--labels=']).values).toEqual({ labels: [] });
+  });
+
+  it('adds up the items of a list flag given more than once', () => {
+    expect(parse(['-l', 'a,b', '--labels', 'c', '--labels=d']).values).toEqual({
+      labels: ['a', 'b', 'c', 'd'],
+    });
+    expect(parse(['--depends-on', '1', '--depends-on', '2']).values).toEqual({
+      depends_on: ['1', '2'],
+    });
+  });
+
+  it('keeps the last value of a flag that is not a list and was given more than once', () => {
+    expect(parse(['--title', 'one', '--title', 'two']).values).toEqual({ title: 'two' });
+    expect(parse(['--archived', '--no-archived']).values).toEqual({ archived: false });
+  });
+
+  it('converts each item of a list of whole numbers, naming the flag when one is wrong', () => {
+    expect(parse(['--done', '1,2', '--done', '3']).values).toEqual({ done: [1, 2, 3] });
+    usageError(
+      () => parse(['--done', '1,x']),
+      '--done takes a whole number, not "x".',
+      'Write a number, such as 3.',
+    );
+  });
+
+  it('parses a field of no known type as JSON, or keeps the text when it is not JSON', () => {
+    expect(parse(['--extra', '{"a":[1,2]}']).values).toEqual({ extra: { a: [1, 2] } });
+    expect(parse(['--extra', '42']).values).toEqual({ extra: 42 });
+    expect(parse(['--extra', 'not json']).values).toEqual({ extra: 'not json' });
+  });
+
+  it('refuses a value outside the choices, suggesting the nearest', () => {
+    usageError(
+      () => parse(['--priority', 'p5']),
+      '--priority cannot be "p5".',
+      'Did you mean p0? It takes one of: p0, p1, p2, p3.',
+    );
+    usageError(
+      () => parse(['-p', 'urgent']),
+      '--priority cannot be "urgent".',
+      'It takes one of: p0, p1, p2, p3.',
+    );
+  });
+
+  it('takes everything after -- as positionals, flags included', () => {
+    expect(parse(['a', '--title', 'x', '--', '--points', '3', '--', '-p'])).toEqual({
+      values: { title: 'x' },
+      positionals: ['a', '--points', '3', '--', '-p'],
+    });
+  });
+
+  it('lets flags and positionals come in any order', () => {
+    expect(parse(['Fix', '-p', 'p1', 'the', '--archived', 'bug'])).toEqual({
+      values: { priority: 'p1', archived: true },
+      positionals: ['Fix', 'the', 'bug'],
+    });
+  });
+
+  it('says a flag at the end needs a value, listing the choices when it has them', () => {
+    usageError(() => parse(['--title']), '--title needs a value.', 'Write --title <value>.');
+    usageError(
+      () => parse(['--priority']),
+      '--priority needs a value.',
+      'It takes one of: p0, p1, p2, p3.',
+    );
+  });
+
+  it('says a flag followed by -- or another long flag needs a value', () => {
+    usageError(() => parse(['--title', '--']), '--title needs a value.', 'Write --title <value>.');
+    usageError(
+      () => parse(['--title', '--archived']),
+      '--title needs a value.',
+      'Write --title <value>.',
+    );
+  });
+
+  it('suggests the nearest flag for an unknown long flag', () => {
+    usageError(
+      () => parse(['--prority', 'p1']),
+      'Unknown flag --prority for `clara add`.',
+      'Did you mean --priority? See `clara add --help`.',
+    );
+    usageError(
+      () => parse(['--labls=x']),
+      'Unknown flag --labls for `clara add`.',
+      'Did you mean --labels? See `clara add --help`.',
+    );
+  });
+
+  it('points at help for an unknown flag that is near nothing', () => {
+    usageError(
+      () => parse(['--zzzzzzzz']),
+      'Unknown flag --zzzzzzzz for `clara add`.',
+      'See `clara add --help` for its flags.',
+    );
+    usageError(
+      () => parse(['-z']),
+      'Unknown flag -z for `clara add`.',
+      'See `clara add --help` for its flags.',
+    );
+  });
+
+  it('reads the real flags of a command from the registry', () => {
+    const spec = findCommand('add');
+    if (spec === undefined) throw new Error('no add command');
+    const parsed = tokenize(
+      ['Fix', 'the', 'test', '-t', 'bug', '-p', 'p1', '-l', 'ci,tests', '--points', '2'],
+      commandFlags(spec),
+      'add',
+    );
+    expect(parsed).toEqual({
+      values: { type: 'bug', priority: 'p1', labels: ['ci', 'tests'], points: 2 },
+      positionals: ['Fix', 'the', 'test'],
+    });
+  });
+
+  it('only ever throws a ClaraError, and only sets the keys of its flags', () => {
+    const word = fc.oneof(
+      fc.string({ maxLength: 12 }),
+      fc.constantFrom(
+        '--',
+        '-',
+        '--title',
+        '--title=x',
+        '-t',
+        '-tx',
+        '-p',
+        'p1',
+        '--points',
+        '-1',
+        'none',
+        '--no-archived',
+        '--archived=yes',
+        '--labels',
+        'a,b',
+        '--done',
+        '1,2',
+        '--extra',
+        '{"a":1}',
+        '--no-',
+        '--=x',
+        '-=',
+      ),
+    );
+    const keys = new Set(FLAGS.map((flag) => flag.key));
+    fc.assert(
+      fc.property(fc.array(word, { maxLength: 8 }), (words) => {
+        let parsed: ReturnType<typeof parse>;
+        try {
+          parsed = parse(words);
+        } catch (error) {
+          expect(error).toBeInstanceOf(ClaraError);
+          expect((error as ClaraError).code).toBe('INVALID_INPUT');
+          return;
+        }
+        for (const key of Object.keys(parsed.values)) expect(keys.has(key)).toBe(true);
+        expect(parsed.positionals.length).toBeLessThanOrEqual(words.length);
+      }),
+    );
+  });
+
+  it('reads --title=<anything> back exactly', () => {
+    fc.assert(
+      fc.property(fc.string(), (text) => {
+        expect(parse([`--title=${text}`]).values).toEqual({ title: text });
+      }),
+    );
+  });
+});
+
+describe('convert', () => {
+  it('names the field with the label it is given', () => {
+    const flag = FLAGS.find((candidate) => candidate.key === 'limit') as Flag;
+    usageError(
+      () => convert(flag, 'x', '<limit>'),
+      '<limit> takes a whole number, not "x".',
+      'Write a number, such as 3.',
+    );
+  });
+});
+
+describe('placePositionals', () => {
+  const args: Positional[] = [{ key: 'id' }, { key: 'to' }];
+  const flags = flagsOf({
+    properties: {
+      id: { type: 'string' },
+      to: { type: 'string', enum: ['todo', 'done'] },
+      limit: { type: 'integer' },
+    },
+  });
+  const place = (positionals: string[], values: Record<string, unknown> = {}, list = args) =>
+    placePositionals({ values, positionals }, list, flags, 'move', 'clara move <id> <to>');
+
+  it('places positionals into the fields of the argument list, in order', () => {
+    expect(place(['12', 'done'])).toEqual({ id: '12', to: 'done' });
+  });
+
+  it('keeps the values of flags alongside the positionals', () => {
+    expect(place(['12', 'todo'], { limit: 3 })).toEqual({ limit: 3, id: '12', to: 'todo' });
+  });
+
+  it('accepts a field given as a flag in place of its positional', () => {
+    expect(place([], { id: '12', to: 'todo' })).toEqual({ id: '12', to: 'todo' });
+    expect(place(['12'], { to: 'todo' })).toEqual({ id: '12', to: 'todo' });
+  });
+
+  it('converts a positional by the type of its field, naming it <field>', () => {
+    usageError(
+      () => place(['12', 'dnoe']),
+      '<to> cannot be "dnoe".',
+      'Did you mean done? It takes one of: todo, done.',
+    );
+    const rank = flagsOf({ properties: { count: { type: 'integer' } } });
+    expect(
+      placePositionals({ values: {}, positionals: ['7'] }, [{ key: 'count' }], rank, 'x', 's'),
+    ).toEqual({ count: 7 });
+  });
+
+  it('keeps a positional with no matching flag as text', () => {
+    expect(
+      placePositionals({ values: {}, positionals: ['bash'] }, [{ key: 'shell' }], [], 'c', 's'),
+    ).toEqual({ shell: 'bash' });
+  });
+
+  it('joins every remaining word for a rest positional', () => {
+    const rest: Positional[] = [{ key: 'id' }, { key: 'note', rest: true, optional: true }];
+    expect(place(['12', 'Out', 'of', 'time'], {}, rest)).toEqual({
+      id: '12',
+      note: 'Out of time',
+    });
+    expect(place(['12'], {}, rest)).toEqual({ id: '12' });
+  });
+
+  it('refuses a field given both as a positional and as a flag', () => {
+    usageError(
+      () => place(['12', 'done'], { id: '13' }),
+      '<id> was given twice: as "12" and as --id.',
+      'Give it once. Usage: clara move <id> <to>',
+    );
+    usageError(
+      () =>
+        placePositionals(
+          { values: { depends_on: ['1'] }, positionals: ['2'] },
+          [{ key: 'depends_on' }],
+          [],
+          'x',
+          'clara x <depends-on>',
+        ),
+      '<depends-on> was given twice: as "2" and as --depends-on.',
+      'Give it once. Usage: clara x <depends-on>',
+    );
+  });
+
+  it('refuses words left over after the last positional', () => {
+    usageError(
+      () => place(['12', 'done', 'and', 'more']),
+      '`clara move` does not take "and more".',
+      'Usage: clara move <id> <to>. Quote text that has spaces in it.',
+    );
+  });
+
+  it('says which positional is missing', () => {
+    usageError(() => place(['12']), '`clara move` needs <to>.', 'Usage: clara move <id> <to>');
+    usageError(() => place([]), '`clara move` needs <id>.', 'Usage: clara move <id> <to>');
+  });
+
+  it('lets an optional positional be left out', () => {
+    const optional: Positional[] = [{ key: 'id', optional: true }];
+    expect(place([], {}, optional)).toEqual({});
+  });
+});
