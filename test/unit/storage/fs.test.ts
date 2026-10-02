@@ -255,6 +255,38 @@ describe('disk storage', () => {
     expect(fs.readFileSync(join(outside, 'secret.md'), 'utf8')).toBe('secret');
   });
 
+  it.skipIf(!canLink)(
+    'looks at each folder once per read of the board, and again after',
+    async () => {
+      const { dir, storage } = board();
+      const outside = tempDir('clara-outside-');
+      fs.writeFileSync(join(outside, 'GEN-3.md'), 'secret');
+      await storage.commit(
+        [write('tickets/GEN-1.md', 'one'), write('tickets/GEN-2.md', 'two')],
+        'seed',
+      );
+      // Let the commit's own looks pass, so only the reads below count.
+      await new Promise((resolve) => setImmediate(resolve));
+      const looked: string[] = [];
+      intercept('lstatSync', (call, path) => {
+        looked.push(relative(dir, String(path)));
+        return call();
+      });
+      // A board load reads every ticket in one go.
+      const paths = ['tickets/GEN-1.md', 'tickets/GEN-2.md'];
+      const texts = await Promise.all(paths.map((path) => textOf(storage, path)));
+      expect(texts).toEqual(['one', 'two']);
+      expect(looked.filter((path) => path === 'tickets')).toHaveLength(1);
+      expect(looked.filter((path) => path === '')).toHaveLength(1);
+
+      // Then something swaps the folder for a link, as a `git pull` could between commands.
+      fs.renameSync(join(dir, 'tickets'), join(dir, 'old'));
+      fs.symlinkSync(outside, join(dir, 'tickets'), 'dir');
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(await codeOf(() => storage.read('tickets/GEN-3.md'))).toBe('INVALID_PATH');
+    },
+  );
+
   it.skipIf(!canLink)('refuses a private folder that is a link to somewhere else', async () => {
     const dir = tempDir('clara-disk-');
     const outside = tempDir('clara-outside-');
@@ -500,9 +532,9 @@ describe('disk storage when the file system says no', () => {
     await storage.commit([write('log.jsonl', 'one\n')], 'seed');
     const file = join(dir, 'log.jsonl');
     let appends = 1;
-    intercept('readFileSync', (call, target) => {
+    intercept('readSync', (call) => {
       // Another process appends between the two looks the adapter takes at the file.
-      if (typeof target === 'number' && appends > 0) {
+      if (appends > 0) {
         appends -= 1;
         fs.appendFileSync(file, 'two\n');
       }

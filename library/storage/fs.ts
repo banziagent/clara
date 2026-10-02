@@ -16,7 +16,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
-import { clearInterval, clearTimeout, setInterval, setTimeout } from 'node:timers';
+import { clearInterval, clearTimeout, setImmediate, setInterval, setTimeout } from 'node:timers';
 import { ClaraError, fail } from '../errors.js';
 import { assertSafeKey, assertSafePath, assertSafePrefix, isSafePath } from './paths.js';
 import type {
@@ -312,25 +312,52 @@ function assertRealFolder(root: string): void {
 }
 
 /**
+ * Folders that reads found to be real, not links, in the current turn of the event loop.
+ * Loading a board reads every file in one turn, and each read would otherwise look at the
+ * same folders again: two thousand system calls on a board of a thousand tickets
+ * (docs/BENCHMARKS.md). The set is emptied when the turn ends, so a folder swapped for a
+ * link later is refused as before. Within the turn, Clara itself makes no links, and
+ * another process could as well swap a folder between any look and the open after it.
+ * Writes always look again.
+ */
+const realFolders = new Set<string>();
+
+function rememberFolder(full: string): void {
+  if (realFolders.size === 0) setImmediate(() => realFolders.clear());
+  realFolders.add(full);
+}
+
+/**
  * Looks at every part of `path` below `root` without following links. Returns what is at
  * the end, or nothing when it or a folder above it is missing. A symbolic link anywhere,
  * `root` itself included, is refused, so no path can lead out of the board. With
  * `creating`, a file standing where a folder is needed is an error instead of "missing".
  */
 function find(root: string, path: string, creating: boolean): fs.BigIntStats | undefined {
-  assertRealFolder(root);
+  const reading = !creating;
+  if (!reading || !realFolders.has(root)) {
+    assertRealFolder(root);
+    if (reading) rememberFolder(root);
+  }
+  const names = path.split('/');
   let full = root;
   let stat: fs.BigIntStats | undefined;
-  for (const name of path.split('/')) {
+  for (const [index, name] of names.entries()) {
     if (stat !== undefined && !stat.isDirectory()) {
-      if (!creating) return undefined;
+      if (reading) return undefined;
       throw fail(
         'STORAGE_ERROR',
         `"${path}" cannot be stored: ${full} is a file, not a folder.`,
         'Remove or rename that file, or use a different path.',
       );
     }
-    full = join(full, name);
+    // The path is checked safe, so it has no empty, `.` or `..` parts for `join` to fold.
+    full = `${full}${sep}${name}`;
+    const folder = index < names.length - 1;
+    if (reading && folder && realFolders.has(full)) {
+      stat = undefined;
+      continue;
+    }
     stat = lstat(full);
     if (stat === undefined) return undefined;
     if (stat.isSymbolicLink()) {
@@ -340,6 +367,7 @@ function find(root: string, path: string, creating: boolean): fs.BigIntStats | u
         'Clara does not follow links inside the .clara folder. Replace the link with a real file or folder.',
       );
     }
+    if (reading && folder && stat.isDirectory()) rememberFolder(full);
   }
   return stat;
 }
@@ -374,8 +402,9 @@ function readFile(root: string, path: string): { bytes: Buffer; tag: string } | 
       throw error;
     }
     try {
-      const tag = tagOf(fs.fstatSync(fd, { bigint: true }));
-      const bytes = fs.readFileSync(fd);
+      const before = fs.fstatSync(fd, { bigint: true });
+      const tag = tagOf(before);
+      const bytes = readOpen(fd, Number(before.size));
       if (tagOf(fs.fstatSync(fd, { bigint: true })) === tag) return { bytes, tag };
     } finally {
       fs.closeSync(fd);
@@ -386,6 +415,23 @@ function readFile(root: string, path: string): { bytes: Buffer; tag: string } | 
     `"${path}" kept changing while it was being read from ${join(root, path)}.`,
     'Something else is writing to that file. Try again in a moment.',
   );
+}
+
+/**
+ * Reads `size` bytes from the start of an open file. A file that shrank comes back short and
+ * one that grew is cut at `size`; either way its tag changed, and the caller reads it again.
+ * Reading to a size already known saves the `fstat` that `readFileSync` makes of its own,
+ * which counts on a board of thousands of files (docs/BENCHMARKS.md).
+ */
+function readOpen(fd: number, size: number): Buffer {
+  const bytes = Buffer.allocUnsafe(size);
+  let done = 0;
+  while (done < size) {
+    const read = fs.readSync(fd, bytes, done, size - done, done);
+    if (read === 0) break;
+    done += read;
+  }
+  return done === size ? bytes : bytes.subarray(0, done);
 }
 
 function entriesOf(full: string): fs.Dirent[] {
