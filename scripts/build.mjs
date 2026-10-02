@@ -40,6 +40,27 @@ const entryPoints = Object.fromEntries(
   Object.entries(candidates).filter(([, file]) => existsSync(join(root, file))),
 );
 
+/**
+ * Zod exports every one of its translations as `z.locales` and `z.core.locales`, and esbuild
+ * cannot drop a namespace export, so all of them were bundled: 374 KB of the 900 KB chunk
+ * that every command loads and compiles. Clara speaks English, which Zod imports on its
+ * own, and never reads either namespace, so both are built as English only (D-038).
+ */
+const onlyEnglishZod = {
+  name: 'only-english-zod',
+  setup(builder) {
+    builder.onResolve({ filter: /^\.\.\/locales\/index\.js$/ }, (args) =>
+      /[\\/]zod[\\/]v4[\\/](?:classic|core)[\\/]/.test(args.importer)
+        ? { path: 'zod-locales-english', namespace: 'clara' }
+        : undefined,
+    );
+    builder.onLoad({ filter: /^zod-locales-english$/, namespace: 'clara' }, () => ({
+      contents: `export { default as en } from ${JSON.stringify(join(root, 'node_modules/zod/v4/locales/en.js'))};`,
+      resolveDir: root,
+    }));
+  },
+};
+
 const result = await build({
   absWorkingDir: root,
   entryPoints,
@@ -62,6 +83,7 @@ const result = await build({
   // The browser build of `yaml` is plain ES modules with no Node built-ins, which keeps the
   // library portable and avoids CommonJS wrappers in the bundle.
   alias: { yaml: join(root, 'node_modules/yaml/browser/index.js') },
+  plugins: [onlyEnglishZod],
 });
 
 // A warning here is a bug waiting to ship: esbuild only warns when it drops an import or
