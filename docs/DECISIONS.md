@@ -230,6 +230,22 @@ choice the brief left open.
 **Why.** The format is the product's contract with every tool and person that reads the files. A page that describes the brief instead of the code would mislead exactly the people who rely on it.
 **Rejected.** Writing the empty folders now so the tree matches D1 (empty folders do not survive git, and folders with nothing in them promise features that do not exist).
 
+### D-037. Timing budgets hold on macOS and Linux; on Windows, `clara list` on 1,000 tickets is reported until measured there
+
+**What.** `npm run budgets` fails when a budget is broken, on every system. One measurement is the exception: `clara list` on a board of 1,000 tickets is printed on Windows with its limit, but does not fail the run there.
+**Why.** That measurement is mostly the operating system opening a thousand files. Windows sends every open through the virus scanner, many times slower than macOS or Linux, and no Windows machine has run it yet, so any limit set now would be a guess. The hosted CI runs Windows; its first run gives the number, and this decision is then replaced by a Windows limit set from it.
+**Rejected.** Scaling every limit by how fast the machine starts Node (start-up time says little about file opens). Leaving it enforced on Windows (a red CI run for a number nobody has seen).
+
+### D-038. How `clara list` on 1,000 tickets fits in 200 ms
+
+**What.** A new process listing a board of 1,000 tickets took about 230 ms when first measured. Five changes brought it under 200 ms on the reference machine (docs/BENCHMARKS.md):
+- Only Zod's English messages are bundled. Zod exports all of its translations, and esbuild cannot drop a namespace export, so they were 374 KB of the 900 KB every command loads. A build plugin gives that namespace English only; nothing in Clara reads it.
+- A timestamp already written the one way Clara writes it is kept as it is, instead of going through `Date.parse` and back.
+- Disk storage reads a file to the size it has just checked, instead of letting `readFileSync` check it again, and remembers which folders it found to be real for the rest of the current turn of the event loop, instead of looking at the same two folders for every ticket.
+- The CLI asks git for the user's name while the board loads, instead of before.
+- Text width counts printable ASCII by its length.
+**Rejected.** Node's compile cache (`module.enableCompileCache`), which saves about 20 ms, because it writes to a cache folder on the user's machine on every first run, and Clara writes nothing outside the repository and `CLARA_HOME`. Reading files in parallel with asynchronous calls, measured slower in a fresh process (37 ms against 27 ms for 1,000 files). Opening files with `O_NOFOLLOW` to skip one look per file, which Windows does not have, so the code would split by system for a few milliseconds.
+
 ### D-039. A date or time that does not exist is an error
 
 **What.** A timestamp or date with a day its month does not have (`2026-02-30`, `2026-02-29`), an hour of 24, a minute or second of 60, or an offset past `+23:59` is refused when a file is read, as `2026-13-01` already was. Before, `Date.parse` read `2026-02-30` as March 2 and `24:00` as the next day. A year from 0000 to 0099 is accepted in a date, as it already was in a timestamp.

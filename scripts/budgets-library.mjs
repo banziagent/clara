@@ -5,6 +5,11 @@
 // fill the cache, then `ticket.list` over every live ticket: listing the folder, checking each
 // file's tag against the cache, and querying and sorting the result. That is what the web
 // board does each time the board changes.
+//
+// `clara list` on 1,000 tickets: a new Node process running the built CLI's `clara list` in
+// a folder whose board holds 1,000 tickets, cold, the way a person types it. It includes
+// Node's own start-up, reading every ticket file, and printing the table.
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -53,17 +58,17 @@ function ranks(count) {
   return out;
 }
 
-async function writeBoard(clara, dir) {
+async function writeBoard(clara, dir, count) {
   // A throwaway folder, so it skips fsync: on macOS each one flushes the drive's cache and
   // 10,000 of them take 35 seconds (docs/BENCHMARKS.md). The board it reads back is the same.
   const storage = clara.diskStorage(dir, { fsync: false });
   const session = { storage, env: clara.systemEnv() };
   await clara.execute(clara.projectInit, session, 'sherwin', { key: 'GEN', name: 'Benchmark' });
-  const random = seeded(10_000);
+  const random = seeded(count);
   const pick = (list) => list[Math.floor(random() * list.length)];
-  const order = ranks(TICKETS);
+  const order = ranks(count);
   const changes = [];
-  for (let n = 1; n <= TICKETS; n++) {
+  for (let n = 1; n <= count; n++) {
     const status = pick(['backlog', 'todo', 'todo', 'in_progress', 'in_review', 'done', 'done']);
     const day = String(1 + (n % 28)).padStart(2, '0');
     const assignee = status === 'backlog' || status === 'todo' ? undefined : pick(PEOPLE);
@@ -91,15 +96,15 @@ async function writeBoard(clara, dir) {
     changes.push({ type: 'write', path: clara.ticketPath(ticket.id), content });
   }
   // One commit, so generating the board stays quick; the measurement reads it file by file.
-  await storage.commit(changes, 'Generate a 10,000-ticket board');
+  await storage.commit(changes, `Generate a ${count}-ticket board`);
 }
 
-export async function measure({ root, record }) {
+export async function measure({ root, cli, record, bestOf }) {
   const clara = await import(pathToFileURL(join(root, 'dist', 'node.js')).href);
   const work = mkdtempSync(join(tmpdir(), 'clara-budget-'));
   try {
     const dir = join(work, '.clara');
-    await writeBoard(clara, dir);
+    await writeBoard(clara, dir, TICKETS);
     const cache = clara.createBoardCache();
     const session = { storage: clara.diskStorage(dir), env: clara.systemEnv(), cache };
     const list = () => clara.execute(clara.ticketList, session, 'sherwin', {});
@@ -115,5 +120,28 @@ export async function measure({ root, record }) {
     record('Board data for 10,000 tickets, warm', best, 500, 'ms');
   } finally {
     rmSync(work, { recursive: true, force: true });
+  }
+
+  const small = mkdtempSync(join(tmpdir(), 'clara-budget-'));
+  try {
+    await writeBoard(clara, join(small, '.clara'), 1_000);
+    const env = { ...process.env, CLARA_HOME: join(small, 'home'), NO_COLOR: '1' };
+    let printed = '';
+    const listed = bestOf(RUNS, () => {
+      const run = spawnSync(process.execPath, [cli, 'list'], { cwd: small, env, encoding: 'utf8' });
+      if (run.status !== 0) throw new Error(`clara list exited ${run.status}: ${run.stderr}`);
+      printed = run.stdout;
+    });
+    if (!printed.includes('GEN-1000')) throw new Error('clara list did not list the 1,000 tickets');
+    // Windows opens files through the virus scanner, many times slower than macOS or Linux,
+    // and no Windows machine has measured this yet: it is reported there, not enforced,
+    // until the hosted CI gives a number to set a limit from (DECISIONS D-037).
+    const windows = process.platform === 'win32';
+    record('clara list on 1,000 tickets', listed, 200, 'ms', {
+      enforced: !windows,
+      note: windows ? 'reported only on Windows (D-037)' : undefined,
+    });
+  } finally {
+    rmSync(small, { recursive: true, force: true });
   }
 }

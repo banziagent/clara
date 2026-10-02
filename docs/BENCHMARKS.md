@@ -5,15 +5,15 @@ because load on the machine only ever makes a run slower. `npm run ci` runs the 
 measurements before every push, and the hosted CI runs them when it is started (D-028).
 A broken budget fails the run.
 
-Machine: Apple silicon, macOS 26.3, Node 22.17.1. Node itself starts in 25 to 35 ms here,
+Machine: Apple silicon, macOS 26.3, Node 22.17.1. Node itself starts in 25 to 36 ms here,
 depending on what else the machine is doing.
 
 | Budget | Limit | Measured | Milestone |
 |---|---|---|---|
 | `clara --version` cold start | 100 ms | 45 ms | M0 |
 | Packed npm tarball | 3 MB | 0.23 MB | M1 |
-| `clara list` on 1,000 tickets | 200 ms | not measured yet | M2 |
-| Board data for 10,000 tickets, warm | 500 ms | 74 ms | M1 |
+| `clara list` on 1,000 tickets | 200 ms | 195 ms | M2 |
+| Board data for 10,000 tickets, warm | 500 ms | 70 ms | M1 |
 | Web first load, gzipped | 100 KB | not measured yet | M4 |
 | Any lazy web chunk, gzipped | 60 KB | not measured yet | M4 |
 
@@ -24,6 +24,15 @@ version path loads no library code, so this is Node's own start-up plus one smal
 
 **Packed npm tarball.** `npm pack --dry-run` of the package as published: the built
 JavaScript, the type declarations, the README and the licence.
+
+**`clara list` on 1,000 tickets** (`scripts/budgets-library.mjs`). A board of 1,000 tickets
+is written to a temporary folder by the same seeded generator, then a new Node process runs
+the built `clara list` there, the way a person types it. The time includes Node's own
+start-up, loading Clara, asking git for the user's name, reading and checking every ticket
+file, and printing the table. It is the tightest budget: 195 ms against 200, of which Node's
+start-up is 36 and opening the thousand files about 25. DECISIONS D-038 lists what brought
+it down from 230 ms and what was tried and rejected. Windows reports this number without
+failing the run until the hosted CI has measured it there (D-037).
 
 **Board data for 10,000 tickets, warm** (`scripts/budgets-library.mjs`). A board of 10,000
 ticket files is written to a temporary `.clara` through the built `clara/node`, with statuses,

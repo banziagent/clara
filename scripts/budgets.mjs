@@ -14,8 +14,9 @@ if (!existsSync(cli)) {
 }
 
 const rows = [];
-const record = (name, value, limit, unit) => {
-  rows.push({ name, value, limit, unit, ok: value <= limit });
+/** `enforced: false` reports a measurement without failing the run; `note` says why. */
+const record = (name, value, limit, unit, { enforced = true, note } = {}) => {
+  rows.push({ name, value, limit, unit, ok: value <= limit, enforced, note });
 };
 
 function bestOf(times, fn) {
@@ -53,12 +54,17 @@ if (existsSync(extra)) {
   await mod.measure({ root, cli, record, bestOf });
 }
 
+function verdict(row) {
+  const word = row.ok ? 'ok' : row.enforced ? 'OVER BUDGET' : 'over';
+  return row.note === undefined ? word : `${word}, ${row.note}`;
+}
+
 console.log(`node itself starts in ${nodeFloor.toFixed(1)} ms on this machine\n`);
 console.log('Budget                                   Measured      Limit');
 for (const row of rows) {
   const measured = `${row.value.toFixed(row.unit === 'MB' ? 2 : 1)} ${row.unit}`;
   console.log(
-    `${row.name.padEnd(40)} ${measured.padEnd(13)} ${row.limit} ${row.unit}  ${row.ok ? 'ok' : 'OVER BUDGET'}`,
+    `${row.name.padEnd(40)} ${measured.padEnd(13)} ${row.limit} ${row.unit}  ${verdict(row)}`,
   );
 }
 if (process.argv.includes('--write')) {
@@ -68,4 +74,4 @@ if (process.argv.includes('--write')) {
     `${JSON.stringify({ node: process.version, platform: `${process.platform}-${process.arch}`, nodeFloorMs: nodeFloor, rows }, null, 2)}\n`,
   );
 }
-if (rows.some((row) => !row.ok)) process.exit(1);
+if (rows.some((row) => !row.ok && row.enforced)) process.exit(1);
