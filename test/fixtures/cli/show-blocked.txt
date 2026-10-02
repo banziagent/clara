@@ -1,0 +1,11 @@
+WEB-2  Expire sign-in links after 15 minutes
+task · p2 · blocked · agent:claude
+
+Points   2
+Sprint   S1
+Release  v0.3.0
+
+Blocked: Clock skew
+Question: Trust the client clock?
+
+Created 2026-11-16 09:00 · updated 2026-11-16 09:00 (UTC)

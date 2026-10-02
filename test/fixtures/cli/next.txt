@@ -1,0 +1,3 @@
+Ready to pick up (2)
+WEB-4  todo  p2  chore: Show a friendly page for a used link
+Take it with: clara claim WEB-4 · 1 more ready: clara next -n 2

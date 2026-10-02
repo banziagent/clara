@@ -1,0 +1,4 @@
+WEB-3  in review  p0  Rate-limit sign-in attempts per address  ada-lovelace (you)
+WEB-1  done       p1  Send sign-in links by email              agent:claude
+WEB-2  blocked    p2  Expire sign-in links after 15 minutes    agent:claude
+3 tickets

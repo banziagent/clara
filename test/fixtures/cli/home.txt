@@ -1,0 +1,14 @@
+Web app (WEB) · sprint S1 Sign-in week, ends 2026-11-27
+
+Needs you (2)
+  WEB-2  blocked  Trust the client clock?
+  WEB-3  in review  Rate-limit sign-in attempts per address
+
+In progress (0)
+  Nothing.
+
+Ready (2)
+  WEB-4  todo  p2  chore: Show a friendly page for a used link
+  WEB-5  todo  p3  story: Dark mode for the settings page
+
+clara help shows every command.

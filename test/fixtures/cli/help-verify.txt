@@ -1,0 +1,10 @@
+Run the board's checks on the current commit and record the results
+
+  clara verify <id>
+
+Runs each check from the board's settings in this checkout, in order, and records the results on the ticket for the commit it is on. When the board has checks, `clara complete` needs a passing run for that commit. The checkout must have no uncommitted changes outside .clara. The commands run only once they are trusted; see `clara trust`.
+
+Examples
+  clara verify 12
+
+Every command also takes --json, --as, --quiet, --no-color and -C.

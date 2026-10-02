@@ -1,0 +1,6 @@
+2026-11-16 09:00  ada-lovelace  WEB-1  approved
+2026-11-16 09:00  agent:claude  WEB-1  completed: "Links go out through Postmark"
+2026-11-16 09:00  agent:claude  WEB-1  saved a checkpoint
+2026-11-16 09:00  agent:claude  WEB-1  claimed
+2026-11-16 09:00  ada-lovelace         started sprint S1
+2026-11-16 09:00  ada-lovelace  WEB-1  created: "Send sign-in links by email"

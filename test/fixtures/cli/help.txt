@@ -1,0 +1,78 @@
+clara 0.1.0
+Project management for software teams that work with coding agents.
+
+Usage  clara <command> [arguments] [flags]
+       clara on its own shows what needs you, what is in progress and what is ready.
+
+Setup
+  init                  Set up a board in this repository
+  doctor                Find what a merge or a hand edit broke, and repair it with --fix
+  migrate               Upgrade the board format
+  config [key] [value]  Show or change the board settings
+  completion <shell>    Print a shell completion script for bash, zsh or fish
+  trust                 Read the commands this board runs, and trust them on this machine
+
+Tickets
+  add <title...>                Create a ticket
+  show <id>                     Show a ticket
+  list [query...]               List tickets
+  edit <id>                     Edit a ticket
+  move <id> <to>                Move a ticket
+  assign <id> <assignee>        Assign a ticket
+  claim <id>                    Claim a ticket
+  release <id> [note...]        Release a ticket
+  block <id> <reason...>        Block a ticket on a question
+  answer <id> <answer...>       Answer a blocked ticket
+  comment <id> <text...>        Comment on a ticket
+  checkpoint <id> [handoff...]  Save a handoff
+  complete <id> <summary...>    Send a ticket to review
+  link <id> <kind> <target>     Link two tickets
+  unlink <id> <kind> <target>   Remove a link between two tickets
+  rank <id>                     Reorder a ticket
+  archive <id>                  Archive a ticket
+  restore <id>                  Restore an archived ticket
+  undo                          Undo your last change
+  open <id>                     Open a ticket file in your editor
+
+Review
+  verify <id>                     Run the board's checks on the current commit and record the results
+  approve <id> [note...]          Approve work in review
+  request-changes <id> <note...>  Send work back for changes
+  reject <id> <note...>           Reject work in review
+
+Flow
+  next              Find the next ticket to work on
+  board [query...]  Show the board in columns
+  inbox             Show what needs you
+  standup           What was done, what is in progress and what is stuck
+  log [ticket]      Show the activity log
+  search <text...>  Find tickets by the words in their id, title or description
+  status            Show the board
+
+Sprints and releases
+  sprint create [name...]        Plan a sprint
+  sprint edit <id>               Edit a sprint
+  sprint start <id>              Start a sprint
+  sprint close [id]              Close the active sprint
+  sprint show [id]               Show a sprint
+  sprint list                    List sprints
+  release create <id> [name...]  Plan a release
+  release show <id>              Show a release and its tickets
+  release ship <id>              Ship a release
+  release list                   List releases
+
+Views
+  view list                    List saved views
+  view save <name> <query...>  Save a view
+  view delete <name>           Delete a view
+
+Global flags
+  --json        Print data as JSON.
+  --as <actor>  Act as this person, or as agent:<name>.
+  -q, --quiet   Print only what was asked for: no hints, no warnings.
+  --no-color    No colour. Also off when NO_COLOR is set or output is not a terminal.
+  -C <folder>   Run as if Clara was started in this folder.
+  -h, --help    Show help for a command.
+
+Ticket ids can be written 12, gen-12 or GEN-12.
+Run clara help <command> for its flags and examples.

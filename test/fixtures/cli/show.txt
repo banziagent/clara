@@ -1,0 +1,14 @@
+WEB-1  Send sign-in links by email
+task · p1 · done · agent:claude
+
+Labels   auth
+Points   3
+Sprint   S1
+Release  v0.3.0
+Blocks   WEB-2
+
+## Handoff
+
+Postmark client wired; templates next
+
+Created 2026-11-16 09:00 · updated 2026-11-16 09:00 (UTC)

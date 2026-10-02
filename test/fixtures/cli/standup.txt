@@ -1,0 +1,13 @@
+Standup: the last 24h
+
+Done (1)
+  WEB-1  Send sign-in links by email  agent:claude
+
+Waiting for review (1)
+  WEB-3  Rate-limit sign-in attempts per address  ada-lovelace
+
+In progress (0)
+  Nothing.
+
+Blocked (1)
+  WEB-2  Expire sign-in links after 15 minutes  agent:claude  Trust the client clock?

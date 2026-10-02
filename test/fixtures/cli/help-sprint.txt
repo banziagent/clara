@@ -1,0 +1,10 @@
+clara sprint <command>
+
+  sprint create [name...]  Plan a sprint
+  sprint edit <id>         Edit a sprint
+  sprint start <id>        Start a sprint
+  sprint close [id]        Close the active sprint
+  sprint show [id]         Show a sprint
+  sprint list              List sprints
+
+Run clara help sprint <command> for its flags and examples.

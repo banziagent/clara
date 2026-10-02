@@ -1,0 +1,16 @@
+backlog (0)
+
+todo (2)
+  WEB-4  p2  chore: Show a friendly page for a used link
+  WEB-5  p3  story: Dark mode for the settings page
+
+in progress (0)
+
+blocked (1)
+  WEB-2  p2  Expire sign-in links after 15 minutes  agent:claude
+
+in review (1)
+  WEB-3  p0  Rate-limit sign-in attempts per address  ada-lovelace (you)
+
+done (1)
+  WEB-1  p1  Send sign-in links by email  agent:claude

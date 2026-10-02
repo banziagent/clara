@@ -1,0 +1,28 @@
+Create a ticket
+
+  clara add <title...> [flags]
+
+Adds a ticket with the next free id. People create in todo by default, agents in the backlog, where a person decides when it is ready.
+
+Flags
+  -t, --type <type>           epic, story, task, bug, chore or spike.
+  -p, --priority <priority>   p0 is the most urgent, p3 the least.
+      --status <status>       Where the ticket starts: backlog or todo.
+      --points <n>            An estimate of size. none clears it.
+  -a, --assignee <text>       A person by name, or an agent as agent:<name>. none clears it.
+  -l, --labels <a,b,...>      Labels, separated by commas.
+      --epic <text>           The epic this belongs to. none clears it.
+      --parent <text>         The ticket this is a part of. none clears it.
+      --sprint <text>         The sprint: 3 or S3. none clears it.
+      --release <text>        The release, such as v0.3.0. none clears it.
+      --depends-on <a,b,...>  Tickets that must be done first, separated by commas.
+      --due <text>            The due date, YYYY-MM-DD. none clears it.
+  -d, --description <text>    What the work is and why, in Markdown.
+      --criteria <a,b,...>    Acceptance criteria, separated by commas. Repeat the flag for one with a comma in it.
+
+Examples
+  clara add "Send sign-in links by email"
+  clara add Fix the flaky upload test -t bug -p p1 -l ci,tests
+  clara add "Expire links" --depends-on 12 --points 2
+
+Every command also takes --json, --as, --quiet, --no-color and -C.

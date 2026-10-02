@@ -1,0 +1,33 @@
+{
+  "ticket": {
+    "id": "WEB-1",
+    "title": "Send sign-in links by email",
+    "type": "task",
+    "status": "done",
+    "priority": "p1",
+    "labels": [
+      "auth"
+    ],
+    "depends_on": [],
+    "links": {
+      "relates": [],
+      "duplicates": []
+    },
+    "rank": "i001",
+    "created": "2026-11-16T09:00:06Z",
+    "updated": "2026-11-16T09:00:24Z",
+    "body": "## Handoff\n\nPostmark client wired; templates next",
+    "points": 3,
+    "assignee": "agent:claude",
+    "sprint": "S1",
+    "release": "v0.3.0",
+    "started": "2026-11-16T09:00:18Z",
+    "completed": "2026-11-16T09:00:24Z"
+  },
+  "archived": false,
+  "waiting_for": [],
+  "blocks": [
+    "WEB-2"
+  ],
+  "criteria": []
+}

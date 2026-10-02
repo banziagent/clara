@@ -1,0 +1,7 @@
+v0.3.0 Sign-in (planned for 2026-12-01)
+1 of 4 tickets done
+
+WEB-3  in review  p0  Rate-limit sign-in attempts per address      ada-lovelace (you)
+WEB-1  done       p1  Send sign-in links by email                  agent:claude
+WEB-2  blocked    p2  Expire sign-in links after 15 minutes        agent:claude
+WEB-4  todo       p2  chore: Show a friendly page for a used link
