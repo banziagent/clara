@@ -1,7 +1,8 @@
 /**
- * Terminal colour, written out by hand (D-020). Colour is on when output goes to a terminal,
- * and off when `NO_COLOR` is set to anything, when `--no-color` is passed, or when output is
- * piped. `FORCE_COLOR` turns it on for a pipe, except `FORCE_COLOR=0`, which turns it off.
+ * Terminal colour, written out by hand (D-020). `--color` and `--no-color` decide when given.
+ * Otherwise colour is on when output goes to a terminal, and off when `NO_COLOR` is set to
+ * anything but the empty string, or when output is piped. `FORCE_COLOR` turns it on for a
+ * pipe, except `FORCE_COLOR=0` or `false`, which turn it off.
  */
 
 export interface Paint {
@@ -16,13 +17,16 @@ export interface Paint {
   cyan(text: string): string;
 }
 
-/** Whether to colour, from the environment and the stream. `NO_COLOR` wins over `FORCE_COLOR`. */
+/**
+ * Whether to colour, from the flag, the environment and the stream. A flag on the command
+ * line wins over the environment, and `NO_COLOR` wins over `FORCE_COLOR`.
+ */
 export function wantsColour(
   env: Record<string, string | undefined>,
   isTTY: boolean,
   flag?: boolean,
 ): boolean {
-  if (flag === false) return false;
+  if (flag !== undefined) return flag;
   if (env.NO_COLOR !== undefined && env.NO_COLOR !== '') return false;
   const force = env.FORCE_COLOR;
   if (force !== undefined) return force !== '0' && force !== 'false';
@@ -61,14 +65,29 @@ export function paint(on: boolean): Paint {
   };
 }
 
-/** The text with every colour code removed, for measuring width. */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: matching the escape character is the point
+const COLOUR_CODE = /\u001b\[[0-9;]*m/g;
+
+/**
+ * The text with every colour code removed, for measuring width. Removing one code can join
+ * the text around it into another, as in `ESC[ESC[mm`, so it removes until none is left.
+ */
 export function plain(text: string): string {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: matching the escape character is the point
-  return text.replace(/\u001b\[[0-9;]*m/g, '');
+  let out = text;
+  while (out.includes('\u001b')) {
+    const next = out.replace(COLOUR_CODE, '');
+    if (next === out) break;
+    out = next;
+  }
+  return out;
 }
+
+const PRINTABLE_ASCII = /^[\x20-\x7e]*$/;
 
 /** How many columns the text takes, ignoring colour codes and counting wide characters twice. */
 export function width(text: string): number {
+  // Most of what a table holds is printable ASCII, one column a character.
+  if (PRINTABLE_ASCII.test(text)) return text.length;
   let columns = 0;
   for (const char of plain(text)) {
     const point = char.codePointAt(0) ?? 0;

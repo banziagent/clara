@@ -223,6 +223,15 @@ describe('output for scripts and terminals', () => {
     expect((await s.clara(['list'])).out).not.toContain(ansi);
   });
 
+  it('colours with --color, even into a pipe or with NO_COLOR set', async () => {
+    const s = cliSession();
+    await s.ok(['init', '--yes', '--key', 'WEB']);
+    await s.ok(['add', 'One', '-p', 'p0']);
+    const ansi = '\u001b[';
+    expect((await s.clara(['list', '--color'])).out).toContain(ansi);
+    expect((await s.clara(['list', '--color'], { env: { NO_COLOR: '1' } })).out).toContain(ansi);
+  });
+
   it('opens a ticket in the editor only in a terminal, and prints its path otherwise', async () => {
     const s = cliSession();
     await s.ok(['init', '--yes', '--key', 'WEB']);

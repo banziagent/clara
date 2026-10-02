@@ -12,6 +12,7 @@ export const GLOBAL_HELP = [
   ['--as <actor>', 'Act as this person, or as agent:<name>.'],
   ['-q, --quiet', 'Print only what was asked for: no hints, no warnings.'],
   ['--no-color', 'No colour. Also off when NO_COLOR is set or output is not a terminal.'],
+  ['--color', 'Colour, even when output is not a terminal or NO_COLOR is set.'],
   ['-C <folder>', 'Run as if Clara was started in this folder.'],
   ['-h, --help', 'Show help for a command.'],
 ] as const;
