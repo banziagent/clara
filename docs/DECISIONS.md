@@ -229,3 +229,8 @@ choice the brief left open.
 - A ticket whose key is another project's is left off the board and reported, rather than loaded.
 **Why.** The format is the product's contract with every tool and person that reads the files. A page that describes the brief instead of the code would mislead exactly the people who rely on it.
 **Rejected.** Writing the empty folders now so the tree matches D1 (empty folders do not survive git, and folders with nothing in them promise features that do not exist).
+
+### D-039. A date or time that does not exist is an error
+
+**What.** A timestamp or date with a day its month does not have (`2026-02-30`, `2026-02-29`), an hour of 24, a minute or second of 60, or an offset past `+23:59` is refused when a file is read, as `2026-13-01` already was. Before, `Date.parse` read `2026-02-30` as March 2 and `24:00` as the next day. A year from 0000 to 0099 is accepted in a date, as it already was in a timestamp.
+**Why.** A date that does not exist is a mistake, usually a hand edit. Reading it as another day without a word hides the mistake and moves the ticket's history. `clara doctor` reports the file, and the person who wrote it can say which day was meant.

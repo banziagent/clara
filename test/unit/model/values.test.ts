@@ -9,6 +9,7 @@ import {
   isTimestamp,
   unique,
 } from '../../../library/model/values.js';
+import { fc } from '../../helpers/property.js';
 
 const LINE_SEPARATOR = String.fromCharCode(0x2028);
 const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
@@ -31,6 +32,19 @@ describe('timestamps', () => {
     '2026-11-16 18:02:11Z',
     '2026-13-16T18:02:11Z',
     '2026-11-16T25:02:11Z',
+    // Regression: Node's Date.parse rolled these over to another day, where Bun refuses them.
+    '2026-02-30T10:00:00Z',
+    '2026-02-29T10:00:00Z',
+    '2026-04-31T10:00:00+02:00',
+    '1900-02-29T00:00:00Z',
+    '2026-11-17T24:00:00Z',
+    '2026-11-17T23:60:00Z',
+    '2026-11-17T23:59:60Z',
+    '2026-11-17T10:00:00+24:00',
+    '2026-11-17T10:00:00+02:60',
+    // An offset that leaves the four-digit years.
+    '0000-01-01T00:00:00+01:00',
+    '9999-12-31T23:30:00-01:00',
     'yesterday',
     '',
   ])('refuses %j', (text) => {
@@ -40,6 +54,52 @@ describe('timestamps', () => {
 
   it('says yes to anything it can canonicalise', () => {
     expect(isTimestamp('2026-11-16T18:02:11Z')).toBe(true);
+    expect(isTimestamp('2028-02-29T00:00:00Z')).toBe(true);
+    expect(isTimestamp('2000-02-29T00:00:00Z')).toBe(true);
+    expect(canonicalTimestamp('0000-01-01T00:30:00+00:30')).toBe('0000-01-01T00:00:00Z');
+  });
+
+  it('agrees with the calendar for any date and time, in any zone', () => {
+    const two = (n: number) => String(n).padStart(2, '0');
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 9999 }),
+        fc.integer({ min: 0, max: 13 }),
+        fc.integer({ min: 0, max: 32 }),
+        fc.integer({ min: 0, max: 25 }),
+        fc.integer({ min: 0, max: 60 }),
+        fc.integer({ min: 0, max: 60 }),
+        fc.constantFrom('Z', '.5Z', '+00:00', '+05:30', '-11:00', '+14:00'),
+        (year, month, day, hour, minute, second, zone) => {
+          const text = `${String(year).padStart(4, '0')}-${two(month)}-${two(day)}T${two(hour)}:${two(minute)}:${two(second)}${zone}`;
+          const got = canonicalTimestamp(text);
+          // The reference, apart from the code under test: a day the calendar has (a Date
+          // set to it lands on it), and a time on a clock.
+          const probe = new Date(0);
+          probe.setUTCFullYear(year, month - 1, day);
+          const real =
+            hour < 24 &&
+            minute < 60 &&
+            second < 60 &&
+            month >= 1 &&
+            month <= 12 &&
+            day >= 1 &&
+            probe.getUTCMonth() === month - 1 &&
+            probe.getUTCDate() === day;
+          if (!real) return got === undefined;
+          const offset = zone.startsWith('+') || zone.startsWith('-') ? zone : '+00:00';
+          const sign = offset.startsWith('-') ? -1 : 1;
+          const shift = sign * (Number(offset.slice(1, 3)) * 60 + Number(offset.slice(4)));
+          const utc = new Date(0);
+          utc.setUTCFullYear(year, month - 1, day);
+          utc.setUTCHours(hour, minute - shift, second, 0);
+          const iso = utc.toISOString();
+          const want = iso.length === 24 ? `${iso.slice(0, 19)}Z` : undefined;
+          return got === want && (got === undefined || canonicalTimestamp(got) === got);
+        },
+      ),
+      { numRuns: 2000 },
+    );
   });
 });
 

@@ -3,7 +3,8 @@
  * calendar dates, labels, branch names. Each one is a pure function of its argument.
  */
 
-const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
+const TIMESTAMP =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** One label. Colons and slashes are common (`area:auth`, `kind/bug`); commas never are. */
 const LABEL = /^[\p{L}\p{N}][\p{L}\p{N} ._/+#:-]{0,48}$/u;
@@ -14,16 +15,45 @@ const LABEL = /^[\p{L}\p{N}][\p{L}\p{N} ._/+#:-]{0,48}$/u;
 const BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
 const PULL_REQUEST = /^(?:[1-9][0-9]{0,8}|https:\/\/[^\s<>"'`\\]{1,300})$/;
 
+/** True when the day exists in that month: 2028-02-29 does, 2026-02-29 and 2026-04-31 do not. */
+function isRealDay(year: number, month: number, day: number): boolean {
+  if (month < 1 || month > 12 || day < 1) return false;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days =
+    month === 2
+      ? leap
+        ? 29
+        : 28
+      : month === 4 || month === 6 || month === 9 || month === 11
+        ? 30
+        : 31;
+  return day <= days;
+}
+
 /**
  * Reads a date and time written with a zone (`2026-11-16T18:02:11Z`, or with an offset or
  * fractional seconds) and returns it the one way Clara writes it: UTC, to the second.
- * Returns undefined for anything else.
+ * Returns undefined for anything else, including a day or time that does not exist.
+ * `Date.parse` would roll 2026-02-30 over to March 2 and read 24:00 as the next day, which
+ * turns a mistake in a file into a different date without a word.
  */
 export function canonicalTimestamp(text: string): string | undefined {
-  if (!TIMESTAMP.test(text)) return undefined;
+  const match = TIMESTAMP.exec(text);
+  if (!match) return undefined;
+  const [, year, month, day, hour, minute, second, fraction, zone] = match as unknown as string[];
+  if (!isRealDay(Number(year), Number(month), Number(day))) return undefined;
+  if (Number(hour) > 23 || Number(minute) > 59 || Number(second) > 59) return undefined;
+  // Already written the one way: every ticket's timestamps are, so reading a board of
+  // thousands of tickets skips the conversion below (docs/BENCHMARKS.md).
+  if (zone === 'Z' && fraction === undefined) return text;
+  if (zone !== 'Z' && (Number(zone?.slice(1, 3)) > 23 || Number(zone?.slice(4)) > 59)) {
+    return undefined;
+  }
   const ms = Date.parse(text);
   if (Number.isNaN(ms)) return undefined;
-  return `${new Date(ms).toISOString().slice(0, 19)}Z`;
+  const iso = new Date(ms).toISOString();
+  // An offset can carry a time past year 9999 or before year 0, which has no four-digit form.
+  return iso.length === 24 ? `${iso.slice(0, 19)}Z` : undefined;
 }
 
 export function isTimestamp(text: string): boolean {
@@ -33,12 +63,7 @@ export function isTimestamp(text: string): boolean {
 /** True for a real calendar date written `YYYY-MM-DD`. */
 export function isDate(text: string): boolean {
   const match = DATE.exec(text);
-  if (!match) return false;
-  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return (
-    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
-  );
+  return match !== null && isRealDay(Number(match[1]), Number(match[2]), Number(match[3]));
 }
 
 export function isLabel(text: string): boolean {
