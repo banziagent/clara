@@ -122,10 +122,14 @@ export function findAgentCommands(
   );
 }
 
-/** A ticket key from a folder name: `web-app` makes WA, `clara` makes CLA. */
+/**
+ * A ticket key from a folder name: `web-app` makes WA, `clara` makes CLA, `résumé` makes RES.
+ * Accents are dropped from their letters; letters with no plain ASCII form end a word.
+ */
 export function proposeKey(folder: string): string {
   const words = folder
     .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
     .replace(/[^A-Za-z0-9]+/g, ' ')
     .trim()
     .split(' ')
