@@ -4,6 +4,7 @@
  * golden files can hold its output exactly.
  */
 import type { Event, Status, Ticket } from '../library/model/types.js';
+import { canonicalTimestamp } from '../library/model/values.js';
 import { type Paint, pad, truncate, width } from './colour.js';
 
 export interface Printer {
@@ -55,7 +56,11 @@ export function colourPriority(p: Paint, priority: string): string {
   return priority;
 }
 
-/** Lays out rows as columns separated by two spaces. The last column takes what is left. */
+/**
+ * Lays out rows as columns separated by two spaces. The column at index `flexible` is cut to
+ * the width the others leave, but never to fewer than 12 columns, so on a very narrow
+ * terminal a row can be wider than `columns` and wrap.
+ */
 export function table(rows: string[][], columns: number, flexible: number): string[] {
   if (rows.length === 0) return [];
   const count = Math.max(...rows.map((row) => row.length));
@@ -106,10 +111,14 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-/** A moment as people read it in a list: `2026-11-17 09:31`. Always UTC, marked as such. */
+/**
+ * A moment as people read it in a list: `2026-11-17 09:31`, in UTC whatever offset it was
+ * written with. Clara writes every time in UTC; a file edited by hand may carry an offset.
+ */
 export function when(iso: string | undefined): string {
   if (iso === undefined) return '';
-  return `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
+  const utc = canonicalTimestamp(iso) ?? iso;
+  return `${utc.slice(0, 10)} ${utc.slice(11, 16)}`;
 }
 
 /** What an event says, in a few words: `claimed`, `moved to in review`, `commented: "…"` */
@@ -153,8 +162,9 @@ export function eventText(event: Event): string {
   }
 }
 
+/** The first line of a text, cut to `max` columns. Windows and old Mac line ends count. */
 export function firstLine(text: string, max: number): string {
-  const line = text.split('\n')[0] ?? '';
+  const line = text.split(/\r\n|\r|\n/, 1)[0] ?? '';
   return truncate(line, max);
 }
 
