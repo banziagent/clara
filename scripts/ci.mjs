@@ -18,7 +18,7 @@ const node = process.execPath;
  * a script removes its name here in the same commit. A gate that is not on this list always
  * runs, so deleting or renaming its script later fails the run instead of quietly skipping it.
  */
-const NOT_BUILT_YET = new Set(['web', 'docs', 'doctor', 'e2e']);
+const NOT_BUILT_YET = new Set(['web', 'doctor', 'e2e']);
 
 /** Each gate: a name, what it proves, the command, and the file whose arrival means it is built. */
 const gates = [

@@ -66,6 +66,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "budgets": "node scripts/budgets.mjs",
+    "docs": "node scripts/docs.mjs",
     "ci": "node scripts/ci.mjs",
     "package": "node scripts/pack-smoke.mjs"
   },

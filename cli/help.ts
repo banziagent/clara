@@ -83,7 +83,8 @@ export function groupHelp(p: Paint, parent: string): string[] {
   ];
 }
 
-function valueHint(flag: Flag): string {
+/** What a flag's value looks like in help: ` <text>`, ` <n>`, or nothing for a switch. */
+export function valueHint(flag: Flag): string {
   switch (flag.kind) {
     case 'switch':
       return '';
