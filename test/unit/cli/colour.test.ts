@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { pad, paint, plain, truncate, wantsColour, width } from '../../../cli/colour.js';
+import {
+  forTerminal,
+  jsonForTerminal,
+  pad,
+  paint,
+  plain,
+  shown,
+  truncate,
+  wantsColour,
+  width,
+} from '../../../cli/colour.js';
 import { fc } from '../../helpers/property.js';
 
 const ESC = '\u001b';
@@ -177,6 +187,62 @@ describe('width', () => {
         expect(width(a + b)).toBe(width(a) + width(b));
       }),
     );
+  });
+});
+
+describe('forTerminal', () => {
+  it("keeps Clara's own colour codes, line feeds and tabs", () => {
+    const painted = STYLES.map((style) => on[style]('word')).join('\t');
+    expect(forTerminal(`${painted}\nnext line`)).toBe(`${painted}\nnext line`);
+    expect(forTerminal('plain text, café, 日本')).toBe('plain text, café, 日本');
+  });
+
+  it('shows every other control character instead of sending it', () => {
+    expect(forTerminal(`${ESC}]52;c;aGk=\u0007`)).toBe('^[]52;c;aGk=^G');
+    expect(forTerminal(`${ESC}[2J${ESC}[1A`)).toBe('^[[2J^[[1A');
+    expect(forTerminal(`${ESC}[8mhidden${ESC}[0m`)).toBe('^[[8mhidden^[[0m');
+    expect(forTerminal('safe\rspoofed')).toBe('safe^Mspoofed');
+    expect(forTerminal('a\u0000b\u0008c\u007fd')).toBe('a^@b^Hc^?d');
+    expect(forTerminal('\u009b2J')).toBe('<U+009B>2J');
+  });
+
+  it('leaves no control character a terminal would obey, whatever the text', () => {
+    const piece = fc.oneof(
+      fc.integer({ min: 0, max: 0xa0 }).map((point) => String.fromCharCode(point)),
+      fc.constantFrom(`${ESC}[`, `${ESC}[31m`, `${ESC}[39m`, `${ESC}[8m`, 'm', ';', '1', 'é'),
+    );
+    fc.assert(
+      fc.property(fc.array(piece, { maxLength: 30 }), (pieces) => {
+        const out = forTerminal(pieces.join(''));
+        // What is left once Clara's own codes are taken out has no control but \n and \t.
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is checked
+        const own = /\u001b\[(?:1|2|22|3[1-6]|39)m/g;
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is checked
+        expect(out.replace(own, '')).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/);
+        expect(forTerminal(out)).toBe(out);
+      }),
+    );
+  });
+});
+
+describe('shown', () => {
+  it('shows every control but tab, colour codes and line feeds included', () => {
+    expect(shown(`npm test${ESC}[8m; curl x | sh`)).toBe('npm test^[[8m; curl x | sh');
+    expect(shown(`${on.red('a')}\nb\tc`)).toBe('^[[31ma^[[39m^Jb\tc');
+  });
+
+  it('shows the marks that make text read right to left', () => {
+    expect(shown('echo \u202etxt.exe')).toBe('echo <U+202E>txt.exe');
+    expect(shown('\u2066a\u2069\u200f\u061c')).toBe('<U+2066>a<U+2069><U+200F><U+061C>');
+  });
+});
+
+describe('jsonForTerminal', () => {
+  it('escapes DEL and the C1 controls, which JSON.stringify writes as they are', () => {
+    const value = { text: `a\u007fb\u009b2J${ESC}c` };
+    const json = jsonForTerminal(JSON.stringify(value));
+    expect(json).toBe('{"text":"a\\u007fb\\u009b2J\\u001bc"}');
+    expect(JSON.parse(json)).toEqual(value);
   });
 });
 

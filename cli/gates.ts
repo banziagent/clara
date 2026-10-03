@@ -17,7 +17,8 @@ import { fail } from '../library/errors.js';
 import { headCommit, uncommittedFiles } from '../library/git/repo.js';
 import type { Config, Ticket } from '../library/model/types.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
-import { indent, plural, table } from './print.js';
+import { pad, shown, width } from './colour.js';
+import { indent, plural } from './print.js';
 import type { Context } from './run.js';
 
 type Custom = (context: Context, input: Record<string, unknown>) => Promise<number>;
@@ -36,17 +37,25 @@ async function boardConfig(context: Context): Promise<Config> {
   return (await context.call<{ config: Config }>(op('config.get'), {})).value.config;
 }
 
+/**
+ * The commands as a person reads them before trusting them. Each is printed whole, never cut
+ * to the terminal's width, one line of it per line, and anything in it a terminal would obey
+ * is shown instead (`shown`), so no part of a command can hide another part.
+ */
 function commandLines(context: Context, commands: readonly TrustedCommand[]): string[] {
   const p = context.printer.paint;
-  return table(
-    commands.map((command) => [
-      p.dim(command.kind === 'check' ? 'check' : 'setup'),
-      command.kind === 'check' ? command.name : `#${command.name}`,
-      command.run,
-    ]),
-    context.printer.columns,
-    2,
-  ).map((line) => `  ${line}`);
+  const names = commands.map((command) =>
+    command.kind === 'check' ? command.name : `#${command.name}`,
+  );
+  const nameWidth = Math.max(...names.map((name) => width(name)));
+  const lines: string[] = [];
+  commands.forEach((command, index) => {
+    const [first = '', ...rest] = command.run.split('\n');
+    const label = `  ${p.dim(pad(command.kind, 5))}  ${pad(names[index] as string, nameWidth)}  `;
+    lines.push(`${label}${shown(first)}`);
+    for (const line of rest) lines.push(`${' '.repeat(width(label))}${shown(line)}`);
+  });
+  return lines;
 }
 
 const yes = (answer: string | undefined) => /^\s*y(es)?\s*$/i.test(answer ?? '');

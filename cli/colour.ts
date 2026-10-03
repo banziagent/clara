@@ -1,5 +1,6 @@
 /**
- * Terminal colour, written out by hand (D-020). `--color` and `--no-color` decide when given.
+ * Terminal colour, written out by hand (D-020), and what Clara lets reach the terminal
+ * (D-040). `--color` and `--no-color` decide when given.
  * Otherwise colour is on when output goes to a terminal, and off when `NO_COLOR` is set to
  * anything but the empty string, or when output is piped. `FORCE_COLOR` turns it on for a
  * pipe, except `FORCE_COLOR=0` or `false`, which turn it off.
@@ -34,21 +35,33 @@ export function wantsColour(
   return isTTY;
 }
 
+/** The codes that turn each style on and off. These are the only escape codes Clara writes. */
+const CODES = {
+  bold: [1, 22],
+  dim: [2, 22],
+  red: [31, 39],
+  green: [32, 39],
+  yellow: [33, 39],
+  blue: [34, 39],
+  magenta: [35, 39],
+  cyan: [36, 39],
+} as const;
+
 const code =
-  (open: number, close: number) =>
+  ([open, close]: readonly [number, number]) =>
   (on: boolean) =>
   (text: string): string =>
     on && text !== '' ? `\u001b[${open}m${text}\u001b[${close}m` : text;
 
 const STYLES = {
-  bold: code(1, 22),
-  dim: code(2, 22),
-  red: code(31, 39),
-  green: code(32, 39),
-  yellow: code(33, 39),
-  blue: code(34, 39),
-  magenta: code(35, 39),
-  cyan: code(36, 39),
+  bold: code(CODES.bold),
+  dim: code(CODES.dim),
+  red: code(CODES.red),
+  green: code(CODES.green),
+  yellow: code(CODES.yellow),
+  blue: code(CODES.blue),
+  magenta: code(CODES.magenta),
+  cyan: code(CODES.cyan),
 };
 
 export function paint(on: boolean): Paint {
@@ -80,6 +93,69 @@ export function plain(text: string): string {
     out = next;
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------
+// What reaches the terminal
+// ---------------------------------------------------------------------------------------
+//
+// Titles, comments, checkpoints and commands come from files anyone who can push to the
+// repository wrote, and from agents. A control character in them is shown, never obeyed:
+// an escape sequence could move the cursor and rewrite lines already printed, clear the
+// screen, set the window title or write to the clipboard, and a carriage return could print
+// over the start of its own line. They are written in caret notation, as `cat -v` writes
+// them: ESC as ^[, a carriage return as ^M, DEL as ^?, and C1 controls as <U+009B>.
+
+const OWN_CODES = new Set(Object.values(CODES).flatMap((pair) => pair.map((n) => `\u001b[${n}m`)));
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is found
+const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is found
+const CONTROLS = /\u001b\[[0-9;]*m|[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
+// Every control but tab, and the marks that reorder text right to left, which could make a
+// command read differently from what runs.
+const HIDING =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is found
+  /[\u0000-\u0008\u000a-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
+function caret(char: string): string {
+  const point = char.charCodeAt(0);
+  if (point < 0x20) return `^${String.fromCharCode(point + 64)}`;
+  if (point === 0x7f) return '^?';
+  return `<U+${point.toString(16).toUpperCase().padStart(4, '0')}>`;
+}
+
+/**
+ * Output made safe for a terminal: Clara's own colour codes, line feeds and tabs are kept,
+ * and every other control character is shown in caret notation.
+ */
+export function forTerminal(text: string): string {
+  if (!CONTROL.test(text)) return text;
+  return text.replace(CONTROLS, (found) => {
+    if (found.length === 1) return caret(found);
+    return OWN_CODES.has(found) ? found : `^[${found.slice(1)}`;
+  });
+}
+
+/**
+ * Text a person must read in full before agreeing to it, such as a command to trust: every
+ * control character but tab is shown, line feeds and colour codes too, and so are the
+ * characters that reorder text right to left.
+ */
+export function shown(text: string): string {
+  return text.replace(HIDING, caret);
+}
+
+/**
+ * JSON with the characters a terminal could obey written as `\u` escapes. JSON.stringify
+ * escapes the C0 controls but writes DEL and the C1 controls as they are; the escaped form is
+ * the same JSON value.
+ */
+export function jsonForTerminal(json: string): string {
+  return json.replace(
+    /[\u007f-\u009f]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
 }
 
 const PRINTABLE_ASCII = /^[\x20-\x7e]*$/;

@@ -20,7 +20,7 @@ import { diskLocalStore, diskStorage } from '../library/storage/fs.js';
 import { VERSION } from '../library/version.js';
 import { namedActor, resolveActor } from './actor.js';
 import { placePositionals, tokenize } from './args.js';
-import { paint, wantsColour } from './colour.js';
+import { forTerminal, jsonForTerminal, paint, wantsColour } from './colour.js';
 import { COMMANDS, type CommandSpec, findCommand, PARENTS } from './commands.js';
 import { completeWords } from './completion.js';
 import { CUSTOM, type Custom } from './custom.js';
@@ -205,14 +205,18 @@ function makeContext(io: CliIO, globals: Globals): Context {
       // operation itself, which reads it again from the cache.
       if (lookingUp && place.exists) await loadBoard(opened.storage, opened.cache).catch(() => {});
       const result = (await execute(op, opened, await asking, input)) as Result<O>;
-      if (!globals.quiet) for (const warning of result.warnings) io.stderr(`warning: ${warning}\n`);
+      if (!globals.quiet) {
+        for (const warning of result.warnings) io.stderr(forTerminal(`warning: ${warning}\n`));
+      }
       return result;
     },
+    // Everything Clara prints for people goes through forTerminal, and JSON through
+    // jsonForTerminal: what the board holds is shown, never obeyed by the terminal.
     out(lines) {
-      if (lines.length > 0) io.stdout(`${lines.join('\n')}\n`);
+      if (lines.length > 0) io.stdout(forTerminal(`${lines.join('\n')}\n`));
     },
     json(value) {
-      io.stdout(`${JSON.stringify(value, null, 2)}\n`);
+      io.stdout(jsonForTerminal(`${JSON.stringify(value, null, 2)}\n`));
     },
   };
   return context;
@@ -371,7 +375,7 @@ function help(context: Context, words: readonly string[]): number {
 export function report(io: CliIO, globals: Globals, raw: unknown): number {
   const error: ClaraError = isClaraError(raw) ? raw : toClaraError(raw);
   if (globals.json) {
-    io.stderr(`${JSON.stringify({ error: error.toJSON() })}\n`);
+    io.stderr(jsonForTerminal(`${JSON.stringify({ error: error.toJSON() })}\n`));
     return error.exitCode;
   }
   const p = paint(wantsColour(io.env, io.isTTY, globals.colour));
@@ -385,6 +389,6 @@ export function report(io: CliIO, globals: Globals, raw: unknown): number {
     );
     if (io.env.CLARA_DEBUG && raw instanceof Error && raw.stack) lines.push(raw.stack);
   }
-  io.stderr(`${lines.join('\n')}\n`);
+  io.stderr(forTerminal(`${lines.join('\n')}\n`));
   return error.exitCode;
 }
