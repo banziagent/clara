@@ -14,7 +14,14 @@ if (!existsSync(cli)) {
 }
 
 const rows = [];
-/** `enforced: false` reports a measurement without failing the run; `note` says why. */
+/**
+ * `enforced: false` reports a measurement without failing the run; `note` says why.
+ * @param {string} name
+ * @param {number} value
+ * @param {number} limit
+ * @param {string} unit
+ * @param {{ enforced?: boolean, note?: string }} [options]
+ */
 const record = (name, value, limit, unit, { enforced = true, note } = {}) => {
   rows.push({ name, value, limit, unit, ok: value <= limit, enforced, note });
 };
