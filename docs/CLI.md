@@ -210,7 +210,7 @@ Adds a ticket with the next free id. People create in todo by default, agents in
 | `--depends-on <a,b,...>` | Tickets that must be done first, separated by commas. |
 | `--due <text>` | The due date, YYYY-MM-DD. none clears it. |
 | `-d, --description <text>` | What the work is and why, in Markdown. |
-| `--criteria <a,b,...>` | Acceptance criteria, separated by commas. Repeat the flag for one with a comma in it. |
+| `--criteria <text>` | Acceptance criteria, one sentence each. Repeat the flag for each one. |
 
 ```sh
 clara add "Send sign-in links by email"

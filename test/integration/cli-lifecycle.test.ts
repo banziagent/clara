@@ -96,6 +96,24 @@ describe('a ticket from idea to done', () => {
 });
 
 describe('editing and undo', () => {
+  it('takes one acceptance criterion a flag, commas and all', async () => {
+    const s = cliSession();
+    await s.ok(['init', '--yes', '--key', 'WEB']);
+    await s.ok([
+      'add',
+      'Send sign-in links',
+      '--criteria',
+      'The link works once, then expires',
+      '--criteria',
+      'A test covers it',
+    ]);
+    const shown = JSON.parse(await s.ok(['show', '1', '--json']));
+    expect(shown.criteria.map((c: { text: string }) => c.text)).toEqual([
+      'The link works once, then expires',
+      'A test covers it',
+    ]);
+  });
+
   it('puts the ticket file back byte for byte', async () => {
     const s = cliSession();
     await s.ok(['init', '--yes', '--key', 'WEB']);

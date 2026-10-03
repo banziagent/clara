@@ -2,7 +2,8 @@
  * Turning a command line into an operation's input. The flags of a command are the fields
  * of its operation's input schema, so the command line cannot drift from the registry:
  * `depends_on` is `--depends-on`, a list takes commas or repeats, a field that can be
- * cleared takes `none`, and a true-or-false field is a switch with a `--no-` form.
+ * cleared takes `none`, and a true-or-false field is a switch with a `--no-` form. A list of
+ * sentences, such as acceptance criteria, takes one item a flag and never splits at commas.
  *
  * The tokenizer is Clara's own (D-006): it knows each flag's type, so `--points -1` reads
  * -1 as the value, and an unknown flag gets a "did you mean" instead of a generic error.
@@ -39,6 +40,8 @@ export interface Flag {
   short?: string;
   /** What a list holds, when it is not text: `--done 1,2` is a list of whole numbers. */
   item?: 'number' | 'integer';
+  /** A list of sentences: each time the flag is given is one item, commas and all. */
+  whole?: boolean;
   description?: string;
 }
 
@@ -73,11 +76,18 @@ function kindOf(field: FieldSchema): Kinded {
 
 export const flagName = (key: string): string => key.replaceAll('_', '-');
 
+/**
+ * Lists whose items are sentences. A comma belongs to the sentence, so these are never split
+ * at commas; the flag is repeated for each item instead.
+ */
+const SENTENCE_LISTS: ReadonlySet<string> = new Set(['criteria']);
+
 /** The flags of an input schema, in the order the schema lists its fields. */
 export function flagsOf(schema: InputSchema, shorts: Record<string, string> = {}): Flag[] {
   const required = new Set(schema.required ?? []);
   return Object.entries(schema.properties ?? {}).map(([key, field]) => {
     const flag: Flag = { key, name: flagName(key), ...kindOf(field), required: required.has(key) };
+    if (flag.kind === 'list' && SENTENCE_LISTS.has(key)) flag.whole = true;
     const short = shorts[key];
     if (short !== undefined) flag.short = short;
     if (field.description !== undefined) flag.description = field.description;
@@ -110,6 +120,7 @@ export function convert(flag: Flag, raw: string, label = `--${flag.name}`): unkn
         `Write ${label} or --no-${flag.name}.`,
       );
     case 'list': {
+      if (flag.whole) return raw.trim() === '' ? [] : [raw.trim()];
       const items = raw
         .split(',')
         .map((item) => item.trim())

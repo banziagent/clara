@@ -385,6 +385,24 @@ describe('tokenize', () => {
 });
 
 describe('convert', () => {
+  it('keeps each acceptance criterion whole, commas and all, and splits other lists', () => {
+    const flags = flagsOf({
+      properties: {
+        criteria: { type: 'array', items: { type: 'string' } },
+        labels: { type: 'array', items: { type: 'string' } },
+      },
+    });
+    const by = new Map(flags.map((flag) => [flag.key, flag]));
+    expect(by.get('criteria')?.whole).toBe(true);
+    expect(by.get('labels')?.whole).toBeUndefined();
+    const words = ['--criteria', 'Works offline, and on a slow link', '--criteria', ' Has a test '];
+    expect(tokenize([...words, '--labels', 'ci,tests'], flags, 'add').values).toEqual({
+      criteria: ['Works offline, and on a slow link', 'Has a test'],
+      labels: ['ci', 'tests'],
+    });
+    expect(convert(by.get('criteria') as Flag, '  ')).toEqual([]);
+  });
+
   it('names the field with the label it is given', () => {
     const flag = FLAGS.find((candidate) => candidate.key === 'limit') as Flag;
     usageError(

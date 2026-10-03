@@ -83,13 +83,16 @@ export function groupHelp(p: Paint, parent: string): string[] {
   ];
 }
 
+/** What help says about a list of sentences, which is never split at commas. */
+export const WHOLE_NOTE = 'Repeat the flag for each one.';
+
 /** What a flag's value looks like in help: ` <text>`, ` <n>`, or nothing for a switch. */
 export function valueHint(flag: Flag): string {
   switch (flag.kind) {
     case 'switch':
       return '';
     case 'list':
-      return flag.item ? ' <n,...>' : ' <a,b,...>';
+      return flag.whole ? ' <text>' : flag.item ? ' <n,...>' : ' <a,b,...>';
     case 'number':
     case 'integer':
       return ' <n>';
@@ -115,6 +118,7 @@ export function commandHelp(p: Paint, spec: CommandSpec): string[] {
     const rows = flags.map((flag) => {
       const name = `${flag.short ? `-${flag.short}, ` : '    '}--${flag.name}${valueHint(flag)}`;
       const notes = [flag.description ?? ''];
+      if (flag.whole) notes.push(WHOLE_NOTE);
       if (flag.required) notes.push('Required.');
       return [`  ${name}`, notes.filter((note) => note !== '').join(' ')];
     });

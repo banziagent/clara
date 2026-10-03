@@ -9,7 +9,7 @@ import { findOperation } from '../library/ops/registry.js';
 import type { Flag } from './args.js';
 import { COMMANDS, type CommandSpec, GROUPS } from './commands.js';
 import { commandFlags, GLOBAL_HELP } from './flags.js';
-import { summaryOf, synopsis, valueHint } from './help.js';
+import { summaryOf, synopsis, valueHint, WHOLE_NOTE } from './help.js';
 
 /**
  * Plain text made safe as Markdown: outside code spans, `<` is written as `&lt;`, so that
@@ -61,6 +61,7 @@ function flagRow(flag: Flag): string {
   if (choices.length > 0 && !choices.every((choice) => notes[0]?.includes(choice))) {
     notes.push(`One of ${choices.map((choice) => `\`${choice}\``).join(', ')}.`);
   }
+  if (flag.whole) notes.push(WHOLE_NOTE);
   if (flag.required) notes.push('Required.');
   return `| \`${name}\` | ${cell(notes.filter((note) => note !== '').join(' '))} |`;
 }

@@ -26,7 +26,7 @@ const FIELDS: Record<string, string> = {
   depends_on: 'Tickets that must be done first, separated by commas.',
   due: 'The due date, YYYY-MM-DD. none clears it.',
   description: 'What the work is and why, in Markdown.',
-  criteria: 'Acceptance criteria, separated by commas. Repeat the flag for one with a comma in it.',
+  criteria: 'Acceptance criteria, one sentence each.',
   body: 'The whole Markdown body of the ticket, replacing what is there.',
   branch: 'The git branch with the work.',
   pr: 'The pull request: a number or a URL.',
