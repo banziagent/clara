@@ -30,11 +30,25 @@ export function boardName(text: string): string | undefined {
   return tryParseActor(name)?.kind === 'person' ? name : undefined;
 }
 
+/**
+ * The actor named by `--as` or `CLARA_ACTOR`, and where it came from. An empty one counts as
+ * not given, so `--as ""` falls back to `CLARA_ACTOR` the way an empty `CLARA_ACTOR` falls
+ * back to git.
+ */
+export function namedActor(
+  sources: Pick<ActorSources, 'flag' | 'env'>,
+): { text: string; from: '--as' | 'CLARA_ACTOR' } | undefined {
+  if (sources.flag !== undefined && sources.flag !== '')
+    return { text: sources.flag, from: '--as' };
+  const env = sources.env.CLARA_ACTOR;
+  return env !== undefined && env !== '' ? { text: env, from: 'CLARA_ACTOR' } : undefined;
+}
+
 /** The actor, or a usage error that says how to name one. */
 export function resolveActor(sources: ActorSources): string {
-  const explicit = sources.flag ?? sources.env.CLARA_ACTOR;
-  if (explicit !== undefined && explicit !== '') {
-    const from = sources.flag !== undefined ? '--as' : 'CLARA_ACTOR';
+  const named = namedActor(sources);
+  if (named !== undefined) {
+    const { text: explicit, from } = named;
     const actor = tryParseActor(explicit);
     if (actor === undefined || actor.kind === 'system') {
       throw fail(

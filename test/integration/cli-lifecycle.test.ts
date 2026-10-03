@@ -232,6 +232,22 @@ describe('output for scripts and terminals', () => {
     expect((await s.clara(['list', '--color'], { env: { NO_COLOR: '1' } })).out).toContain(ansi);
   });
 
+  it('takes the actor from --as, then CLARA_ACTOR, then git, and an empty --as as none', async () => {
+    const s = cliSession();
+    await s.ok(['init', '--yes', '--key', 'WEB']);
+    // Who added a ticket is in its activity log, not in the ticket.
+    const creator = async (args: string[], env: Record<string, string> = {}) => {
+      const { ticket } = JSON.parse(await s.ok([...args, '--json'], { env }));
+      return JSON.parse(await s.ok(['log', ticket.id, '--json'])).events[0].actor;
+    };
+    const agent = { CLARA_ACTOR: 'agent:claude' };
+    expect(await creator(['add', 'One', '--as', 'grace'], agent)).toBe('grace');
+    expect(await creator(['add', 'Two'], agent)).toBe('agent:claude');
+    expect(await creator(['add', 'Three', '--as', ''], agent)).toBe('agent:claude');
+    expect(await creator(['add', 'Four', '--as='], agent)).toBe('agent:claude');
+    expect(await creator(['add', 'Five', '--as', ''])).toBe('ada-lovelace');
+  });
+
   it('opens a ticket in the editor only in a terminal, and prints its path otherwise', async () => {
     const s = cliSession();
     await s.ok(['init', '--yes', '--key', 'WEB']);

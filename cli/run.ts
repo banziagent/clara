@@ -18,7 +18,7 @@ import { createBoardCache, loadBoard } from '../library/ops/load.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { diskLocalStore, diskStorage } from '../library/storage/fs.js';
 import { VERSION } from '../library/version.js';
-import { resolveActor } from './actor.js';
+import { namedActor, resolveActor } from './actor.js';
 import { placePositionals, tokenize } from './args.js';
 import { paint, wantsColour } from './colour.js';
 import { COMMANDS, type CommandSpec, findCommand, PARENTS } from './commands.js';
@@ -179,8 +179,7 @@ function makeContext(io: CliIO, globals: Globals): Context {
     actor() {
       if (actor !== undefined) return actor;
       const sources = { flag: globals.as, env: io.env, loginName: io.loginName ?? machineLogin };
-      const named = globals.as ?? io.env.CLARA_ACTOR;
-      if ((named !== undefined && named !== '') || io.gitName !== undefined) {
+      if (namedActor(sources) !== undefined || io.gitName !== undefined) {
         actor = Promise.resolve().then(() => resolveActor({ ...sources, gitName: io.gitName }));
       } else {
         lookingUp = true;
