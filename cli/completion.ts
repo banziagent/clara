@@ -83,6 +83,7 @@ export function completeWords(words: readonly string[], boardDir?: string): stri
   const rest: string[] = [];
   for (let index = 0; index < typed.length; index++) {
     const word = typed[index] as string;
+    if (word.startsWith('--as=')) continue;
     const global = GLOBAL_FLAGS.find(([name]) => name === word);
     if (global !== undefined) {
       if (global[1]) {
@@ -101,10 +102,14 @@ export function completeWords(words: readonly string[], boardDir?: string): stri
   }
   let spec: CommandSpec | undefined;
   let after: string[];
+  const subcommands = (parent: string): string[] =>
+    COMMANDS.filter((command) => command.name.startsWith(`${parent} `)).map((command) =>
+      command.name.slice(parent.length + 1),
+    );
   if (PARENTS.includes(first)) {
     const subs = COMMANDS.filter((command) => command.name.startsWith(`${first} `));
     if (second === undefined) {
-      const tails = subs.map((command) => command.name.slice(first.length + 1));
+      const tails = subcommands(first);
       // `release` is also the ticket command `clara release 12`.
       const own = findCommand(first) === undefined ? [] : ticketIds(boardDir);
       return starting(current.startsWith('-') ? globals : [...tails, ...own]);
@@ -118,7 +123,13 @@ export function completeWords(words: readonly string[], boardDir?: string): stri
   } else {
     spec = first === 'help' ? undefined : findCommand(first);
     after = rest.slice(1);
-    if (first === 'help' && after.length === 0) return starting(topWords());
+    if (first === 'help') {
+      // `clara help sprint create` is help for a subcommand, so offer those after a parent.
+      if (after.length === 0) return starting(topWords());
+      if (after.length === 1 && PARENTS.includes(after[0] as string)) {
+        return starting(subcommands(after[0] as string));
+      }
+    }
   }
   if (spec === undefined) return [];
 
