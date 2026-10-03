@@ -1,0 +1,131 @@
+/**
+ * The board, remembered between commands (D-042). Every command reads the whole board, and
+ * reading and parsing a thousand ticket files takes longer than starting Node. So the parsed
+ * files are kept, one cache file per board under `CLARA_HOME/cache/`, and a file is reused
+ * only while its disk tag (size, change time to the nanosecond, inode) is the one it was
+ * parsed at. That is what Git's index trusts to skip unchanged files.
+ *
+ * The cache lives under CLARA_HOME and never in the repository, so nothing a clone or a pull
+ * brings can stand in for what the board's files say. A file changed in the few seconds
+ * before a command started is not kept: a file system's clock ticks coarsely, and a second
+ * change of the same size in the same tick would keep the tag (Git calls such a file
+ * "racily clean"). A cache that cannot be read is treated as empty, and one that cannot be
+ * written is left alone: it is only ever a shortcut, and deleting it is always safe.
+ */
+import { createHash, randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import { dirname, join } from 'node:path';
+import { claraHome } from '../library/conductor/trust.js';
+import {
+  type BoardCache,
+  cachedFiles,
+  createBoardCache,
+  restoreBoardCache,
+} from '../library/ops/load.js';
+import { diskTagTime } from '../library/storage/fs.js';
+import { BUILD } from '../library/version.js';
+
+/** A file changed less than this long before the command started is read again next time. */
+export const SETTLE_MS = 5000;
+
+/** The layout of the cache file. */
+const LAYOUT = 1;
+
+/**
+ * Run from the sources, there is no build digest, and each process counts as its own build:
+ * a parser being edited is never answered from a cache it wrote before the edit.
+ */
+const THIS_BUILD = BUILD ?? `unbundled-${process.pid}-${Date.now().toString(36)}`;
+
+/** A board's cache, open for one command. */
+export interface KeptCache {
+  readonly cache: BoardCache;
+  /** The `.clara` folder the cache is for. */
+  readonly board: string;
+  /** When the command started, by this machine's clock, in milliseconds since 1970. */
+  readonly startedAt: number;
+  /** What the cache file held, path to tag, so an unchanged cache is not written again. */
+  readonly held: ReadonlyMap<string, string>;
+}
+
+/** The board's real path and the cache file for it, or nothing while the board does not exist. */
+function locate(
+  env: Record<string, string | undefined>,
+  board: string,
+): { real: string; file: string } | undefined {
+  let real: string;
+  try {
+    real = fs.realpathSync(board);
+  } catch {
+    return undefined;
+  }
+  const name = createHash('sha256').update(real).digest('hex').slice(0, 32);
+  return { real, file: join(claraHome(env), 'cache', `${name}.json`) };
+}
+
+/** Whether an error is the file system refusing, which carries a code such as `ENOSPC`. */
+const saysNo = (error: unknown): boolean =>
+  typeof (error as { code?: unknown } | null)?.code === 'string';
+
+/** Reads the cache of the board in `board`, empty when there is none or it is not usable. */
+export function openCache(
+  env: Record<string, string | undefined>,
+  board: string,
+  startedAt: number = Date.now(),
+): KeptCache {
+  const empty: KeptCache = { cache: createBoardCache(), board, startedAt, held: new Map() };
+  const place = locate(env, board);
+  if (place === undefined) return empty;
+  let data: unknown;
+  try {
+    data = JSON.parse(fs.readFileSync(place.file, 'utf8'));
+  } catch {
+    // Missing, unreadable, or cut short by a full disk: the board is read in full instead.
+    return empty;
+  }
+  if (typeof data !== 'object' || data === null) return empty;
+  const kept = data as Record<string, unknown>;
+  if (kept.layout !== LAYOUT || kept.build !== THIS_BUILD || kept.board !== place.real) {
+    return empty;
+  }
+  const cache = restoreBoardCache(kept.files);
+  if (cache === undefined) return empty;
+  const held = new Map([...cache.files].map(([path, { tag }]) => [path, tag]));
+  return { cache, board, startedAt, held };
+}
+
+/**
+ * Writes the cache back when it would spare the next command some reading: when a file that
+ * had settled before this command started is not in it yet. Files that changed since stay out
+ * until a later command finds them settled. An entry for a file that has changed or gone can
+ * never be used again, since its tag is not the file's, so it is no reason to write; the next
+ * write leaves it out.
+ */
+export function saveCache(env: Record<string, string | undefined>, kept: KeptCache): void {
+  const settled = kept.startedAt - SETTLE_MS;
+  const files = cachedFiles(kept.cache).filter(([, tag]) => {
+    const changed = diskTagTime(tag);
+    return changed !== undefined && changed <= settled;
+  });
+  if (files.every(([path, tag]) => kept.held.get(path) === tag)) return;
+  const place = locate(env, kept.board);
+  if (place === undefined) return;
+  const text = JSON.stringify({ layout: LAYOUT, build: THIS_BUILD, board: place.real, files });
+  // Written aside and renamed into place, so another command never reads half of it.
+  const temp = `${place.file}.${process.pid}-${randomBytes(4).toString('hex')}.tmp`;
+  try {
+    fs.mkdirSync(dirname(place.file), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(temp, text, { mode: 0o600 });
+    fs.renameSync(temp, place.file);
+  } catch (error) {
+    // A full disk or a read-only home: the next command reads the board in full. Anything
+    // that is not the file system saying no is a bug, and is not hidden.
+    if (!saysNo(error)) throw error;
+    try {
+      fs.rmSync(temp, { force: true });
+    } catch (cleanup) {
+      // Where the folder could not be made, there is no file to remove either.
+      if (!saysNo(cleanup)) throw cleanup;
+    }
+  }
+}

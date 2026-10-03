@@ -6,13 +6,23 @@ import {
   serializeRelease,
   serializeSprint,
 } from '../../../library/format/records.js';
-import { serializeTicket } from '../../../library/format/ticket.js';
+import { parseTicket, serializeTicket } from '../../../library/format/ticket.js';
 import { defaultAgent } from '../../../library/model/defaults.js';
-import { createBoardCache, emptyBoard, loadBoard, loadConfig } from '../../../library/ops/load.js';
+import {
+  type BoardCache,
+  cachedFiles,
+  createBoardCache,
+  emptyBoard,
+  loadBoard,
+  loadConfig,
+  restoreBoardCache,
+} from '../../../library/ops/load.js';
 import { memoryStorage } from '../../../library/storage/memory.js';
 import type { Storage } from '../../../library/storage/types.js';
+import { ticket } from '../../helpers/arbitraries.js';
 import { testBoard } from '../../helpers/board.js';
 import { makeConfig, makeSprint, makeTicket } from '../../helpers/factory.js';
+import { fc } from '../../helpers/property.js';
 
 const CONFIG = serializeConfig(makeConfig());
 
@@ -238,6 +248,98 @@ describe('the board cache', () => {
     expect(second.tickets.get('GEN-2')?.title).toBe('Retitled');
     expect(second.problems).toEqual(first.problems);
     expect(second.tags.get('tickets/GEN-1.md')).toBe(first.tags.get('tickets/GEN-1.md'));
+  });
+
+  it('forgets the files that left the board', async () => {
+    const storage = memoryStorage({
+      'config.json': CONFIG,
+      'tickets/GEN-1.md': ticketFile('GEN-1'),
+      'tickets/GEN-2.md': ticketFile('GEN-2'),
+    });
+    const cache = createBoardCache();
+    await loadBoard(storage, cache);
+    expect([...cache.files.keys()].sort()).toEqual(['tickets/GEN-1.md', 'tickets/GEN-2.md']);
+    await storage.commit([{ type: 'delete', path: 'tickets/GEN-2.md' }], 'remove');
+    await loadBoard(storage, cache);
+    expect([...cache.files.keys()].sort()).toEqual(['tickets/GEN-1.md']);
+  });
+});
+
+/** The cache as another process gets it back: through JSON text, as the CLI keeps it. */
+function throughJson(cache: BoardCache): BoardCache | undefined {
+  return restoreBoardCache(JSON.parse(JSON.stringify(cachedFiles(cache))));
+}
+
+describe('a board cache kept between processes', () => {
+  it('comes back from JSON the same, frozen, and spares reading the board', async () => {
+    const inner = memoryStorage({
+      'config.json': CONFIG,
+      'tickets/GEN-1.md': ticketFile('GEN-1'),
+      'tickets/GEN-2.md': ticketFile('GEN-2', 'Send the sign-in code by email'),
+      'tickets/GEN-3.md': 'broken',
+      'tickets/GEN-9.md': ticketFile('GEN-8'),
+      'sprints/S1.md': serializeSprint(makeSprint()),
+    });
+    const fresh = createBoardCache();
+    const first = await loadBoard(inner, fresh);
+    const kept = throughJson(fresh);
+    if (kept === undefined) throw new Error('the cache did not come back');
+    expect(cachedFiles(kept)).toStrictEqual(cachedFiles(fresh));
+
+    const { storage, reads } = counting(inner);
+    const second = await loadBoard(storage, kept);
+    // Only the config is read again: every load reads and checks it first.
+    expect(reads).toEqual(['config.json']);
+    expect(second).toStrictEqual(first);
+    expect(Object.isFrozen(second.tickets.get('GEN-1'))).toBe(true);
+    expect(Object.isFrozen(second.tickets.get('GEN-1')?.labels)).toBe(true);
+    expect(Object.isFrozen(second.sprints.get('S1'))).toBe(true);
+  });
+
+  it('keeps every ticket exactly through JSON', () => {
+    fc.assert(
+      fc.property(ticket, (value) => {
+        const cache = createBoardCache();
+        const parsed = parseTicket(serializeTicket(value));
+        cache.files.set('tickets/X.md', { tag: '1', parsed: { ok: true, value: parsed } });
+        expect(throughJson(cache)?.files.get('tickets/X.md')?.parsed).toStrictEqual({
+          ok: true,
+          value: parsed,
+        });
+      }),
+    );
+  });
+
+  it('restores nothing from data it did not write', () => {
+    const problem = { path: 'tickets/GEN-1.md', message: 'broken', hint: 'Fix it.' };
+    const wrong: unknown[] = [
+      undefined,
+      null,
+      'files',
+      { files: [] },
+      [null],
+      [['tickets/GEN-1.md', '1']],
+      [['tickets/GEN-1.md', '1', { ok: true, value: {} }, 'extra']],
+      [[1, '1', { ok: true, value: {} }]],
+      [['tickets/GEN-1.md', 1, { ok: true, value: {} }]],
+      [['tickets/GEN-1.md', '1', { ok: true }]],
+      [['tickets/GEN-1.md', '1', { ok: true, value: [] }]],
+      [['tickets/GEN-1.md', '1', { ok: true, value: 'text' }]],
+      [['tickets/GEN-1.md', '1', { ok: 'yes', value: {} }]],
+      [['tickets/GEN-1.md', '1', { ok: false }]],
+      [['tickets/GEN-1.md', '1', { ok: false, problem: { path: 'x' } }]],
+      [['tickets/GEN-1.md', '1', { ok: false, problem: { ...problem, hint: 3 } }]],
+      [['tickets/GEN-1.md', '1', { ok: false, problem: { ...problem, hint: undefined } }]],
+      [['tickets/GEN-1.md', '1', []]],
+    ];
+    for (const files of wrong)
+      expect(restoreBoardCache(files), JSON.stringify(files)).toBeUndefined();
+    expect(restoreBoardCache([])?.files.size).toBe(0);
+    expect(
+      restoreBoardCache([['tickets/GEN-1.md', '1', { ok: false, problem }]])?.files.get(
+        'tickets/GEN-1.md',
+      ),
+    ).toEqual({ tag: '1', parsed: { ok: false, problem } });
   });
 });
 

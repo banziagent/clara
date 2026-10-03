@@ -14,12 +14,13 @@ import { resolve } from 'node:path';
 import { type Env, systemEnv } from '../library/env.js';
 import { type ClaraError, closest, fail, isClaraError, toClaraError } from '../library/errors.js';
 import { execute, type Result, type Session } from '../library/ops/engine.js';
-import { createBoardCache, loadBoard } from '../library/ops/load.js';
+import { loadBoard } from '../library/ops/load.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { diskLocalStore, diskStorage } from '../library/storage/fs.js';
 import { VERSION } from '../library/version.js';
 import { namedActor, resolveActor } from './actor.js';
 import { placePositionals, tokenize } from './args.js';
+import { type KeptCache, openCache, saveCache } from './cache.js';
 import { forTerminal, jsonForTerminal, paint, wantsColour } from './colour.js';
 import { COMMANDS, type CommandSpec, findCommand, PARENTS } from './commands.js';
 import { completeWords } from './completion.js';
@@ -86,6 +87,8 @@ export interface Context {
   call<O>(op: AnyOperation, input: unknown, options?: CallOptions): Promise<Result<O>>;
   out(lines: readonly string[]): void;
   json(value: unknown): void;
+  /** Keeps what the command learned about the board for the next one (D-042). */
+  finish(): void;
 }
 
 /** Takes the global flags out of the words, wherever they are before `--`. */
@@ -149,6 +152,7 @@ function makeContext(io: CliIO, globals: Globals): Context {
   const place = findBoard(globals.dir === undefined ? io.cwd : resolve(io.cwd, globals.dir));
   const on = wantsColour(io.env, io.isTTY, globals.colour);
   let session: Session | undefined;
+  let kept: KeptCache | undefined;
   let actor: Promise<string> | undefined;
   // Set while the actor is being looked up with git, which takes tens of milliseconds.
   let lookingUp = false;
@@ -168,11 +172,12 @@ function makeContext(io: CliIO, globals: Globals): Context {
             : 'Run `clara init` to set one up, or run Clara inside the repository that has one.',
         );
       }
+      kept = openCache(io.env, place.dir);
       session = {
         storage: diskStorage(place.dir),
         local: diskLocalStore(place.dir),
         env: io.clock ?? systemEnv(),
-        cache: createBoardCache(),
+        cache: kept.cache,
       };
       return session;
     },
@@ -217,6 +222,9 @@ function makeContext(io: CliIO, globals: Globals): Context {
     },
     json(value) {
       io.stdout(jsonForTerminal(`${JSON.stringify(value, null, 2)}\n`));
+    },
+    finish() {
+      if (kept !== undefined) saveCache(io.env, kept);
     },
   };
   return context;
@@ -289,37 +297,55 @@ export function parseCommand(spec: CommandSpec, words: readonly string[]): Recor
 /** Runs one command and returns its exit code: 0 success, 1 error, 2 bad usage, 3 refused. */
 export async function run(argv: string[], io: CliIO): Promise<number> {
   if (argv[0] === '__complete') return complete(argv.slice(1), io);
-  let globals: Globals = { json: argv.includes('--json'), quiet: false, help: false };
+  const state: { globals: Globals; context?: Context } = {
+    globals: { json: argv.includes('--json'), quiet: false, help: false },
+  };
+  let code: number;
   try {
-    const split = splitGlobals(argv);
-    globals = split.globals;
-    const words = split.rest;
-    if (words[0] === '--version' || words[0] === '-v' || words[0] === '-V') {
-      io.stdout(globals.json ? `${JSON.stringify({ version: VERSION })}\n` : `${VERSION}\n`);
-      return 0;
-    }
-    const context = makeContext(io, globals);
-    if (words[0] === 'help') return help(context, words.slice(1));
-    if (words.length === 0) {
-      if (globals.help) return help(context, []);
-      return await (CUSTOM.home as Custom)(context, {});
-    }
-    const { spec, parent, rest } = pick(words);
-    if (spec === undefined) {
-      context.out(groupHelp(context.printer.paint, parent as string));
-      return 0;
-    }
-    if (globals.help) {
-      context.out(commandHelp(context.printer.paint, spec));
-      return 0;
-    }
-    const input = parseCommand(spec, rest);
-    const custom = CUSTOM[spec.name];
-    if (custom !== undefined) return await custom(context, input);
-    return await runOperation(context, spec, input);
+    code = await command(argv, io, state);
   } catch (error) {
-    return report(io, globals, error);
+    code = report(io, state.globals, error);
   }
+  try {
+    // After a failed command too: what it read of the board is still true.
+    state.context?.finish();
+  } catch (error) {
+    return report(io, state.globals, error);
+  }
+  return code;
+}
+
+async function command(
+  argv: string[],
+  io: CliIO,
+  state: { globals: Globals; context?: Context },
+): Promise<number> {
+  const { globals, rest: words } = splitGlobals(argv);
+  state.globals = globals;
+  if (words[0] === '--version' || words[0] === '-v' || words[0] === '-V') {
+    io.stdout(globals.json ? `${JSON.stringify({ version: VERSION })}\n` : `${VERSION}\n`);
+    return 0;
+  }
+  const context = makeContext(io, globals);
+  state.context = context;
+  if (words[0] === 'help') return help(context, words.slice(1));
+  if (words.length === 0) {
+    if (globals.help) return help(context, []);
+    return await (CUSTOM.home as Custom)(context, {});
+  }
+  const { spec, parent, rest } = pick(words);
+  if (spec === undefined) {
+    context.out(groupHelp(context.printer.paint, parent as string));
+    return 0;
+  }
+  if (globals.help) {
+    context.out(commandHelp(context.printer.paint, spec));
+    return 0;
+  }
+  const input = parseCommand(spec, rest);
+  const custom = CUSTOM[spec.name];
+  if (custom !== undefined) return await custom(context, input);
+  return await runOperation(context, spec, input);
 }
 
 async function runOperation(

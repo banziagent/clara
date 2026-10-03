@@ -5,6 +5,7 @@
 //   node scripts/build.mjs --no-types skip declarations (used by the test run)
 //   node scripts/build.mjs --analyze  also print what each bundle is made of
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   chmodSync,
   existsSync,
@@ -61,6 +62,26 @@ const onlyEnglishZod = {
   },
 };
 
+/**
+ * What the library is made of: its sources and the locked dependencies. The CLI's board
+ * cache is only read by the build that wrote it (D-042), so a change to how a file parses can
+ * never be answered from a cache written before it.
+ */
+function buildDigest() {
+  const hash = createHash('sha256');
+  const files = readdirSync(join(root, 'library'), { recursive: true })
+    .map((file) => String(file).replaceAll('\\', '/'))
+    .filter((file) => file.endsWith('.ts'))
+    .sort();
+  for (const file of files) {
+    hash.update(`${file}\0`);
+    hash.update(readFileSync(join(root, 'library', file)));
+    hash.update('\0');
+  }
+  hash.update(readFileSync(join(root, 'package-lock.json')));
+  return hash.digest('hex').slice(0, 16);
+}
+
 const result = await build({
   absWorkingDir: root,
   entryPoints,
@@ -79,6 +100,7 @@ const result = await build({
   define: {
     __CLARA_VERSION__: JSON.stringify(pkg.version),
     __CLARA_PACKAGE__: JSON.stringify(pkg.name),
+    __CLARA_BUILD__: JSON.stringify(buildDigest()),
   },
   // The browser build of `yaml` is plain ES modules with no Node built-ins, which keeps the
   // library portable and avoids CommonJS wrappers in the bundle.

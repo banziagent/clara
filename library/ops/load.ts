@@ -5,6 +5,8 @@
  *
  * Files are read side by side in chunks and, given a cache, a file whose storage tag has not
  * changed is not read or parsed again. Every record is frozen: operations copy, never mutate.
+ * A cache can be kept between processes as plain JSON (`cachedFiles`, `restoreBoardCache`);
+ * the CLI keeps one per board (D-042).
  */
 import { fail, isClaraError } from '../errors.js';
 import { parseConfig, parseView } from '../format/config.js';
@@ -38,9 +40,13 @@ import { FORMAT_VERSION } from '../version.js';
 /** How many files are read at once. */
 const CHUNK = 64;
 
-type Parsed = { ok: true; value: unknown } | { ok: false; problem: FileProblem };
+/** What reading one file gave: a record, or the problem that kept it off the board. */
+export type Parsed = { ok: true; value: unknown } | { ok: false; problem: FileProblem };
 
-/** What a board remembers between loads: parsed files by path and tag, and the log. */
+/**
+ * What a board remembers between loads: parsed files by path and tag, and the log. Each load
+ * forgets the files that are no longer on the board.
+ */
 export interface BoardCache {
   files: Map<string, { tag: string; parsed: Parsed }>;
   log: LogCache;
@@ -48,6 +54,51 @@ export interface BoardCache {
 
 export function createBoardCache(): BoardCache {
   return { files: new Map(), log: new Map() };
+}
+
+/** One parsed file as a cache keeps it between processes. */
+export type CachedFile = [path: string, tag: string, parsed: Parsed];
+
+/** The parsed files of a cache, by path, as plain data that JSON keeps exactly. */
+export function cachedFiles(cache: BoardCache): CachedFile[] {
+  return [...cache.files]
+    .map(([path, { tag, parsed }]): CachedFile => [path, tag, parsed])
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+}
+
+const isText = (value: unknown): value is string => typeof value === 'string';
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function isParsed(value: unknown): value is Parsed {
+  if (!isObject(value)) return false;
+  if (value.ok === true) return isObject(value.value);
+  const problem = value.problem;
+  return (
+    value.ok === false &&
+    isObject(problem) &&
+    isText(problem.path) &&
+    isText(problem.message) &&
+    isText(problem.hint)
+  );
+}
+
+/**
+ * A cache holding the files `cachedFiles` gave, or nothing when `files` is not a list of
+ * them. Records are frozen again, as freshly parsed ones are. The data is trusted to be what
+ * `cachedFiles` wrote: keep it where only this person can write.
+ */
+export function restoreBoardCache(files: unknown): BoardCache | undefined {
+  if (!Array.isArray(files)) return undefined;
+  const cache = createBoardCache();
+  for (const file of files as unknown[]) {
+    if (!Array.isArray(file) || file.length !== 3) return undefined;
+    const [path, tag, parsed] = file as unknown[];
+    if (!isText(path) || !isText(tag) || !isParsed(parsed)) return undefined;
+    if (parsed.ok) freezeRecord(parsed.value as object);
+    cache.files.set(path, { tag, parsed });
+  }
+  return cache;
 }
 
 interface Kind<T> {
@@ -264,6 +315,10 @@ export async function loadBoard(storage: Storage, cache?: BoardCache): Promise<B
     });
   }
   problems.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  // Every file of the board is in `tags`, so anything else in the cache has been removed.
+  if (cache !== undefined) {
+    for (const path of cache.files.keys()) if (!tags.has(path)) cache.files.delete(path);
+  }
   return { version, config, tickets, archived, sprints, releases, agents, views, problems, tags };
 }
 

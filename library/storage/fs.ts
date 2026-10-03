@@ -161,9 +161,27 @@ function conflict(message: string): never {
   );
 }
 
-/** Size, modification time and inode: they change whenever the bytes of a file do. */
+/**
+ * Size, modification time, change time and inode: they change whenever the bytes of a file
+ * do. A program can set a file's modification time back, but not its change time, which the
+ * system sets to its own clock on every write, rename or change of mode; Git's index trusts
+ * the same four.
+ */
 function tagOf(stat: fs.BigIntStats): string {
-  return `${stat.size.toString(36)}-${stat.mtimeNs.toString(36)}-${stat.ino.toString(36)}`;
+  return [stat.size, stat.mtimeNs, stat.ctimeNs, stat.ino].map((n) => n.toString(36)).join('-');
+}
+
+/**
+ * When the file a tag of this adapter describes last changed by this machine's clock (its
+ * change time), in milliseconds since 1970, or nothing for a tag this adapter did not make.
+ */
+export function diskTagTime(tag: string): number | undefined {
+  const parts = tag.split('-');
+  if (parts.length !== 4 || !parts.every((part) => /^[0-9a-z]{1,14}$/.test(part))) return undefined;
+  // Nanoseconds since 1970 pass 2^53, so the digits are read as a bigint.
+  let ns = 0n;
+  for (const digit of parts[2] as string) ns = ns * 36n + BigInt(Number.parseInt(digit, 36));
+  return Number(ns / 1_000_000n);
 }
 
 function lstat(full: string): fs.BigIntStats | undefined {

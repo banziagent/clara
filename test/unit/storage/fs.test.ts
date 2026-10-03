@@ -11,7 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ClaraError } from '../../../library/errors.js';
 import type { DiskStorage, DiskStorageOptions } from '../../../library/storage/fs.js';
-import { diskLocalStore, diskStorage } from '../../../library/storage/fs.js';
+import { diskLocalStore, diskStorage, diskTagTime } from '../../../library/storage/fs.js';
 import type { Change, Storage, StorageChangeEvent } from '../../../library/storage/types.js';
 import { localStoreConformance, storageConformance } from '../../conformance/storage.js';
 import { tempDir } from '../../helpers/tmp.js';
@@ -206,6 +206,62 @@ describe('disk storage', () => {
     expect(await codeOf(() => edit(first))).toBe('CONFLICT');
     await edit(second?.tag as string);
     expect(await textOf(storage, 'a.md')).toBe('three');
+  });
+
+  it('changes a tag when an edit of the same length sets the modification time back', async () => {
+    // Some tools keep a file's old modification time when they rewrite it. The change time
+    // cannot be set back, so the tag still moves, and no cache serves the old text (D-042).
+    const { dir, storage } = board();
+    await storage.commit([write('a.md', 'one')], 'add');
+    const file = join(dir, 'a.md');
+    // On a whole second, which a tool can put back exactly.
+    const kept = new Date('2026-11-01T09:00:00Z');
+    fs.utimesSync(file, kept, kept);
+    const before = fs.statSync(file, { bigint: true });
+    const first = (await storage.read('a.md'))?.tag as string;
+    do {
+      await sleep(20);
+      fs.writeFileSync(file, 'two');
+      fs.utimesSync(file, kept, kept);
+    } while (fs.statSync(file, { bigint: true }).ctimeNs === before.ctimeNs);
+    expect(fs.statSync(file, { bigint: true }).mtimeNs).toBe(before.mtimeNs);
+    expect(fs.statSync(file).size).toBe(Number(before.size));
+
+    const second = await storage.read('a.md');
+    expect(second?.content).toBe('two');
+    expect(second?.tag).not.toBe(first);
+  });
+
+  it('tells from a tag when the file last changed, by the change time', async () => {
+    const { dir, storage } = board();
+    await storage.commit([write('a.md', 'one')], 'add');
+    const file = join(dir, 'a.md');
+    const anHourAgo = new Date(Date.now() - 3_600_000);
+    fs.utimesSync(file, anHourAgo, anHourAgo);
+    const tag = (await storage.read('a.md'))?.tag as string;
+    const ctime = fs.statSync(file, { bigint: true }).ctimeNs;
+    expect(diskTagTime(tag)).toBe(Number(ctime / 1_000_000n));
+    // Setting the modification time back an hour does not make the file look settled.
+    expect(diskTagTime(tag)).toBeGreaterThan(Date.now() - 60_000);
+    expect((await storage.list(''))[0]?.tag).toBe(tag);
+  });
+
+  it('tells no time from a tag it did not make', () => {
+    for (const tag of [
+      '',
+      '3',
+      '3-abc-1',
+      '3-abc-def-1-2',
+      '3-ABC-def-1',
+      '3--def-1',
+      'a-b-c-d!',
+    ]) {
+      expect(diskTagTime(tag), tag).toBeUndefined();
+    }
+    expect(diskTagTime('3-0-0-1')).toBe(0);
+    expect(diskTagTime(`3-0-${(1_700_000_000_123_456_789n).toString(36)}-1`)).toBe(
+      1_700_000_000_123,
+    );
   });
 
   it('reads text as the memory adapter does, without a byte order mark', async () => {
