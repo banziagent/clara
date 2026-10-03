@@ -1,3 +1,6 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   ClaraError,
@@ -30,6 +33,24 @@ describe('errors', () => {
     expect(kindOf('UNKNOWN_COMMAND')).toBe('usage');
     expect(kindOf('UNDO_CHANGED')).toBe('refused');
     expect(kindOf('CONFLICT')).toBe('error');
+  });
+
+  it('lists only codes that some code path raises', () => {
+    // The CLI reference lists every code, so a code kept for a feature not built yet would
+    // document an error nothing can give.
+    const root = fileURLToPath(new URL('../../../', import.meta.url));
+    let sources = '';
+    for (const folder of ['library', 'cli', 'mcp', 'server', 'web', 'action']) {
+      if (!existsSync(join(root, folder))) continue;
+      for (const file of readdirSync(join(root, folder), { recursive: true }) as string[]) {
+        if (!/\.tsx?$/.test(file) || join(folder, file) === join('library', 'errors.ts')) continue;
+        sources += readFileSync(join(root, folder, file), 'utf8');
+      }
+    }
+    const unraised = Object.keys(ERROR_CODES).filter(
+      (code) => !sources.includes(`'${code}'`) && !sources.includes(`"${code}"`),
+    );
+    expect(unraised).toEqual([]);
   });
 
   it('serialises to code, kind, message and hint, with details only when present', () => {

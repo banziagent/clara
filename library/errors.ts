@@ -6,7 +6,10 @@
 /** How a caller should treat the error. Maps to CLI exit codes 2, 3 and 1. */
 export type ErrorKind = 'usage' | 'refused' | 'error';
 
-/** Every code Clara can raise, with a one-line meaning. The reference docs are generated from this. */
+/**
+ * Every code Clara can raise, with a one-line meaning. The reference docs are generated from
+ * this, so a code is added with the code that raises it, never before (a test checks).
+ */
 export const ERROR_CODES = {
   // usage: the request itself is malformed
   INVALID_INPUT: 'An argument is missing or has the wrong shape.',
@@ -52,9 +55,6 @@ export const ERROR_CODES = {
   CONFLICT: 'The board changed while the operation was running.',
   LOCKED: 'Another Clara process is writing to the board.',
   STORAGE_ERROR: 'The storage layer failed.',
-  RATE_LIMITED: 'GitHub rate limit reached.',
-  UNAUTHORIZED: 'The request is not signed in or not allowed.',
-  AGENT_UNAVAILABLE: 'The agent CLI is not installed or not signed in.',
   GIT_ERROR: 'A git command failed.',
   INTERNAL: 'Clara hit a bug.',
 } as const;
@@ -104,9 +104,6 @@ const KIND_BY_CODE: Record<ErrorCode, ErrorKind> = {
   CONFLICT: 'error',
   LOCKED: 'error',
   STORAGE_ERROR: 'error',
-  RATE_LIMITED: 'error',
-  UNAUTHORIZED: 'error',
-  AGENT_UNAVAILABLE: 'error',
   GIT_ERROR: 'error',
   INTERNAL: 'error',
 };
