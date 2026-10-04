@@ -13,7 +13,8 @@ is written by release-please from the commit history.
 - `clara --version`.
 - The library, importable as `clara` (runs anywhere) and `clara/node` (adds disk storage):
   - the model of tickets, sprints, releases, agents, views and events, with JSON Schemas
-    published as `clara/schemas/<name>.schema.json`;
+    published as `clara/schemas/<name>.schema.json` that state Clara's own rules, so a file
+    a schema accepts is a file Clara reads;
   - the `.clara` file format: Markdown with front matter and a JSON Lines activity log,
     written deterministically, read back exactly, with unknown keys kept and format
     migrations;

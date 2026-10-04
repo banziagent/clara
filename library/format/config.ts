@@ -11,10 +11,9 @@ import {
 } from '../model/schemas.js';
 import type { Config, View } from '../model/types.js';
 import { STATUSES } from '../model/types.js';
+import { PROTOTYPE_KEYS } from '../model/values.js';
 import { FORMAT_VERSION } from '../version.js';
 import { normalizeText } from './frontmatter.js';
-
-const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function readJsonObject(text: string, what: string): Record<string, unknown> {
   let value: unknown;
@@ -42,7 +41,7 @@ function split(raw: Record<string, unknown>, keys: readonly string[]) {
   const known: Record<string, unknown> = {};
   let extra: Record<string, unknown> | undefined;
   for (const key of Object.keys(raw)) {
-    if (FORBIDDEN_KEYS.has(key)) continue;
+    if (PROTOTYPE_KEYS.has(key)) continue;
     if (keys.includes(key)) {
       known[key] = raw[key];
     } else {

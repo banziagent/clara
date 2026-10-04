@@ -270,3 +270,104 @@ export const ticket: fc.Arbitrary<Ticket> = fc.record(
     noNullPrototype: true,
   },
 );
+
+// ---------------------------------------------------------------------------------------
+// Text on the edges of the rules, for holding two readers of a rule equal
+// ---------------------------------------------------------------------------------------
+
+/**
+ * Pieces that sit on the edges of Clara's name and text rules: device names, `..`, `//`,
+ * reserved words, separators, letters outside ASCII, a character outside the BMP, and space
+ * that `trim` sees but a regex might not.
+ */
+const EDGE_PIECES = [
+  'a',
+  'Z',
+  '0',
+  '9',
+  'é',
+  '日',
+  '😀',
+  '.',
+  '..',
+  '-',
+  '_',
+  ' ',
+  '/',
+  '//',
+  '\\',
+  '@',
+  ':',
+  '#',
+  '+',
+  ',',
+  '\t',
+  '\n',
+  '\u0085',
+  ' ',
+  ' ',
+  '﻿',
+  'con',
+  'NUL',
+  'Com1',
+  'lpt9',
+  'aux',
+  'prn',
+  'com10',
+  'system',
+  'agent',
+  'agent:',
+  '.lock',
+  'https://',
+  'x'.repeat(38),
+] as const;
+
+/** Text built from {@link EDGE_PIECES}, or any text at all. */
+export const edgyText: fc.Arbitrary<string> = fc.oneof(
+  fc.array(fc.constantFrom(...EDGE_PIECES), { maxLength: 8 }).map((pieces) => pieces.join('')),
+  anyText,
+);
+
+/**
+ * Text within two characters of `max`, some of them outside the BMP, where counting UTF-16
+ * units and counting characters disagree.
+ */
+export function nearLength(max: number): fc.Arbitrary<string> {
+  return fc
+    .integer({ min: Math.max(0, max - 2), max: max + 2 })
+    .chain((count) =>
+      fc.array(fc.constantFrom('a', 'é', '😀'), { minLength: count, maxLength: count }),
+    )
+    .map((characters) => characters.join(''));
+}
+
+const two = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Dates and times shaped right but often wrong: months and days past the end, hours past
+ * 23, offsets past the clock, and the first and last days of the four-digit years.
+ */
+export const roughTimestamp: fc.Arbitrary<string> = fc
+  .record({
+    year: fc.oneof(fc.constantFrom(0, 1900, 2000, 2028, 9999), fc.integer({ min: 0, max: 9999 })),
+    month: fc.oneof(fc.constantFrom(1, 2, 12), fc.integer({ min: 0, max: 13 })),
+    day: fc.oneof(fc.constantFrom(1, 28, 29, 30, 31), fc.integer({ min: 0, max: 32 })),
+    hour: fc.integer({ min: 0, max: 25 }),
+    minute: fc.integer({ min: 0, max: 60 }),
+    second: fc.integer({ min: 0, max: 60 }),
+    fraction: fc.constantFrom('', '.5', '.123456789', '.1234567890'),
+    zone: fc.constantFrom(
+      'Z',
+      '+00:00',
+      '-00:00',
+      '+00:30',
+      '-01:00',
+      '+14:00',
+      '+24:00',
+      '+02:60',
+    ),
+  })
+  .map(
+    (t) =>
+      `${String(t.year).padStart(4, '0')}-${two(t.month)}-${two(t.day)}T${two(t.hour)}:${two(t.minute)}:${two(t.second)}${t.fraction}${t.zone}`,
+  );

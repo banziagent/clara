@@ -9,7 +9,8 @@
  */
 import { z } from 'zod';
 import { ULID } from '../env.js';
-import { isAgentName, isPersonName, isSlug, tryParseActor } from './ids.js';
+import { FORMAT_VERSION } from '../version.js';
+import { ACTOR, AGENT_NAME, ASSIGNEE, PERSON_NAME, SLUG } from './ids.js';
 import type {
   AgentProfile,
   Config,
@@ -33,12 +34,14 @@ import {
   TICKET_TYPES,
 } from './types.js';
 import {
-  isBranchName,
-  isDate,
-  isLabel,
-  isPullRequest,
-  isSingleLine,
+  BRANCH,
+  DATE,
   isTimestamp,
+  LABEL,
+  PROTOTYPE_KEYS,
+  PULL_REQUEST,
+  SINGLE_LINE,
+  TIMESTAMP_PATTERN,
 } from './values.js';
 
 // ---------------------------------------------------------------------------------------
@@ -55,45 +58,48 @@ export const sprintIdSchema = z
 
 export const slugSchema = z
   .string()
-  .refine(isSlug, 'must use letters, digits, dots, dashes and underscores only');
+  .regex(SLUG, 'must use letters, digits, dots, dashes and underscores only');
 
 export const agentNameSchema = z
   .string()
-  .refine(
-    isAgentName,
+  .regex(
+    AGENT_NAME,
     'must be an agent name: lower-case letters, digits, dots, dashes and underscores',
   );
 
 export const personNameSchema = z
   .string()
-  .refine(isPersonName, "must be a person's name with no spaces, such as sherwin");
+  .regex(PERSON_NAME, "must be a person's name with no spaces, such as sherwin");
 
+/** The schemas' pattern is a little stricter than Clara; see {@link TIMESTAMP_PATTERN}. */
 export const timestampSchema = z
   .string()
-  .refine(isTimestamp, 'must be a date and time with a zone, such as 2026-11-16T18:02:11Z');
+  .refine(isTimestamp, 'must be a date and time with a zone, such as 2026-11-16T18:02:11Z')
+  .meta({ pattern: TIMESTAMP_PATTERN.source });
 
-export const dateSchema = z.string().refine(isDate, 'must be a date such as 2026-12-01');
+export const dateSchema = z.string().regex(DATE, 'must be a date such as 2026-12-01');
 
 /** A person's name or `agent:<name>`. Never `system`, which only automation uses. */
-export const assigneeSchema = z.string().refine((value) => {
-  const actor = tryParseActor(value);
-  return (
-    actor !== undefined &&
-    actor.kind !== 'system' &&
-    !value.startsWith('@') &&
-    value === value.trim()
-  );
-}, 'must be a person\'s name or "agent:<name>"');
+export const assigneeSchema = z
+  .string()
+  .regex(ASSIGNEE, 'must be a person\'s name or "agent:<name>"');
 
+/** Who did something: a person's name, `agent:<name>` or `system`. */
+export const actorSchema = z
+  .string()
+  .regex(ACTOR, 'must be a person\'s name, "agent:<name>" or "system"');
+
+// Lengths count characters, not UTF-16 units: zod counts code points, as JSON Schema does, and
+// a test of emoji at each limit holds the two equal.
 export const titleSchema = z
   .string()
   .min(1, 'must not be empty')
   .max(200, 'must be at most 200 characters')
-  .refine(isSingleLine, 'must be a single line with no space at either end');
+  .regex(SINGLE_LINE, 'must be a single line with no space at either end');
 
 export const labelSchema = z
   .string()
-  .refine(isLabel, 'must be 1 to 49 letters, digits, spaces or . _ / + # : - and no comma');
+  .regex(LABEL, 'must be 1 to 49 letters, digits, spaces or . _ / + # : - and no comma');
 
 export const pointsSchema = z
   .number()
@@ -103,11 +109,11 @@ export const pointsSchema = z
 /** See `rules/rank.ts`. The empty rank sorts first; ties fall back to the ticket number. */
 export const rankSchema = z.string().regex(/^[0-9a-z]{0,64}$/, 'must be a rank string');
 
-export const branchSchema = z.string().refine(isBranchName, 'must be a plain git branch name');
+export const branchSchema = z.string().regex(BRANCH, 'must be a plain git branch name');
 
 export const pullRequestSchema = z
   .string()
-  .refine(isPullRequest, 'must be a pull request number or its https address');
+  .regex(PULL_REQUEST, 'must be a pull request number or its https address');
 
 /** Free text kept in front matter: a blocker's reason, a sprint goal. */
 export const noteSchema = z.string().max(4000, 'must be at most 4000 characters');
@@ -223,11 +229,7 @@ const eventShape = {
   v: z.literal(1),
   id: z.string().regex(ULID, 'must be a ULID'),
   ts: timestampSchema,
-  actor: z
-    .string()
-    .refine((value) => tryParseActor(value) !== undefined && !value.startsWith('@'), {
-      message: 'must be a person\'s name, "agent:<name>" or "system"',
-    }),
+  actor: actorSchema,
   kind: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/, 'must be a lower-case word'),
   ticket: ticketIdSchema.optional(),
   data: z.record(z.string(), z.unknown()).optional(),
@@ -260,7 +262,7 @@ const notifyShape = {
   webhook: z
     .string()
     .regex(
-      /^(?:env:[A-Za-z_][A-Za-z0-9_]*|https?:\/\/[^\s<>"'`\\]{1,2000})$/,
+      /^(?:env:[A-Za-z_][A-Za-z0-9_]*|https?:\/\/[^\s<>"'`\\]{1,2000})$/u,
       'must be a web address, or env:NAME to read it from the environment',
     ),
   format: z.enum(NOTIFY_FORMATS).default('json'),
@@ -304,7 +306,9 @@ const automationsShape = {
 };
 
 const configShape = {
-  version: z.number().int().min(1),
+  // A newer format is refused before this schema is consulted (UNSUPPORTED_VERSION); the bound
+  // tells an editor the same.
+  version: z.number().int().min(1).max(FORMAT_VERSION),
   key: z
     .string()
     .regex(/^[A-Z][A-Z0-9]{1,7}$/, 'must be 2 to 8 capital letters or digits, such as GEN'),
@@ -415,9 +419,14 @@ const SCHEMA_TITLES = {
 
 /**
  * JSON Schemas for the files in `.clara`, for editors and other tools. Every file Clara
- * writes passes. Clara reads a little more than they allow, to forgive hand edits: an empty
- * optional field, and a bare number where text belongs, such as a title of 404. The build
- * publishes them as `clara/schemas/<name>.schema.json`.
+ * writes passes, and every file a schema accepts, Clara reads: names, dates, labels and the
+ * rest are the same patterns Clara checks, and lengths count characters as both do. Clara
+ * reads a little more than they allow, to forgive hand edits: an optional field left empty,
+ * which it reads as unset, and a pull request written as a bare number. A title of 404 is not
+ * forgiven; it needs quotes, and Clara says so. They also refuse an offset that might take a
+ * time on the first day of year 0 or the last of year 9999 out of range, which takes a sum to
+ * tell. What a single file cannot show, such as whether an epic exists, is checked by
+ * `clara doctor`. The build publishes them as `clara/schemas/<name>.schema.json`.
  */
 export function jsonSchemas(): Record<keyof typeof SCHEMA_TITLES, Record<string, unknown>> {
   const options = { io: 'input', unrepresentable: 'any' } as const;
@@ -430,18 +439,54 @@ export function jsonSchemas(): Record<keyof typeof SCHEMA_TITLES, Record<string,
     view: z.toJSONSchema(z.looseObject(viewShape), options),
     event: z.toJSONSchema(eventSchema, options),
   };
-  const titled = (name: keyof typeof SCHEMA_TITLES) => {
+  const titled = (name: keyof typeof SCHEMA_TITLES, frontMatter = false) => {
     const { $schema, ...rest } = raw[name] as Record<string, unknown>;
     const [title, description] = SCHEMA_TITLES[name];
-    return { $schema, title, description, ...rest };
+    const schema = { $schema, title, description, ...rest };
+    return frontMatter ? refusingPrototypeKeys(schema) : schema;
   };
   return {
     config: titled('config'),
-    ticket: titled('ticket'),
-    sprint: titled('sprint'),
-    release: titled('release'),
-    agent: titled('agent'),
+    ticket: titled('ticket', true),
+    sprint: titled('sprint', true),
+    release: titled('release', true),
+    agent: titled('agent', true),
     view: titled('view'),
     event: titled('event'),
   };
+}
+
+/**
+ * Front matter that uses a key such as `__proto__`, at any depth, is refused (`format/yaml.ts`).
+ * This says so in the schema: every object in it refuses those names, and any value it does
+ * not describe, such as a field Clara does not know, is checked the same way all the way down.
+ */
+function refusingPrototypeKeys(schema: Record<string, unknown>): Record<string, unknown> {
+  const names = { not: { enum: [...PROTOTYPE_KEYS] } };
+  const anyValue = { $ref: '#/$defs/value' };
+  const visit = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(visit);
+    if (typeof node !== 'object' || node === null) return node;
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(node)) out[key] = visit(value);
+    if (out.type === 'object') {
+      out.propertyNames = names;
+      const rest = out.additionalProperties;
+      const open =
+        rest === undefined || (typeof rest === 'object' && Object.keys(rest ?? {}).length === 0);
+      if (open) out.additionalProperties = anyValue;
+    }
+    return out;
+  };
+  const value = {
+    anyOf: [
+      { type: 'object', propertyNames: names, additionalProperties: anyValue },
+      { type: 'array', items: anyValue },
+      { type: 'string' },
+      { type: 'number' },
+      { type: 'boolean' },
+      { type: 'null' },
+    ],
+  };
+  return { ...(visit(schema) as Record<string, unknown>), $defs: { value } };
 }

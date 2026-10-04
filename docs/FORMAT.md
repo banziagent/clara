@@ -995,15 +995,29 @@ in code.
 Each schema uses JSON Schema draft 2020-12 and has a `title` and a `description`. The guarantee,
 as `jsonSchemas()` states it:
 
-> JSON Schemas for the files in `.clara`, for editors and other tools. Every file Clara writes
-> passes. Clara reads a little more than they allow, to forgive hand edits: an empty optional
-> field, and a bare number where text belongs, such as a title of 404. The build publishes
-> them as `clara/schemas/<name>.schema.json`.
+> JSON Schemas for the files in `.clara`, for editors and other tools. Every file Clara
+> writes passes, and every file a schema accepts, Clara reads: names, dates, labels and the
+> rest are the same patterns Clara checks, and lengths count characters as both do. Clara
+> reads a little more than they allow, to forgive hand edits: an optional field left empty,
+> which it reads as unset, and a pull request written as a bare number. A title of 404 is not
+> forgiven; it needs quotes, and Clara says so. They also refuse an offset that might take a
+> time on the first day of year 0 or the last of year 9999 out of range, which takes a sum to
+> tell. What a single file cannot show, such as whether an epic exists, is checked by
+> `clara doctor`. The build publishes them as `clara/schemas/<name>.schema.json`.
 
 - The schemas come from the same definitions Clara uses to read files, so the field names,
   types, defaults, allowed values, number ranges and lengths are the ones on this page.
+- Every rule Clara checks in a single field is a pattern or a bound in the schema: a ticket
+  id, a date, a time with its zone, a name (and the Windows device names it may not be), a
+  label, a branch, a pull request, an assignee, an actor and a single-line title. Patterns use
+  the `u` flag, as JSON Schema requires, so a length counts characters and an emoji is one.
 - Every schema allows keys it does not list. Clara keeps such keys in every file except a log
-  line, where it ignores them.
-- Some of Clara's checks are code, not patterns, and are not in the schemas. A timestamp, a
-  date, a name, a label, a branch, a pull request, an assignee and a single-line title are
-  plain strings in the schemas. A file can pass a schema and still be refused by Clara.
+  line, where it ignores them. The front matter schemas refuse `__proto__`, `constructor` and
+  `prototype` as a key at any depth, as Clara does.
+- Clara forgives three things the schemas refuse, all in front matter: an optional field left
+  empty, which reads as unset; a pull request written as a bare number, such as `pr: 42`; and
+  a time on the first day of year 0 written ahead of UTC, such as `0000-01-01T00:30:00+00:30`,
+  which it reads in UTC. Nothing else passes Clara that fails a schema. A test holds Clara and
+  the schemas to this, field by field and file by file.
+- What one file cannot show is not in the schemas: whether a ticket an epic or a dependency
+  names exists, or whether two tickets share an id. `clara doctor` reports those.

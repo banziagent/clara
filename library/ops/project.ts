@@ -25,6 +25,7 @@ import {
 } from '../model/schemas.js';
 import type { Config, Status, View } from '../model/types.js';
 import { STATUSES } from '../model/types.js';
+import { PROTOTYPE_KEYS } from '../model/values.js';
 import { mustParseQuery } from '../query/parser.js';
 import { configOut, sprintOut } from './common.js';
 import { defineOperation } from './define.js';
@@ -222,12 +223,11 @@ export const configGet = defineOperation({
 });
 
 const SEGMENT = /^(?:[a-z_][a-z0-9_]{0,40}|\d{1,3})$/;
-const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype']);
 const FIXED = new Set(['version', 'key']);
 
 function settingPath(key: string): string[] {
   const parts = key.split('.');
-  if (parts.some((part) => !SEGMENT.test(part) || FORBIDDEN.has(part))) {
+  if (parts.some((part) => !SEGMENT.test(part) || PROTOTYPE_KEYS.has(part))) {
     throw fail(
       'INVALID_INPUT',
       `${JSON.stringify(key)} is not a setting.`,

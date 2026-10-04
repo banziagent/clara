@@ -9,6 +9,7 @@
  */
 import { parse as parseYamlDocument } from 'yaml';
 import { fail } from '../errors.js';
+import { PROTOTYPE_KEYS } from '../model/values.js';
 
 export type Scalar = string | number | boolean | null;
 
@@ -21,8 +22,6 @@ const PLAIN_BLOCK = /^[\p{L}\p{N}_][\p{L}\p{N}_ ./@+:()'!?=~*%$^&;<>,-]*$/u;
 const PLAIN_FLOW = /^[\p{L}\p{N}_][\p{L}\p{N}_ ./@+()'!?=~*%$^&;<>-]*$/u;
 const SIMPLE_KEY = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const SIMPLE_NUMBER = /^(?:0|-?[1-9][0-9]{0,14})(?:\.[0-9]{1,15})?$/;
-/** Keys that would reach an object's prototype instead of becoming a field. */
-const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const MAX_PLAIN = 240;
 
 /**
@@ -229,7 +228,7 @@ export function fastParseYamlMap(text: string): Record<string, unknown> | undefi
     const match = TOP_LINE.exec(lines[i] as string);
     if (!match) return undefined;
     const key = match[1] as string;
-    if (FORBIDDEN_KEYS.has(key) || RESERVED.test(key) || Object.hasOwn(out, key)) return undefined;
+    if (PROTOTYPE_KEYS.has(key) || RESERVED.test(key) || Object.hasOwn(out, key)) return undefined;
     const rest = match[2];
     i += 1;
     if (rest !== undefined && rest !== '') {
@@ -246,7 +245,7 @@ export function fastParseYamlMap(text: string): Record<string, unknown> | undefi
       const field = INNER_LINE.exec(lines[i] as string);
       if (!field) return undefined;
       const name = field[1] as string;
-      if (FORBIDDEN_KEYS.has(name) || RESERVED.test(name) || Object.hasOwn(inner, name)) {
+      if (PROTOTYPE_KEYS.has(name) || RESERVED.test(name) || Object.hasOwn(inner, name)) {
         return undefined;
       }
       const value = readValue(field[2] as string);
@@ -269,7 +268,7 @@ function findForbiddenKey(value: unknown): string | undefined {
     }
   } else if (isRecord(value)) {
     for (const key of Object.keys(value)) {
-      if (FORBIDDEN_KEYS.has(key)) return key;
+      if (PROTOTYPE_KEYS.has(key)) return key;
       const found = findForbiddenKey(value[key]);
       if (found !== undefined) return found;
     }
