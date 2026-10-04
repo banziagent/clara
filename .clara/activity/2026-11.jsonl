@@ -44,3 +44,5 @@
 {"v":1,"id":"01M7NBK46FA91X7TJT4YSVXF9Z","ts":"2026-11-17T18:16:32Z","actor":"system","kind":"approved","ticket":"CLA-31","data":{"from":"in_review","to":"done","via":"gates"}}
 {"v":1,"id":"01M7NBN8B100603VVJQ7Y191DS","ts":"2026-11-17T18:17:41Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-4","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
 {"v":1,"id":"01M7NCK2JFQ4SVFN81N1SR6ZD1","ts":"2026-11-17T18:33:59Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-9","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
+{"v":1,"id":"01M7NCKQW3Z1D33M0KPC9KTG7P","ts":"2026-11-17T18:34:20Z","actor":"agent:claude","kind":"checkpointed","ticket":"CLA-9","data":{"handoff":true,"done":[1,2]}}
+{"v":1,"id":"01M7NCKQZ58786Y2EYMZ6ZGMBA","ts":"2026-11-17T18:34:21Z","actor":"agent:claude","kind":"checkpointed","ticket":"CLA-4","data":{"handoff":true,"done":[1,2,3]}}

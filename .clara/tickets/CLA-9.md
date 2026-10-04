@@ -10,7 +10,7 @@ labels: [m2, format]
 epic: CLA-1
 rank: i01t
 created: 2026-11-17T18:06:19Z
-updated: 2026-11-17T18:33:59Z
+updated: 2026-11-17T18:34:20Z
 started: 2026-11-17T18:33:59Z
 ---
 
@@ -18,5 +18,9 @@ started: 2026-11-17T18:33:59Z
 
 ## Acceptance criteria
 
-- [ ] Both use one rule
-- [ ] A property test checks that no accepted name is a device name on Windows
+- [x] Both use one rule
+- [x] A property test checks that no accepted name is a device name on Windows
+
+## Handoff
+
+One device rule, the part before the first dot, shared by slugs and agent names (898414a). The property test uses its own device list, superscript COM and LPT included.

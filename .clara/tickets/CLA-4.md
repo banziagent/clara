@@ -10,7 +10,7 @@ labels: [m2, format]
 epic: CLA-1
 rank: i00p
 created: 2026-11-17T18:06:18Z
-updated: 2026-11-17T18:17:41Z
+updated: 2026-11-17T18:34:21Z
 started: 2026-11-17T18:17:41Z
 ---
 
@@ -18,6 +18,10 @@ started: 2026-11-17T18:17:41Z
 
 ## Acceptance criteria
 
-- [ ] Each refinement that can be a pattern or a bound becomes one in the published schema
-- [ ] A property test: every file the schema accepts, Clara reads, for generated tickets, configs and sprints
-- [ ] The doc comment says what is forgiven, and a test shows it
+- [x] Each refinement that can be a pattern or a bound becomes one in the published schema
+- [x] A property test: every file the schema accepts, Clara reads, for generated tickets, configs and sprints
+- [x] The doc comment says what is forgiven, and a test shows it
+
+## Handoff
+
+Every field rule is a pattern in the schemas; front matter schemas refuse prototype keys; config version bounded (4617115). zod 4 already counts length in code points, as JSON Schema does; emoji tests at each limit pin it.
