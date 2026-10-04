@@ -20,6 +20,7 @@ import {
   ticketNumber,
   tryParseActor,
 } from '../../../library/model/ids.js';
+import { fc } from '../../helpers/property.js';
 
 function codeOf(run: () => unknown): string {
   try {
@@ -122,6 +123,62 @@ describe('names that become file names', () => {
   ])('refuses %j', (name) => {
     expect(isSlug(name)).toBe(false);
     expect(codeOf(() => assertSlug(name, 'view'))).toBe('INVALID_INPUT');
+  });
+});
+
+describe('names Windows keeps for devices (CLA-9)', () => {
+  // Written out here, not taken from Clara, so the test does not share Clara's mistakes.
+  // Windows treats a name as the device whatever follows its first dot: `con.bot` is the
+  // console. It also reserves COM and LPT with a superscript digit.
+  const DEVICES = new Set([
+    'con',
+    'prn',
+    'aux',
+    'nul',
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((n) => [`com${n}`, `lpt${n}`]),
+    ...['¹', '²', '³'].flatMap((n) => [`com${n}`, `lpt${n}`]),
+  ]);
+  const isDevice = (name: string) => DEVICES.has((name.split('.')[0] ?? '').toLowerCase());
+
+  it.each(['con.bot', 'nul.x', 'com1.v2', 'lpt9.a.b', 'aux'])(
+    'refuses %j as a file name and as an agent name',
+    (name) => {
+      expect(isSlug(name)).toBe(false);
+      expect(isSlug(name.toUpperCase())).toBe(false);
+      expect(isAgentName(name)).toBe(false);
+    },
+  );
+
+  it.each(['console', 'con-bot', 'nullable', 'com10', 'auxiliary', 'bot.con', 'v1.nul'])(
+    'accepts %j, which is not a device',
+    (name) => {
+      expect(isSlug(name)).toBe(true);
+      expect(isAgentName(name)).toBe(true);
+    },
+  );
+
+  it('accepts no name that Windows would take for a device, in either rule', () => {
+    const seen = { accepted: 0, refused: 0 };
+    const name = fc
+      .tuple(
+        fc.mixedCase(
+          fc.constantFrom(...DEVICES, 'console', 'com10', 'com0', 'nullable', 'a', 'x1'),
+        ),
+        fc.constantFrom('', '.bot', '.v2', '.x.y', '-bot', '_x', '1', '.', '..', '.con'),
+      )
+      .map(([head, tail]) => head + tail);
+    fc.assert(
+      fc.property(name, (text) => {
+        for (const accepts of [isSlug, isAgentName]) {
+          if (accepts(text)) {
+            seen.accepted++;
+            expect({ text, device: isDevice(text) }).toEqual({ text, device: false });
+          } else seen.refused++;
+        }
+      }),
+    );
+    expect(seen.accepted).toBeGreaterThan(20);
+    expect(seen.refused).toBeGreaterThan(20);
   });
 });
 

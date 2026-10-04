@@ -8,13 +8,33 @@ import type { Actor } from './types.js';
 const KEY = /^[A-Z][A-Z0-9]{1,7}$/;
 const TICKET_ID = /^([A-Z][A-Z0-9]{1,7})-([1-9][0-9]{0,8})$/;
 const SPRINT_ID = /^S([1-9][0-9]{0,5})$/;
-/** File-name safe, no dots at either end, no path separators. */
-const SLUG = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$/;
-const AGENT_NAME = /^[a-z0-9](?:[a-z0-9._-]{0,38}[a-z0-9])?$/;
+
+// The name rules are whole patterns, not code, so the JSON Schemas Clara publishes say exactly
+// what Clara checks (CLA-4). Each is written once, as text, and used both ways.
+
+/**
+ * Not a name Windows keeps for a device, in any case, with or without a dot and more after it:
+ * NUL, nul.txt and Com1.tar.gz all open the device, not a file (CLA-9).
+ */
+const NOT_A_DEVICE =
+  '(?!(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][0-9]|[Ll][Pp][Tt][0-9])(?:\\.|$))';
+/** No `..` anywhere, so a name can never climb out of its folder. */
+const NO_TWO_DOTS = '(?!.*\\.\\.)';
+const AGENT_BODY = `${NOT_A_DEVICE}${NO_TWO_DOTS}[a-z0-9](?:[a-z0-9._-]{0,38}[a-z0-9])?`;
 /** People are mentioned as `@name`, so a name has no spaces. Letters of any script are fine. */
-const PERSON_NAME = /^[\p{L}\p{N}](?:[\p{L}\p{N}._-]{0,38}[\p{L}\p{N}])?$/u;
-/** Names Windows refuses as files, whatever the extension. */
-const DEVICE = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
+const PERSON_BODY = '(?!(?:system|agent)$)[\\p{L}\\p{N}](?:[\\p{L}\\p{N}._-]{0,38}[\\p{L}\\p{N}])?';
+
+/** A name that becomes a file name: file-name safe, no dot at either end, no separators. */
+export const SLUG = new RegExp(
+  `^${NOT_A_DEVICE}${NO_TWO_DOTS}[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$`,
+);
+/** An agent's name, which names its profile file: a slug in lower case, at most 40 long. */
+export const AGENT_NAME = new RegExp(`^${AGENT_BODY}$`);
+export const PERSON_NAME = new RegExp(`^${PERSON_BODY}$`, 'u');
+/** An actor as a file holds one: a person's name, `agent:<name>` or `system`. */
+export const ACTOR = new RegExp(`^(?:system|agent:${AGENT_BODY}|${PERSON_BODY})$`, 'u');
+/** Who a ticket is assigned to: any actor but `system`, which only automation uses. */
+export const ASSIGNEE = new RegExp(`^(?:agent:${AGENT_BODY}|${PERSON_BODY})$`, 'u');
 
 export function isValidKey(key: string): boolean {
   return KEY.test(key);
@@ -95,7 +115,7 @@ export function normalizeSprintId(input: string): string {
 }
 
 export function isSlug(name: string): boolean {
-  return SLUG.test(name) && !name.includes('..') && !DEVICE.test(name.split('.')[0] as string);
+  return SLUG.test(name);
 }
 
 /** Validates a name that becomes a file name: a release, a view, a playbook, an attachment. */
@@ -109,11 +129,11 @@ export function assertSlug(name: string, what: string): string {
 }
 
 export function isAgentName(name: string): boolean {
-  return AGENT_NAME.test(name) && !name.includes('..') && !DEVICE.test(name);
+  return AGENT_NAME.test(name);
 }
 
 export function isPersonName(name: string): boolean {
-  return PERSON_NAME.test(name) && name !== 'system' && name !== 'agent';
+  return PERSON_NAME.test(name);
 }
 
 /** The string form of an actor: `sherwin`, `agent:claude` or `system`. */
