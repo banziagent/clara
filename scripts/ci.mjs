@@ -5,7 +5,8 @@
 //   node scripts/ci.mjs --only a,b      just the named gates (the OS matrix uses this)
 //   node scripts/ci.mjs --list          print the gate names
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,9 +19,13 @@ const node = process.execPath;
  * a script removes its name here in the same commit. A gate that is not on this list always
  * runs, so deleting or renaming its script later fails the run instead of quietly skipping it.
  */
-const NOT_BUILT_YET = new Set(['web', 'doctor', 'e2e']);
+const NOT_BUILT_YET = new Set(['web', 'e2e']);
 
-/** Each gate: a name, what it proves, the command, and the file whose arrival means it is built. */
+/**
+ * Each gate: a name, what it proves, the command, and the file whose arrival means it is
+ * built. A gate with `home` runs Clara with a CLARA_HOME of its own, removed afterwards, so the
+ * run never writes to the machine's real one (the CLI keeps its cache there, D-042).
+ */
 const gates = [
   {
     name: 'lint',
@@ -76,6 +81,7 @@ const gates = [
     what: "clara doctor on Clara's own board",
     cmd: [node, 'dist/cli.js', 'doctor'],
     needs: '.clara/config.json',
+    home: true,
   },
   {
     name: 'e2e',
@@ -130,7 +136,10 @@ for (const gate of gates) {
   console.log(`\n▸ ${gate.name}: ${gate.what}`);
   const started = Date.now();
   const [command, ...args] = gate.cmd;
-  const run = spawnSync(command, args, { cwd: root, stdio: 'inherit', env: process.env });
+  const home = gate.home ? mkdtempSync(join(tmpdir(), 'clara-ci-home-')) : undefined;
+  const env = home ? { ...process.env, CLARA_HOME: home } : process.env;
+  const run = spawnSync(command, args, { cwd: root, stdio: 'inherit', env });
+  if (home) rmSync(home, { recursive: true, force: true });
   const ms = Date.now() - started;
   const ok = run.status === 0;
   results.push({ name: gate.name, status: ok ? 'passed' : 'FAILED', ms });
