@@ -19,7 +19,7 @@ import { STATUSES } from '../model/types.js';
 import { checkClaim, HELD_STATUSES } from '../rules/claims.js';
 import { mentionsIn } from '../rules/mentions.js';
 import { assertAgentMove } from '../rules/moves.js';
-import { checkApproval, checkChangesRequest } from '../rules/review.js';
+import { checkApproval, checkChangesRequest, judgeRun } from '../rules/review.js';
 import {
   authorOf,
   checkWip,
@@ -320,7 +320,7 @@ export const ticketComplete = defineOperation({
   name: 'ticket.complete',
   title: 'Send a ticket to review',
   description:
-    'Finishes work on a ticket in progress: records a summary of what was done and moves it to in_review. When the board has checks, the newest recorded run must have passed on the commit given, or it is refused with a hint to run `clara verify`.',
+    'Finishes work on a ticket in progress: records a summary of what was done and moves it to in_review. When the board has checks, the newest recorded run must have run every one of them on the commit given, and each must have passed, or it is refused with a hint to run `clara verify`.',
   input: z.strictObject({
     id: idIn,
     summary: textIn,
@@ -350,7 +350,7 @@ export const ticketComplete = defineOperation({
     if (tx.config.checks.length > 0) {
       const run = latestVerification(await history(tx), ticket.id);
       const commit = run?.data?.commit;
-      const passed = run?.data?.passed === true;
+      const { passed, missing } = judgeRun(run?.data, tx.config.checks);
       if (input.commit === undefined || run === undefined || commit !== input.commit || !passed) {
         throw fail(
           'COMPLETE_UNVERIFIED',
@@ -360,7 +360,9 @@ export const ticketComplete = defineOperation({
               ? `The checks have not been run for ${ticket.id}.`
               : commit !== input.commit
                 ? `The checks for ${ticket.id} ran on ${String(commit).slice(0, 12)}, not on ${input.commit.slice(0, 12)}.`
-                : `The checks for ${ticket.id} failed on ${input.commit.slice(0, 12)}.`,
+                : missing.length > 0
+                  ? `The checks for ${ticket.id} on ${input.commit.slice(0, 12)} did not include ${missing.join(', ')}.`
+                  : `The checks for ${ticket.id} failed on ${input.commit.slice(0, 12)}.`,
           `Run \`clara verify ${ticket.id}\` on the commit you are handing in, then complete again.`,
           { ticket: ticket.id, commit: input.commit ?? null, verified: commit ?? null, passed },
         );

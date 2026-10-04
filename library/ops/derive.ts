@@ -7,6 +7,7 @@ import { effectiveEvents } from '../log/log.js';
 import { formatActor, SYSTEM } from '../model/ids.js';
 import type { Event, Ticket } from '../model/types.js';
 import { epicChildren, epicTarget } from '../rules/epics.js';
+import { judgeRun } from '../rules/review.js';
 import type { Transaction } from './tx.js';
 
 const SYSTEM_ACTOR = formatActor(SYSTEM);
@@ -21,7 +22,8 @@ function newest(events: readonly Event[], ticket: string, kind: string): Event |
 
 /**
  * Whether the checks approve this ticket now: the board is in gates mode and has checks,
- * the ticket is in review, and the newest check run passed on the commit it was completed at.
+ * the ticket is in review, and the newest check run passed every check the board has, on the
+ * commit it was completed at (`judgeRun`).
  */
 export function gatesApprove(tx: Transaction, ticket: Ticket, events: readonly Event[]): boolean {
   const config = tx.config;
@@ -32,10 +34,10 @@ export function gatesApprove(tx: Transaction, ticket: Ticket, events: readonly E
   if (completed === undefined || verified === undefined) return false;
   const commit = completed.data?.commit;
   return (
-    verified.data?.passed === true &&
     typeof commit === 'string' &&
     commit !== '' &&
-    verified.data.commit === commit
+    verified.data?.commit === commit &&
+    judgeRun(verified.data, config.checks).passed
   );
 }
 

@@ -223,8 +223,10 @@ only `project.migrate` changes the version.
 | `reviewer` | agent name, or `null` | `null` | With `mode` set to `agent`, the only agent that may approve. `null` lets any agent approve. |
 
 With `mode` set to `gates` and at least one check, Clara approves a ticket in review by itself
-once the newest `verified` event for it passed on the commit its newest `completed` event
-named.
+once the newest `verified` event for it ran on the commit its newest `completed` event named,
+has a result for every check the board has now, and every result passed. The event's own
+`passed` field is not enough: a run with no results, or one recorded before a check was
+added, approves nothing, and `complete` refuses it the same way.
 
 ### `checks`
 

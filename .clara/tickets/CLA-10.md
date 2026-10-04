@@ -2,14 +2,16 @@
 id: CLA-10
 title: verify.record counts an empty run as a pass
 type: bug
-status: todo
+status: in_progress
 priority: p1
 points: 1
+assignee: agent:claude
 labels: [m2, gates]
 epic: CLA-1
 rank: i021
 created: 2026-11-17T18:06:19Z
-updated: 2026-11-17T18:06:19Z
+updated: 2026-11-17T18:07:25Z
+started: 2026-11-17T18:07:25Z
 ---
 
 `verify.record` with `results: []` records `passed: true`, since every result of nothing passed. With gates review, that approves a ticket no check ran on.

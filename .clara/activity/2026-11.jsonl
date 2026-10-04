@@ -31,3 +31,4 @@
 {"v":1,"id":"01M7NB0GBKJVYJBRKFWGA8AADK","ts":"2026-11-17T18:06:22Z","actor":"agent:claude","kind":"created","ticket":"CLA-28","data":{"title":"M9: many projects","type":"epic","status":"backlog","priority":"p3"}}
 {"v":1,"id":"01M7NB0GFRSJCYYCAZY0H159JP","ts":"2026-11-17T18:06:22Z","actor":"agent:claude","kind":"created","ticket":"CLA-29","data":{"title":"M10: reach","type":"epic","status":"backlog","priority":"p3"}}
 {"v":1,"id":"01M7NB0GKTTMQZQP9DQJTNEZQM","ts":"2026-11-17T18:06:22Z","actor":"agent:claude","kind":"created","ticket":"CLA-30","data":{"title":"M11: the launch kit","type":"epic","status":"backlog","priority":"p2"}}
+{"v":1,"id":"01M7NB2EQ4VHB6BWAGR9FAQ5EF","ts":"2026-11-17T18:07:25Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-10","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}

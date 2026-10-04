@@ -10,7 +10,7 @@
  */
 import { fail } from '../errors.js';
 import { isAgentActor } from '../model/ids.js';
-import type { Config, Ticket } from '../model/types.js';
+import type { Check, Config, Ticket } from '../model/types.js';
 
 /** How the system came to approve: the checks passed, or the work landed on the base branch. */
 export type SystemApproval = 'gates' | 'merge';
@@ -121,4 +121,32 @@ export function checkChangesRequest(input: ApprovalInput): void {
       { ticket: ticket.id, reviewer: `agent:${reviewer}` },
     );
   }
+}
+
+/** What a recorded check run proves about the board's checks as they are now. */
+export interface RunVerdict {
+  /** Every check the board has now ran, and every check that ran passed. */
+  passed: boolean;
+  /** Checks the board has now that the run has no result for, in config order. */
+  missing: string[];
+}
+
+/**
+ * Judges a `verified` event's data against the board's checks. It is read from the results,
+ * never from the run's own `passed` flag alone: a run with no results, or one recorded before
+ * a check was added, proves nothing about that check. Data from an older or hand-written line
+ * that is not the shape `verify.record` writes passes nothing.
+ */
+export function judgeRun(data: unknown, checks: readonly Pick<Check, 'name'>[]): RunVerdict {
+  const results = (data as { results?: unknown } | null | undefined)?.results;
+  const ran = new Set<string>();
+  let allPassed = Array.isArray(results) && results.length > 0;
+  for (const result of Array.isArray(results) ? results : []) {
+    const { name, passed } = (result ?? {}) as { name?: unknown; passed?: unknown };
+    if (passed !== true) allPassed = false;
+    if (typeof name === 'string') ran.add(name);
+  }
+  const missing = checks.map((check) => check.name).filter((name) => !ran.has(name));
+  const flag = (data as { passed?: unknown } | null | undefined)?.passed === true;
+  return { passed: flag && allPassed && missing.length === 0, missing };
 }

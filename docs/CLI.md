@@ -447,7 +447,7 @@ Send a ticket to review.
 clara complete <id> <summary...> [flags]
 ```
 
-Finishes work on a ticket in progress: records a summary of what was done and moves it to in_review. When the board has checks, the newest recorded run must have passed on the commit given, or it is refused with a hint to run `clara verify`.
+Finishes work on a ticket in progress: records a summary of what was done and moves it to in_review. When the board has checks, the newest recorded run must have run every one of them on the commit given, and each must have passed, or it is refused with a hint to run `clara verify`.
 
 | Flag | What it does |
 | --- | --- |

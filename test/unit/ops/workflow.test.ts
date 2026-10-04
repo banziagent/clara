@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { configSet } from '../../../library/ops/project.js';
 import { ticketAssign, ticketGet, ticketUpdate } from '../../../library/ops/tickets.js';
 import {
   ticketAnswer,
@@ -35,6 +36,23 @@ async function started(board: TestBoard, agent = AGENT, input: Record<string, un
   const id = await board.create('Add email sign-in', input);
   await board.run(ticketClaim, agent, { id });
   return id;
+}
+
+/** Rewrites the data of the newest event of a kind, as another tool or a hand edit could. */
+async function editNewest(
+  board: TestBoard,
+  kind: string,
+  edit: (data: Record<string, unknown>) => void,
+) {
+  const [path, text] = Object.entries(board.storage.snapshot()).find(([name]) =>
+    name.startsWith('activity/'),
+  ) as [string, string];
+  const lines = text.trimEnd().split('\n');
+  const at = lines.findLastIndex((line) => JSON.parse(line).kind === kind);
+  const event = JSON.parse(lines[at] as string);
+  edit(event.data);
+  lines[at] = JSON.stringify(event);
+  await board.storage.commit([{ type: 'write', path, content: `${lines.join('\n')}\n` }], 'edit');
 }
 
 /** A ticket `agent` worked on and sent to review. */
@@ -321,6 +339,52 @@ describe('ticket.complete', () => {
       expect(
         (await board.refuse(ticketComplete, AGENT, { id, summary: 'S', commit: COMMIT })).code,
       ).toBe('COMPLETE_UNVERIFIED');
+    });
+
+    // Regression: complete and gates read the run's own `passed` flag, so a run recorded by
+    // another tool, or edited, with `passed: true` and no results, counted as passing.
+    it('counts no run as passing on its word alone', async () => {
+      const board = testBoard({ checks: CHECKS, review: { mode: 'gates', reviewer: null } });
+      const id = await started(board);
+      await board.run(verifyRecord, AGENT, { id, ...passing() });
+      await editNewest(board, 'verified', (data) => {
+        data.results = [];
+      });
+      const refused = await board.refuse(ticketComplete, AGENT, {
+        id,
+        summary: 'S',
+        commit: COMMIT,
+      });
+      expect(refused.code).toBe('COMPLETE_UNVERIFIED');
+      expect(refused.message).toBe(`The checks for ${id} on 3f9c2a17be04 did not include test.`);
+      expect((await board.ticket(id)).status).toBe('in_progress');
+    });
+
+    it('asks for the checks again when one was added after they ran', async () => {
+      const board = testBoard({ checks: CHECKS });
+      const id = await started(board);
+      await board.run(verifyRecord, AGENT, { id, ...passing() });
+      await board.run(ticketComplete, AGENT, { id, summary: 'S', commit: COMMIT });
+      const lint = { name: 'lint', run: 'npm run lint', timeout_s: 600 };
+      await board.run(configSet, PERSON, { key: 'checks', value: [...CHECKS, lint] });
+      await board.run(configSet, PERSON, { key: 'review.mode', value: 'gates' });
+
+      // The run on record has no result for lint, so the checks do not approve it.
+      await board.run(verifyRecord, AGENT, { id, ...passing() });
+      expect((await board.ticket(id)).status).toBe('in_review');
+
+      const linted = { name: 'lint', passed: true, exit_code: 0, duration_ms: 900, tail: '' };
+      const both = [...passing().results, linted];
+      const { events } = await board.run(verifyRecord, AGENT, {
+        id,
+        commit: COMMIT,
+        results: both,
+      });
+      expect(events.map((event) => [event.kind, event.actor])).toEqual([
+        ['verified', AGENT],
+        ['approved', 'system'],
+      ]);
+      expect((await board.ticket(id)).status).toBe('done');
     });
 
     it('approves on passing checks in gates mode, as system, in the same commit', async () => {
