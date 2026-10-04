@@ -1,0 +1,2 @@
+Completed WEB-1 Sign-in links (done, ada-lovelace)
+Its checks passed, so Clara approved it.

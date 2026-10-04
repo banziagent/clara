@@ -160,6 +160,10 @@ function nextStep(command: string, ticket: Ticket, hint: (line: string) => strin
   if (command === 'complete' && ticket.status === 'in_review') {
     return hint(`A reviewer approves with: clara approve ${ticket.id}`);
   }
+  if (command === 'complete' && ticket.status === 'done') {
+    // review.mode gates: the checks passed on the commit handed in, and Clara approved it.
+    return ['Its checks passed, so Clara approved it.'];
+  }
   return [];
 }
 

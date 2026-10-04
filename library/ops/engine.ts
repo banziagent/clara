@@ -9,16 +9,16 @@
  */
 import type { Env } from '../env.js';
 import { fail, isClaraError } from '../errors.js';
-import { CONFIG_PATH } from '../format/paths.js';
+import { archivePath, CONFIG_PATH, ticketPath } from '../format/paths.js';
 import type { Board } from '../model/board.js';
 import { parseActor } from '../model/ids.js';
 import { describeIssues, schemaIssues } from '../model/schemas.js';
-import type { Event } from '../model/types.js';
+import type { Event, Ticket } from '../model/types.js';
 import type { LocalStore, Storage } from '../storage/types.js';
 import type { Operation } from './define.js';
 import { derive } from './derive.js';
 import { type BoardCache, emptyBoard, loadBoard, loadConfig } from './load.js';
-import { Transaction } from './tx.js';
+import { type Plan, Transaction } from './tx.js';
 import { recordUndo, type UndoFile } from './undo-store.js';
 
 /** Everything an operation runs against. One session serves any number of operations. */
@@ -157,6 +157,23 @@ async function snapshot(
 }
 
 /**
+ * The result as the commit leaves the board. Clara's own changes run after the operation
+ * (D-014): the checks approving what `complete` handed in, an epic following its tickets. A
+ * ticket the result carries is the one being written, with the `updated` time written with it,
+ * so the caller is never told a ticket is in review in the same breath as Clara approves it.
+ */
+function asCommitted<O>(value: O, tx: Transaction, plan: Plan): O {
+  const carried = (value as { ticket?: unknown } | null | undefined)?.ticket;
+  if (typeof carried !== 'object' || carried === null) return value;
+  const id = (carried as { id?: unknown }).id;
+  if (typeof id !== 'string') return value;
+  const now = tx.touchedTickets().get(id)?.ticket ?? (carried as Ticket);
+  const paths = new Set([ticketPath(id), archivePath(id)]);
+  const written = plan.files.some((file) => file.after !== null && paths.has(file.path));
+  return { ...value, ticket: { ...carried, ...now, ...(written ? { updated: tx.ts } : {}) } };
+}
+
+/**
  * Runs one operation as `actor` with untrusted `raw` input. Throws a ClaraError for every
  * refusal; anything else that escapes is a bug.
  */
@@ -181,7 +198,7 @@ export async function execute<I, O>(
       local: session.local,
     });
     if (!operation.readOnly) await tx.followLog();
-    const value = await operation.run(tx, input);
+    let value = await operation.run(tx, input);
     if (session.checkOutput) {
       const checked = operation.output.safeParse(value);
       if (!checked.success) {
@@ -206,6 +223,7 @@ export async function execute<I, O>(
 
     await derive(tx);
     const plan = tx.plan();
+    value = asCommitted(value, tx, plan);
     if (plan.changes.length === 0) {
       return { value, warnings: tx.warnings, events: [], version: board.version, changed: false };
     }

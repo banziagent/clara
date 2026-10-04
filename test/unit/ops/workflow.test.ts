@@ -396,6 +396,9 @@ describe('ticket.complete', () => {
         ['completed', AGENT],
         ['approved', 'system'],
       ]);
+      // The result is the ticket as committed, after Clara's own change, not as handed in.
+      expect(result.value.ticket).toEqual(await board.ticket(id));
+      expect(result.value.ticket.status).toBe('done');
       expect((await board.ticket(id)).status).toBe('done');
       expect(board.storage.messages.at(-1)).toBe(
         `clara: ${id} completed and 1 more (agent:claude)`,

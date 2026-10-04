@@ -399,6 +399,18 @@ describe('checks, trust and verify', () => {
     expect(JSON.parse(await s.ok(['trust', '--json'])).trusted).toBe(false);
   });
 
+  // Regression: under gates review, complete printed "in review" and told the agent to wait
+  // for a reviewer, though Clara had approved the ticket in the same commit.
+  it('says the checks approved the work when the board reviews by gates', async () => {
+    const s = await boardWithChecks(true);
+    await s.ok(['config', 'review.mode', 'gates']);
+    await s.ok(['trust', '--yes']);
+    await s.ok(['verify', '1']);
+    const done = await s.ok(['complete', '1', 'Links go out']);
+    await expect(done).toMatchFileSnapshot('../fixtures/cli/complete-gates.txt');
+    expect(JSON.parse(await s.ok(['show', '1', '--json'])).ticket.status).toBe('done');
+  });
+
   it('records a failure, shows its output and exits 1, and complete stays refused', async () => {
     const s = await boardWithChecks(false);
     await s.ok(['trust', '--yes']);
