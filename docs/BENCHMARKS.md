@@ -33,7 +33,7 @@ printing the table. The board is measured once its files have settled, as a real
 mostly have between two commands, so the files the command before parsed are reused from
 the cache the CLI keeps under `CLARA_HOME` (D-042): 141 ms. The first command on a board, or
 the first after Clara is updated, reads and parses every file and writes that cache. It is
-reported on its own line and not enforced: 200 to 218 ms on this machine, of which writing
+reported on its own line and not enforced: 200 to 225 ms on this machine, of which writing
 the cache is about 20. DECISIONS D-038 and D-042 list what brought `list` down from 230 ms
 and what was tried and rejected. Windows reports these numbers without failing the run until
 the hosted CI has measured them there (D-037).
@@ -52,7 +52,7 @@ These are not budgets, but they set expectations.
 | What | Measured |
 |---|---|
 | Board data for 10,000 tickets, cold (every file read and parsed) | about 1,000 ms |
-| `clara list` on 1,000 tickets, first run (no cache yet) | 200 to 218 ms |
+| `clara list` on 1,000 tickets, first run (no cache yet) | 200 to 225 ms |
 | One commit of 1,000 files on disk, with fsync | 3.6 s |
 | One commit of 1,000 files on disk, without fsync | 0.22 s |
 

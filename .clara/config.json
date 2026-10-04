@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "key": "CLA",
+  "name": "Clara",
+  "people": [
+    "sherwin-vishesh-jathanna",
+    "bharat"
+  ],
+  "review": {
+    "mode": "gates",
+    "reviewer": null
+  },
+  "checks": [
+    {
+      "name": "lint",
+      "run": "npm run lint",
+      "timeout_s": 600
+    },
+    {
+      "name": "typecheck",
+      "run": "npm run typecheck",
+      "timeout_s": 600
+    },
+    {
+      "name": "test",
+      "run": "npm test",
+      "timeout_s": 600
+    }
+  ],
+  "conductor": {
+    "max_parallel": 3,
+    "max_minutes": 45,
+    "max_attempts": 2,
+    "daily_budget_usd": 20,
+    "base_branch": "main",
+    "setup": [],
+    "on_approve": "pr"
+  },
+  "routing": [],
+  "wip_limits": {},
+  "stale_after_minutes": 120,
+  "git": {
+    "auto_commit": false
+  },
+  "notify": [],
+  "automations": {
+    "epic_auto_done": true,
+    "flag_stale": true,
+    "sprint_digest": true
+  },
+  "routines": []
+}

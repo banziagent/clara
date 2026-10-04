@@ -1,0 +1,21 @@
+---
+id: CLA-16
+title: MCP resources and prompts
+type: story
+status: todo
+priority: p1
+points: 3
+labels: [m3, mcp]
+epic: CLA-14
+depends_on: [CLA-15]
+rank: i03d
+created: 2026-11-17T18:06:20Z
+updated: 2026-11-17T18:06:20Z
+---
+
+Resources `clara://idea`, `clara://guide` and `clara://ticket/{id}`; prompts plan, standup, review and retro. The idea resource reads IDEA_PATH, which nothing uses yet.
+
+## Acceptance criteria
+
+- [ ] Each resource and prompt is listed and readable
+- [ ] A ticket id that is not valid is refused, never read from outside .clara
