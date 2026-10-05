@@ -71,3 +71,4 @@
 {"v":1,"id":"01M7NDK3K5MMEFCAAQQ9CP5VJ3","ts":"2026-11-17T18:51:28Z","actor":"agent:claude","kind":"completed","ticket":"CLA-6","data":{"from":"in_progress","to":"in_review","summary":"Each key in event data has one meaning, listed in FORMAT.md; older lines still replay to the same board (tested).","commit":"72be710932575c2ccb042e31bf80c526dd7623d3"}}
 {"v":1,"id":"01M7NDK3K5MMEFCAAQQ9CP5VJ4","ts":"2026-11-17T18:51:28Z","actor":"system","kind":"approved","ticket":"CLA-6","data":{"from":"in_review","to":"done","via":"gates"}}
 {"v":1,"id":"01M7NDMJRVFEJWGTY23G9BV4PD","ts":"2026-11-17T18:52:17Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-7","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
+{"v":1,"id":"01M7NDPRYJK0RGQ79R9YFJAM3M","ts":"2026-11-17T18:53:28Z","actor":"agent:claude","kind":"checkpointed","ticket":"CLA-7","data":{"handoff":true,"ticked":[1,2]}}
