@@ -54,3 +54,4 @@
 {"v":1,"id":"01M7NCN5R1Y2ACTFMHMCY3B2GE","ts":"2026-11-17T18:35:07Z","actor":"system","kind":"approved","ticket":"CLA-4","data":{"from":"in_review","to":"done","via":"gates"}}
 {"v":1,"id":"01M7NCS849244Q3XBN43PR6SHN","ts":"2026-11-17T18:37:21Z","actor":"agent:claude","kind":"created","ticket":"CLA-32","data":{"title":"A query that starts with a minus is read as a flag","type":"bug","status":"todo","priority":"p2","epic":"CLA-1"}}
 {"v":1,"id":"01M7NCS87Y5942CBNN0PQ9EW4Z","ts":"2026-11-17T18:37:21Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-32","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
+{"v":1,"id":"01M7NCYWVFFEQYX5M0KPCASS39","ts":"2026-11-17T18:40:26Z","actor":"agent:claude","kind":"checkpointed","ticket":"CLA-32","data":{"handoff":true,"done":[1,2]}}

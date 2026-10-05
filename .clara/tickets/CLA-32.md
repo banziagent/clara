@@ -9,7 +9,7 @@ labels: [m2, cli]
 epic: CLA-1
 rank: i06x
 created: 2026-11-17T18:37:21Z
-updated: 2026-11-17T18:37:21Z
+updated: 2026-11-17T18:40:26Z
 started: 2026-11-17T18:37:21Z
 ---
 
@@ -17,5 +17,9 @@ Found using Clara on its own board: `clara list -status:done label:m2` stops wit
 
 ## Acceptance criteria
 
-- [ ] A word shaped like a left-out term, such as -status:done, -label:auth or -(type:bug or type:chore), is part of the query for list, board and view save
-- [ ] Any other word that starts with a minus is still a flag, and an unknown one says how to put a minus word in a query
+- [x] A word shaped like a left-out term, such as -status:done, -label:auth or -(type:bug or type:chore), is part of the query for list, board and view save
+- [x] Any other word that starts with a minus is still a flag, and an unknown one says how to put a minus word in a query
+
+## Handoff
+
+tokenize takes an option query; list, board and view save pass it. LEFT_OUT_TERM follows the lexer's field names; declared shorts win. Unit tests, a property test and a lifecycle check; both mutations caught.
