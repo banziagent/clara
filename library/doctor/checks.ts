@@ -7,7 +7,7 @@
  * own operations never cause them, and the property tests hold it to that.
  */
 import { effectiveEvents } from '../log/log.js';
-import { compareWithReplay, type ReplayMismatch, replay } from '../log/replay.js';
+import { compareWithReplay, type ReplayMismatch, replay, type TicketState } from '../log/replay.js';
 import type { Config, Event, FileProblem, Release, Sprint, Ticket } from '../model/types.js';
 import { isStale } from '../rules/claims.js';
 import { findDependencyCycle, findParentCycle } from '../rules/deps.js';
@@ -209,13 +209,11 @@ export function replayMismatches(
   return compareWithReplay(current, replay(events));
 }
 
-function stateOf(ticket: Ticket) {
-  const state: { id: string; status: Ticket['status']; assignee?: string; sprint?: string } = {
-    id: ticket.id,
-    status: ticket.status,
-  };
+function stateOf(ticket: Ticket): Omit<TicketState, 'archived'> {
+  const state: Omit<TicketState, 'archived'> = { id: ticket.id, status: ticket.status };
   if (ticket.assignee !== undefined) state.assignee = ticket.assignee;
   if (ticket.sprint !== undefined) state.sprint = ticket.sprint;
+  if (ticket.points !== undefined) state.points = ticket.points;
   return state;
 }
 

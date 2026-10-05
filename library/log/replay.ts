@@ -157,12 +157,20 @@ export interface TicketState {
   status: Status;
   assignee?: string;
   sprint?: string;
+  points?: number;
   archived: boolean;
 }
 
 export interface ReplayMismatch {
   ticket: string;
-  field: 'status' | 'assignee' | 'sprint' | 'archived' | 'missing_in_log' | 'missing_on_disk';
+  field:
+    | 'status'
+    | 'assignee'
+    | 'sprint'
+    | 'points'
+    | 'archived'
+    | 'missing_in_log'
+    | 'missing_on_disk';
   /** What the file says, and what the log says. */
   file?: string;
   log?: string;
@@ -201,6 +209,13 @@ export function compareWithReplay(
         if (logged[field] !== undefined) mismatch.log = logged[field];
         mismatches.push(mismatch);
       }
+    }
+    // Burndown and velocity add up the logged estimates, so a hand-edited one counts too.
+    if (logged.points !== ticket.points) {
+      const mismatch: ReplayMismatch = { ticket: ticket.id, field: 'points' };
+      if (ticket.points !== undefined) mismatch.file = String(ticket.points);
+      if (logged.points !== undefined) mismatch.log = String(logged.points);
+      mismatches.push(mismatch);
     }
     if (logged.archived !== ticket.archived) {
       mismatches.push({

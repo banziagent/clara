@@ -290,6 +290,29 @@ describe('compareWithReplay', () => {
     ]);
   });
 
+  it('reports an estimate changed, set or cleared behind the log (CLA-5)', () => {
+    const logged = replay([
+      on('GEN-1', 'created', { status: 'todo', points: 3 }),
+      on('GEN-2', 'created', { status: 'todo' }),
+      on('GEN-3', 'created', { status: 'todo', points: 2 }),
+      on('GEN-3', 'updated', { points: 5 }),
+    ]);
+    const state = (id: string, points?: number): TicketState =>
+      points === undefined
+        ? { id, status: 'todo', archived: false }
+        : { id, status: 'todo', points, archived: false };
+    expect(
+      compareWithReplay([state('GEN-1', 3), state('GEN-2'), state('GEN-3', 5)], logged),
+    ).toEqual([]);
+    expect(
+      compareWithReplay([state('GEN-1', 8), state('GEN-2', 1), state('GEN-3')], logged),
+    ).toEqual([
+      { ticket: 'GEN-1', field: 'points', file: '8', log: '3' },
+      { ticket: 'GEN-2', field: 'points', file: '1' },
+      { ticket: 'GEN-3', field: 'points', log: '5' },
+    ]);
+  });
+
   it('reports a file the log never created and a ticket whose file is gone', () => {
     const current: TicketState[] = [
       { id: 'GEN-9', status: 'todo', archived: false },

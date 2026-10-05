@@ -522,6 +522,16 @@ function fixRanks(fixing: Fixing): void {
   });
 }
 
+/** A ticket's state the way replay sees it, as in "in_progress, agent:claude, 3 points". */
+function describeState(ticket: Ticket): string {
+  const parts: string[] = [ticket.status];
+  if (ticket.assignee !== undefined) parts.push(ticket.assignee);
+  if (ticket.sprint !== undefined) parts.push(ticket.sprint);
+  if (ticket.points !== undefined)
+    parts.push(`${ticket.points} point${ticket.points === 1 ? '' : 's'}`);
+  return parts.join(', ');
+}
+
 /** Last: whatever still disagrees with the log is recorded as the files have it. */
 function fixReplay(fixing: Fixing): void {
   const { tx } = fixing;
@@ -553,7 +563,7 @@ function fixReplay(fixing: Fixing): void {
       message:
         ticket === undefined
           ? `Recorded in the log that ${id}'s file is gone.`
-          : `Recorded ${id} in the log as its file has it: ${ticket.status}${ticket.assignee ? `, ${ticket.assignee}` : ''}.`,
+          : `Recorded ${id} in the log as its file has it: ${describeState(ticket)}.`,
     });
   }
 }

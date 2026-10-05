@@ -204,6 +204,39 @@ describe('doctor.fix', () => {
     expect((await check(board)).findings).toEqual([]);
   });
 
+  it('records a hand-edited estimate in the log, so burndown counts it (CLA-5)', async () => {
+    const board = await initialised();
+    const id = await board.create('Email links');
+    await board.run(ticketUpdate, PERSON, { id, points: 3 });
+    await handEdit(board, `tickets/${id}.md`, (text) => text.replace('points: 3', 'points: 8'));
+
+    const { findings } = await check(board);
+    expect(findings).toMatchObject([{ code: 'replay_mismatch', ticket: id, severity: 'warning' }]);
+    expect(findings[0]?.message).toBe(`${id}: the file says points is 8, the log says 3.`);
+
+    const { value } = await board.run(doctorFix, PERSON, {});
+    expect(value.fixed).toEqual([
+      {
+        code: 'replay_mismatch',
+        ticket: id,
+        message: `Recorded ${id} in the log as its file has it: todo, 8 points.`,
+      },
+    ]);
+    expect((await board.events()).at(-1)).toMatchObject({
+      kind: 'repaired',
+      ticket: id,
+      actor: PERSON,
+      data: { fix: 'replay', to: 'todo', points: 8 },
+    });
+    await expectReplayAgrees(board);
+    expect((await check(board)).findings).toEqual([]);
+
+    await handEdit(board, `tickets/${id}.md`, (text) => text.replace(/^points: 8\n/m, ''));
+    expect((await check(board)).findings[0]?.message).toBe(
+      `${id}: the file says points is nothing, the log says 8.`,
+    );
+  });
+
   it('records a deleted ticket file as gone, and never hands its number out again', async () => {
     const board = await initialised();
     await board.create('Email links');

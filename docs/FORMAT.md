@@ -839,8 +839,8 @@ are replaced by `removed: true`.
 
 Replaying the log from the first event gives, for every ticket, its status, assignee, sprint,
 points and whether it is archived. The board at a past moment comes from replaying the events
-up to that `ts`. `doctor.check` compares the replayed status, assignee, sprint and archive flag
-with the files, and reports a ticket that is only in the files or only in the log.
+up to that `ts`. `doctor.check` compares all five with the files, and reports a ticket that is
+only in the files or only in the log.
 
 Replay reads these keys in `data`, whatever the kind:
 
