@@ -360,6 +360,12 @@ describe('doctor after a merge', () => {
       title: 'Link expiry',
       depends_on: ['GEN-4'],
     });
+    const repaired = (await board.events()).filter((event) => event.kind === 'repaired');
+    expect(repaired.map((event) => [event.ticket, event.data?.fix, event.data?.kept])).toEqual([
+      ['GEN-2', 'conflict', 'ours'],
+      ['GEN-3', 'conflict', 'ours'],
+    ]);
+    expect(repaired.every((event) => !('dropped' in (event.data ?? {})))).toBe(true);
     const renumbered = (await board.events()).filter((event) => event.kind === 'renumbered');
     expect(renumbered.map((event) => [event.ticket, event.data?.old_id])).toEqual([
       ['GEN-4', 'GEN-2'],
@@ -387,10 +393,18 @@ describe('doctor after a merge', () => {
       assignee: AGENT,
       started: expect.any(String),
     });
-    expect((await board.events()).at(-1)).toMatchObject({
-      kind: 'repaired',
-      ticket: 'GEN-1',
-      data: { fix: 'conflict', kept: 'theirs', to: 'in_progress', assignee: AGENT },
+    // The whole record of the repair (CLA-7): what kind it was, which side won, what the other
+    // side had that is now only in git history, and the state the file ends in.
+    expect((await board.events()).at(-1)).toMatchObject({ kind: 'repaired', ticket: 'GEN-1' });
+    expect((await board.events()).at(-1)?.data).toEqual({
+      fix: 'conflict',
+      kept: 'theirs',
+      dropped: ['title'],
+      to: 'in_progress',
+      assignee: AGENT,
+      sprint: null,
+      points: null,
+      archived: false,
     });
     await expectReplayAgrees(board);
     expect((await check(board)).findings).toEqual([]);

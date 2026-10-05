@@ -159,8 +159,17 @@ function inputFor(tx: Transaction, found: Survey): DoctorInput {
 // Fixes
 // -----------------------------------------------------------------------------------------
 
-/** What doctor records about each ticket it repaired, emitted once per ticket at the end. */
-type Repairs = Map<string, Record<string, unknown>>;
+/**
+ * How doctor settled a ticket file with conflict markers: the side it kept, and the fields of
+ * the other side that are left to git history. Recorded once per ticket at the end, in the
+ * `repaired` event that also says what the file holds.
+ */
+interface ConflictRepair {
+  kept: 'ours' | 'theirs';
+  dropped?: string[];
+}
+
+type Repairs = Map<string, ConflictRepair>;
 
 interface Fixing {
   tx: Transaction;
@@ -334,7 +343,7 @@ async function fixTickets(fixing: Fixing): Promise<void> {
       const { merged, side, dropped } = mergeVersions(ours, theirs, fixing.found.events);
       tx.recover(merged, archived ? 'archive' : 'live');
       sided.set(id, side);
-      fixing.repairs.set(id, { fix: 'conflict', kept: side, dropped });
+      fixing.repairs.set(id, { kept: side, dropped });
       settled(fixing, conflict.path);
       fixing.fixed.push({
         code: 'merge_conflict',
@@ -358,7 +367,7 @@ async function fixTickets(fixing: Fixing): Promise<void> {
     moved[side].set(id, next);
     sided.set(id, side === 'ours' ? 'theirs' : 'ours');
     sided.set(next, side);
-    fixing.repairs.set(id, { fix: 'conflict', kept: side === 'ours' ? 'theirs' : 'ours' });
+    fixing.repairs.set(id, { kept: side === 'ours' ? 'theirs' : 'ours' });
     tx.emit('renumbered', {
       ticket: next,
       data: renumberData(newer, id, archived, creationOf(fixing.found.events, newer)),
@@ -556,7 +565,11 @@ function fixReplay(fixing: Fixing): void {
   const reported = new Set(fixing.fixed.map((fixed) => fixed.ticket));
   for (const id of ids) {
     const ticket = live.get(id) ?? archived.get(id);
-    const data: Record<string, unknown> = { fix: 'replay', ...fixing.repairs.get(id) };
+    // A settled conflict is a `conflict` repair; any other ticket here only needed the log to
+    // agree with its file, a `replay` repair.
+    const conflict = fixing.repairs.get(id);
+    const data: Record<string, unknown> =
+      conflict === undefined ? { fix: 'replay' } : { fix: 'conflict', ...conflict };
     if (ticket === undefined) data.removed = true;
     else Object.assign(data, stateData(ticket, archived.has(id)));
     tx.emit('repaired', { ticket: id, data });
