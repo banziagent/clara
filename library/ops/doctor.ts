@@ -187,7 +187,7 @@ function fixLogs(fixing: Fixing): void {
     const parsed = parseLog(text);
     fixing.tx.writeFile(conflict.path, text, conflict.tag);
     fixing.tx.emit('repaired', {
-      data: { fix: 'log', path: conflict.path, events: parsed.events.length },
+      data: { fix: 'log', path: conflict.path, event_count: parsed.events.length },
     });
     fixing.found.events = withEvents(fixing.found.events, parsed.events);
     settled(fixing, conflict.path);
@@ -241,8 +241,12 @@ function stateData(ticket: Ticket, archived: boolean): Record<string, unknown> {
   };
 }
 
-function renumberData(ticket: Ticket, from: string, archived: boolean, creation?: Event) {
-  const data: Record<string, unknown> = { from, title: ticket.title, status: ticket.status };
+function renumberData(ticket: Ticket, oldId: string, archived: boolean, creation?: Event) {
+  const data: Record<string, unknown> = {
+    old_id: oldId,
+    title: ticket.title,
+    status: ticket.status,
+  };
   if (ticket.assignee !== undefined) data.assignee = ticket.assignee;
   if (ticket.sprint !== undefined) data.sprint = ticket.sprint;
   if (ticket.points !== undefined) data.points = ticket.points;
@@ -493,7 +497,7 @@ function fixEpics(fixing: Fixing): void {
     tx.emit('moved', {
       ticket: epic.id,
       actor: SYSTEM_ACTOR,
-      data: { from: epic.status, to: target, reason: 'epic' },
+      data: { from: epic.status, to: target, via: 'epic' },
     });
     fixing.fixed.push({
       code: 'epic_status',
@@ -515,7 +519,7 @@ function fixRanks(fixing: Fixing): void {
     tx.saveTicket({ ...ticket, rank });
     changed.push(ticket.id);
   });
-  tx.emit('repaired', { data: { fix: 'ranks', tickets: changed.length } });
+  tx.emit('repaired', { data: { fix: 'ranks', tickets: [...changed].sort() } });
   fixing.fixed.push({
     code: 'rank',
     message: `Spaced out the ranks of ${changed.length} ticket(s), keeping the order.`,

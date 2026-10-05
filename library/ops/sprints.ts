@@ -154,7 +154,11 @@ export const sprintStart = defineOperation({
     });
     if (commitment.tickets.length === 0) tx.warn(`${sprint.id} starts with no open tickets in it.`);
     tx.emit('sprint_started', {
-      data: { sprint: sprint.id, tickets: commitment.tickets, points: commitment.points },
+      data: {
+        sprint: sprint.id,
+        tickets: commitment.tickets,
+        total_points: commitment.points,
+      },
     });
     return { sprint: next };
   },
@@ -208,7 +212,7 @@ export const sprintClose = defineOperation({
       sprint: sprint.id,
       done: result.done,
       returned: result.returned,
-      points: result.points,
+      total_points: result.points,
     };
     if (into !== undefined) data.into = into;
     tx.emit('sprint_closed', { data });

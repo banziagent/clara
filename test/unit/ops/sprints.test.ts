@@ -87,7 +87,7 @@ describe('sprint.start', () => {
     expect((await board.events()).at(-1)?.data).toEqual({
       sprint: 'S1',
       tickets: ['GEN-1', 'GEN-2'],
-      points: 3,
+      total_points: 3,
     });
   });
 
@@ -121,7 +121,7 @@ describe('sprint.close', () => {
     expect((await board.ticket(done)).sprint).toBe('S1');
     expect((await board.events()).at(-1)).toMatchObject({
       kind: 'sprint_closed',
-      data: { sprint: 'S1', done: [done], returned: [open], points: 3 },
+      data: { sprint: 'S1', done: [done], returned: [open], total_points: 3 },
     });
   });
 

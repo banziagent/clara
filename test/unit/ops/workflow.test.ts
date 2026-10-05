@@ -238,7 +238,7 @@ describe('ticket.checkpoint', () => {
     expect(value.ticket.body).toContain(
       '## Handoff\n\nLinks work. Expiry is next; see auth/links.ts.',
     );
-    expect((await board.events()).at(-1)?.data).toEqual({ handoff: true, done: [1] });
+    expect((await board.events()).at(-1)?.data).toEqual({ handoff: true, ticked: [1] });
   });
 
   it('refuses a criterion that does not exist, saying how many there are', async () => {

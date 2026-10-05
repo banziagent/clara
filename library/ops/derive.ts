@@ -87,7 +87,7 @@ function followEpics(tx: Transaction): void {
     tx.emit('moved', {
       ticket: id,
       actor: SYSTEM_ACTOR,
-      data: { from: epic.status, to: target, reason: 'epic' },
+      data: { from: epic.status, to: target, via: 'epic' },
     });
   }
 }

@@ -267,6 +267,11 @@ describe('doctor.fix', () => {
     expect(codes((await check(board)).findings)).toEqual(['rank']);
     await board.run(doctorFix, PERSON, {});
     expect(await order()).toEqual(before);
+    // `tickets` in event data is always a list of ids, here the ones that got a new rank.
+    const repaired = (await board.events()).find((event) => event.data?.fix === 'ranks');
+    const reranked = (repaired?.data?.tickets ?? []) as string[];
+    expect(reranked).toEqual(expect.arrayContaining(['GEN-2']));
+    expect(reranked.every((id) => /^GEN-\d$/.test(id))).toBe(true);
     expect((await board.ticket('GEN-2')).rank).not.toMatch(/0$/);
     expect((await check(board)).findings).toEqual([]);
   });
@@ -356,7 +361,7 @@ describe('doctor after a merge', () => {
       depends_on: ['GEN-4'],
     });
     const renumbered = (await board.events()).filter((event) => event.kind === 'renumbered');
-    expect(renumbered.map((event) => [event.ticket, event.data?.from])).toEqual([
+    expect(renumbered.map((event) => [event.ticket, event.data?.old_id])).toEqual([
       ['GEN-4', 'GEN-2'],
       ['GEN-5', 'GEN-3'],
     ]);
@@ -441,7 +446,11 @@ describe('doctor after a merge', () => {
       ['repaired', undefined],
       ['repaired', undefined],
     ]);
-    expect((await board.events()).at(-2)?.data).toEqual({ fix: 'log', path: log, events: 3 });
+    expect((await board.events()).at(-2)?.data).toEqual({
+      fix: 'log',
+      path: log,
+      event_count: 3,
+    });
     expect((await check(board)).findings).toEqual([]);
   });
 
@@ -463,7 +472,7 @@ describe('doctor after a merge', () => {
       kind: 'moved',
       ticket: 'GEN-1',
       actor: 'system',
-      data: { from: 'done', to: 'in_progress', reason: 'epic' },
+      data: { from: 'done', to: 'in_progress', via: 'epic' },
     });
     expect((await check(board)).findings).toEqual([]);
   });
@@ -502,7 +511,7 @@ describe('doctor after a merge, harder cases', () => {
       status: 'in_progress',
     });
     expect((await board.events()).find((event) => event.kind === 'renumbered')?.data).toMatchObject(
-      { from: 'GEN-1', assignee: AGENT, sprint: 'S1', points: 3, archived: true },
+      { old_id: 'GEN-1', assignee: AGENT, sprint: 'S1', points: 3, archived: true },
     );
     await expectReplayAgrees(board);
     expect((await check(board)).findings).toEqual([]);

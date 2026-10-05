@@ -80,7 +80,7 @@ describe('config.get and config.set', () => {
     expect((await board.events()).at(-1)).toMatchObject({
       kind: 'config_changed',
       actor: PERSON,
-      data: { key: 'review.mode', from: 'human', to: 'agent' },
+      data: { setting: 'review.mode', old_value: 'human', new_value: 'agent' },
     });
     expect(board.storage.snapshot()['config.json']).toContain('"mode": "agent"');
   });
@@ -94,9 +94,9 @@ describe('config.get and config.set', () => {
     await board.run(configSet, PERSON, { key: 'wip_limits.in_progress', unset: true });
     expect((await board.run(configGet, PERSON, {})).value.config.wip_limits).toEqual({});
     expect((await board.events()).at(-1)?.data).toEqual({
-      key: 'wip_limits.in_progress',
-      from: 3,
-      to: null,
+      setting: 'wip_limits.in_progress',
+      old_value: 3,
+      new_value: null,
     });
   });
 

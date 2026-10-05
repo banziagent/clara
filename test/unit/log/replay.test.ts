@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { concerns } from '../../../library/log/log.js';
 import type { ReplayedTicket, TicketState } from '../../../library/log/replay.js';
 import { compareWithReplay, eventsUntil, replay } from '../../../library/log/replay.js';
 import type { Event } from '../../../library/model/types.js';
@@ -248,6 +249,85 @@ describe('eventsUntil', () => {
     expect(eventsUntil(events, '2026-11-17T09:00:00Z')).toEqual(events.slice(0, 2));
     expect(eventsUntil(events, '2026-11-15T00:00:00Z')).toEqual([]);
     expect(replay(eventsUntil(events, '2026-11-17T23:59:59Z')).get('GEN-1')?.status).toBe('done');
+  });
+});
+
+describe('lines written before each key in data had one meaning (CLA-6)', () => {
+  /** The same history twice: as Clara wrote it before, and as it writes it now. */
+  function history(old: boolean): Event[] {
+    counter = 1000;
+    const created = on('GEN-1', 'created', { title: 'Sign-in', status: 'todo', points: 3 });
+    return [
+      on('GEN-0', 'created', { title: 'Accounts', type: 'epic', status: 'todo' }),
+      created,
+      on(
+        'GEN-1',
+        'checkpointed',
+        old ? { done: [1], undone: [2] } : { ticked: [1], unticked: [2] },
+      ),
+      event('config_changed', {
+        data: old
+          ? { key: 'review.mode', from: 'human', to: 'done' }
+          : { setting: 'review.mode', old_value: 'human', new_value: 'done' },
+      }),
+      event('migrated', {
+        data: old
+          ? { from: 1, to: 1, steps: [], files: 2 }
+          : {
+              from_version: 1,
+              to_version: 1,
+              steps: [],
+              files: ['config.json', 'tickets/GEN-1.md'],
+            },
+      }),
+      event('sprint_started', {
+        data: old
+          ? { sprint: 'S1', tickets: ['GEN-1'], points: 3 }
+          : { sprint: 'S1', tickets: ['GEN-1'], total_points: 3 },
+      }),
+      on('GEN-0', 'moved', {
+        from: 'todo',
+        to: 'in_progress',
+        ...(old ? { reason: 'epic' } : { via: 'epic' }),
+      }),
+      event('repaired', {
+        data: old ? { fix: 'ranks', tickets: 1 } : { fix: 'ranks', tickets: ['GEN-1'] },
+      }),
+      event('repaired', {
+        data: old
+          ? { fix: 'log', path: 'activity/2026-11.jsonl', events: 4 }
+          : { fix: 'log', path: 'activity/2026-11.jsonl', event_count: 4 },
+      }),
+      on('GEN-2', 'renumbered', {
+        ...(old ? { from: 'GEN-1' } : { old_id: 'GEN-1' }),
+        title: 'Sign-in',
+        status: 'todo',
+        points: 3,
+        event: created.id,
+      }),
+      on('GEN-1', 'created', { title: 'Sessions', status: 'backlog' }),
+    ];
+  }
+
+  it('replays to the same board as the lines written now', () => {
+    const before = replay(history(true));
+    expect(before).toEqual(replay(history(false)));
+    expect(before.get('GEN-0')?.status).toBe('in_progress');
+    expect(before.get('GEN-2')).toMatchObject({ status: 'todo', points: 3 });
+    expect(before.get('GEN-1')).toMatchObject({ status: 'backlog' });
+    // Neither a config value nor a format version is ever taken for a status.
+    expect([...before.values()].map((ticket) => ticket.status)).not.toContain('done');
+  });
+
+  it('puts each event on the same timelines, apart from the ranks it now names', () => {
+    const timeline = (events: Event[], ticket: string) =>
+      events.filter((event) => concerns(event, ticket)).map((event) => event.kind);
+    for (const ticket of ['GEN-0', 'GEN-2']) {
+      expect(timeline(history(true), ticket)).toEqual(timeline(history(false), ticket));
+    }
+    const now = timeline(history(false), 'GEN-1');
+    expect(now.filter((kind) => kind !== 'repaired')).toEqual(timeline(history(true), 'GEN-1'));
+    expect(now).toContain('repaired');
   });
 });
 

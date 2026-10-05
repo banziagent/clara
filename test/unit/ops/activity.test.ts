@@ -131,7 +131,7 @@ describe('activity.undo', () => {
       kind: 'moved',
       ticket: epic,
       actor: 'system',
-      data: { from: 'todo', to: 'done', reason: 'epic' },
+      data: { from: 'todo', to: 'done', via: 'epic' },
     });
     expect(replay(effectiveEvents(await board.events())).get(epic)?.status).toBe('done');
   });

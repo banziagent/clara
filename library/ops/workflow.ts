@@ -296,8 +296,8 @@ export const ticketCheckpoint = defineOperation({
     if (input.handoff !== undefined && getSection(ticket.body, HANDOFF_TITLE) !== input.handoff) {
       data.handoff = true;
     }
-    if (input.done.length > 0) data.done = input.done;
-    if (input.undone.length > 0) data.undone = input.undone;
+    if (input.done.length > 0) data.ticked = input.done;
+    if (input.undone.length > 0) data.unticked = input.undone;
     tx.emit('checkpointed', { ticket: ticket.id, data });
     return { ticket: next };
   },

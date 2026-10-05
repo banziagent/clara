@@ -759,14 +759,14 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `board_created` | `project.init` | no | `key`, `name` |
 | `created` | `ticket.create` | yes | `title`, `type`, `status`, `priority`; `assignee`, `sprint`, `points` and `epic` when set |
 | `updated` | `ticket.update` | yes | `fields`: the names of the changed fields; `sprint` and `points` (the new value or `null`) when they changed; `title` when it changed |
-| `moved` | `ticket.move`; Clara (`system`) and `doctor.fix` when an epic follows its tickets | yes | `from`, `to`; `assignee` when a person moved an unassigned ticket into `in_progress`, `blocked` or `in_review` and took it; `reason: "epic"` for an epic |
+| `moved` | `ticket.move`; Clara (`system`) and `doctor.fix` when an epic follows its tickets | yes | `from`, `to`; `assignee` when a person moved an unassigned ticket into `in_progress`, `blocked` or `in_review` and took it; `via: "epic"` for an epic |
 | `assigned` | `ticket.assign` | yes | `assignee` (or `null`); `was` when it had one |
 | `claimed` | `ticket.claim`; `ticket.move` by an agent from `todo` to `in_progress` | yes | `from`, `to: "in_progress"`, `assignee` |
 | `released` | `ticket.release`; `ticket.move` by an agent back to `todo`; `doctor.fix` for a stale claim | yes | `from` and `to: "todo"` when the ticket was `in_progress` or `blocked`; `assignee: null`; `was` when it had one; `note` when given |
 | `blocked` | `ticket.block` | yes | `from: "in_progress"`, `to: "blocked"`, `reason`, `question` |
 | `answered` | `ticket.answer` | yes | `from: "blocked"`, `to: "in_progress"`, `answer`; `question` when the ticket had one |
 | `commented` | `ticket.comment` | yes | `text`; `mentions` when the text mentions anyone |
-| `checkpointed` | `ticket.checkpoint` | yes | `handoff: true` when the Handoff changed; `done` and `undone`, the criteria numbers, when given |
+| `checkpointed` | `ticket.checkpoint` | yes | `handoff: true` when the Handoff changed; `ticked` and `unticked`, the criteria numbers, when given |
 | `completed` | `ticket.complete` | yes | `from: "in_progress"`, `to: "in_review"`, `summary`; `commit` and `pr` when given |
 | `verified` | `verify.record` | yes | `commit`, `passed`, `results`: one `{name, passed, exit_code, duration_ms, tail}` per check, where `tail` is the last 4000 characters of output at most |
 | `approved` | `ticket.approve`; `ticket.move` by a person from `in_review` to `done`; Clara (`system`) when checks pass in `gates` mode | yes | `from: "in_review"`, `to: "done"`; `self: true` when a person approved their own work; `note` when given; `via: "gates"` when the checks approved it |
@@ -779,16 +779,16 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `restored` | `ticket.restore` | yes | none |
 | `sprint_created` | `sprint.create` | no | `sprint`, `name` |
 | `sprint_updated` | `sprint.update` | no | `sprint`, `fields` |
-| `sprint_started` | `sprint.start` | no | `sprint`, `tickets`, `points`: the commitment |
-| `sprint_closed` | `sprint.close` | no | `sprint`, `done`, `returned`, `points` (of the done tickets); `into` when given |
+| `sprint_started` | `sprint.start` | no | `sprint`, `tickets`, `total_points`: the commitment |
+| `sprint_closed` | `sprint.close` | no | `sprint`, `done`, `returned`, `total_points` (of the done tickets); `into` when given |
 | `release_created` | `release.create` | no | `release` |
 | `release_shipped` | `release.ship` | no | `release`, `tickets`: the done tickets |
-| `config_changed` | `config.set` | no | `key`, `from`, `to`; `from` is `null` when the setting was not in the file, and `to` is `null` when it was removed |
+| `config_changed` | `config.set` | no | `setting`, `old_value`, `new_value`; `old_value` is `null` when the setting was not in the file, and `new_value` is `null` when it was removed |
 | `view_saved` | `view.save` | no | `view`, `query` |
 | `view_deleted` | `view.delete` | no | `view` |
 | `renumbered` | `doctor.fix` | the new id | see below |
 | `repaired` | `doctor.fix` | for `replay` and `conflict` | see below |
-| `migrated` | `project.migrate` | no | `from`, `to`, `steps`: one sentence per step, `files`: the number of files written |
+| `migrated` | `project.migrate` | no | `from_version`, `to_version`, `steps`: one sentence per step, `files`: the files written |
 | `undone` | `activity.undo` | no | `events`: the cancelled ids, `op`: the operation undone; `tickets`, sorted, when the cancelled events named any |
 
 These kinds are in the list of known kinds, `EVENT_KINDS`, and no operation in this version
@@ -805,7 +805,7 @@ tickets used.
 
 | Key | Meaning |
 | --- | --- |
-| `from` | The old id. |
+| `old_id` | The old id. |
 | `title` | The ticket's title. |
 | `status` | Its status. |
 | `assignee`, `sprint`, `points` | When the ticket has them. |
@@ -819,9 +819,9 @@ did.
 
 | `fix` | `ticket` | Other keys | When |
 | --- | --- | --- | --- |
-| `log` | no | `path`; `events`: how many events the repaired file holds | A log file had git conflict markers. |
+| `log` | no | `path`; `event_count`: how many events the repaired file holds | A log file had git conflict markers. |
 | `git` | no | `files`: the paths it added lines to | `.gitignore` or `.gitattributes` was missing a line. |
-| `ranks` | no | `tickets`: how many tickets got a new rank | A ticket on the board had an unusable rank. |
+| `ranks` | no | `tickets`: the tickets that got a new rank | A ticket on the board had an unusable rank. |
 | `conflict` | yes | `kept`: `ours` or `theirs`; `dropped`, when both sides were the same ticket; then the state keys below | A ticket file had git conflict markers. |
 | `replay` | yes | the state keys below | The ticket's file and the log disagreed. |
 
@@ -834,6 +834,41 @@ the side of the ticket created first, and the other is renumbered.
 The state keys record what the file says: `to` (the status), `assignee`, `sprint` and `points`,
 each `null` when unset, and `archived` (`true` or `false`). When the ticket's file is gone, they
 are replaced by `removed: true`.
+
+#### What each key means
+
+A key in `data` means the same thing in every kind that has it, so a reader can use it
+without knowing the kind.
+
+| Key | Meaning |
+| --- | --- |
+| `from`, `to` | A ticket's status before and after. Nothing else. |
+| `status` | A ticket's status at that moment. |
+| `assignee` | Who holds the ticket from now on. `null` when nobody does. |
+| `was` | Who held it before. |
+| `sprint` | A sprint id: on a ticket's event, the ticket's sprint from now on (`null` when none); on a sprint's event, that sprint. |
+| `points` | A ticket's estimate from now on. `null` when it has none. |
+| `total_points` | The sum of the estimates of the tickets the event lists. |
+| `tickets`, `done`, `returned` | Ticket ids, as a list. |
+| `ticked`, `unticked` | Acceptance criteria, by number from 1. |
+| `files` | Paths inside `.clara`, as a list. |
+| `events` | Event ids, as a list. `event` is one event id, and `event_count` a number of events. |
+| `old_id` | A ticket's id before `doctor.fix` renumbered it. |
+| `via` | What made Clara change a ticket instead of a person: `gates` when its checks passed, `epic` when an epic followed its tickets. |
+| `setting`, `old_value`, `new_value` | A board setting by its dotted name, and its value before and after. |
+| `from_version`, `to_version` | Format versions. |
+| `fields` | The names of the fields that changed. |
+| `title`, `name`, `key`, `kind`, `target`, `view`, `query`, `release` | The ticket title, the board or sprint name, the board's key, the link kind, the linked ticket, a view's name and query, a release id. |
+| `reason`, `question`, `answer`, `note`, `summary`, `text`, `mentions` | What a person or an agent wrote, and the names a comment mentions. |
+
+Lines Clara wrote before 0.1.0 can still use older keys: `reason: "epic"` for `via`, `done`
+and `undone` for the criteria of `checkpointed`, `points` for `total_points` on sprint events,
+`key`, `from` and `to` on `config_changed`, `from` and `to` as versions and `files` as a count
+on `migrated`, `from` as the old id on `renumbered`, `events` as a count on a repaired log and
+`tickets` as a count on repaired ranks. Clara still reads them, because replay and the timeline
+of a ticket only use keys whose meaning never changed: `to`, `status`, `assignee`, `sprint`,
+`points`, `archived`, `removed`, `event`, `tickets`, `done`, `returned` and `into`, and a
+count or a config value is never taken for a list or a status.
 
 ### What replay reproduces
 

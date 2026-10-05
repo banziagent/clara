@@ -199,7 +199,9 @@ export const projectMigrate = defineOperation({
     for (const path of paths) {
       tx.writeFile(path, changes.get(path) ?? null, tags.get(path) ?? null);
     }
-    tx.emit('migrated', { data: { from, to, steps: summary.steps, files: paths.length } });
+    tx.emit('migrated', {
+      data: { from_version: from, to_version: to, steps: summary.steps, files: paths },
+    });
     return { ...summary, files: paths };
   },
 });
@@ -313,10 +315,13 @@ export const configSet = defineOperation({
     }
     if (serializeConfig(config) === serializeConfig(tx.config)) return { config: tx.config };
     tx.saveConfig(config);
-    const data: Record<string, unknown> = { key: input.key };
-    data.from = before === undefined ? null : before;
-    data.to = input.unset ? null : input.value;
-    tx.emit('config_changed', { data });
+    tx.emit('config_changed', {
+      data: {
+        setting: input.key,
+        old_value: before === undefined ? null : before,
+        new_value: input.unset ? null : input.value,
+      },
+    });
     return { config };
   },
 });
