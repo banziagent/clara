@@ -254,10 +254,17 @@ sort:-updated limit:10
 
 ## Where the language is used
 
-The same language filters tickets in every part of Clara that takes a filter: `clara list` on
-the command line, the list tool of the MCP server, the filter bar in the UI, saved views, the
-`when` of a routing rule, and automations. All of them use the one parser in `library/query`,
-so a query means the same thing in each place.
+The same language filters tickets in every part of Clara that takes a filter. Today that is
+`clara list`, `clara board` and saved views. The list tool of the MCP server, the filter bar of
+the web board and the `when` of a routing rule will take it as they are built; `docs/STATUS.md`
+says which are. All of them use the one parser in `library/query`, so a query means the same
+thing in each place.
+
+On the command line, the query is the words after the command. A word that leaves out a
+field term or a group, such as `-status:done` or `-(type:bug or type:chore)`, is part of the
+query. A word that leaves out bare text, such as `-flaky`, looks like the short flag `-f`, so
+write the query after `--`: `clara list -- -flaky`. Quote a query that holds `<`, `>` or
+parentheses, since the shell reads those itself: `clara list 'points>=3 -(type:bug)'`.
 
 What differs between places is what they know. `is:mine` and `assignee:me` match nothing when
 the place cannot say who is asking, and `sprint:active` matches nothing when no sprint is

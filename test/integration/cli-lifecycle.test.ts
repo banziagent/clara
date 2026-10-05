@@ -208,6 +208,18 @@ describe('sprints, releases and views', () => {
     const unknownView = await s.clara(['list', '--view', 'mnie']);
     expect(unknownView.code).toBe(1);
     expect(unknownView.err).toContain('mine');
+
+    // A query may start by leaving tickets out, as docs/QUERY.md writes it (CLA-32).
+    const small = await s.ok(['list', '-points>=3']);
+    expect(small).toContain('WEB-2');
+    expect(small).not.toContain('WEB-1');
+    expect(await s.ok(['board', '-points>=3', 'is:open'])).not.toContain('WEB-1');
+    await s.ok(['view', 'save', 'small', '-points>=3']);
+    expect(await s.ok(['list', '--view', 'small'])).toBe(small);
+    const word = await s.clara(['list', '-sessions']);
+    expect(word.code).toBe(2);
+    expect(word.err).toContain('`clara list -- -sessions`');
+    expect(await s.ok(['list', '--', '-sessions'])).toContain('WEB-1');
   });
 });
 

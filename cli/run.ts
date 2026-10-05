@@ -290,7 +290,9 @@ const tail = (command: CommandSpec): string => command.name.split(' ').slice(1).
 /** Reads the words after a command into its input. */
 export function parseCommand(spec: CommandSpec, words: readonly string[]): Record<string, unknown> {
   const flags = commandFlags(spec);
-  const parsed = tokenize(words, flags, spec.name);
+  const parsed = tokenize(words, flags, spec.name, {
+    query: (spec.args ?? []).some((arg) => arg.key === 'query'),
+  });
   return placePositionals(parsed, spec.args ?? [], flags, spec.name, synopsis(spec));
 }
 

@@ -164,6 +164,23 @@ export interface Parsed {
 }
 
 /**
+ * A word that leaves tickets out of a query (docs/QUERY.md): a field and its operator, as in
+ * `-status:done`, `-Label=auth`, `-created<7d` or `-status!=done` (which the query refuses
+ * with its own hint), or a group or quoted phrase, as in `-(type:bug or type:chore)`. The
+ * field name follows the query lexer: a letter or underscore, then letters, digits and
+ * underscores. A bare `-flaky` is not one, since it reads as the short flag -f.
+ */
+const LEFT_OUT_TERM = /^-(?:[A-Za-z_][A-Za-z0-9_]*(?:[:=<>]|!=)|[("])/u;
+
+export interface TokenizeOptions {
+  /**
+   * The command takes a query, so a word shaped like a left-out term is part of it, unless
+   * its letter is one of the command's short flags: flags always come first.
+   */
+  query?: boolean;
+}
+
+/**
  * Splits the words after the command into flag values and positionals. Flags may come
  * anywhere; `--` makes everything after it a positional.
  */
@@ -171,6 +188,7 @@ export function tokenize(
   words: readonly string[],
   flags: readonly Flag[],
   command: string,
+  options: TokenizeOptions = {},
 ): Parsed {
   const byName = new Map(flags.map((flag) => [flag.name, flag]));
   const byShort = new Map(
@@ -192,7 +210,12 @@ export function tokenize(
       positionals.push(...words.slice(i + 1));
       break;
     }
-    if (!word.startsWith('-') || word === '-' || /^-\d/.test(word)) {
+    if (
+      !word.startsWith('-') ||
+      word === '-' ||
+      /^-\d/.test(word) ||
+      (options.query === true && LEFT_OUT_TERM.test(word) && !byShort.has(word.charAt(1)))
+    ) {
       positionals.push(word);
       continue;
     }
@@ -221,9 +244,11 @@ export function tokenize(
       const near = closest(name, [...byName.keys()]);
       throw usage(
         `Unknown flag ${long ? '--' : '-'}${name} for \`clara ${command}\`.`,
-        near !== undefined
-          ? `Did you mean --${near}? See \`clara ${command} --help\`.`
-          : `See \`clara ${command} --help\` for its flags.`,
+        !long && options.query === true
+          ? `To leave out tickets with a word, put the query after --, as in \`clara ${command} -- ${word}\`. See \`clara ${command} --help\` for its flags.`
+          : near !== undefined
+            ? `Did you mean --${near}? See \`clara ${command} --help\`.`
+            : `See \`clara ${command} --help\` for its flags.`,
       );
     }
     const label = `--${flag.name}`;

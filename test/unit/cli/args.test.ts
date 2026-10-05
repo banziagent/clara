@@ -11,6 +11,7 @@ import {
 } from '../../../cli/args.js';
 import { findCommand } from '../../../cli/commands.js';
 import { commandFlags } from '../../../cli/flags.js';
+import { parseCommand } from '../../../cli/run.js';
 import { ClaraError } from '../../../library/errors.js';
 import { fc } from '../../helpers/property.js';
 
@@ -380,6 +381,83 @@ describe('tokenize', () => {
       fc.property(fc.string(), (text) => {
         expect(parse([`--title=${text}`]).values).toEqual({ title: text });
       }),
+    );
+  });
+});
+
+describe('a query that leaves tickets out (CLA-32)', () => {
+  const query = (words: string[], flags: readonly Flag[] = []) =>
+    tokenize(words, flags, 'list', { query: true });
+
+  it('reads a word shaped like a left-out term as part of the query', () => {
+    const words = [
+      '-status:done',
+      '-Label=auth',
+      '-created<7d',
+      '-created>=2026-01-01',
+      '-status!=done',
+      '-_x:y',
+      '-(type:bug',
+      '-"login form"',
+    ];
+    expect(query(words)).toEqual({ values: {}, positionals: words });
+  });
+
+  it('reads the same words as flags for a command that takes no query', () => {
+    usageError(
+      () => parse(['-status:done']),
+      'Unknown flag -s for `clara add`.',
+      'Did you mean --sprint? See `clara add --help`.',
+    );
+  });
+
+  it('gives the command its own short flags first', () => {
+    expect(query(['-ta=b', '-pp1'], FLAGS).values).toEqual({ title: 'a=b', priority: 'p1' });
+    expect(query(['-x:y'], FLAGS).positionals).toEqual(['-x:y']);
+  });
+
+  it('still reads a bare minus word as a flag, and says how to search for it', () => {
+    usageError(
+      () => query(['-flaky']),
+      'Unknown flag -f for `clara list`.',
+      'To leave out tickets with a word, put the query after --, as in `clara list -- -flaky`. See `clara list --help` for its flags.',
+    );
+    expect(query(['--', '-flaky']).positionals).toEqual(['-flaky']);
+  });
+
+  it('reaches the query of list, board and view save through the registry', () => {
+    const spec = (name: string) => findCommand(name) ?? expect.fail(`no command ${name}`);
+    expect(parseCommand(spec('list'), ['-status:done', 'label:m2', '--view', 'mine'])).toEqual(
+      expect.objectContaining({ view: 'mine' }),
+    );
+    for (const name of ['list', 'board']) {
+      expect(JSON.stringify(parseCommand(spec(name), ['-status:done', 'label:m2']))).toContain(
+        '-status:done',
+      );
+    }
+    expect(JSON.stringify(parseCommand(spec('view save'), ['open', '-status:done']))).toContain(
+      '-status:done',
+    );
+    usageError(
+      () => parseCommand(spec('add'), ['Title', '-status:done']),
+      'Unknown flag -s for `clara add`.',
+      'Did you mean --status? See `clara add --help`.',
+    );
+  });
+
+  it('keeps every left-out field term whole and in order', () => {
+    const name = fc.stringMatching(/^[A-Za-z_][A-Za-z0-9_]{0,10}$/u);
+    const op = fc.constantFrom(':', '=', '<', '>', '<=', '>=', '!=');
+    const term = fc
+      .tuple(name, op, fc.string({ maxLength: 10 }))
+      .map(([field, operator, value]) => `-${field}${operator}${value}`);
+    fc.assert(
+      fc.property(
+        fc.array(fc.oneof(term, fc.constantFrom('is:open', 'sign')), { maxLength: 6 }),
+        (words) => {
+          expect(query(words)).toEqual({ values: {}, positionals: words });
+        },
+      ),
     );
   });
 });
