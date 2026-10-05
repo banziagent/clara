@@ -10,7 +10,7 @@ labels: [m2, format]
 epic: CLA-1
 rank: i015
 created: 2026-11-17T18:06:19Z
-updated: 2026-11-17T18:45:31Z
+updated: 2026-11-17T18:51:04Z
 started: 2026-11-17T18:45:31Z
 ---
 
@@ -18,5 +18,9 @@ started: 2026-11-17T18:45:31Z
 
 ## Acceptance criteria
 
-- [ ] Each key in event data means one thing across every event kind, and FORMAT.md says what
-- [ ] Logs written before the change still replay
+- [x] Each key in event data means one thing across every event kind, and FORMAT.md says what
+- [x] Logs written before the change still replay
+
+## Handoff
+
+Renamed the keys that meant two things (via, ticked/unticked, total_points, setting/old_value/new_value, from_version/to_version, old_id, event_count); files and repaired-ranks tickets are lists. FORMAT.md has a table of what each key means and lists the older keys Clara still reads. replay.test replays one history written both ways and gets the same board. D-044.

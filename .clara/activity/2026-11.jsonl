@@ -66,3 +66,4 @@
 {"v":1,"id":"01M7ND853A15J754K0DGTQSGEB","ts":"2026-11-17T18:45:29Z","actor":"agent:claude","kind":"completed","ticket":"CLA-5","data":{"from":"in_progress","to":"in_review","summary":"Replay now compares points with the files; doctor reports a hand-edited estimate and --fix records it as an event naming the estimate.","commit":"121bbc51feace0de4bfb5a210ac7cf7bad0d338a"}}
 {"v":1,"id":"01M7ND853A15J754K0DGTQSGEC","ts":"2026-11-17T18:45:29Z","actor":"system","kind":"approved","ticket":"CLA-5","data":{"from":"in_review","to":"done","via":"gates"}}
 {"v":1,"id":"01M7ND86GVGEYCGGVJ4043XJGW","ts":"2026-11-17T18:45:31Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-6","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
+{"v":1,"id":"01M7NDJBQCYQCCD35YXK7F42JD","ts":"2026-11-17T18:51:04Z","actor":"agent:claude","kind":"checkpointed","ticket":"CLA-6","data":{"handoff":true,"ticked":[1,2]}}
