@@ -10,7 +10,7 @@ labels: [m2, format]
 epic: CLA-1
 rank: i00x
 created: 2026-11-17T18:06:19Z
-updated: 2026-11-17T18:43:21Z
+updated: 2026-11-17T18:45:06Z
 started: 2026-11-17T18:43:21Z
 ---
 
@@ -18,6 +18,10 @@ started: 2026-11-17T18:43:21Z
 
 ## Acceptance criteria
 
-- [ ] compareWithReplay reports a points mismatch
-- [ ] clara doctor --fix records the correction as an event
-- [ ] A regression test changes points by hand and expects doctor to say so
+- [x] compareWithReplay reports a points mismatch
+- [x] clara doctor --fix records the correction as an event
+- [x] A regression test changes points by hand and expects doctor to say so
+
+## Handoff
+
+compareWithReplay compares points; stateOf passes them; fixReplay names the estimate. Unit test in replay.test.ts, doctor regression in ops/doctor.test.ts; both mutations caught.
