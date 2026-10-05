@@ -72,6 +72,13 @@ const MISTAKES = [
   '(type:bug or label:urgent',
 ];
 
+/** What the doc shows of the command line, each with the query it passes. */
+const COMMAND_LINE: ReadonlyMap<string, string> = new Map([
+  ['--', ''],
+  ['clara list -- -flaky', '-flaky'],
+  ["clara list 'points>=3 -(type:bug)'", 'points>=3 -(type:bug)'],
+]);
+
 describe('docs/QUERY.md: the field reference', () => {
   it('holds the table written from QUERY_FIELDS, whole and in order', () => {
     expect(DOC).toContain(`\n\n${fieldTable()}\n\n`);
@@ -115,9 +122,12 @@ describe('docs/QUERY.md: the examples', () => {
 
   it('shows no query the parser refuses, apart from the mistakes it names', () => {
     const named = new Set([...PIECES, ...MISTAKES]);
-    const shown = [...SPANS, ...fenced('query').split('\n')].filter((text) => !named.has(text));
+    const shown = [...SPANS, ...fenced('query').split('\n')]
+      .filter((text) => !named.has(text))
+      .map((text) => COMMAND_LINE.get(text) ?? text);
     expect(shown.length).toBeGreaterThan(50);
     expect(shown.filter((text) => !parseQuery(text).ok)).toEqual([]);
+    for (const line of COMMAND_LINE.keys()) expect(SPANS).toContain(line);
   });
 
   it.each(PIECES)('uses %s as a piece of text, not as a query', (piece) => {
