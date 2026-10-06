@@ -76,3 +76,4 @@
 {"v":1,"id":"01M7NDQBQBV3MQPDZ84V2TTPCW","ts":"2026-11-17T18:53:48Z","actor":"agent:claude","kind":"completed","ticket":"CLA-7","data":{"from":"in_progress","to":"in_review","summary":"A conflict repair is recorded as one explicitly, with a typed record; tests pin the events.","commit":"2767dbd7810282a58bbf1204a0c6a666ebd658dd"}}
 {"v":1,"id":"01M7NDQBQBV3MQPDZ84V2TTPCX","ts":"2026-11-17T18:53:48Z","actor":"system","kind":"approved","ticket":"CLA-7","data":{"from":"in_review","to":"done","via":"gates"}}
 {"v":1,"id":"01M7NDQF4NHTJY6BAEP22DTM7E","ts":"2026-11-17T18:53:51Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-8","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
+{"v":1,"id":"01M7NDSBBPZ2FWAM5ZCKXBV329","ts":"2026-11-17T18:54:53Z","actor":"agent:claude","kind":"checkpointed","ticket":"CLA-8","data":{"handoff":true,"ticked":[1,2]}}

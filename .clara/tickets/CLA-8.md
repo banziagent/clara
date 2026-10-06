@@ -10,7 +10,7 @@ labels: [m2, doctor]
 epic: CLA-1
 rank: i01l
 created: 2026-11-17T18:06:19Z
-updated: 2026-11-17T18:53:51Z
+updated: 2026-11-17T18:54:53Z
 started: 2026-11-17T18:53:51Z
 ---
 
@@ -18,5 +18,9 @@ After a merge renumbers a ticket, doctor warns about tickets that point at the n
 
 ## Acceptance criteria
 
-- [ ] A ticket that marks a renumbered one as a duplicate is named in the warning
-- [ ] A regression test covers it
+- [x] A ticket that marks a renumbered one as a duplicate is named in the warning
+- [x] A regression test covers it
+
+## Handoff
+
+referencesOf(ticket) lists epic, parent, depends_on, relates and duplicates beside renamed(); the warning uses it. doctor.test 'names a ticket that marks a renumbered one as its duplicate (CLA-8)'; dropping duplicates from the helper fails it.
