@@ -2,7 +2,7 @@
 id: CLA-8
 title: The renumber warning skips duplicate links
 type: bug
-status: in_progress
+status: done
 priority: p3
 points: 1
 assignee: agent:claude
@@ -10,8 +10,9 @@ labels: [m2, doctor]
 epic: CLA-1
 rank: i01l
 created: 2026-11-17T18:06:19Z
-updated: 2026-11-17T18:54:53Z
+updated: 2026-11-17T18:55:12Z
 started: 2026-11-17T18:53:51Z
+completed: 2026-11-17T18:55:12Z
 ---
 
 After a merge renumbers a ticket, doctor warns about tickets that point at the number now owned by the older one. It looks at epic, parent, depends_on and relates, but not `links.duplicates`.
