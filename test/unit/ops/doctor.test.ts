@@ -376,6 +376,28 @@ describe('doctor after a merge', () => {
     expect(await board.create('Session timeout')).toBe('GEN-6');
   });
 
+  it('names a ticket that marks a renumbered one as its duplicate (CLA-8)', async () => {
+    const { board } = await merge(
+      (base) => base.create('Sign-in page'),
+      (ours) => ours.create('Password reset'),
+      async (theirs) => {
+        await theirs.create('Sign-in form');
+        await theirs.run(ticketLink, PERSON, { id: 'GEN-1', kind: 'duplicates', target: 'GEN-2' });
+      },
+    );
+
+    const { value, warnings } = await board.run(doctorFix, PERSON, {});
+    expect(value.fixed.map((fixed) => fixed.message)).toEqual([
+      'GEN-2 was made on both branches. Kept "Password reset" as GEN-2 and gave "Sign-in form" the number GEN-3.',
+    ]);
+    expect(warnings).toEqual([
+      'Check GEN-1: they point at a number that now belongs to the older ticket, and may have meant the renumbered one.',
+    ]);
+    // Which ticket GEN-1 meant is a person's call, so its link is left as it was.
+    expect((await board.ticket('GEN-1')).links.duplicates).toEqual(['GEN-2']);
+    await expectReplayAgrees(board);
+  });
+
   it('merges one ticket two branches changed: newer fields, state from the log', async () => {
     const { board } = await merge(
       (base) => base.create('Sign-in page'),

@@ -266,6 +266,14 @@ function renumberData(ticket: Ticket, oldId: string, archived: boolean, creation
 
 const REFERENCE_FIELDS = ['epic', 'parent'] as const;
 
+/** Every ticket id a ticket points at: what `renamed` maps, so the two cannot drift apart. */
+function referencesOf(ticket: Ticket): string[] {
+  const single = REFERENCE_FIELDS.map((field) => ticket[field]).filter(
+    (value): value is string => value !== undefined,
+  );
+  return [...single, ...ticket.depends_on, ...ticket.links.relates, ...ticket.links.duplicates];
+}
+
 function renamed(ticket: Ticket, names: ReadonlyMap<string, string>): Ticket {
   const map = (id: string) => names.get(id) ?? id;
   const next: Ticket = {
@@ -392,8 +400,7 @@ async function fixTickets(fixing: Fixing): Promise<void> {
     // Any other ticket could be from either branch: a person has to say which it meant.
     const pointing = [...tx.liveTickets().values()].filter((ticket) => {
       if (sided.has(ticket.id)) return false;
-      const refs = [ticket.epic, ticket.parent, ...ticket.depends_on, ...ticket.links.relates];
-      return refs.some((ref) => ref !== undefined && changed.has(ref));
+      return referencesOf(ticket).some((ref) => changed.has(ref));
     });
     if (pointing.length > 0) {
       tx.warn(
