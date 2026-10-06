@@ -278,7 +278,7 @@ export class Transaction {
       throw fail(
         'NOT_FOUND',
         `There is no ticket ${id}.`,
-        '`clara list --all` shows every ticket.',
+        '`clara list --archived` shows every ticket, archived ones too.',
       );
     this.tickets.set(id, { where, ticket: placed.ticket });
     this.live = undefined;

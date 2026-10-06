@@ -128,7 +128,7 @@ const home: Custom = async (context) => {
         p.yellow(`${plural(problems.length, 'file')} cannot be read. Run clara doctor.`),
       );
     }
-    lines.push('', p.dim('clara help shows every command.'));
+    lines.push('', p.dim(`${p.bold('clara help')} shows every command.`));
   }
   context.out(lines);
   return 0;

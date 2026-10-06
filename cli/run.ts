@@ -240,8 +240,15 @@ function commandWords(): string[] {
   return [...words];
 }
 
-/** Finds the command the words name, and the words left for it. */
-function pick(words: readonly string[]): { spec?: CommandSpec; parent?: string; rest: string[] } {
+/**
+ * Finds the command the words name, and the words left for it. Throws `UNKNOWN_COMMAND` for
+ * words that name none. Exported so a test can hold every `clara …` hint to it.
+ */
+export function pick(words: readonly string[]): {
+  spec?: CommandSpec;
+  parent?: string;
+  rest: string[];
+} {
   const [first, second] = words;
   if (first === undefined) return { rest: [] };
   if (PARENTS.includes(first)) {

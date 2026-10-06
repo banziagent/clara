@@ -56,9 +56,14 @@ function existing(tx: Transaction, input: string): Ticket {
   const id = tx.ticketId(input);
   const ticket = tx.findTicket(id);
   if (ticket) return ticket;
-  throw fail('NOT_FOUND', `There is no ticket ${id}.`, '`clara list --all` shows every ticket.', {
-    ticket: id,
-  });
+  throw fail(
+    'NOT_FOUND',
+    `There is no ticket ${id}.`,
+    '`clara list --archived` shows every ticket, archived ones too.',
+    {
+      ticket: id,
+    },
+  );
 }
 
 function epicFor(tx: Transaction, ticket: Pick<Ticket, 'id' | 'type'>, input: string): string {
