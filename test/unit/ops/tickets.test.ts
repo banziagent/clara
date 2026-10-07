@@ -453,9 +453,12 @@ describe('a ticket whose file cannot be read', () => {
       ],
       'hand edit',
     );
+    // Reading it too: `clara show` said "There is no ticket GEN-1. Did you mean GEN-2?".
+    await board.create('Rate limits');
     for (const error of [
       await board.refuse(ticketClaim, AGENT, { id }),
       await board.refuse(ticketUpdate, PERSON, { id, priority: 'p1' }),
+      await board.refuse(ticketGet, PERSON, { id }),
     ]) {
       expect(error.code).toBe('PARSE_ERROR');
       expect(error.message).toMatch(/^GEN-1 cannot be read\. tickets\/GEN-1\.md: .*labels/);

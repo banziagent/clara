@@ -204,19 +204,7 @@ export class Transaction {
         { ticket: id, archived: true },
       );
     }
-    // A file that is there but cannot be read is not a missing ticket (M1 review): an agent
-    // told "there is no ticket" would give up on work that only needs a repair.
-    const unreadable = this.board.problems.find(
-      (problem) => problem.path === ticketPath(id) || problem.path === archivePath(id),
-    );
-    if (unreadable !== undefined) {
-      throw fail(
-        'PARSE_ERROR',
-        `${id} cannot be read. ${unreadable.message}`,
-        `${unreadable.hint} \`clara doctor\` lists every file it cannot read.`,
-        { ticket: id, path: unreadable.path },
-      );
-    }
+    this.assertReadable(id);
     const near = closest(id, this.liveTickets().keys());
     throw fail(
       'NOT_FOUND',
@@ -236,6 +224,7 @@ export class Transaction {
     const id = this.ticketId(input);
     const ticket = this.findTicket(id);
     if (ticket) return ticket;
+    this.assertReadable(id);
     const near = closest(id, [...this.liveTickets().keys(), ...this.archivedTickets().keys()]);
     throw fail(
       'NOT_FOUND',
@@ -244,6 +233,24 @@ export class Transaction {
         ? `Did you mean ${near}? \`clara list --archived\` shows every ticket, archived ones too.`
         : '`clara list --archived` shows every ticket, archived ones too.',
       { ticket: id },
+    );
+  }
+
+  /**
+   * A file that is there but cannot be read is not a missing ticket (M1 review): an agent told
+   * "there is no ticket" would give up on work that only needs a repair, and a person would be
+   * pointed at another ticket.
+   */
+  private assertReadable(id: string): void {
+    const unreadable = this.board.problems.find(
+      (problem) => problem.path === ticketPath(id) || problem.path === archivePath(id),
+    );
+    if (unreadable === undefined) return;
+    throw fail(
+      'PARSE_ERROR',
+      `${id} cannot be read. ${unreadable.message}`,
+      `${unreadable.hint} \`clara doctor\` lists every file it cannot read.`,
+      { ticket: id, path: unreadable.path },
     );
   }
 
