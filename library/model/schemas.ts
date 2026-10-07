@@ -58,13 +58,16 @@ export const sprintIdSchema = z
 
 export const slugSchema = z
   .string()
-  .regex(SLUG, 'must use letters, digits, dots, dashes and underscores only');
+  .regex(
+    SLUG,
+    'must be 1 to 64 letters, digits, dots, dashes and underscores, start and end with a letter or digit, have no "..", and not be a name Windows reserves, such as CON',
+  );
 
 export const agentNameSchema = z
   .string()
   .regex(
     AGENT_NAME,
-    'must be an agent name: lower-case letters, digits, dots, dashes and underscores',
+    'must be an agent name: 1 to 40 lower-case letters, digits, dots, dashes and underscores, starting and ending with a letter or digit, with no ".."',
   );
 
 export const personNameSchema = z

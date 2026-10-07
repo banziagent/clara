@@ -82,7 +82,8 @@ const OVERRIDES: Record<string, string> = {
   'sprint.start.id': 'The sprint: 3 or S3.',
   'sprint.close.id': 'The sprint: 3 or S3. Default: the active sprint.',
   'sprint.show.id': 'The sprint: 3 or S3. Default: the active sprint.',
-  'view.save.name': 'The view name: letters, digits, dots, dashes and underscores.',
+  'view.save.name':
+    'The view name: letters, digits, dots, dashes and underscores, starting and ending with a letter or digit.',
   'view.save.query': 'The query the view runs. See docs/QUERY.md.',
   'view.delete.name': 'The view to delete.',
   'ticket.update.title': 'A new title.',
