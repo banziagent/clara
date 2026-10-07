@@ -1,7 +1,7 @@
 /**
  * Who is running the command. In order: `--as`, then `CLARA_ACTOR` (the conductor sets it
  * for the agents it starts), then the git user name of the repository made into a board
- * name, then the login name of the machine (D-036).
+ * name, then the login name of the machine (D-054).
  */
 import { fail } from '../library/errors.js';
 import { formatActor, tryParseActor } from '../library/model/ids.js';

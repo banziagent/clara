@@ -52,9 +52,10 @@ choice the brief left open.
 
 ### D-006. No argument-parser or prompt dependency
 
-**What.** Arguments are parsed with `node:util.parseArgs`, driven by each operation's Zod schema. Prompts use `node:readline`.
+**What.** Arguments are read by Clara's own tokenizer in `cli/args.ts`, driven by each operation's input schema. Prompts use `node:readline`.
 **Why.** C1 allows "at most one" of each; zero is cheaper for cold start (budget: 100 ms for `--version`) and the registry already knows every flag.
-**Rejected.** `commander`, `cac`, `@clack/prompts`.
+**Changed in M2.** The first plan was `node:util.parseArgs`. It knows two kinds of option, text and switch, and in strict mode it refuses a value that starts with a dash: `--points -1` fails with `ERR_PARSE_ARGS_INVALID_OPTION_VALUE`. The tokenizer knows each flag's kind from the schema (text, number, integer, switch, list, JSON), so it reads `-1` as the value, gives each switch a `--no-` form, takes `none` to clear a field, and answers an unknown flag with the nearest real one. A query may leave tickets out with a leading minus, as docs/QUERY.md describes (`clara list -status:done`). For `list`, `board` and `view save`, a word shaped like a left-out term (a minus, then a field and an operator, or a minus and a parenthesis) is part of the query unless its letter is one of the command's short flags; a bare `-word` is still a flag, and an unknown one says to put the query after `--` (CLA-32).
+**Rejected.** `commander`, `cac`, `@clack/prompts`. Keeping `parseArgs` and asking people to write `--points=-1` (a rule nobody guesses, for the one tool whose users include agents that cannot ask).
 
 ### D-007. YAML is parsed with `yaml`, written by Clara's own serialiser
 
@@ -284,3 +285,90 @@ choice the brief left open.
 **What.** Before this, `from` and `to` could be statuses (`moved`), setting values (`config_changed`) or format versions (`migrated`). `points` was a ticket's estimate on ticket events and a sum on sprint events. `tickets`, `events` and `files` were lists in some kinds and counts in others. `reason` was a person's words on `blocked` and the name of a mechanism (`epic`) on `moved`. `done` was a list of ticket ids on `sprint_closed` and a list of criteria numbers on `checkpointed`. Now each key has one meaning, listed in docs/FORMAT.md under "What each key means". The renamed keys are: `via` (what made Clara change a ticket, `gates` or `epic`), `ticked` and `unticked` (criteria on `checkpointed`), `total_points` (a sum on sprint events), `setting`, `old_value` and `new_value` (`config_changed`), `from_version` and `to_version` (`migrated`), `files` as the list of paths written (`migrated`), `old_id` (`renumbered`), `event_count` (a repaired log), and `tickets` as the list of ids re-ranked (repaired ranks).
 **Why.** Replay, the timeline of a ticket and doctor read keys without looking at the kind first, and so will every tool built on the log: the brain in M6, GitHub sync in M7 and anyone's script. A key that is a status in one kind and a version number in another is a bug waiting for its first reader. Doing it before 0.1.0 means no released board has the old shapes. Lines this board's own log already has keep working, because every key replay and `concerns` read kept its meaning; a test replays one history written both ways and gets the same board.
 **Rejected.** A schema per kind with a version on each line (the right tool when a format has outside readers to keep, which it does not yet; it would add a check to every line read for a problem that renaming removes). Leaving the old names and documenting the exceptions (the exceptions are what readers get wrong). Rewriting the old lines in this repository's log (the log is append-only and the history it records is true).
+
+
+### D-045. `clara verify` and trust were brought forward from M5 to M2
+
+**What.** The brief lists `verify` with the agent commands, built with the conductor in M5 (D8, D9). M2 builds it: `clara verify <id>` runs the board's checks in the checkout at its current commit and records the result as a `verified` event (D-013). `clara trust` and the trust prompt came with it, because checks are commands from the repository's config. The operation that records a result, `verify.record`, is on no door: no command, MCP tool or web route can record a result without the checks running. The conductor in M5 will run checks through the same `runChecks`.
+**Why.** M2's proof is Clara's own board worked by `agent:claude` with `review.mode` set to `gates` (D-043), and D3's rule 6 says `complete` needs passing results for the commit when the project has checks. Without `verify` in M2, that board could not have finished a ticket.
+**Rejected.** Results recorded by hand (an agent could report checks it never ran). Waiting for M5 (M2's work would have been reviewed by nothing).
+
+### D-046. Trust is kept per repository under `CLARA_HOME`, tied to the exact commands
+
+**What.** The commands that need trust are the board's checks and its `conductor.setup` commands. The answer is kept in `CLARA_HOME/trust.json` (default `~/.clara-pm`), one record per repository, keyed by the real path of its main checkout, with a SHA-256 digest of every command's kind, name and text in a fixed order. When any of them changes, by a pull or by hand, the digest no longer matches and Clara asks again, saying they changed. `clara verify` asks in the terminal; with no terminal, or with `--json`, it refuses with `NOT_TRUSTED` and the hint names `clara trust`. `clara trust` shows the commands whole (D-040) and whether they are trusted; `--yes` trusts them without the prompt, `--revoke` forgets. The file is written to a temporary file and renamed, mode 600 in a folder of mode 700. A file that cannot be read counts as nothing trusted.
+**Why.** The brief says it: shown and asked in the terminal, stored under `CLARA_HOME`, never granted by the web UI. A record inside the repository would let a repository trust itself. One digest over the whole list means a new command cannot ride on trust given to the old ones. The real path means a link to the repository is the same repository.
+**What it does not do.** An agent that can run commands can run `clara trust --yes` too. Trust protects a person from a repository's commands running unseen; what an agent may run is the job of D8's permission modes.
+**Rejected.** Trust per command (a person reads the list, so the answer is about the list). A key from the remote URL (two clones of one remote can be on commits with different commands). `--yes` only on a terminal (a person who has read `clara trust` may script the rest; `--yes` is that person's answer, typed).
+
+### D-047. `clara verify` refuses a checkout with uncommitted changes
+
+**What.** Before running anything, `verify` asks git for tracked files with changes, staged or not, outside `.clara`. If there are any, it refuses with `UNCOMMITTED_CHANGES`, names up to five, and runs nothing. Untracked files do not count, and neither does the board, which the work itself changes. A checkout with no commit is refused with `GIT_ERROR`.
+**Why.** The result is recorded against a commit, and `complete` and gates review treat it as a fact about that commit. Checks run on changed files test code that no commit holds; the pass would be attached to a commit that might fail them.
+**Rejected.** Running the checks in a clean copy (a second checkout and install for every run; the conductor gets that with its worktrees in M5). Stashing the changes for the run (Clara never changes a person's working files). Recording the run with a "dirty" mark (a pass that `complete` would then have to refuse anyway). Counting untracked files (build output and scratch files a project forgot to ignore would block every run).
+
+### D-048. `clara complete` hands in the commit the checkout is on
+
+**What.** When `--commit` is not given, the CLI passes the commit of the checkout it runs in, the one `clara verify` checks (D-055). The operation itself has no default: code calling `ticket.complete` names the commit, or is refused with `COMPLETE_UNVERIFIED` when the board has checks. The commit must be the one the ticket's latest `verified` event ran on, and that run must have passed every check the board has now.
+**Why.** The flow is commit, verify, complete, in one checkout. Typing a hash in that flow only adds a chance to paste the wrong one. The library cannot default it, because it does not know which checkout its caller means: an agent over MCP may work in a worktree the server does not run in.
+**Rejected.** Defaulting to the last verified commit (it would always match, so work committed after the checks ran would go to review under the old pass). Requiring `--commit` (see the flow).
+
+### D-049. `clara` on its own is the home screen
+
+**What.** In a board, bare `clara` shows the project and its active sprint, what needs you (blocked tickets, tickets in review, mentions), what is in progress, and up to five ready tickets, then a count of files that cannot be read, if any, and the hint `clara help`. Outside a board it says there is none; on a terminal it offers to set one up (Enter means yes), and without one it names `clara init`. `--json` prints the same as data, or `{"board": null}` outside a board. Help is `clara help` or `--help`.
+**Why.** The command a person types with nothing in mind should answer "what now", which is what they came for. A wall of help on every bare run teaches nothing after the first time.
+**Rejected.** Help on a bare run (the git and npm habit, but those tools have no state to show). The full board (`clara board` shows it; the home screen picks what needs a decision).
+
+### D-050. `clara open` without a terminal prints the path
+
+**What.** On a terminal, `clara open <id>` starts `$VISUAL` or `$EDITOR` on the ticket's file. With no terminal, as in a script, an agent or a pipe, or with `--json`, it starts nothing and prints the file's path (`{"path": …, "opened": false}` in JSON), with exit code 0.
+**Why.** An editor needs a terminal. Started without one, it either fails or waits for input nobody can give, which leaves an agent hanging. The path is what a program asking to open a file needs.
+**Rejected.** Refusing without a terminal (the path answers the question, so an error would only make the caller ask again). Opening the system's default app (it would start a window on a machine that may have no display).
+
+### D-051. A write that changes nothing says "Nothing to do"
+
+**What.** When a command that writes finds the ticket already as asked (moving it to the status it has, assigning the person who holds it), the operation writes no file and no event, and the CLI prints `Nothing to do: <ticket> is already that way.` with exit code 0. `--json` prints the ticket as usual.
+**Why.** Agents retry. A retry of a command that worked must not fail, and must not add a second event that says the same thing happened twice. Saying so in words keeps a person from thinking a change was made.
+**Rejected.** An error for a no-op (a retried command would fail after it had worked). Printing the usual success line (it would claim a change that did not happen).
+
+### D-052. `clara search` matches every word on its own
+
+**What.** `clara search sign links` finds tickets whose id, title or description contains each word, anywhere and in any case. It is `clara list` with one `text:` term per word, joined by "and". `--archived` searches the archive too.
+**Why.** People search with the words they remember, not the phrase as written: "sign links" should find "Send sign-in links".
+**Rejected.** Matching the whole phrase (misses on word order and hyphens; `clara list 'text:"…"'` does that for anyone who wants it). Fuzzy matching with a score (results nobody can predict, and nothing to rank them by yet).
+
+### D-053. Near-miss suggestions, and nothing runs by prefix
+
+**What.** An unknown command, flag, field or value gets `Did you mean …?` naming the closest real one: the smallest edit distance, at most a third of the typed length and never less than one. A name that starts with what was typed counts as half an edit, and so does a name that what was typed starts with, but only when that name has three letters or more, so `lsit` suggests `list`, not the alias `ls`, while `a` still finds `assignee`. A command runs only by its exact name or alias, never by a prefix or a guess.
+**Why.** A suggestion costs one retype; a guess that runs the wrong command can change the board. Two-letter aliases begin many misspellings of the names they stand for.
+**Rejected.** Running a unique prefix (`clara comp` for `complete`): a later command that shares the prefix would change what old scripts do, without a word.
+
+### D-054. Who is acting: `--as`, then `CLARA_ACTOR`, then git, then the login name
+
+**What.** The actor is `--as` when given, else `CLARA_ACTOR`, else the repository's git `user.name`, else the machine's login name. The last two are made into a board name: lower case, spaces to hyphens, accents dropped, other characters removed, at most 40 characters. An empty `--as` or `CLARA_ACTOR` counts as not given. A value that is given must be a valid actor and may not be `system`; an invalid one is an error, never a reason to fall back. When nothing gives a name, the error says the three ways to give one.
+**Why.** The conductor names the agent it starts with `CLARA_ACTOR`, so the agent's commands act as it without passing `--as` on each. `--as` comes first so one command can act as someone else. The git name is the one a person has already given their tools, and the login name lets a fresh machine work. An empty value means a script's variable was not set, which is not a request to act as nobody.
+**Not authentication.** Anyone who can run `clara` can pass any name, as anyone who can commit can set any git name. The log records who Clara was told was acting; the repository's history records who pushed. Rules such as "an agent may not approve" (D-012) hold for honest callers and for the agents the conductor runs, not against a person set on lying.
+**Rejected.** Asking for a name on first run (it blocks scripts and agents). A Clara-only setting for the name (one more place to keep in step with git). Falling back past an invalid value (a typo would act as someone else).
+
+### D-055. Inside a worktree, the board is the main checkout's and the checks run in the worktree
+
+**What.** Inside a linked git worktree, Clara reads and writes the main checkout's `.clara`, as D13 asks, not the worktree's copy. `clara verify` runs the checks in the worktree it was started in, at that worktree's commit, and `clara complete` hands in that commit (D-048). Trust is keyed by the main checkout, so one answer covers its worktrees. `clara init` in a worktree with no board says to run it in the main checkout.
+**Why.** Agents working in parallel worktrees must see each other's claims; a board per worktree would be one board per branch, merged only when the branches are. The code handed in is the worktree's, so that is where its checks run.
+**Rejected.** The worktree's own `.clara` (two agents could hold one ticket, each on its branch). Running checks in the main checkout (it is on another commit).
+
+### D-056. How the CLI writes its output
+
+**What.** Data goes to stdout; errors and warnings go to stderr. A failure is `error: <message>`, or `refused: <message>` when a rule of the board said no, and on the next line a hint that names a command to run. The exit code says what kind of failure it was: 1 for something missing or broken, 2 for a malformed command, 3 for a rule of the board saying no (the table is in docs/CLI.md). `--json` prints one JSON value on stdout and nothing else, and a failure as `{"error": {…}}` on stderr with a stable `code`. `-q` prints only what was asked for: the id after `add`, no hints or warnings. Hints are dim, one line, and name a real command (a test holds every hint to the command table, CLA-11). Colour is on for a terminal; `NO_COLOR` turns it off and wins over `FORCE_COLOR`, and `--color` or `--no-color` wins over both. Times are shown in UTC and say so. Text from the board passes the terminal filter (D-040).
+**Why.** Scripts and agents read stdout and exit codes, and people read the hints. One stream for data means an error never lands in a pipe's data. Separate exit codes let an agent tell "I typed it wrong" (fix the command) from "the board said no" (choose other work) without reading the message.
+**Rejected.** Exit code 1 for every failure (the agent must then read the message). Hints on stdout (they would land in the data of every pipe).
+
+### D-057. `clara init` without a terminal takes what it finds
+
+**What.** On a terminal, `clara init` asks for the project name (the folder's), the ticket prefix (made from the folder's name), and whether to keep the checks it found: the `lint`, `typecheck`, `check` and `test` scripts of `package.json` (run with the package manager its lockfile names, and never npm's placeholder test), `cargo test`, `go vet` and `go test`, `ruff` and `pytest` named in `pyproject.toml`, and a Makefile's `lint` and `test` when nothing else is found. With `--yes`, with `--json`, or with no terminal, it takes those without asking; `--name` and `--key` set them. The person running it is added to `people`; an agent is not. The checks it writes still need trust on each machine before they run (D-046).
+**Why.** Agents and scripts set boards up too, and a prompt with no terminal would wait for ever. What init finds is what a person accepts almost every time, and everything it writes can be changed with `clara config`.
+**Rejected.** Refusing to run without `--yes` when there is no terminal (a second try for no gain: init refuses when a board exists, so it cannot overwrite one). Trusting the checks it found (the board is committed for everyone, and trust belongs to each machine).
+
+### D-058. A length limit counts characters, and Zod and the JSON Schemas agree on it
+
+**What.** Every length limit on a field Clara stores (a title's 200, a name's 40) counts Unicode code points, not UTF-16 units, so an emoji is one character. The finding: Zod 4's `min` and `max` already count code points (checked on 4.6.7: three emoji pass `max(3)`, and `e` with a combining accent fails `max(1)`), as JSON Schema's `maxLength` does, and every pattern Clara checks is read with the `u` flag. A property test feeds text with characters outside the Basic Multilingual Plane, at each limit and either side of it, to both the Zod schema and the published JSON Schema, and holds their answers equal (CLA-4). The query language's 2,000-character guard is the exception: it counts UTF-16 units, as its error positions do, because it limits work, not what is stored.
+**Why.** A title that fits for Clara and fails in an editor's schema check, or the other way round, is a bug a person cannot see. Counting what a person sees as one character (near enough) is the only rule they can predict.
+**Rejected.** Counting grapheme clusters (they depend on the Unicode version of the reader, so two tools could disagree about the same file). Counting UTF-16 units (an emoji title would hit its limit at half the length).
