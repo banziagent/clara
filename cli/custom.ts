@@ -89,11 +89,15 @@ const home: Custom = async (context) => {
     limit: 5,
   });
   if (context.globals.json) {
+    // Everything the screen shows, so a script sees what a person sees (D-049).
     context.json({
       board: { key: show.key, name: show.name },
+      active_sprint: show.active_sprint ?? null,
       needs_you: inbox,
       in_progress: progress.tickets,
       ready: next.tickets,
+      ready_count: next.ready,
+      problems: show.problems,
     });
     return 0;
   }

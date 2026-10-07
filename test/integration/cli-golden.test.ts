@@ -76,6 +76,19 @@ describe('a board in the middle of a week', () => {
     await expect(await s.ok(args)).toMatchFileSnapshot(golden(name));
   });
 
+  it('home --json carries what the home screen shows', async () => {
+    const home = JSON.parse(await s.ok(['--json']));
+    const ids = (tickets: Array<{ id: string }>) => tickets.map((ticket) => ticket.id);
+    expect(home.board).toEqual({ key: 'WEB', name: 'Web app' });
+    expect(home.active_sprint).toMatchObject({ id: 'S1', name: 'Sign-in week', end: '2026-11-27' });
+    expect(ids(home.needs_you.blocked)).toEqual(['WEB-2']);
+    expect(ids(home.needs_you.review)).toEqual(['WEB-3']);
+    expect(home.in_progress).toEqual([]);
+    expect(ids(home.ready)).toEqual(['WEB-4', 'WEB-5']);
+    expect(home.ready_count).toBe(2);
+    expect(home.problems).toEqual([]);
+  });
+
   it('show --json', async () => {
     const value = JSON.parse(await s.ok(['show', '1', '--json']));
     await expect(`${JSON.stringify(value, null, 2)}\n`).toMatchFileSnapshot(golden('show-json'));
