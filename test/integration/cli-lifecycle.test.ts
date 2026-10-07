@@ -525,4 +525,40 @@ describe('git worktrees', () => {
       s.git('worktree', 'remove', '--force', tree);
     }
   });
+
+  it('will not set up a board from a worktree (CLA-33)', async () => {
+    const s = cliSession({ git: true });
+    const tree = join(s.dir, '..', `${s.dir.split(/[\\/]/).at(-1)}-tree`);
+    s.git('worktree', 'add', '-q', '-b', 'feature/tree', tree);
+    try {
+      // The board would land in the main checkout, on the branch that checkout is on, while
+      // the person reads that it was made here. So init says where to run it instead.
+      const refused = await s.clara(['init', '--yes', '--key', 'WEB'], { cwd: tree });
+      expect(refused.code).toBe(1);
+      expect(refused.err).toContain('git worktree');
+      expect(refused.err).toContain(s.dir.split(/[\\/]/).at(-1));
+      expect(refused.err).toContain('Run `clara init` in the main checkout');
+      expect(existsSync(join(s.dir, '.clara'))).toBe(false);
+      expect(existsSync(join(tree, '.clara'))).toBe(false);
+
+      // Bare clara on a terminal says the same, rather than offering a set-up that would fail.
+      const home = await s.clara([], { cwd: tree, tty: true });
+      expect(home.code).toBe(0);
+      expect(home.out).toContain('git worktree');
+      expect(s.asked).toEqual([]);
+
+      const json = await s.clara(['init', '--yes', '--json'], { cwd: tree });
+      expect(json.out).toBe('');
+      expect(JSON.parse(json.err)).toMatchObject({ error: { code: 'NO_BOARD' } });
+
+      // Set up in the main checkout, the worktree finds it.
+      await s.ok(['init', '--yes', '--key', 'WEB']);
+      expect(await s.ok(['add', 'Sign-in links'], { cwd: tree })).toContain('WEB-1');
+      const again = await s.clara(['init', '--yes'], { cwd: tree });
+      expect(again.code).toBe(1);
+      expect(again.err).toContain('already');
+    } finally {
+      s.git('worktree', 'remove', '--force', tree);
+    }
+  });
 });

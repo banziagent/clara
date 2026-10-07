@@ -58,6 +58,14 @@ const home: Custom = async (context) => {
       context.json({ board: null });
       return 0;
     }
+    if (context.place.worktree !== undefined) {
+      // init refuses here (D-055), so offering to run it would only lead to that refusal.
+      context.out([
+        `This is a git worktree of ${context.place.root}, which has no Clara board yet.`,
+        `Set one up there with ${p.bold('clara init')}; this worktree will use it.`,
+      ]);
+      return 0;
+    }
     const ask = context.io.ask;
     if (ask !== undefined && context.io.isTTY) {
       context.out(['There is no Clara board here.']);
@@ -148,6 +156,15 @@ const init: Custom = async (context, input) => {
       'BOARD_EXISTS',
       `There is a board here already: ${context.place.dir}.`,
       'Run `clara` to see it, or `clara doctor` if it seems broken.',
+    );
+  }
+  if (context.place.worktree !== undefined) {
+    // A worktree shares the main checkout's board (D-055). Made from here, the board would
+    // land in that checkout, on whatever branch it has, while this one reads "Created".
+    throw fail(
+      'NO_BOARD',
+      `This is a git worktree of ${root}, which has no Clara board yet.`,
+      `Run \`clara init\` in the main checkout, ${root}; this worktree will use that board.`,
     );
   }
   const folder = basename(root);
