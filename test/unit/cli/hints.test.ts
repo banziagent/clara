@@ -4,6 +4,7 @@
  * error, so a hint that names a renamed command or a flag that was never there sends them
  * from one error to the next. The source is read as text, the way a person reads the
  * output, and each command line is resolved the way `clara` resolves the words typed.
+ * The README is read too: it may only tell a person to run what exists (CLA-3).
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -57,6 +58,7 @@ function sources(): Array<{ path: string; text: string }> {
   };
   walk('library');
   walk('cli');
+  out.push({ path: 'README.md', text: readFileSync(join(ROOT, 'README.md'), 'utf8') });
   return out;
 }
 
@@ -81,7 +83,8 @@ function mentions(): Mention[] {
   for (const { path, text } of sources()) {
     text.split('\n').forEach((line, index) => {
       const trimmed = line.trim();
-      if (trimmed.startsWith('*') || trimmed.startsWith('//') || trimmed.startsWith('/*')) return;
+      const comment = /^(\*|\/\/|\/\*)/.test(trimmed) && !path.endsWith('.md');
+      if (comment) return;
       if (NOT_COMMANDS.some((known) => known.file === path && line.includes(known.text))) return;
       // A filled-in value can hold quotes of its own, so it is replaced before the command
       // line is cut at the quote or backtick that closes it.
@@ -164,6 +167,9 @@ describe('hints that name a clara command (CLA-11)', () => {
     expect(problemWith(wordsOf('list --no-archived'))).toBeUndefined();
     expect(problemWith(wordsOf('list --no-view'))).toBe('`clara list` has no flag --no-view.');
     expect(problemWith(wordsOf('add <title> -x 3'))).toBe('`clara add` has no flag -x.');
+    // Commands the brief names for later milestones (docs/STATUS.md, "Not built").
+    expect(problemWith(wordsOf('mcp'))).toBe('Unknown command "mcp".');
+    expect(problemWith(wordsOf('board --watch'))).toBe('`clara board` has no flag --watch.');
   });
 
   it('excuses only text that is still there', () => {
