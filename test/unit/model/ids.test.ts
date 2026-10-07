@@ -74,7 +74,10 @@ describe('ticket ids', () => {
       const err = error as ClaraError;
       expect(err.code).toBe('INVALID_ID');
       expect(err.message).toContain('WEB');
-      expect(err.hint).toContain('GEN-12');
+      // The same number on this board is what was most likely meant.
+      expect(err.hint).toBe(
+        'Did you mean GEN-3? Ticket ids here start with GEN-, and the bare number 3 also works.',
+      );
     }
   });
 

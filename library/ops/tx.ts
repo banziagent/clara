@@ -228,6 +228,25 @@ export class Transaction {
     );
   }
 
+  /**
+   * A ticket by any accepted form of its id, live or archived. A missing one is refused with
+   * the nearest id of either kind, when there is one (D4).
+   */
+  anyTicket(input: string): Ticket {
+    const id = this.ticketId(input);
+    const ticket = this.findTicket(id);
+    if (ticket) return ticket;
+    const near = closest(id, [...this.liveTickets().keys(), ...this.archivedTickets().keys()]);
+    throw fail(
+      'NOT_FOUND',
+      `There is no ticket ${id}.`,
+      near
+        ? `Did you mean ${near}? \`clara list --archived\` shows every ticket, archived ones too.`
+        : '`clara list --archived` shows every ticket, archived ones too.',
+      { ticket: id },
+    );
+  }
+
   /** Every live ticket by id, with this transaction's changes. */
   liveTickets(): ReadonlyMap<string, Ticket> {
     if (this.live) return this.live;

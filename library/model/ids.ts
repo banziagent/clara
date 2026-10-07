@@ -83,7 +83,7 @@ export function normalizeTicketId(input: string, key: string): string {
     throw fail(
       'INVALID_ID',
       `"${input}" belongs to project ${parts.key}, but this board is ${key}.`,
-      `Ticket ids here look like ${key}-12. A bare number such as 12 also works.`,
+      `Did you mean ${key}-${parts.number}? Ticket ids here start with ${key}-, and the bare number ${parts.number} also works.`,
     );
   }
   throw fail(

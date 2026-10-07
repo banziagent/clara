@@ -52,20 +52,6 @@ const criterionIn = z
 // Checks on the fields that point at other records
 // -----------------------------------------------------------------------------------------
 
-function existing(tx: Transaction, input: string): Ticket {
-  const id = tx.ticketId(input);
-  const ticket = tx.findTicket(id);
-  if (ticket) return ticket;
-  throw fail(
-    'NOT_FOUND',
-    `There is no ticket ${id}.`,
-    '`clara list --archived` shows every ticket, archived ones too.',
-    {
-      ticket: id,
-    },
-  );
-}
-
 function epicFor(tx: Transaction, ticket: Pick<Ticket, 'id' | 'type'>, input: string): string {
   const epic = tx.ticket(input);
   if (epic.type !== 'epic') {
@@ -87,7 +73,7 @@ function epicFor(tx: Transaction, ticket: Pick<Ticket, 'id' | 'type'>, input: st
 }
 
 function parentFor(tx: Transaction, id: string, input: string): string {
-  const parent = existing(tx, input).id;
+  const parent = tx.anyTicket(input).id;
   const loop = parent === id ? [id, id] : findParentCycle(id, parent, tx.lookup);
   if (loop) {
     throw fail(
@@ -124,7 +110,7 @@ function releaseFor(tx: Transaction, name: string): string {
 }
 
 function dependenciesFor(tx: Transaction, id: string, inputs: readonly string[]): string[] {
-  const ids = unique(inputs.map((input) => existing(tx, input).id));
+  const ids = unique(inputs.map((input) => tx.anyTicket(input).id));
   if (ids.includes(id)) {
     throw fail('DEPENDENCY_CYCLE', `${id} cannot depend on itself.`, 'Remove it from the list.', {
       loop: [id, id],
@@ -264,7 +250,7 @@ export const ticketGet = defineOperation({
   doors: EVERY_DOOR,
   readOnly: true,
   run(tx, input) {
-    const ticket = existing(tx, input.id);
+    const ticket = tx.anyTicket(input.id);
     const live = tx.liveTickets();
     const result = {
       ticket,
@@ -502,7 +488,7 @@ export const ticketLink = defineOperation({
   readOnly: false,
   run(tx, input) {
     const ticket = tx.ticket(input.id);
-    const target = existing(tx, input.target).id;
+    const target = tx.anyTicket(input.target).id;
     const current = linkList(ticket, input.kind);
     if (current.includes(target)) return { ticket };
     if (target === ticket.id) {
@@ -641,7 +627,7 @@ export const ticketRestore = defineOperation({
   doors: NO_MCP,
   readOnly: false,
   run(tx, input) {
-    const ticket = existing(tx, input.id);
+    const ticket = tx.anyTicket(input.id);
     if (!tx.isArchived(ticket.id)) {
       throw fail('INVALID_INPUT', `${ticket.id} is not archived.`, 'It is on the board already.');
     }

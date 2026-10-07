@@ -143,6 +143,41 @@ describe('ticket.get', () => {
     const error = await testBoard().refuse(ticketGet, PERSON, { id: 'GEN-404' });
     expect(error.code).toBe('NOT_FOUND');
     expect(error.hint).toContain('clara list');
+    expect(error.hint).not.toContain('Did you mean');
+  });
+
+  // Regression (CLA-34): the lookups that accept an archived ticket named no near id, so
+  // `clara show GEN-11` on a board with GEN-1 only said to list every ticket.
+  it('suggests the nearest id, live or archived, at every lookup that takes either', async () => {
+    const board = testBoard();
+    const live = await board.create('Email sign-in links');
+    const old = await board.create('Old sign-in page');
+    for (let n = 3; n <= 9; n++) await board.create(`Filler ${n}`);
+    await board.run(ticketArchive, PERSON, { id: old });
+
+    const shown = await board.refuse(ticketGet, PERSON, { id: 'GEN-11' });
+    expect(shown.code).toBe('NOT_FOUND');
+    expect(shown.hint).toBe(
+      `Did you mean ${live}? \`clara list --archived\` shows every ticket, archived ones too.`,
+    );
+    // The archived ticket is a candidate: this lookup would have found it.
+    expect((await board.refuse(ticketGet, PERSON, { id: 'GEN-22' })).hint).toContain(
+      `Did you mean ${old}?`,
+    );
+    expect((await board.refuse(ticketRestore, PERSON, { id: 'GEN-22' })).hint).toContain(
+      `Did you mean ${old}?`,
+    );
+    const linked = await board.refuse(ticketLink, PERSON, {
+      id: live,
+      kind: 'depends_on',
+      target: 'GEN-33',
+    });
+    expect(linked.hint).toContain('Did you mean GEN-3?');
+    const created = await board.refuse(ticketCreate, PERSON, {
+      title: 'x',
+      depends_on: ['GEN-44'],
+    });
+    expect(created.hint).toContain('Did you mean GEN-4?');
   });
 });
 
