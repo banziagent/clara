@@ -2,15 +2,16 @@
 id: CLA-34
 title: A mistyped id gets no suggestion from show, restore or a link
 type: bug
-status: in_progress
+status: done
 priority: p2
 assignee: agent:claude
 labels: [m2, cli]
 epic: CLA-1
 rank: i07d
 created: 2026-11-17T19:17:22Z
-updated: 2026-11-17T19:20:00Z
+updated: 2026-11-17T19:21:11Z
 started: 2026-11-17T19:17:22Z
+completed: 2026-11-17T19:21:11Z
 ---
 
 D4 asks that a near-miss on an id suggests the right one. `tx.ticket` does, but `show`, `restore`, `link` and the fields that name another ticket (`--parent`, `--depends-on`) look ids up through `existing`, which accepts archived tickets and ends with a fixed hint: `clara show WEB-11` on a board with WEB-1 only says to run `clara list --archived`. An id written with another board's key, such as GEN-1 on the WEB board, gets nothing either.
