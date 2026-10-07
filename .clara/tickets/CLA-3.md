@@ -2,7 +2,7 @@
 id: CLA-3
 title: Say what M2 leaves unbuilt
 type: chore
-status: in_progress
+status: done
 priority: p1
 points: 1
 assignee: agent:claude
@@ -10,8 +10,9 @@ labels: [m2, docs]
 epic: CLA-1
 rank: i00h
 created: 2026-11-17T18:06:18Z
-updated: 2026-11-17T19:12:39Z
+updated: 2026-11-17T19:13:17Z
 started: 2026-11-17T19:09:24Z
+completed: 2026-11-17T19:13:17Z
 ---
 
 docs/STATUS.md lists what exists. It also has to list, plainly, what a reader might expect and will not find yet: the web board, the conductor, the MCP server, hosted mode, workspaces.
