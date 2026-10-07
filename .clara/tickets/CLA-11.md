@@ -2,7 +2,7 @@
 id: CLA-11
 title: Test project.migrate with real steps
 type: chore
-status: in_progress
+status: done
 priority: p2
 points: 2
 assignee: agent:claude
@@ -10,8 +10,9 @@ labels: [m2, tests]
 epic: CLA-1
 rank: i029
 created: 2026-11-17T18:06:19Z
-updated: 2026-11-17T19:02:40Z
+updated: 2026-11-17T19:03:06Z
 started: 2026-11-17T18:56:00Z
+completed: 2026-11-17T19:03:06Z
 ---
 
 There is one format version, so `project.migrate` has only ever run with no steps. Register a test-only step and prove the operation applies it, records `migrated`, honours `--dry-run`, and stops on a newer board.
