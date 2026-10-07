@@ -10,7 +10,7 @@ labels: [m2, docs]
 epic: CLA-1
 rank: i009
 created: 2026-11-17T18:06:18Z
-updated: 2026-11-17T19:03:52Z
+updated: 2026-11-17T19:20:01Z
 started: 2026-11-17T19:03:52Z
 ---
 
@@ -18,5 +18,9 @@ M2 made choices that live only in commit messages. Each gets a DECISIONS entry w
 
 ## Acceptance criteria
 
-- [ ] Each decision above has an entry in docs/DECISIONS.md, or is folded into an existing one with a note
-- [ ] No entry describes behaviour the code does not have
+- [x] Each decision above has an entry in docs/DECISIONS.md, or is folded into an existing one with a note
+- [x] No entry describes behaviour the code does not have
+
+## Handoff
+
+DECISIONS records the CLI choices M2 made: D-006 rewritten for the tokenizer, D-045 to D-058 added. A fact-check against the code and real runs found one bug (CLA-33) and five sentences that said more or less than Clara does; all now match.
