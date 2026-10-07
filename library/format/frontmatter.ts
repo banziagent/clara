@@ -56,9 +56,13 @@ export function splitDocument(input: string): RawDocument | undefined {
   return undefined;
 }
 
-/** The whole file: fences, front matter lines, a blank line, the body, one final newline. */
+/**
+ * The whole file: fences, front matter lines, a blank line, the body, one final newline. The
+ * body's line endings are written as they will be read, so a lone carriage return in a
+ * description is a line break on disk too, not one that appears only after a read.
+ */
 export function writeDocument(entries: readonly (readonly [string, unknown])[], body: string) {
-  const text = body.replace(/^\n+/, '').trimEnd();
+  const text = normalizeText(body).replace(/^\n+/, '').trimEnd();
   return `---\n${writeYamlMap(entries)}---\n${text === '' ? '' : `\n${text}\n`}`;
 }
 

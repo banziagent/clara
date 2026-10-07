@@ -142,6 +142,22 @@ describe('tickets', () => {
     );
   });
 
+  // Regression: a description holding a lone carriage return was written as it was and read
+  // back as a line feed, so the ticket on disk was not the ticket Clara read.
+  it('writes any line ending in a body as the line feed it will be read as', () => {
+    const ending = fc.constantFrom('\r', '\r\n', '\n');
+    fc.assert(
+      fc.property(ticket, fc.array(ending, { minLength: 1, maxLength: 4 }), (original, ends) => {
+        const withEndings = { ...original, body: `${original.body}${ends.join('x')}tail` };
+        const text = serializeTicket(withEndings);
+        expect(text.slice(0, -1)).not.toContain('\r');
+        const read = parseTicket(text);
+        expect(read.body).toBe(withEndings.body.replace(/\r\n?/g, '\n').replace(/^\n+/, ''));
+        expect(serializeTicket(read)).toBe(text);
+      }),
+    );
+  });
+
   it('survives a file saved with Windows line endings', () => {
     fc.assert(
       fc.property(ticket, (original) => {
