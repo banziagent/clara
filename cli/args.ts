@@ -315,5 +315,12 @@ export function placePositionals(
       throw usage(`\`clara ${command}\` needs <${flagName(arg.key)}>.`, `Usage: ${synopsis}`);
     }
   }
+  // Checked here, before anything runs, so the error names the flag as it is typed rather than
+  // the field the operation would have found missing.
+  for (const flag of flags) {
+    if (flag.required && values[flag.key] === undefined) {
+      throw usage(`\`clara ${command}\` needs --${flag.name}.`, `Usage: ${synopsis}`);
+    }
+  }
   return values;
 }

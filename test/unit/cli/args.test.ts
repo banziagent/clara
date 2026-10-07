@@ -580,4 +580,21 @@ describe('placePositionals', () => {
     const optional: Positional[] = [{ key: 'id', optional: true }];
     expect(place([], {}, optional)).toEqual({});
   });
+
+  // Regression: `clara block 12 "why"` without --question reached the operation, which said
+  // "question: Invalid input: expected string, received undefined".
+  it('names a required flag that was left out, as it is typed, before anything runs', () => {
+    const spec = findCommand('block');
+    if (spec === undefined) throw new Error('no block command');
+    usageError(
+      () => parseCommand(spec, ['12', 'The expiry is not decided']),
+      '`clara block` needs --question.',
+      'Usage: clara block <id> <reason...> --question <text>',
+    );
+    expect(parseCommand(spec, ['12', 'Why', '--question', 'How long?'])).toEqual({
+      id: '12',
+      reason: 'Why',
+      question: 'How long?',
+    });
+  });
 });

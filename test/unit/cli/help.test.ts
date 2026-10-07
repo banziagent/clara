@@ -72,9 +72,11 @@ describe('mainHelp', () => {
       const columns = new Set<number>();
       commands.forEach((command, index) => {
         const row = rows[index] ?? '';
+        // The list shows how to call each command, without its flags, required ones too.
         const usage = synopsis(command)
           .replace(/^clara /, '')
-          .replace(/ \[flags\]$/, '');
+          .split(' --')[0]
+          ?.replace(/ \[flags\]$/, '');
         expect(row.startsWith(`  ${usage}  `)).toBe(true);
         expect(row.endsWith(summaryOf(command))).toBe(true);
         columns.add(row.length - summaryOf(command).length);
@@ -153,12 +155,17 @@ describe('synopsis', () => {
     expect(synopsis(spec('init'))).toBe('clara init [flags]');
   });
 
-  it('starts with the command and says [flags] exactly when the help lists flags', () => {
+  it('names each required flag, and says [flags] exactly when there are others', () => {
     for (const command of COMMANDS) {
       const words = synopsis(command);
+      const flags = listedFlags(command);
       expect(words.startsWith(`clara ${command.name}`)).toBe(true);
-      expect(words.endsWith(' [flags]')).toBe(listedFlags(command).length > 0);
+      for (const flag of flags.filter((candidate) => candidate.required)) {
+        expect(words, command.name).toContain(` --${flag.name} <`);
+      }
+      expect(words.endsWith(' [flags]')).toBe(flags.some((flag) => !flag.required));
     }
+    expect(synopsis(spec('block'))).toBe('clara block <id> <reason...> --question <text>');
   });
 });
 

@@ -12,14 +12,20 @@ import { table } from './print.js';
 
 /** `clara add <title> [flags]` */
 export function synopsis(spec: CommandSpec): string {
-  const words = [`clara ${spec.name}`];
-  for (const arg of spec.args ?? []) {
-    const name = `${arg.key.replaceAll('_', '-')}${arg.rest ? '...' : ''}`;
-    words.push(arg.optional ? `[${name}]` : `<${name}>`);
-  }
+  const words = [`clara ${spec.name}`, ...argWords(spec)];
   const positional = new Set((spec.args ?? []).map((arg) => arg.key));
-  if (commandFlags(spec).some((flag) => !positional.has(flag.key))) words.push('[flags]');
+  const flags = commandFlags(spec).filter((flag) => !positional.has(flag.key));
+  // A flag the command cannot run without is part of how to call it, not one of the options.
+  for (const flag of flags) if (flag.required) words.push(`--${flag.name}${valueHint(flag)}`);
+  if (flags.some((flag) => !flag.required)) words.push('[flags]');
   return words.join(' ');
+}
+
+function argWords(spec: CommandSpec): string[] {
+  return (spec.args ?? []).map((arg) => {
+    const name = `${arg.key.replaceAll('_', '-')}${arg.rest ? '...' : ''}`;
+    return arg.optional ? `[${name}]` : `<${name}>`;
+  });
 }
 
 /** What a command does, in one line. */
@@ -29,10 +35,9 @@ export function summaryOf(spec: CommandSpec): string {
   return op?.title ?? '';
 }
 
+/** How a command is called, in the list of every command: its name and its arguments. */
 function usageWords(spec: CommandSpec): string {
-  return synopsis(spec)
-    .replace(/^clara /, '')
-    .replace(/ \[flags\]$/, '');
+  return [spec.name, ...argWords(spec)].join(' ');
 }
 
 export function mainHelp(p: Paint): string[] {

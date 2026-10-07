@@ -371,7 +371,7 @@ Runs `ticket.release`.
 Block a ticket on a question.
 
 ```
-clara block <id> <reason...> [flags]
+clara block <id> <reason...> --question <text>
 ```
 
 Stops work on a ticket in progress until someone answers one question. Records the reason and the question, moves it to blocked, and puts it in the "needs you" list.

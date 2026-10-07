@@ -27,7 +27,6 @@ const NOT_COMMANDS: ReadonlyArray<{ file: string; text: string; why: string }> =
     text: 'clara on its own shows',
     why: 'prose in the main help, about running bare `clara`',
   },
-  { file: 'cli/help.ts', text: "/^clara /, ''", why: 'a pattern that strips the word' },
   {
     file: 'cli/completion.ts',
     text: 'clara clara-pm',
