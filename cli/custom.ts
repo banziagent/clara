@@ -11,6 +11,7 @@ import { ARCHIVE_DIR, TICKETS_DIR } from '../library/format/paths.js';
 import type { Config, Release, Ticket, View } from '../library/model/types.js';
 import { STATUSES } from '../library/model/types.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
+import { assertRealFolder } from '../library/storage/fs.js';
 import { findCommand } from './commands.js';
 import { completionScript, SHELLS } from './completion.js';
 import { findAgentCommands, proposeChecks, proposeKey } from './detect.js';
@@ -155,6 +156,9 @@ const indented = (lines: string[]): string[] => lines.map((line) => `  ${line}`)
 const init: Custom = async (context, input) => {
   const p = context.printer.paint;
   const root = context.place.root;
+  // A `.clara` that is a link, even a broken one, is refused as every other command refuses
+  // it, rather than read as a board that is already there or written through.
+  assertRealFolder(context.place.dir);
   if (context.place.exists) {
     throw fail(
       'BOARD_EXISTS',

@@ -320,7 +320,7 @@ function writeAll(fd: number, bytes: Uint8Array, position: number): void {
  * the same here: a cloned repo could point its `.clara` anywhere. Links above the folder are
  * fine (on macOS `/tmp` is one), and so is a folder that does not exist yet.
  */
-function assertRealFolder(root: string): void {
+export function assertRealFolder(root: string): void {
   if (!lstat(root)?.isSymbolicLink()) return;
   throw fail(
     'INVALID_PATH',
