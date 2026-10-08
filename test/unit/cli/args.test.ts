@@ -11,7 +11,7 @@ import {
 } from '../../../cli/args.js';
 import { findCommand } from '../../../cli/commands.js';
 import { commandFlags } from '../../../cli/flags.js';
-import { parseCommand } from '../../../cli/run.js';
+import { parseCommand, splitGlobals } from '../../../cli/run.js';
 import { ClaraError } from '../../../library/errors.js';
 import { fc } from '../../helpers/property.js';
 
@@ -488,6 +488,85 @@ describe('convert', () => {
       '<limit> takes a whole number, not "x".',
       'Write a number, such as 3.',
     );
+  });
+});
+
+describe('a flag inside free text (CLA-38)', () => {
+  /** Reads a command line as `clara` does: global flags first, then the command's words. */
+  const read = (line: string[]) => {
+    const { rest, taken } = splitGlobals(line);
+    const [name, ...words] = rest;
+    const spec = findCommand(name as string);
+    if (spec === undefined) throw new Error(`no command ${name}`);
+    return parseCommand(
+      spec,
+      words,
+      taken.map((flag) => ({ ...flag, at: flag.at - 1 })).filter((flag) => flag.at > 0),
+    );
+  };
+  const inside = (word: string, key: string) => [
+    `${word} is inside the words of <${key}>, so it could be a flag or part of the text.`,
+    `Quote the text to keep ${word} in it, or put ${word} after the text.`,
+  ];
+
+  it('refuses a global flag with words of the text on both sides', () => {
+    for (const [line, word] of [
+      ['comment 1 Run the tests with -q and see'.split(' '), '-q'],
+      ['comment 1 Then --json to see'.split(' '), '--json'],
+      ['comment 1 Signed off by --as agent:bot reviewer'.split(' '), '--as'],
+      ['comment 1 Moved logs to -C /tmp/other folder'.split(' '), '-C'],
+      ['add Fix --color handling'.split(' '), '--color'],
+      ['block 2 Waiting on --help from design --question When'.split(' '), '--help'],
+    ] as const) {
+      const [key] = (findCommand(line[0] as string)?.args ?? []).filter((arg) => arg.rest);
+      usageError(() => read([...line]), ...(inside(word, key?.key as string) as [string, string]));
+    }
+  });
+
+  it("refuses a command's own flag there too, and says which", () => {
+    usageError(
+      () => read(['block', '2', 'Waiting', 'on', '--question', 'from', 'design']),
+      ...(inside('--question', 'reason') as [string, string]),
+    );
+    usageError(
+      () => read(['add', 'Fix', '-p', 'p1', 'login']),
+      ...(inside('-p', 'title') as [string, string]),
+    );
+  });
+
+  it('takes a flag before or after the text as a flag, and a quoted text whole', () => {
+    expect(read(['comment', '1', 'Looks', 'good', '--as', 'agent:bot'])).toEqual({
+      id: '1',
+      text: 'Looks good',
+    });
+    expect(read(['comment', '--as', 'agent:bot', '1', 'Looks', 'good'])).toEqual({
+      id: '1',
+      text: 'Looks good',
+    });
+    expect(read(['comment', '1', '-q', 'Looks', 'good'])).toEqual({ id: '1', text: 'Looks good' });
+    expect(read(['comment', '1', 'Run with -q and --json to see'])).toEqual({
+      id: '1',
+      text: 'Run with -q and --json to see',
+    });
+    expect(read(['add', '-p', 'p1', 'Fix', 'login', '-l', 'auth'])).toEqual({
+      priority: 'p1',
+      title: 'Fix login',
+      labels: ['auth'],
+    });
+    expect(read(['comment', '1', '--', 'Run', 'with', '-q'])).toEqual({
+      id: '1',
+      text: 'Run with -q',
+    });
+  });
+
+  it('takes flags among the words of a query as flags', () => {
+    expect(read(['list', 'status:todo', '--json', 'type:bug'])).toEqual({
+      query: 'status:todo type:bug',
+    });
+    expect(read(['list', 'status:todo', '--archived', 'type:bug'])).toEqual({
+      archived: true,
+      query: 'status:todo type:bug',
+    });
   });
 });
 

@@ -19,7 +19,7 @@ import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { diskLocalStore, diskStorage } from '../library/storage/fs.js';
 import { VERSION } from '../library/version.js';
 import { namedActor, resolveActor } from './actor.js';
-import { placePositionals, tokenize } from './args.js';
+import { type Positional, placePositionals, type TakenFlag, tokenize } from './args.js';
 import { type KeptCache, openCache, saveCache } from './cache.js';
 import { forTerminal, jsonForTerminal, paint, wantsColour } from './colour.js';
 import { COMMANDS, type CommandSpec, findCommand, PARENTS } from './commands.js';
@@ -92,9 +92,15 @@ export interface Context {
 }
 
 /** Takes the global flags out of the words, wherever they are before `--`. */
-export function splitGlobals(argv: readonly string[]): { globals: Globals; rest: string[] } {
+export function splitGlobals(argv: readonly string[]): {
+  globals: Globals;
+  rest: string[];
+  /** Each global flag taken out, by the index in `rest` of the word it stood before. */
+  taken: TakenFlag[];
+} {
   const globals: Globals = { json: false, quiet: false, help: false };
   const rest: string[] = [];
+  const taken: TakenFlag[] = [];
   const value = (i: number, name: string): string => {
     const next = argv[i + 1];
     if (next === undefined || next.startsWith('-')) {
@@ -120,9 +126,13 @@ export function splitGlobals(argv: readonly string[]): { globals: Globals; rest:
     else if (word === '-C') {
       globals.dir = value(i, '-C');
       i += 1;
-    } else rest.push(word);
+    } else {
+      rest.push(word);
+      continue;
+    }
+    taken.push({ word, at: rest.length });
   }
-  return { globals, rest };
+  return { globals, rest, taken };
 }
 
 /** `git config user.name` in `cwd`, or nothing when git or the setting is missing. */
@@ -294,11 +304,23 @@ export function pick(words: readonly string[]): {
 
 const tail = (command: CommandSpec): string => command.name.split(' ').slice(1).join(' ');
 
-/** Reads the words after a command into its input. */
-export function parseCommand(spec: CommandSpec, words: readonly string[]): Record<string, unknown> {
+/**
+ * Reads the words after a command into its input. `taken` are the global flags already taken
+ * out of those words, by the index of the word each stood before.
+ */
+export function parseCommand(
+  spec: CommandSpec,
+  words: readonly string[],
+  taken: readonly TakenFlag[] = [],
+): Record<string, unknown> {
   const flags = commandFlags(spec);
+  const args = spec.args ?? [];
+  // The words of a query are not text: flags among them are flags.
+  const from = args.findIndex((arg) => arg.rest === true && arg.key !== 'query');
   const parsed = tokenize(words, flags, spec.name, {
-    query: (spec.args ?? []).some((arg) => arg.key === 'query'),
+    query: args.some((arg) => arg.key === 'query'),
+    taken,
+    ...(from === -1 ? {} : { text: { key: (args[from] as Positional).key, from } }),
   });
   return placePositionals(parsed, spec.args ?? [], flags, spec.name, synopsis(spec));
 }
@@ -329,7 +351,7 @@ async function command(
   io: CliIO,
   state: { globals: Globals; context?: Context },
 ): Promise<number> {
-  const { globals, rest: words } = splitGlobals(argv);
+  const { globals, rest: words, taken } = splitGlobals(argv);
   state.globals = globals;
   if (words[0] === '--version' || words[0] === '-v' || words[0] === '-V') {
     io.stdout(globals.json ? `${JSON.stringify({ version: VERSION })}\n` : `${VERSION}\n`);
@@ -351,7 +373,13 @@ async function command(
     context.out(commandHelp(context.printer.paint, spec));
     return 0;
   }
-  const input = parseCommand(spec, rest);
+  // The command's own words come off the front, so the places of global flags move with them.
+  const offset = words.length - rest.length;
+  const input = parseCommand(
+    spec,
+    rest,
+    taken.map((flag) => ({ word: flag.word, at: flag.at - offset })).filter((flag) => flag.at > 0),
+  );
   const custom = CUSTOM[spec.name];
   if (custom !== undefined) return await custom(context, input);
   return await runOperation(context, spec, input);

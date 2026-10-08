@@ -119,7 +119,7 @@ export function cliReference(): string {
     '',
     '## Global flags',
     '',
-    'Every command takes these, before or after its own arguments.',
+    'Every command takes these, before or after its own arguments. A flag between the words of a text, as in `clara comment 12 Run it with -q to see`, is refused, since it could be either: quote the text to keep the flag in it, or put the flag after the text. The words of a query are not text, so flags among them are flags.',
     '',
     '| Flag | What it does |',
     '| --- | --- |',

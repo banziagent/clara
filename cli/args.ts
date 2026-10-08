@@ -163,6 +163,13 @@ export interface Parsed {
   positionals: string[];
 }
 
+/** A global flag taken out of the words before the command read them, by its place. */
+export interface TakenFlag {
+  word: string;
+  /** The index of the word it stood before, among the words left once globals are out. */
+  at: number;
+}
+
 /**
  * A word that leaves tickets out of a query (docs/QUERY.md): a field and its operator, as in
  * `-status:done`, `-Label=auth`, `-created<7d` or `-status!=done` (which the query refuses
@@ -178,6 +185,32 @@ export interface TokenizeOptions {
    * its letter is one of the command's short flags: flags always come first.
    */
   query?: boolean;
+  /**
+   * Positionals from `from` on are free text, `<key...>`: a flag with words of it on both
+   * sides is refused, since it could as well be a word of the text.
+   */
+  text?: { key: string; from: number };
+  /** Global flags taken out of these words already, so their places can still be checked. */
+  taken?: readonly TakenFlag[];
+}
+
+/**
+ * A flag with words of a text on both sides of it, as in `clara comment 1 Run it with -q to
+ * see`: the person may have meant the flag or the word, and taking the flag drops a word from
+ * the text, or acts as someone else or on another board. Before or after the text, a flag is a
+ * flag.
+ */
+function refuseFlagsInText(
+  places: readonly { word: string; before: number }[],
+  count: number,
+  text: { key: string; from: number },
+): void {
+  const inside = places.find((place) => place.before > text.from && place.before < count);
+  if (inside === undefined) return;
+  throw usage(
+    `${inside.word} is inside the words of <${flagName(text.key)}>, so it could be a flag or part of the text.`,
+    `Quote the text to keep ${inside.word} in it, or put ${inside.word} after the text.`,
+  );
 }
 
 /**
@@ -196,6 +229,13 @@ export function tokenize(
   );
   const values: Record<string, unknown> = {};
   const positionals: string[] = [];
+  /** Each flag as it was typed, with how many positionals came before it. */
+  const places: { word: string; before: number }[] = [];
+  const takenAt = (i: number) => {
+    for (const taken of options.taken ?? []) {
+      if (taken.at === i) places.push({ word: taken.word, before: positionals.length });
+    }
+  };
   const set = (flag: Flag, value: unknown) => {
     if (flag.kind === 'list' && Array.isArray(value) && Array.isArray(values[flag.key])) {
       values[flag.key] = [...(values[flag.key] as unknown[]), ...value];
@@ -206,6 +246,7 @@ export function tokenize(
 
   for (let i = 0; i < words.length; i += 1) {
     const word = words[i] as string;
+    takenAt(i);
     if (word === '--') {
       positionals.push(...words.slice(i + 1));
       break;
@@ -251,6 +292,7 @@ export function tokenize(
             : `See \`clara ${command} --help\` for its flags.`,
       );
     }
+    places.push({ word, before: positionals.length });
     const label = `--${flag.name}`;
     if (flag.kind === 'switch') {
       if (negated) {
@@ -276,6 +318,7 @@ export function tokenize(
     }
     set(flag, convert(flag, raw, label));
   }
+  if (options.text !== undefined) refuseFlagsInText(places, positionals.length, options.text);
   return { values, positionals };
 }
 

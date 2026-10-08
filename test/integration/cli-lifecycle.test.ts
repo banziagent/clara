@@ -324,6 +324,43 @@ describe('output for scripts and terminals', () => {
     expect(await s.ok(['list'], { cwd: join(s.dir, 'src', 'deep') })).toContain('WEB-1');
     expect(await s.ok(['-C', s.dir, 'list'], { cwd: join(s.dir, '..') })).toContain('WEB-1');
   });
+
+  it('refuses a flag inside unquoted text, and records nothing anywhere (CLA-38)', async () => {
+    const other = cliSession();
+    await other.ok(['init', '--yes', '--key', 'OPS']);
+    await other.ok(['add', 'Rotate keys']);
+    const s = cliSession();
+    await s.ok(['init', '--yes', '--key', 'WEB']);
+    await s.ok(['add', 'Sign-in links']);
+    const logs = () => [s.file('activity/2026-11.jsonl'), other.file('activity/2026-11.jsonl')];
+    const before = logs();
+
+    for (const words of [
+      'Run the tests with -q and --json to see',
+      'Signed off by --as agent:bot reviewer',
+      `Moved logs to -C ${other.dir} folder`,
+    ]) {
+      const result = await s.clara(['comment', '1', ...words.split(' ')]);
+      expect(result.code, words).toBe(2);
+      expect(result.err, words).toContain('is inside the words of <text>');
+    }
+    expect(logs()).toEqual(before);
+
+    // Quoted, the text is kept whole; after the text, a flag is a flag.
+    await s.ok(['comment', '1', 'Run the tests with -q and --json to see']);
+    await s.ok(['comment', '1', 'Signed', 'off', ...AGENT]);
+    const comments = s
+      .file('activity/2026-11.jsonl')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+      .filter((event) => event.kind === 'commented');
+    expect(comments.map((event) => [event.actor === 'agent:claude', event.data.text])).toEqual([
+      [false, 'Run the tests with -q and --json to see'],
+      [true, 'Signed off'],
+    ]);
+    expect(other.file('activity/2026-11.jsonl')).toBe(before[1]);
+  });
 });
 
 describe('config', () => {
