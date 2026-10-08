@@ -306,7 +306,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Review',
     summary: "Run the board's checks on the current commit and record the results",
     description:
-      "Runs each check from the board's settings in this checkout, in order, and records the results on the ticket for the commit it is on. When the board has checks, `clara complete` needs a passing run for that commit. The checkout must have no uncommitted changes outside .clara. The commands run only once they are trusted; see `clara trust`.",
+      "Runs each check from the board's settings in this checkout, in order, and records the results on the ticket for the commit it is on. When the board has checks, `clara complete` needs a passing run for that commit. The checkout must have no uncommitted changes outside .clara. The commands run only once they are trusted; see `clara trust`. The board keeps the end of a failing check's output, with tokens and the values of secret environment variables hidden, and nothing of a passing one.",
     args: [id],
     uses: ['config.get', 'ticket.get', 'verify.record'],
     examples: ['clara verify 12'],

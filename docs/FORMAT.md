@@ -768,7 +768,7 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `commented` | `ticket.comment` | yes | `text`; `mentions` when the text mentions anyone |
 | `checkpointed` | `ticket.checkpoint` | yes | `handoff: true` when the Handoff changed; `ticked` and `unticked`, the criteria numbers, when given |
 | `completed` | `ticket.complete` | yes | `from: "in_progress"`, `to: "in_review"`, `summary`; `commit` and `pr` when given |
-| `verified` | `verify.record` | yes | `commit`, `passed`, `results`: one `{name, passed, exit_code, duration_ms, tail}` per check, where `tail` is the last 4000 characters of output at most |
+| `verified` | `verify.record` | yes | `commit`, `passed`, `results`: one `{name, passed, exit_code, duration_ms, tail}` per check, where `tail` is the last 4000 characters of a failing check's output, with secrets hidden as `[hidden]`, and empty for a passing check (D-059) |
 | `approved` | `ticket.approve`; `ticket.move` by a person from `in_review` to `done`; Clara (`system`) when checks pass in `gates` mode | yes | `from: "in_review"`, `to: "done"`; `self: true` when a person approved their own work; `note` when given; `via: "gates"` when the checks approved it |
 | `changes_requested` | `ticket.request_changes` | yes | `from: "in_review"`, `to: "in_progress"`, `note` |
 | `rejected` | `ticket.reject` | yes | `from: "in_review"`, `to: "todo"`, `assignee: null`, `note`; `was` when it had an assignee |
