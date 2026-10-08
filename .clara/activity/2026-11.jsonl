@@ -134,3 +134,4 @@
 {"v":1,"id":"01M7NSCZGNSZNJ5D5HV3NT5B1Q","ts":"2026-11-17T22:17:50Z","actor":"agent:claude","kind":"completed","ticket":"CLA-38","data":{"from":"in_progress","to":"in_review","summary":"Flags between the words of a text are refused with a hint to quote it; before or after the text, or in a query, they are flags. D-060.","commit":"f8c5c52f3495a3118245b29492b13c5336822ba3"}}
 {"v":1,"id":"01M7NSCZGPM18XRPP4ZRMZYZM3","ts":"2026-11-17T22:17:50Z","actor":"system","kind":"approved","ticket":"CLA-38","data":{"from":"in_review","to":"done","via":"gates"}}
 {"v":1,"id":"01M7NSRWXVTEQ5YATSC3Q9K0FE","ts":"2026-11-17T22:24:21Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-39","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
+{"v":1,"id":"01M7NSRX2D6W4S8TRYP7A3PJP9","ts":"2026-11-17T22:24:21Z","actor":"agent:claude","kind":"checkpointed","ticket":"CLA-39","data":{"handoff":true,"ticked":[1]}}

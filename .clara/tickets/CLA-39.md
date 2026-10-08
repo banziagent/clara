@@ -17,4 +17,8 @@ M2 review #4. cli/custom.ts:401 has no near-miss on set; loose config sections a
 
 ## Acceptance criteria
 
-- [ ] Setting an unknown key is refused with Did you mean, and doctor warns about unknown keys, with tests
+- [x] Setting an unknown key is refused with Did you mean, and doctor warns about unknown keys, with tests
+
+## Handoff
+
+config.set refuses unknown names and JSON values with unknown keys, suggesting the nearest real setting (names read from the zod schema); --unset removes any key; doctor warns per unknown key (unknown_setting). Tests in format/config, ops/project, doctor/checks and the CLI lifecycle; D-061.
