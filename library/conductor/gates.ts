@@ -6,6 +6,7 @@
  */
 import { spawn } from 'node:child_process';
 import type { Check } from '../model/types.js';
+import { redact } from './redact.js';
 
 export interface CheckRun {
   name: string;
@@ -13,7 +14,7 @@ export interface CheckRun {
   /** The command's exit code, or null when it was stopped or could not start. */
   exit_code: number | null;
   duration_ms: number;
-  /** The last lines of its output, for the timeline. */
+  /** The last lines of its output, with the secrets it could find hidden (see `redact.ts`). */
   tail: string;
 }
 
@@ -100,7 +101,8 @@ function runOne(check: Check, options: RunChecksOptions): Promise<CheckRun> {
         passed: !timedOut && problem === undefined && code === 0,
         exit_code: timedOut ? null : code,
         duration_ms: Math.max(0, Math.round(now() - started)),
-        tail: tailOf(text),
+        // Hidden before the cut, so a secret the cut would split is still found whole.
+        tail: tailOf(redact(text, options.env)),
       });
     };
     child.on('error', (error) => finish(null, `Could not start "${check.run}": ${error.message}`));

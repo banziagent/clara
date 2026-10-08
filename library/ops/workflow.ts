@@ -4,6 +4,7 @@
  * Every rule here is one of the fifteen in docs/SPEC.md (D2), applied through `rules/`.
  */
 import { z } from 'zod';
+import { redact } from '../conductor/redact.js';
 import { fail } from '../errors.js';
 import {
   getSection,
@@ -421,10 +422,14 @@ export const verifyRecord = defineOperation({
   run(tx, input) {
     const ticket = tx.ticket(input.id);
     const passed = input.results.every((result) => result.passed);
-    tx.emit('verified', {
-      ticket: ticket.id,
-      data: { commit: input.commit, passed, results: input.results },
-    });
+    // The log is committed and pushed (D15: secrets never enter the repo). A passing check's
+    // output tells a reader nothing the tick does not, so none is kept; a failing one keeps
+    // its end with every secret of a known shape hidden, whoever ran it.
+    const results = input.results.map((result) => ({
+      ...result,
+      tail: result.passed ? '' : redact(result.tail),
+    }));
+    tx.emit('verified', { ticket: ticket.id, data: { commit: input.commit, passed, results } });
     return { ticket, passed };
   },
 });

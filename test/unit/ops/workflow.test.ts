@@ -329,6 +329,25 @@ describe('ticket.complete', () => {
       expect((await board.ticket(id)).status).toBe('in_review');
     });
 
+    // Regression (M2 review): a check that printed its environment put the tokens in it into
+    // the activity log, which is committed and pushed.
+    it('keeps no output of a passing check, and hides secrets in a failing one', async () => {
+      const board = testBoard({ checks: CHECKS });
+      const id = await started(board);
+      const token = 'ghp_FAKE0123456789abcdefFAKE0123456789';
+      await board.run(verifyRecord, AGENT, {
+        id,
+        commit: COMMIT,
+        results: [
+          { name: 'lint', passed: true, exit_code: 0, duration_ms: 10, tail: `ok ${token}` },
+          { name: 'test', passed: false, exit_code: 1, duration_ms: 10, tail: `GH=${token}\nFAIL` },
+        ],
+      });
+      const data = (await board.events()).at(-1)?.data as { results: { tail: string }[] };
+      expect(data.results.map((result) => result.tail)).toEqual(['', 'GH=[hidden]\nFAIL']);
+      expect(JSON.stringify(board.storage.snapshot())).not.toContain(token);
+    });
+
     // Regression: a run with no results recorded `passed: true`, so recording nothing
     // would have let a ticket through its checks.
     it('refuses to record a run that checked nothing', async () => {
