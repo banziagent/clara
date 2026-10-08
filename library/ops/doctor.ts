@@ -7,6 +7,8 @@ import { z } from 'zod';
 import {
   badRanks,
   type ConflictedFile,
+  creationOf,
+  creationsById,
   type DoctorInput,
   diagnose,
   duplicateCreations,
@@ -232,14 +234,6 @@ function tryParse(text: string): Ticket | undefined {
   }
 }
 
-/** The `created` event that made this version of a ticket: same id, same moment. */
-function creationOf(events: readonly Event[], ticket: Ticket): Event | undefined {
-  return events.find(
-    (event) =>
-      event.kind === 'created' && event.ticket === ticket.id && event.ts === ticket.created,
-  );
-}
-
 function stateData(ticket: Ticket, archived: boolean): Record<string, unknown> {
   return {
     to: ticket.status,
@@ -338,6 +332,7 @@ async function fixTickets(fixing: Fixing): Promise<void> {
   const moved = { ours: new Map<string, string>(), theirs: new Map<string, string>() };
   /** Tickets taken from one side of a conflicted file, by id: their references are that side's. */
   const sided = new Map<string, 'ours' | 'theirs'>();
+  const creations = creationsById(fixing.found.events);
 
   for (const conflict of fixing.found.conflicts.filter((file) => file.kind === 'ticket')) {
     const id = (/([^/]+)\.md$/.exec(conflict.path) as RegExpExecArray)[1] as string;
@@ -347,7 +342,10 @@ async function fixTickets(fixing: Fixing): Promise<void> {
     const theirs = sides && tryParse(sides.theirs);
     if (ours === undefined || theirs === undefined || ours.id !== id || theirs.id !== id) continue;
 
-    if (ours.created === theirs.created) {
+    // Two creations in the log are two tickets, even when both were made in the same second.
+    // With one, the two sides are one ticket that both branches changed.
+    const made = creations.get(id) ?? [];
+    if (ours.created === theirs.created && made.length < 2) {
       const { merged, side, dropped } = mergeVersions(ours, theirs, fixing.found.events);
       tx.recover(merged, archived ? 'archive' : 'live');
       sided.set(id, side);
@@ -365,9 +363,16 @@ async function fixTickets(fixing: Fixing): Promise<void> {
       continue;
     }
 
-    const theirsIsNewer = theirs.created > ours.created;
+    // The older keeps the number. Made in the same second, ours keeps it.
+    const theirsIsNewer = theirs.created >= ours.created;
     const [older, newer] = theirsIsNewer ? [ours, theirs] : [theirs, ours];
     const side = theirsIsNewer ? 'theirs' : 'ours';
+    // The newer's creation, or else the one at its moment that is not the older's. When the log
+    // cannot tell two creations apart, both recorded one title, and either will do.
+    const olderMade = creationOf(made, older);
+    const newerMade =
+      creationOf(made, newer) ??
+      made.filter((event) => event !== olderMade && event.ts === newer.created).at(-1);
     const next = await freeId(fixing);
     tx.recover(older, archived ? 'archive' : 'live');
     tx.saveTicket({ ...newer, id: next });
@@ -378,7 +383,7 @@ async function fixTickets(fixing: Fixing): Promise<void> {
     fixing.repairs.set(id, { kept: side === 'ours' ? 'theirs' : 'ours' });
     tx.emit('renumbered', {
       ticket: next,
-      data: renumberData(newer, id, archived, creationOf(fixing.found.events, newer)),
+      data: renumberData(newer, id, archived, newerMade),
     });
     settled(fixing, conflict.path);
     fixing.fixed.push({
@@ -452,7 +457,7 @@ async function fixLostDuplicates(fixing: Fixing): Promise<void> {
     const id = duplicate.ticket;
     if (conflicted.has(ticketPath(id)) || conflicted.has(archivePath(id))) continue;
     const file = tx.findTicket(id);
-    const kept = file && duplicate.events.find((event) => event.ts === file.created);
+    const kept = file && creationOf(duplicate.events, file);
     if (kept === undefined) continue;
     for (const lost of duplicate.events.filter((event) => event !== kept)) {
       const next = await freeId(fixing);

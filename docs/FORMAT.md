@@ -499,13 +499,19 @@ board again and takes the next number. An operation tries up to 5 times and then
 `CONFLICT`.
 
 Two git branches can also use the same number. After the merge, `doctor.check` reports it and
-`doctor.fix` settles it. The ticket created first keeps the number. The other one gets the next
-free number, and Clara writes a `renumbered` event for it. When both tickets were in the same
+`doctor.fix` settles it. The ticket created first keeps the number; when both were created in
+the same second, the one on the branch merged into keeps it. The other one gets the next free
+number, and Clara writes a `renumbered` event for it. Two `created` events for the number in the
+log mean two tickets, even when both sides of a conflicted file say they were made in the same
+second; with one, the two sides are one ticket that both branches changed, and `doctor.fix`
+merges them. When both tickets were in the same
 file, as a git conflict, `doctor.fix` also rewrites `epic`, `parent`, `depends_on` and `links`
 in the tickets from the two sides of that conflict. It warns about other tickets that still
 point at the old number. When git merged the two files without a conflict and one ticket's file was
 lost, `doctor.fix` rebuilds that ticket from its `created` event under a new number. Its
-description is lost.
+description is lost. When both were created in the same second, the title each `created` event
+recorded says which one the file left is; when the file was renamed since, nothing does, and
+doctor leaves it to a person.
 
 When people type an id, Clara accepts `12`, `#12`, `gen-12` and `GEN-12` for a ticket, and
 `3`, `s3` and `S3` for a sprint. Files always hold the full form.

@@ -66,18 +66,21 @@ interface Merge {
 /**
  * Two branches from one board: `ours` works first, `theirs` half an hour later on a clone,
  * then git merges theirs into ours. The log merges line by line, as `.gitattributes` asks,
- * unless the board was set up without that line.
+ * unless the board was set up without that line. With `sameSecond`, both branches start at
+ * the same moment, so the same steps on each happen in the same second.
  */
 async function merge(
   setup: (board: TestBoard) => Promise<unknown>,
   ours: (board: TestBoard) => Promise<unknown>,
   theirs: (board: TestBoard) => Promise<unknown>,
-  options: { attributes?: boolean } = {},
+  options: { attributes?: boolean; sameSecond?: boolean } = {},
 ): Promise<Merge> {
   const base = await initialised(options);
   await setup(base);
   const start = base.storage.snapshot();
-  const clone = testBoard({}, { files: start, env: fixedEnv({ start: '2026-11-16T09:30:00Z' }) });
+  const at = '2026-11-16T09:30:00Z';
+  if (options.sameSecond) base.env.set(at);
+  const clone = testBoard({}, { files: start, env: fixedEnv({ start: at, seed: 2 }) });
   await ours(base);
   await theirs(clone);
   const files = {
@@ -648,6 +651,89 @@ describe('doctor after a merge, harder cases', () => {
     expect(value.left[0]?.hint).toBe(
       'Fix or delete that line. Every line of the log is one JSON object.',
     );
+  });
+
+  it('keeps both of two tickets the branches made with one number in the same second (CLA-36)', async () => {
+    const { board, ours, theirs } = await merge(
+      (base) => base.create('Sign-in page'),
+      (ours) => ours.create('Password reset'),
+      async (theirs) => {
+        await theirs.create('Email links', { priority: 'p1' });
+        // Renamed later, so its title no longer matches what its creation recorded.
+        await theirs.run(ticketUpdate, PERSON, { id: 'GEN-2', title: 'Magic email links' });
+      },
+      { sameSecond: true },
+    );
+    expect(ours['tickets/GEN-2.md']).toContain('created: 2026-11-16T09:30:00Z');
+    expect(theirs['tickets/GEN-2.md']).toContain('created: 2026-11-16T09:30:00Z');
+
+    const { value } = await board.run(doctorFix, PERSON, {});
+    // Ours keeps the number when neither is older.
+    expect(value.fixed.map((fixed) => fixed.message)).toEqual([
+      'GEN-2 was made on both branches. Kept "Password reset" as GEN-2 and gave "Magic email links" the number GEN-3.',
+    ]);
+    expect(await board.ticket('GEN-2')).toMatchObject({ title: 'Password reset', priority: 'p2' });
+    expect(await board.ticket('GEN-3')).toMatchObject({
+      title: 'Magic email links',
+      priority: 'p1',
+    });
+    // The renumbering moves the creation that made "Email links", not the other one.
+    const events = await board.events();
+    const made = events.find(
+      (event) => event.kind === 'created' && event.data?.title === 'Email links',
+    );
+    expect(events.find((event) => event.kind === 'renumbered')?.data?.event).toBe(made?.id);
+    await expectReplayAgrees(board);
+    expect((await check(board)).findings).toEqual([]);
+  });
+
+  it('rebuilds the other of two same-second tickets when a merge kept one file', async () => {
+    for (const keep of ['ours', 'theirs'] as const) {
+      const merged = await merge(
+        (base) => base.create('Sign-in page'),
+        (ours) => ours.create('Password reset'),
+        (theirs) => theirs.create('Email links', { priority: 'p1' }),
+        { sameSecond: true },
+      );
+      const { board } = merged;
+      await handEdit(board, 'tickets/GEN-2.md', () => merged[keep]['tickets/GEN-2.md'] as string);
+      const [kept, other] =
+        keep === 'ours' ? ['Password reset', 'Email links'] : ['Email links', 'Password reset'];
+
+      expect((await check(board)).findings[0]?.fix).toBeDefined();
+      const { value } = await board.run(doctorFix, PERSON, {});
+      expect(value.fixed[0]?.message, keep).toBe(
+        `Rebuilt "${other}", the other GEN-2, as GEN-3 from the log. Its description was lost in the merge.`,
+      );
+      expect((await board.ticket('GEN-2')).title, keep).toBe(kept);
+      expect((await board.ticket('GEN-3')).title, keep).toBe(other);
+      await expectReplayAgrees(board);
+      expect((await check(board)).findings, keep).toEqual([]);
+    }
+  });
+
+  it('leaves two same-second tickets to a person when the file left says neither title', async () => {
+    const merged = await merge(
+      (base) => base.create('Sign-in page'),
+      (ours) => ours.create('Password reset'),
+      (theirs) => theirs.create('Email links'),
+      { sameSecond: true },
+    );
+    const { board } = merged;
+    // The merge kept our file, and someone renamed it since: nothing says which creation it was.
+    await handEdit(board, 'tickets/GEN-2.md', () =>
+      (merged.ours['tickets/GEN-2.md'] as string).replace('Password reset', 'Reset flow'),
+    );
+
+    const { findings } = await check(board);
+    expect(findings).toMatchObject([{ code: 'duplicate_id', ticket: 'GEN-2' }]);
+    expect(findings[0]?.fix).toBeUndefined();
+    expect(findings[0]?.hint).toBe(
+      'Both were made in the same second and the file no longer says which it is. Make the other again with `clara add`.',
+    );
+    const { value } = await board.run(doctorFix, PERSON, {});
+    expect(value.fixed).toEqual([]);
+    expect((await board.ticket('GEN-2')).title).toBe('Reset flow');
   });
 
   it('rebuilds a lost ticket from what its creation recorded, and fills in the rest', async () => {

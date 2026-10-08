@@ -88,7 +88,8 @@ export interface DuplicateCreation {
   events: Event[];
 }
 
-export function duplicateCreations(events: readonly Event[]): DuplicateCreation[] {
+/** The `created` events still using each ticket id, oldest first; renumbered ones are not. */
+export function creationsById(events: readonly Event[]): Map<string, Event[]> {
   const effective = effectiveEvents(events);
   const moved = rehomedCreations(effective);
   const byTicket = new Map<string, Event[]>();
@@ -98,13 +99,30 @@ export function duplicateCreations(events: readonly Event[]): DuplicateCreation[
     list.push(event);
     byTicket.set(event.ticket, list);
   }
-  return [...byTicket]
+  for (const list of byTicket.values()) {
+    list.sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : a.id < b.id ? -1 : 1));
+  }
+  return byTicket;
+}
+
+export function duplicateCreations(events: readonly Event[]): DuplicateCreation[] {
+  return [...creationsById(events)]
     .filter(([, list]) => list.length > 1)
-    .map(([ticket, list]) => ({
-      ticket,
-      events: [...list].sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : a.id < b.id ? -1 : 1)),
-    }))
+    .map(([ticket, list]) => ({ ticket, events: list }))
     .sort((a, b) => (a.ticket < b.ticket ? -1 : 1));
+}
+
+/**
+ * Which of the creations still using a ticket's id made this version of it: the one at the
+ * moment the ticket says it was made. Two branches can make one number in the same second, and
+ * then the moment cannot tell them apart, but the title the creation recorded can. Undefined
+ * when it cannot either: the ticket was renamed since, or both were made with one title.
+ */
+export function creationOf(creations: readonly Event[], ticket: Ticket): Event | undefined {
+  const made = creations.filter((event) => event.ts === ticket.created);
+  if (made.length <= 1) return made[0];
+  const own = made.filter((event) => event.data?.title === ticket.title);
+  return own.length === 1 ? own[0] : undefined;
 }
 
 /** A created event's title in quotes, or "a ticket" when it records none. */
@@ -120,14 +138,17 @@ function checkDuplicates(input: DoctorInput, conflicted: ReadonlySet<string>): F
     // A conflicted file holds both tickets; the conflict finding covers it.
     if (conflicted.has(`tickets/${id}.md`) || conflicted.has(`archive/${id}.md`)) continue;
     const file = input.tickets.get(id) ?? input.archived.get(id);
-    const kept = file && duplicate.events.find((event) => event.ts === file.created);
+    const kept = file && creationOf(duplicate.events, file);
     const who = duplicate.events.map((event) => `${titleOf(event)} by ${event.actor}`);
     findings.push({
       code: 'duplicate_id',
       severity: 'error',
       ticket: id,
       message: `${id} was created twice, on two branches: ${who.join(' and ')}. Only one has a file.`,
-      hint: 'Both branches made the same number before they were merged.',
+      hint:
+        file !== undefined && kept === undefined
+          ? `Both were made in the same second and the file no longer says which it is. Make the other again with \`clara add\`.`
+          : 'Both branches made the same number before they were merged.',
       ...(kept
         ? {
             fix: `Gives the ticket without a file a new number and rebuilds it from the log, where its description and later changes are not kept.`,
