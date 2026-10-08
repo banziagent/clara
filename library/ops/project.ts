@@ -4,7 +4,13 @@
  */
 import { z } from 'zod';
 import { fail, isClaraError } from '../errors.js';
-import { parseConfig, serializeConfig } from '../format/config.js';
+import {
+  parseConfig,
+  serializeConfig,
+  type UnknownSetting,
+  unknownSetting,
+  unknownSettings,
+} from '../format/config.js';
 import { applyMigration, planMigration } from '../format/migrate.js';
 import {
   ACTIVITY_DIR,
@@ -250,6 +256,23 @@ function settingPath(key: string): string[] {
 
 type Json = Record<string, unknown> | unknown[];
 
+/**
+ * A setting name this Clara does not know, refused before it is written: in a loose section it
+ * would be kept and never read, so a typo such as `revew.mode` would do nothing, silently.
+ */
+function noSuchSetting(unknown: UnknownSetting, key: string): never {
+  throw fail(
+    'INVALID_INPUT',
+    `There is no setting "${unknown.name}".`,
+    unknown.meant !== undefined
+      ? `Did you mean ${unknown.meant}? Run \`clara config\` to see them all.`
+      : unknown.list !== undefined
+        ? `${unknown.list} is a list: name an item by its number, from 0, as in ${unknown.list}.0.`
+        : 'Run `clara config` to see every setting.',
+    { key },
+  );
+}
+
 function container(value: unknown): Json | undefined {
   return value !== null && typeof value === 'object' ? (value as Json) : undefined;
 }
@@ -258,7 +281,7 @@ export const configSet = defineOperation({
   name: 'config.set',
   title: 'Change a setting',
   description:
-    'Sets one setting by its dotted name, such as `review.mode` or `wip_limits.in_progress`, or removes it with `unset`. The whole file is checked before it is written.',
+    'Sets one setting by its dotted name, such as `review.mode` or `wip_limits.in_progress`, or removes it with `unset`. A name that is not a setting is refused with the one most likely meant; `unset` removes any key. The whole file is checked before it is written.',
   input: z
     .strictObject({
       key: z.string().min(1).max(200),
@@ -275,6 +298,9 @@ export const configSet = defineOperation({
   readOnly: false,
   run(tx, input) {
     const parts = settingPath(input.key);
+    // Removing is always allowed: it is how a mistyped setting already in the file goes.
+    const unknown = input.unset ? undefined : unknownSetting(parts);
+    if (unknown !== undefined) noSuchSetting(unknown, input.key);
     const root = JSON.parse(serializeConfig(tx.config)) as Record<string, unknown>;
     let node: Json = root;
     for (const part of parts.slice(0, -1)) {
@@ -312,6 +338,12 @@ export const configSet = defineOperation({
           key: input.key,
         },
       );
+    }
+    if (!input.unset) {
+      // A value in JSON can carry a mistyped key of its own: `review '{"mod":"agent"}'`.
+      const already = new Set(unknownSettings(tx.config).map((setting) => setting.name));
+      const added = unknownSettings(config).find((setting) => !already.has(setting.name));
+      if (added !== undefined) noSuchSetting(added, input.key);
     }
     if (serializeConfig(config) === serializeConfig(tx.config)) return { config: tx.config };
     tx.saveConfig(config);

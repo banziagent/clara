@@ -136,6 +136,59 @@ describe('config.get and config.set', () => {
     expect(board.storage.messages).toEqual([]);
   });
 
+  it('refuses a name that is not a setting, and says the one meant (CLA-39)', async () => {
+    const board = testBoard();
+    for (const [key, value, name, hint] of [
+      ['revew.mode', 'gates', 'revew', 'Did you mean review.mode?'],
+      ['review.mod', 'agent', 'review.mod', 'Did you mean review.mode?'],
+      ['stale_after_minute', 5, 'stale_after_minute', 'Did you mean stale_after_minutes?'],
+      ['wip_limit.in_progress', 1, 'wip_limit', 'Did you mean wip_limits.in_progress?'],
+      ['theme.accent', 'teal', 'theme', 'Run `clara config` to see every setting.'],
+      ['checks.first.run', 'npm test', 'checks.first', 'checks is a list: name an item by'],
+    ] as const) {
+      const error = await board.refuse(configSet, PERSON, { key, value });
+      expect(error.code, key).toBe('INVALID_INPUT');
+      expect(error.message, key).toBe(`There is no setting "${name}".`);
+      expect(error.hint, key).toContain(hint);
+      expect(error.details, key).toEqual({ key });
+    }
+    expect(board.storage.messages).toEqual([]);
+  });
+
+  it('refuses a value in JSON that carries a key Clara does not know', async () => {
+    const board = testBoard();
+    const error = await board.refuse(configSet, PERSON, {
+      key: 'review',
+      value: { mod: 'agent' },
+    });
+    expect(error.message).toBe('There is no setting "review.mod".');
+    expect(error.hint).toContain('Did you mean review.mode?');
+    const checks = await board.refuse(configSet, PERSON, {
+      key: 'checks',
+      value: [{ name: 'test', run: 'npm test', timout_s: 60 }],
+    });
+    expect(checks.message).toBe('There is no setting "checks.0.timout_s".');
+    expect(board.storage.messages).toEqual([]);
+  });
+
+  it("keeps a newer Clara's settings through a change, and removes one when asked", async () => {
+    const review = { mode: 'human' as const, reviewer: null, quorum: 2 };
+    const board = testBoard({ review, extra: { theme: { accent: 'teal' } } });
+    await board.run(configSet, PERSON, { key: 'review.mode', value: 'agent' });
+    expect(JSON.parse(board.storage.snapshot()['config.json'] as string)).toMatchObject({
+      review: { mode: 'agent', quorum: 2 },
+      theme: { accent: 'teal' },
+    });
+    // Changing one is left to the Clara that knows what it takes.
+    const error = await board.refuse(configSet, PERSON, { key: 'review.quorum', value: 3 });
+    expect(error.message).toBe('There is no setting "review.quorum".');
+    await board.run(configSet, PERSON, { key: 'review.quorum', unset: true });
+    await board.run(configSet, PERSON, { key: 'theme', unset: true });
+    const written = JSON.parse(board.storage.snapshot()['config.json'] as string);
+    expect(written.review).toEqual({ mode: 'agent', reviewer: null });
+    expect(written.theme).toBeUndefined();
+  });
+
   it('wants a value or unset, not both and not neither', async () => {
     const board = testBoard();
     for (const input of [

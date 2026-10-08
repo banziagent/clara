@@ -5,10 +5,13 @@ import {
   parseView,
   serializeConfig,
   serializeView,
+  unknownSetting,
+  unknownSettings,
 } from '../../../library/format/config.js';
 import { defaultConfig } from '../../../library/model/defaults.js';
 import { FORMAT_VERSION } from '../../../library/version.js';
 import { fixture } from '../../helpers/fixtures.js';
+import { fc } from '../../helpers/property.js';
 
 function caught(run: () => unknown): ClaraError {
   try {
@@ -163,6 +166,98 @@ describe('config.json', () => {
     );
     expect('extra' in config).toBe(false);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+});
+
+describe('setting names (CLA-39)', () => {
+  /** The dotted name of every value in a JSON tree, down into lists. */
+  function leaves(value: unknown, path: string[] = []): string[][] {
+    if (Array.isArray(value)) return value.flatMap((item, i) => leaves(item, [...path, `${i}`]));
+    if (value !== null && typeof value === 'object') {
+      return Object.entries(value).flatMap(([key, item]) => leaves(item, [...path, key]));
+    }
+    return [path];
+  }
+  const SPEC = JSON.parse(fixture('format/config.json'));
+  const KNOWN = leaves(SPEC);
+
+  it("knows every setting in the specification's config, down to the items of its lists", () => {
+    expect(KNOWN.length).toBeGreaterThan(30);
+    for (const parts of KNOWN) expect(unknownSetting(parts), parts.join('.')).toBeUndefined();
+    // And the sections and lists themselves, which take a JSON value whole.
+    for (const name of ['review', 'checks', 'checks.1', 'conductor.setup', 'wip_limits']) {
+      expect(unknownSetting(name.split('.')), name).toBeUndefined();
+    }
+    expect(unknownSettings(parseConfig(fixture('format/config.json')))).toEqual([]);
+    expect(unknownSettings(defaultConfig('GEN', 'Genesis', []))).toEqual([]);
+  });
+
+  it('names the first part Clara does not know, and the setting it was likely meant to be', () => {
+    const cases: Array<[string, ReturnType<typeof unknownSetting>]> = [
+      ['revew.mode', { name: 'revew', meant: 'review.mode' }],
+      ['review.mod', { name: 'review.mod', meant: 'review.mode' }],
+      ['revew.mod', { name: 'revew', meant: 'review.mode' }],
+      ['stale_after_minute', { name: 'stale_after_minute', meant: 'stale_after_minutes' }],
+      ['wip_limit.in_progress', { name: 'wip_limit', meant: 'wip_limits.in_progress' }],
+      ['wip_limits.in_progres', { name: 'wip_limits.in_progres', meant: 'wip_limits.in_progress' }],
+      ['checks.0.timout_s', { name: 'checks.0.timout_s', meant: 'checks.0.timeout_s' }],
+      [
+        'automations.epic_autodone',
+        {
+          name: 'automations.epic_autodone',
+          meant: 'automations.epic_auto_done',
+        },
+      ],
+      ['theme.accent', { name: 'theme' }],
+      ['review.quorum', { name: 'review.quorum' }],
+      ['checks.first.run', { name: 'checks.first', list: 'checks' }],
+      ['conductor.setup.-1', { name: 'conductor.setup.-1', list: 'conductor.setup' }],
+      // Past a single value the schema refuses the value, with its own message.
+      ['review.mode.strict', undefined],
+      ['people.0.name', undefined],
+    ];
+    for (const [name, expected] of cases) {
+      expect(unknownSetting(name.split('.')), name).toEqual(expected);
+    }
+  });
+
+  it('only ever suggests a setting that exists', () => {
+    const edit = fc.record({
+      parts: fc.constantFrom(...KNOWN.filter((parts) => parts.length > 0)),
+      at: fc.nat(),
+      char: fc.constantFrom('', 'a', 'e', 's', '_', 'x'),
+      cut: fc.nat({ max: 2 }),
+    });
+    fc.assert(
+      fc.property(edit, ({ parts, at, char, cut }) => {
+        const index = at % parts.length;
+        const part = parts[index] as string;
+        const where = at % (part.length + 1);
+        const typed = [...parts];
+        typed[index] = part.slice(0, where) + char + part.slice(where + cut);
+        const found = unknownSetting(typed);
+        if (found?.meant !== undefined) {
+          expect(unknownSetting(found.meant.split('.')), found.meant).toBeUndefined();
+          expect(found.meant.split('.').length).toBe(typed.length);
+        }
+      }),
+    );
+  });
+
+  it('lists the keys a file holds that Clara does not know, at the top, in sections and in lists', () => {
+    const text = JSON.stringify({
+      ...SPEC,
+      revew: { mode: 'gates' },
+      review: { ...SPEC.review, mod: 'agent' },
+      checks: [{ ...SPEC.checks[0] }, { ...SPEC.checks[1], timout_s: 60 }],
+      stale_after_minute: 5,
+    });
+    expect(unknownSettings(parseConfig(text))).toEqual([
+      { name: 'review.mod', meant: 'review.mode' },
+      { name: 'checks.1.timout_s', meant: 'checks.1.timeout_s' },
+      { name: 'revew', meant: 'review' },
+      { name: 'stale_after_minute', meant: 'stale_after_minutes' },
+    ]);
   });
 });
 

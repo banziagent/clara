@@ -6,6 +6,7 @@
  * The problems doctor exists for are the ones a merge or a hand edit leaves behind: Clara's
  * own operations never cause them, and the property tests hold it to that.
  */
+import { unknownSettings } from '../format/config.js';
 import { effectiveEvents } from '../log/log.js';
 import { compareWithReplay, type ReplayMismatch, replay, type TicketState } from '../log/replay.js';
 import type { Config, Event, FileProblem, Release, Sprint, Ticket } from '../model/types.js';
@@ -25,6 +26,7 @@ export const FINDING_CODES = [
   'epic_status',
   'rank',
   'git_setup',
+  'unknown_setting',
 ] as const;
 export type FindingCode = (typeof FINDING_CODES)[number];
 
@@ -448,6 +450,27 @@ function checkGit(input: DoctorInput): Finding[] {
   return findings;
 }
 
+// -----------------------------------------------------------------------------------------
+// Settings
+// -----------------------------------------------------------------------------------------
+
+/**
+ * Keys in `config.json` this Clara does not know. They are kept, because a newer Clara may have
+ * written them, so this is a warning and a person's call; but nothing reads them, and a typo
+ * such as `revew.mode` leaves the real setting at its default without a word.
+ */
+function checkSettings(input: DoctorInput): Finding[] {
+  return unknownSettings(input.config).map((setting) => ({
+    code: 'unknown_setting' as const,
+    severity: 'warning' as const,
+    path: 'config.json',
+    message: `\`config.json\` has a setting this Clara does not know, \`${setting.name}\`, and nothing reads it.`,
+    hint: `${
+      setting.meant !== undefined ? `Did you mean \`${setting.meant}\`? ` : ''
+    }Remove it with \`clara config ${setting.name} --unset\`, or leave it if a newer Clara wrote it.`,
+  }));
+}
+
 /** Every finding, errors first, then in a stable order. */
 export function diagnose(input: DoctorInput): Finding[] {
   const conflicted = new Set(input.conflicts.map((file) => file.path));
@@ -466,6 +489,7 @@ export function diagnose(input: DoctorInput): Finding[] {
     ...checkReferences(input),
     ...checkRanks(input),
     ...checkGit(input),
+    ...checkSettings(input),
   ];
   const order = (finding: Finding) => (finding.severity === 'error' ? 0 : 1);
   return findings

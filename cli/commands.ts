@@ -79,7 +79,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Setup',
     summary: 'Find what a merge or a hand edit broke, and repair it with --fix',
     description:
-      'Reads every file of the board and lists what is wrong: merge conflicts, files that do not parse, two tickets with one id, references to tickets that are gone, dependency loops, stale claims, and tickets that disagree with the log. --fix repairs what it can without guessing and says what it left for you.',
+      'Reads every file of the board and lists what is wrong: merge conflicts, files that do not parse, two tickets with one id, references to tickets that are gone, dependency loops, stale claims, tickets that disagree with the log, and settings Clara does not know, such as a mistyped one. --fix repairs what it can without guessing and says what it left for you.',
     uses: ['doctor.check', 'doctor.fix'],
     flags: [{ key: 'fix', kind: 'switch', description: 'Repair what can be repaired.' }],
     examples: ['clara doctor', 'clara doctor --fix'],

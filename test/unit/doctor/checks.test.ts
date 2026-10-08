@@ -298,6 +298,40 @@ describe('epics, ranks and git', () => {
   });
 });
 
+describe('settings', () => {
+  it('warns about each setting Clara does not know, with the one meant (CLA-39)', () => {
+    const config = makeConfig({
+      review: { mode: 'human', reviewer: null, mod: 'gates' } as ReturnType<
+        typeof makeConfig
+      >['review'],
+      extra: { stale_after_minute: 5, theme: { accent: 'teal' } },
+    });
+    const findings = diagnose(input([], { config }));
+    expect(
+      findings.map((finding) => [finding.code, finding.severity, finding.path, finding.fix]),
+    ).toEqual([
+      ['unknown_setting', 'warning', 'config.json', undefined],
+      ['unknown_setting', 'warning', 'config.json', undefined],
+      ['unknown_setting', 'warning', 'config.json', undefined],
+    ]);
+    expect(findings.map((finding) => [finding.message, finding.hint])).toEqual([
+      [
+        '`config.json` has a setting this Clara does not know, `review.mod`, and nothing reads it.',
+        'Did you mean `review.mode`? Remove it with `clara config review.mod --unset`, or leave it if a newer Clara wrote it.',
+      ],
+      [
+        '`config.json` has a setting this Clara does not know, `stale_after_minute`, and nothing reads it.',
+        'Did you mean `stale_after_minutes`? Remove it with `clara config stale_after_minute --unset`, or leave it if a newer Clara wrote it.',
+      ],
+      [
+        '`config.json` has a setting this Clara does not know, `theme`, and nothing reads it.',
+        'Remove it with `clara config theme --unset`, or leave it if a newer Clara wrote it.',
+      ],
+    ]);
+    expect(codes(diagnose(input([])))).not.toContain('unknown_setting');
+  });
+});
+
 describe('diagnose', () => {
   it('puts errors first and keeps the order of the checks otherwise', () => {
     const tickets = [

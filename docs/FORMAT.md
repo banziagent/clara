@@ -320,10 +320,15 @@ and `automations.sprint_digest`) are checked and kept, and nothing reads them ye
 
 A key Clara does not know survives every rewrite. An unknown key at the top level is written
 after the known ones. An unknown key inside a section, or inside an item of a list, is written
-after that section's known keys.
+after that section's known keys. Nothing reads such a key, so `clara doctor` names each one as
+a warning, with the setting it most likely meant, and leaves it to a person: a newer Clara may
+have written it.
 
 `config.set` changes one setting by its dotted name, such as `review.mode` or
-`wip_limits.in_progress`, or removes it. It checks the whole file before writing it.
+`wip_limits.in_progress`, or removes it. It checks the whole file before writing it. It
+refuses a name that is not a setting of this version, such as `revew.mode`, and a JSON value
+that brings one in, and says the setting most likely meant. Removing works for any key, which
+is how a mistyped one already in the file goes.
 
 ## Tickets
 

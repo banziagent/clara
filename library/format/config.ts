@@ -1,5 +1,6 @@
 /** `config.json` and `views/<name>.json`: the JSON files of a board. */
-import { fail } from '../errors.js';
+import { z } from 'zod';
+import { closest, fail } from '../errors.js';
 import {
   CONFIG_KEYS,
   CONFIG_SECTION_KEYS,
@@ -119,6 +120,115 @@ export function serializeConfig(config: Config): string {
     if (!(key in out)) out[key] = config.extra?.[key];
   }
   return `${JSON.stringify(out, null, 2)}\n`;
+}
+
+// -----------------------------------------------------------------------------------------
+// Setting names
+// -----------------------------------------------------------------------------------------
+
+/**
+ * What a setting's dotted name can go on with after `schema`: the keys of an object or of a
+ * record with named keys, any index of a list, or nothing past a single value. Read from the
+ * schema itself, so a setting added there is known here.
+ */
+type Step = { keys: ReadonlyMap<string, z.ZodType> } | { item: z.ZodType } | undefined;
+
+function stepInto(schema: z.ZodType): Step {
+  let inner: z.ZodType = schema;
+  while (
+    inner instanceof z.ZodDefault ||
+    inner instanceof z.ZodPrefault ||
+    inner instanceof z.ZodOptional ||
+    inner instanceof z.ZodNullable
+  ) {
+    inner = inner.unwrap() as z.ZodType;
+  }
+  if (inner instanceof z.ZodObject) return { keys: new Map(Object.entries(inner.shape)) };
+  if (inner instanceof z.ZodRecord && inner.keyType instanceof z.ZodEnum) {
+    const value = inner.valueType as z.ZodType;
+    return { keys: new Map(inner.keyType.options.map((key) => [String(key), value])) };
+  }
+  if (inner instanceof z.ZodArray) return { item: inner.element as z.ZodType };
+  return undefined;
+}
+
+/** A setting name, or a part of one, that this Clara does not know. */
+export interface UnknownSetting {
+  /** The dotted name up to and including the part that is not known, such as `revew`. */
+  name: string;
+  /** The whole name with each unknown part swapped for its nearest setting, if there is one. */
+  meant?: string;
+  /** Set when the unknown part stands where a list needs an item's number. */
+  list?: string;
+}
+
+/** The first unknown part of `parts`, with what it could have been, or undefined. */
+function firstUnknown(
+  parts: readonly string[],
+): { at: number; choices: readonly string[]; list: boolean } | undefined {
+  let schema: z.ZodType = configSchema;
+  for (const [at, part] of parts.entries()) {
+    const step = stepInto(schema);
+    // Past a single value: the schema refuses it, with a clearer message than this could.
+    if (step === undefined) return undefined;
+    if ('item' in step) {
+      if (!/^(?:0|[1-9]\d{0,3})$/.test(part)) return { at, choices: [], list: true };
+      schema = step.item;
+      continue;
+    }
+    const child = step.keys.get(part);
+    if (child === undefined) return { at, choices: [...step.keys.keys()], list: false };
+    schema = child;
+  }
+  return undefined;
+}
+
+/**
+ * Whether a setting's dotted name, such as `review.mode`, `checks.0.run` or
+ * `wip_limits.in_progress`, is one this Clara knows; when it is not, which part is unknown and
+ * what was likely meant. `revew.mode` and `stale_after_minute` are typos of real settings.
+ */
+export function unknownSetting(parts: readonly string[]): UnknownSetting | undefined {
+  const found = firstUnknown(parts);
+  if (found === undefined) return undefined;
+  const name = parts.slice(0, found.at + 1).join('.');
+  if (found.list) return { name, list: parts.slice(0, found.at).join('.') };
+  // Mend each unknown part in turn, so `revew.mod` becomes `review.mode`.
+  const mended = [...parts];
+  let next: typeof found | undefined = found;
+  for (let round = 0; next !== undefined && round < mended.length; round++) {
+    const near = next.list ? undefined : closest(mended[next.at] as string, next.choices);
+    if (near === undefined) return { name };
+    mended[next.at] = near;
+    next = firstUnknown(mended);
+  }
+  return next === undefined ? { name, meant: mended.join('.') } : { name };
+}
+
+/**
+ * The dotted names of the keys in `config.json` that this Clara does not know, in the order
+ * of the file. They survive every rewrite, since a newer Clara may have written them, and
+ * nothing reads them; a typo among them does nothing, which is why doctor names them.
+ */
+export function unknownSettings(config: Config): UnknownSetting[] {
+  const found: UnknownSetting[] = [];
+  const walk = (value: unknown, schema: z.ZodType, path: readonly string[]) => {
+    const step = stepInto(schema);
+    if (step === undefined || value === null || typeof value !== 'object') return;
+    if ('item' in step) {
+      if (Array.isArray(value)) {
+        for (const [index, item] of value.entries()) walk(item, step.item, [...path, `${index}`]);
+      }
+      return;
+    }
+    for (const [key, child] of Object.entries(value)) {
+      const known = step.keys.get(key);
+      if (known !== undefined) walk(child, known, [...path, key]);
+      else found.push(unknownSetting([...path, key]) as UnknownSetting);
+    }
+  };
+  walk(JSON.parse(serializeConfig(config)), configSchema, []);
+  return found;
 }
 
 /** `views/<name>.json` */

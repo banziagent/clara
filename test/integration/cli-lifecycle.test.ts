@@ -380,6 +380,32 @@ describe('config', () => {
     const both = await s.clara(['config', 'review.mode', 'human', '--unset']);
     expect(both.code).toBe(2);
   });
+
+  it('refuses to write a mistyped setting, and doctor names one already written (CLA-39)', async () => {
+    const s = cliSession();
+    await s.ok(['init', '--yes', '--key', 'WEB']);
+    const before = s.file('config.json');
+    const typo = await s.clara(['config', 'revew.mode', 'gates']);
+    expect(typo.code).toBe(2);
+    expect(typo.err).toBe(
+      'error: There is no setting "revew".\nDid you mean review.mode? Run `clara config` to see them all.\n',
+    );
+    expect(s.file('config.json')).toBe(before);
+
+    // A hand edit gets one in; doctor says so, and --unset takes it out.
+    const config = JSON.parse(before);
+    config.review.mod = 'agent';
+    writeFileSync(join(s.dir, '.clara', 'config.json'), JSON.stringify(config, null, 2));
+    const doctor = await s.clara(['doctor']);
+    expect(doctor.code).toBe(0);
+    expect(doctor.out).toContain('`review.mod`');
+    expect(doctor.out).toContain('Did you mean `review.mode`?');
+    expect(JSON.parse(await s.ok(['doctor', '--json'])).findings).toContainEqual(
+      expect.objectContaining({ code: 'unknown_setting', severity: 'warning' }),
+    );
+    await s.ok(['config', 'review.mod', '--unset']);
+    expect(await s.ok(['doctor'])).not.toContain('review.mod');
+  });
 });
 
 describe('checks, trust and verify', () => {

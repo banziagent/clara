@@ -605,7 +605,7 @@ export const doctorCheck = defineOperation({
   name: 'doctor.check',
   title: 'Check the board for problems',
   description:
-    'Looks for what a merge or a hand edit can leave behind: conflict markers, a number two branches both used, files Clara cannot read, a log that disagrees with the files, stale claims, broken references and dependency loops. Says how to fix each, and which ones `doctor.fix` can fix.',
+    'Looks for what a merge or a hand edit can leave behind: conflict markers, a number two branches both used, files Clara cannot read, a log that disagrees with the files, stale claims, broken references, dependency loops and settings Clara does not know. Says how to fix each, and which ones `doctor.fix` can fix.',
   input: z.strictObject({}),
   output: z.object({
     findings: z.array(findingOut),

@@ -86,7 +86,7 @@ Find what a merge or a hand edit broke, and repair it with --fix.
 clara doctor [flags]
 ```
 
-Reads every file of the board and lists what is wrong: merge conflicts, files that do not parse, two tickets with one id, references to tickets that are gone, dependency loops, stale claims, and tickets that disagree with the log. --fix repairs what it can without guessing and says what it left for you.
+Reads every file of the board and lists what is wrong: merge conflicts, files that do not parse, two tickets with one id, references to tickets that are gone, dependency loops, stale claims, tickets that disagree with the log, and settings Clara does not know, such as a mistyped one. --fix repairs what it can without guessing and says what it left for you.
 
 | Flag | What it does |
 | --- | --- |
