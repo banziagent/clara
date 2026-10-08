@@ -129,3 +129,4 @@
 {"v":1,"id":"01M7NS1KE2HD7AW1KT3N2PSDSP","ts":"2026-11-17T22:11:38Z","actor":"agent:claude","kind":"completed","ticket":"CLA-36","data":{"from":"in_progress","to":"in_review","summary":"doctor --fix keeps both tickets two branches made with one number in the same second: the log's creations decide whether it is one ticket or two, and ours keeps the number on a tie.","commit":"62990505c0c9990111547d395be48c4347b56678"}}
 {"v":1,"id":"01M7NS1KE34AHJVGTNB619XCJF","ts":"2026-11-17T22:11:38Z","actor":"system","kind":"approved","ticket":"CLA-36","data":{"from":"in_review","to":"done","via":"gates"}}
 {"v":1,"id":"01M7NSBXG5P18E0D32YTMQ49QD","ts":"2026-11-17T22:17:16Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-38","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
+{"v":1,"id":"01M7NSBXMEQJYSW15YQ1E813TB","ts":"2026-11-17T22:17:16Z","actor":"agent:claude","kind":"checkpointed","ticket":"CLA-38","data":{"handoff":true,"ticked":[1]}}

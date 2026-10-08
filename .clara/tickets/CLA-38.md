@@ -17,4 +17,8 @@ M2 review #2. cli/run.ts splitGlobals strips --json, -q, --as, -C and -h anywher
 
 ## Acceptance criteria
 
-- [ ] A global flag inside a rest positional's words is refused with a hint to quote the text, with a regression test
+- [x] A global flag inside a rest positional's words is refused with a hint to quote the text, with a regression test
+
+## Handoff
+
+A flag with words of a text on both sides is refused (exit 2) in tokenize, global ones by the places splitGlobals keeps; queries exempt. Unit tests in args.test.ts, a lifecycle test that nothing is recorded on either board, D-060.
