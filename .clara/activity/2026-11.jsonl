@@ -118,3 +118,5 @@
 {"v":1,"id":"01M7NG81CVXC1BT69AP1PDMWET","ts":"2026-11-17T19:37:51Z","actor":"agent:claude","kind":"created","ticket":"CLA-42","data":{"title":"Validation errors name the operation and field, not the flag","type":"bug","status":"todo","priority":"p2","epic":"CLA-1"}}
 {"v":1,"id":"01M7NG81FT8RX8W8PN2JTHJW3R","ts":"2026-11-17T19:37:51Z","actor":"agent:claude","kind":"created","ticket":"CLA-43","data":{"title":"clara log keeps a renumbered ticket's history on its old id","type":"bug","status":"todo","priority":"p2","epic":"CLA-1"}}
 {"v":1,"id":"01M7NG81JVS21ND450S24A26PS","ts":"2026-11-17T19:37:51Z","actor":"agent:claude","kind":"created","ticket":"CLA-44","data":{"title":"Number flags accept 0x10, 1e1 and padded numbers","type":"bug","status":"todo","priority":"p3","epic":"CLA-1"}}
+{"v":1,"id":"01M7NRPNG6XP8AWWPA636RSR7V","ts":"2026-11-17T22:05:39Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-37","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
+{"v":1,"id":"01M7NRPVBC0P5JTR3K7HAZAD7D","ts":"2026-11-17T22:05:45Z","actor":"agent:claude","kind":"checkpointed","ticket":"CLA-37","data":{"handoff":true,"ticked":[1]}}
