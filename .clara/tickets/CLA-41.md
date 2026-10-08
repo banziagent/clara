@@ -1,0 +1,18 @@
+---
+id: CLA-41
+title: Text that starts with a dash is read as an unknown flag, and the hint never mentions --
+type: bug
+status: todo
+priority: p2
+labels: [m2, review]
+epic: CLA-1
+rank: i08x
+created: 2026-11-17T19:37:51Z
+updated: 2026-11-17T19:37:51Z
+---
+
+M2 review #7. cli/args.ts:246. clara add "--help is broken" says Unknown flag.
+
+## Acceptance criteria
+
+- [ ] The hint suggests clara <command> -- "<text>" for commands with a rest positional
