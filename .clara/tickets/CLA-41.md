@@ -17,4 +17,8 @@ M2 review #7. cli/args.ts:246. clara add "--help is broken" says Unknown flag.
 
 ## Acceptance criteria
 
-- [ ] The hint suggests clara <command> -- "<text>" for commands with a rest positional
+- [x] The hint suggests clara <command> -- "<text>" for commands with a rest positional
+
+## Handoff
+
+The hint gives the typed command with -- before the word, shell-quoted, wherever the word would be text; spaced words are named as text read as a flag. D-063; unit, property and CLI tests; six mutations caught.
