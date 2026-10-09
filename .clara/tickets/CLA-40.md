@@ -17,4 +17,8 @@ M2 review #6. library/ops/tickets.ts:605 vs docs/CLI.md:528.
 
 ## Acceptance criteria
 
-- [ ] Behaviour and docs agree, and the archive warning names the tickets left waiting
+- [x] Behaviour and docs agree, and the archive warning names the tickets left waiting
+
+## Handoff
+
+Kept the behaviour (an archived ticket counts as finished only if done), fixed the docs, and the archive warning names the live unfinished dependents in number order with the unlink to go on. D-062; ops and CLI tests; three mutations caught.
