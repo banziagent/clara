@@ -149,6 +149,23 @@ describe('editing and undo', () => {
     expect(await s.ok(['list'])).toContain('Old idea');
   });
 
+  // Regression (CLA-40): archiving unfinished work left its dependents waiting with no word.
+  it('says which tickets an unfinished archive leaves waiting, and how to go on', async () => {
+    const s = cliSession();
+    await s.ok(['init', '--yes', '--key', 'WEB']);
+    await s.ok(['add', 'Session schema']);
+    await s.ok(['add', 'Refresh tokens', '--depends-on', '1']);
+    const archived = await s.clara(['archive', '1']);
+    expect(archived.code).toBe(0);
+    expect(archived.err).toContain(
+      'WEB-1 was todo, not done, so WEB-2 still waits for it. To go on without it, run `clara unlink WEB-2 depends_on WEB-1`.',
+    );
+    expect(await s.ok(['show', '2'])).toContain('WEB-1');
+    expect(await s.ok(['next'])).not.toContain('WEB-2');
+    await s.ok(['unlink', '2', 'depends_on', '1']);
+    expect(await s.ok(['next'])).toContain('WEB-2');
+  });
+
   it('searches for every word on its own, in any case', async () => {
     const s = cliSession();
     await s.ok(['init', '--yes', '--key', 'WEB']);

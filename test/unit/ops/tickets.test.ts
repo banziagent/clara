@@ -13,7 +13,7 @@ import {
   ticketUnlink,
   ticketUpdate,
 } from '../../../library/ops/tickets.js';
-import { ticketClaim } from '../../../library/ops/workflow.js';
+import { ticketClaim, ticketMove } from '../../../library/ops/workflow.js';
 import { AGENT, OTHER_AGENT, PERSON, testBoard } from '../../helpers/board.js';
 
 describe('ticket.create', () => {
@@ -423,6 +423,53 @@ describe('ticket.archive and ticket.restore', () => {
     expect(files).not.toContain(`tickets/${id}.md`);
     await board.run(ticketRestore, PERSON, { id });
     expect(Object.keys(board.storage.snapshot())).toContain(`tickets/${id}.md`);
+  });
+
+  // Regression (CLA-40): the docs said an archived ticket counts as a finished dependency, and
+  // the archive said nothing of the tickets an unfinished one left waiting, out of sight.
+  it('leaves what depends on unfinished work waiting, and names it', async () => {
+    const board = testBoard();
+    const schema = await board.create('Session schema');
+    const shipped = await board.create('Shipped', { depends_on: [schema] });
+    await board.run(ticketMove, PERSON, { id: shipped, to: 'done' });
+    for (let i = 0; i < 6; i++) await board.create(`Spare ${i}`);
+    const nine = await board.create('Refresh tokens', { depends_on: [schema] });
+    const ten = await board.create('Sign out everywhere', { depends_on: [schema] });
+    const gone = await board.create('Old idea', { depends_on: [schema] });
+    await board.run(ticketArchive, PERSON, { id: gone });
+    expect([nine, ten]).toEqual(['GEN-9', 'GEN-10']);
+
+    const { warnings } = await board.run(ticketArchive, PERSON, { id: schema });
+    // Done and archived dependents are not waiting; the rest come in number order, 9 before 10.
+    expect(warnings).toEqual([
+      `${schema} was todo, not done, so GEN-9 and GEN-10 still wait for it. To go on without it, run \`clara unlink <id> depends_on ${schema}\`.`,
+    ]);
+    for (const id of [nine, ten]) {
+      const { value } = await board.run(ticketGet, PERSON, { id });
+      expect(value.waiting_for).toEqual([schema]);
+    }
+    const ready = (await board.run(ticketNext, AGENT, { limit: 20 })).value.tickets;
+    expect(ready.map((ticket) => ticket.id)).not.toContain(nine);
+
+    // With one left waiting, the warning gives the whole command.
+    const lone = testBoard();
+    const auth = await lone.create('Auth');
+    const login = await lone.create('Login', { depends_on: [auth] });
+    expect((await lone.run(ticketArchive, PERSON, { id: auth })).warnings).toEqual([
+      `${auth} was todo, not done, so ${login} still waits for it. To go on without it, run \`clara unlink ${login} depends_on ${auth}\`.`,
+    ]);
+  });
+
+  it('lets what depends on a done ticket go on after it is archived', async () => {
+    const board = testBoard();
+    const auth = await board.create('Auth');
+    const login = await board.create('Login', { depends_on: [auth] });
+    await board.run(ticketMove, PERSON, { id: auth, to: 'done' });
+    expect((await board.run(ticketArchive, PERSON, { id: auth })).warnings).toEqual([]);
+    const { value } = await board.run(ticketGet, PERSON, { id: login });
+    expect(value.waiting_for).toEqual([]);
+    const ready = (await board.run(ticketNext, AGENT, { limit: 5 })).value.tickets;
+    expect(ready.map((ticket) => ticket.id)).toContain(login);
   });
 
   it('is for people, and restore wants an archived ticket', async () => {

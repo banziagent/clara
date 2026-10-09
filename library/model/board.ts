@@ -11,7 +11,10 @@ export interface Board {
   config: Config;
   /** Live tickets by id. */
   tickets: ReadonlyMap<string, Ticket>;
-  /** Archived tickets by id. They still count as history and as finished dependencies. */
+  /**
+   * Archived tickets by id. They still count as history, and a done one as a finished
+   * dependency; one archived unfinished keeps the tickets that depend on it waiting.
+   */
   archived: ReadonlyMap<string, Ticket>;
   sprints: ReadonlyMap<string, Sprint>;
   releases: ReadonlyMap<string, Release>;

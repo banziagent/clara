@@ -525,7 +525,7 @@ Archive a ticket.
 clara archive <id>
 ```
 
-Moves a ticket to `archive/`. It leaves the board and lists but keeps its history, and still counts as a finished dependency. `restore` brings it back.
+Moves a ticket to `archive/`. It leaves the board and lists but keeps its history. A done ticket still counts as a finished dependency; an unfinished one does not, so the tickets that depend on it keep waiting, and the warning names them. `restore` brings it back.
 
 ```sh
 clara archive 12

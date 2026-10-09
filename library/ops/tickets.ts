@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { fail } from '../errors.js';
 import { addCriteria, parseCriteria } from '../format/body.js';
 import { activeSprintOf } from '../model/board.js';
-import { isAgentActor } from '../model/ids.js';
+import { isAgentActor, ticketNumber } from '../model/ids.js';
 import {
   assigneeSchema,
   branchSchema,
@@ -602,7 +602,7 @@ export const ticketArchive = defineOperation({
   name: 'ticket.archive',
   title: 'Archive a ticket',
   description:
-    'Moves a ticket to `archive/`. It leaves the board and lists but keeps its history, and still counts as a finished dependency. `restore` brings it back.',
+    'Moves a ticket to `archive/`. It leaves the board and lists but keeps its history. A done ticket still counts as a finished dependency; an unfinished one does not, so the tickets that depend on it keep waiting, and the warning names them. `restore` brings it back.',
   input: z.strictObject({ id: idIn }),
   output: ticketResult,
   callers: PEOPLE,
@@ -612,7 +612,26 @@ export const ticketArchive = defineOperation({
     const ticket = tx.ticket(input.id);
     tx.place(ticket.id, 'archive');
     tx.emit('archived', { ticket: ticket.id, data: { status: ticket.status } });
-    if (ticket.status !== 'done') tx.warn(`${ticket.id} was ${ticket.status}, not done.`);
+    if (ticket.status !== 'done') {
+      // Archiving does not finish the work, so whatever waits for it waits on, out of sight.
+      const waiting = dependents(ticket.id, tx.liveTickets().values())
+        .filter((other) => other.status !== 'done')
+        .map((other) => other.id)
+        .sort((a, b) => ticketNumber(a) - ticketNumber(b));
+      const names =
+        waiting.length === 1
+          ? waiting[0]
+          : `${waiting.slice(0, -1).join(', ')} and ${waiting.at(-1)}`;
+      tx.warn(
+        waiting.length === 0
+          ? `${ticket.id} was ${ticket.status}, not done.`
+          : `${ticket.id} was ${ticket.status}, not done, so ${names} still ${
+              waiting.length === 1 ? 'waits' : 'wait'
+            } for it. To go on without it, run \`clara unlink ${
+              waiting.length === 1 ? waiting[0] : '<id>'
+            } depends_on ${ticket.id}\`.`,
+      );
+    }
     return { ticket };
   },
 });
