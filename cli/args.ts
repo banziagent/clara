@@ -194,6 +194,37 @@ export interface TokenizeOptions {
   taken?: readonly TakenFlag[];
 }
 
+/** The longest example command a hint spells out; past it, the hint describes the change. */
+const LONGEST_EXAMPLE = 100;
+
+/**
+ * How to keep the word at `at` as text: `--` before it, shown on the words as they were typed
+ * so the example can be run as it stands. Every word after `--` is text, so the words after
+ * it, which were text already or would have been refused inside it, stay as they were.
+ */
+function textTip(command: string, words: readonly string[], at: number): string {
+  const example = [
+    'clara',
+    command,
+    ...words.slice(0, at).map(shellWord),
+    '--',
+    ...words.slice(at).map(shellWord),
+  ].join(' ');
+  return example.length <= LONGEST_EXAMPLE
+    ? `put -- before it, since every word after -- is text: \`${example}\`.`
+    : 'put -- before it, since every word after -- is text.';
+}
+
+/**
+ * A word as it would be typed in a shell: bare when it is safe bare, in double quotes when
+ * nothing in it means something there, and in single quotes otherwise.
+ */
+export function shellWord(word: string): string {
+  if (/^[\w@%+=:,./-]+$/.test(word)) return word;
+  if (!/["$`\\!]/.test(word)) return `"${word}"`;
+  return `'${word.replace(/'/g, `'\\''`)}'`;
+}
+
 /**
  * A flag with words of a text on both sides of it, as in `clara comment 1 Run it with -q to
  * see`: the person may have meant the flag or the word, and taking the flag drops a word from
@@ -282,14 +313,24 @@ export function tokenize(
       }
     }
     if (flag === undefined) {
-      const near = closest(name, [...byName.keys()]);
+      // A word with a space before any "=" names no flag: it is text that starts with a dash.
+      const spaced = /\s/.test(word.split('=')[0] as string);
+      const near = spaced ? undefined : closest(name, [...byName.keys()]);
+      const asText =
+        options.text !== undefined && positionals.length >= options.text.from
+          ? textTip(command, words, i)
+          : undefined;
       throw usage(
-        `Unknown flag ${long ? '--' : '-'}${name} for \`clara ${command}\`.`,
+        spaced
+          ? `${shellWord(word)} starts with a dash, so it reads as a flag, and \`clara ${command}\` has no such flag.`
+          : `Unknown flag ${long ? '--' : '-'}${name} for \`clara ${command}\`.`,
         !long && options.query === true
           ? `To leave out tickets with a word, put the query after --, as in \`clara ${command} -- ${word}\`. See \`clara ${command} --help\` for its flags.`
           : near !== undefined
-            ? `Did you mean --${near}? See \`clara ${command} --help\`.`
-            : `See \`clara ${command} --help\` for its flags.`,
+            ? `Did you mean --${near}? ${asText === undefined ? `See \`clara ${command} --help\`.` : `Or, if ${word} is text, ${asText}`}`
+            : asText === undefined
+              ? `See \`clara ${command} --help\` for its flags.`
+              : `If it is text, ${asText}`,
       );
     }
     places.push({ word, before: positionals.length });

@@ -149,6 +149,21 @@ describe('editing and undo', () => {
     expect(await s.ok(['list'])).toContain('Old idea');
   });
 
+  // Regression (CLA-41): text that starts with a dash was an unknown flag, with no word of --.
+  it('shows how to keep text that starts with a dash, and the way shown works', async () => {
+    const s = cliSession();
+    await s.ok(['init', '--yes', '--key', 'WEB']);
+    const refused = await s.clara(['add', '--help is broken']);
+    expect(refused.code).toBe(2);
+    expect(refused.err).toContain(
+      '"--help is broken" starts with a dash, so it reads as a flag, and `clara add` has no such flag.',
+    );
+    expect(refused.err).toContain('`clara add -- "--help is broken"`');
+    expect(existsSync(join(s.dir, '.clara', 'tickets', 'WEB-1.md'))).toBe(false);
+    await s.ok(['add', '--', '--help is broken']);
+    expect(await s.ok(['show', '1'])).toContain('--help is broken');
+  });
+
   // Regression (CLA-40): archiving unfinished work left its dependents waiting with no word.
   it('says which tickets an unfinished archive leaves waiting, and how to go on', async () => {
     const s = cliSession();

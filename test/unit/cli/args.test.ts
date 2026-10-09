@@ -7,6 +7,7 @@ import {
   type InputSchema,
   type Positional,
   placePositionals,
+  shellWord,
   tokenize,
 } from '../../../cli/args.js';
 import { findCommand } from '../../../cli/commands.js';
@@ -441,7 +442,8 @@ describe('a query that leaves tickets out (CLA-32)', () => {
     usageError(
       () => parseCommand(spec('add'), ['Title', '-status:done']),
       'Unknown flag -s for `clara add`.',
-      'Did you mean --status? See `clara add --help`.',
+      // The word would be part of the title, so the hint also says how to keep it there (CLA-41).
+      'Did you mean --status? Or, if -status:done is text, put -- before it, since every word after -- is text: `clara add Title -- -status:done`.',
     );
   });
 
@@ -567,6 +569,166 @@ describe('a flag inside free text (CLA-38)', () => {
       archived: true,
       query: 'status:todo type:bug',
     });
+  });
+});
+
+// Regression (CLA-41): `clara add "--help is broken"` said "Unknown flag --help is broken", and
+// nothing said that `--` keeps a word that starts with a dash as text.
+describe('text that starts with a dash (CLA-41)', () => {
+  const read = (line: string[]) => {
+    const [name, ...words] = line;
+    const spec = findCommand(name as string);
+    if (spec === undefined) throw new Error(`no command ${name}`);
+    return parseCommand(spec, words);
+  };
+  const tip = (example: string) =>
+    `If it is text, put -- before it, since every word after -- is text: \`${example}\`.`;
+
+  it('says a spaced word is text read as a flag, and shows the command with --', () => {
+    usageError(
+      () => read(['add', '--help is broken']),
+      '"--help is broken" starts with a dash, so it reads as a flag, and `clara add` has no such flag.',
+      tip('clara add -- "--help is broken"'),
+    );
+    usageError(
+      () => read(['add', '-x flag missing']),
+      '"-x flag missing" starts with a dash, so it reads as a flag, and `clara add` has no such flag.',
+      tip('clara add -- "-x flag missing"'),
+    );
+    usageError(
+      () => read(['comment', '1', '--dry-run does nothing']),
+      '"--dry-run does nothing" starts with a dash, so it reads as a flag, and `clara comment` has no such flag.',
+      tip('clara comment 1 -- "--dry-run does nothing"'),
+    );
+  });
+
+  it('keeps the words around it, and the flags before it, in the example', () => {
+    usageError(
+      () => read(['add', '---']),
+      'Unknown flag --- for `clara add`.',
+      tip('clara add -- ---'),
+    );
+    usageError(
+      () => read(['add', '-p', 'p1', '-x', 'flag', 'missing']),
+      'Unknown flag -x for `clara add`.',
+      tip('clara add -p p1 -- -x flag missing'),
+    );
+    usageError(
+      () => read(['comment', '1', 'Run', '--dry-run', 'now']),
+      'Unknown flag --dry-run for `clara comment`.',
+      tip('clara comment 1 Run -- --dry-run now'),
+    );
+    // A flag with a value after "=" is still a flag mistyped, so its spaces do not make it text.
+    usageError(
+      () => read(['add', 'Fix', '--titel=Send links']),
+      'Unknown flag --titel for `clara add`.',
+      'Did you mean --title? Or, if --titel=Send links is text, put -- before it, since every word after -- is text: `clara add Fix -- "--titel=Send links"`.',
+    );
+  });
+
+  it('offers -- only where the word would be text', () => {
+    // Before the id, -- would make the word the id.
+    usageError(
+      () => read(['comment', '--oops', '1', 'Looks', 'good']),
+      'Unknown flag --oops for `clara comment`.',
+      'See `clara comment --help` for its flags.',
+    );
+    // A command with no text has nothing to keep it in.
+    usageError(
+      () => read(['show', '--zz', '1']),
+      'Unknown flag --zz for `clara show`.',
+      'See `clara show --help` for its flags.',
+    );
+    // A query is not text; its own hint is about leaving tickets out.
+    usageError(
+      () => read(['list', '--wat']),
+      'Unknown flag --wat for `clara list`.',
+      'See `clara list --help` for its flags.',
+    );
+  });
+
+  it('describes the change instead of spelling out a long command', () => {
+    const long = `--${'x'.repeat(120)}`;
+    usageError(
+      () => read(['add', long]),
+      `Unknown flag ${long} for \`clara add\`.`,
+      'If it is text, put -- before it, since every word after -- is text.',
+    );
+  });
+
+  it('gives an example that, read back, is the same words', () => {
+    for (const words of [
+      ['add', '--help is broken'],
+      ['add', `-it's $HOME`],
+      ['comment', '1', '-"quoted" `ticks` \\ back!'],
+    ]) {
+      const hint = caught(() => read(words)).hint ?? '';
+      expect(hint.endsWith('`.')).toBe(true);
+      const example = hint.slice(hint.indexOf('`clara ') + 1, -2);
+      const [, name, ...rest] = unshell(example);
+      expect([name, ...rest.filter((word) => word !== '--')]).toEqual(words);
+      // And run, it keeps the word as the text.
+      expect(Object.values(read([name as string, ...rest]))).toContain(words.at(-1));
+    }
+  });
+});
+
+/** Splits a command line as a POSIX shell does, for bare, double- and single-quoted words. */
+function unshell(line: string): string[] {
+  const words: string[] = [];
+  let i = 0;
+  while (i < line.length) {
+    while (line[i] === ' ') i += 1;
+    if (i >= line.length) break;
+    let word = '';
+    while (i < line.length && line[i] !== ' ') {
+      const c = line[i] as string;
+      if (c === "'") {
+        const end = line.indexOf("'", i + 1);
+        word += line.slice(i + 1, end);
+        i = end + 1;
+      } else if (c === '"') {
+        i += 1;
+        while (line[i] !== '"') {
+          if (line[i] === '\\' && '"$`\\'.includes(line[i + 1] as string)) i += 1;
+          word += line[i];
+          i += 1;
+        }
+        i += 1;
+      } else if (c === '\\') {
+        word += line[i + 1];
+        i += 2;
+      } else {
+        word += c;
+        i += 1;
+      }
+    }
+    words.push(word);
+  }
+  return words;
+}
+
+describe('shellWord', () => {
+  it('leaves a safe word bare, and quotes the rest', () => {
+    expect(shellWord('--')).toBe('--');
+    expect(shellWord('WEB-12')).toBe('WEB-12');
+    expect(shellWord('two words')).toBe('"two words"');
+    expect(shellWord('')).toBe('""');
+    expect(shellWord('$HOME')).toBe("'$HOME'");
+    expect(shellWord("it's $5")).toBe(`'it'\\''s $5'`);
+  });
+
+  it('gives a word a shell reads back as the same text', () => {
+    fc.assert(
+      fc.property(
+        fc.string({
+          unit: fc.constantFrom('a', ' ', '-', "'", '"', '$', '`', '\\', '!', '=', '*'),
+        }),
+        (word) => {
+          expect(unshell(shellWord(word))).toEqual([word]);
+        },
+      ),
+    );
   });
 });
 
