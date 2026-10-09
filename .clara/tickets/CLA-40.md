@@ -2,13 +2,15 @@
 id: CLA-40
 title: Archiving an unfinished dependency blocks its dependents, but CLI.md says it counts as finished
 type: bug
-status: todo
+status: in_progress
 priority: p2
+assignee: agent:claude
 labels: [m2, review]
 epic: CLA-1
 rank: i08p
 created: 2026-11-17T19:37:51Z
-updated: 2026-11-17T19:37:51Z
+updated: 2026-11-17T22:28:40Z
+started: 2026-11-17T22:28:40Z
 ---
 
 M2 review #6. library/ops/tickets.ts:605 vs docs/CLI.md:528.
