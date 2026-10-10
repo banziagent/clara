@@ -1,6 +1,8 @@
 import { homedir } from 'node:os';
 import { describe, expect, it } from 'vitest';
-import { type CliIO, run } from '../../../cli/run.js';
+import { findCommand } from '../../../cli/commands.js';
+import { type CliIO, inCommandTerms, run } from '../../../cli/run.js';
+import { ClaraError, fail } from '../../../library/errors.js';
 import { VERSION } from '../../../library/version.js';
 import { tempDir } from '../../helpers/tmp.js';
 
@@ -67,5 +69,80 @@ describe('the test sandbox', () => {
 
   it('refuses requests that would leave this machine', async () => {
     expect(() => fetch('https://api.github.com/zen')).toThrow(/never touch the network/);
+  });
+});
+
+// Regression (CLA-42): a bad value said "ticket.create: due: must be a date", naming the
+// operation and its field, and sent the person to `clara help` instead of the command's own.
+describe("an operation refusing its input, in the command's words", () => {
+  const add = findCommand('add') ?? expect.fail('no add command');
+  const refused = (path: string, message: string, operation = 'ticket.create') =>
+    fail('INVALID_INPUT', `${operation}: ${path}: ${message}.`, 'Fix those fields.', {
+      operation,
+      issues: [{ path, message }],
+    });
+  const said = (error: unknown) => {
+    expect(error).toBeInstanceOf(ClaraError);
+    const { message, hint, kind, exitCode, details } = error as ClaraError;
+    return { message, hint, kind, exitCode, details };
+  };
+
+  it("names the flag or the argument the person typed, and the command's help", () => {
+    const due = refused('due', 'must be a date such as 2026-12-01');
+    expect(said(inCommandTerms(due, add, { title: 'X', due: '2026-02-30' }))).toEqual({
+      message: '--due: must be a date such as 2026-12-01.',
+      hint: '`clara add --help` says what each takes.',
+      kind: 'usage',
+      exitCode: 2,
+      // The details keep the operation's own names, for scripts that read them.
+      details: due.details,
+    });
+    const title = refused('title', 'must be at most 200 characters');
+    expect(said(inCommandTerms(title, add, { title: 'x'.repeat(201) })).message).toBe(
+      '<title>: must be at most 200 characters.',
+    );
+  });
+
+  it('counts the values of a list from one, and keeps deeper places', () => {
+    const label = refused('labels.2', 'must be a label such as auth');
+    expect(said(inCommandTerms(label, add, { title: 'X', labels: ['a', 'b', '!'] })).message).toBe(
+      '--labels, value 3: must be a label such as auth.',
+    );
+    const deep = refused('labels.2.name', 'is wrong');
+    expect(said(inCommandTerms(deep, add, { title: 'X', labels: [] })).message).toBe(
+      '--labels 2.name: is wrong.',
+    );
+  });
+
+  it("renames only what was typed, and keeps the rest in the operation's words", () => {
+    const both = fail('INVALID_INPUT', 'ticket.create: two problems.', 'Fix those fields.', {
+      operation: 'ticket.create',
+      issues: [
+        { path: 'points', message: 'must not be negative' },
+        { path: 'status', message: 'must be todo' },
+      ],
+    });
+    expect(said(inCommandTerms(both, add, { title: 'X', points: -1 })).message).toBe(
+      '--points: must not be negative; status: must be todo.',
+    );
+  });
+
+  it('passes on what it cannot say better, as it is', () => {
+    const untyped = refused('status', 'must be todo');
+    expect(inCommandTerms(untyped, add, { title: 'X' })).toBe(untyped);
+    const other = refused('due', 'must be a date', 'ticket.update');
+    expect(inCommandTerms(other, add, { due: 'soon' })).toBe(other);
+    const notFound = fail('NOT_FOUND', 'There is no ticket WEB-9.', 'Check the id.', {
+      operation: 'ticket.create',
+      issues: [{ path: 'due', message: 'x' }],
+    });
+    expect(inCommandTerms(notFound, add, { due: 'x' })).toBe(notFound);
+    const plain = new Error('disk full');
+    expect(inCommandTerms(plain, add, { due: 'x' })).toBe(plain);
+    const noIssues = fail('INVALID_INPUT', 'There is no setting "x".', 'Run `clara config`.', {
+      key: 'x',
+    });
+    const config = findCommand('config') ?? expect.fail('no config command');
+    expect(inCommandTerms(noIssues, config, { key: 'x' })).toBe(noIssues);
   });
 });

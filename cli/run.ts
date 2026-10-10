@@ -13,13 +13,14 @@ import { userInfo } from 'node:os';
 import { resolve } from 'node:path';
 import { type Env, systemEnv } from '../library/env.js';
 import { type ClaraError, closest, fail, isClaraError, toClaraError } from '../library/errors.js';
+import { describeIssues, type SchemaIssue } from '../library/model/schemas.js';
 import { execute, type Result, type Session } from '../library/ops/engine.js';
 import { loadBoard } from '../library/ops/load.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { diskLocalStore, diskStorage } from '../library/storage/fs.js';
 import { VERSION } from '../library/version.js';
 import { namedActor, resolveActor } from './actor.js';
-import { type Positional, placePositionals, type TakenFlag, tokenize } from './args.js';
+import { flagName, type Positional, placePositionals, type TakenFlag, tokenize } from './args.js';
 import { type KeptCache, openCache, saveCache } from './cache.js';
 import { forTerminal, jsonForTerminal, paint, wantsColour } from './colour.js';
 import { COMMANDS, type CommandSpec, findCommand, PARENTS } from './commands.js';
@@ -381,8 +382,60 @@ async function command(
     taken.map((flag) => ({ word: flag.word, at: flag.at - offset })).filter((flag) => flag.at > 0),
   );
   const custom = CUSTOM[spec.name];
-  if (custom !== undefined) return await custom(context, input);
-  return await runOperation(context, spec, input);
+  try {
+    if (custom !== undefined) return await custom(context, input);
+    return await runOperation(context, spec, input);
+  } catch (error) {
+    throw inCommandTerms(error, spec, input);
+  }
+}
+
+/**
+ * The command's operation refusing its input, said in the command's words: `--due` and
+ * `<title>` where the operation says `due` and `title`, with the command's help as the next
+ * step. Only fields the person typed are renamed, and only for the command's own operation; a
+ * refusal of anything else is passed on as it is. The details keep the operation's names.
+ */
+export function inCommandTerms(
+  error: unknown,
+  spec: CommandSpec,
+  input: Record<string, unknown>,
+): unknown {
+  if (!isClaraError(error) || error.code !== 'INVALID_INPUT' || spec.op === undefined) {
+    return error;
+  }
+  const issues = error.details?.issues;
+  if (error.details?.operation !== spec.op || !Array.isArray(issues)) return error;
+  const flags = new Map(commandFlags(spec).map((flag) => [flag.key, flag.name]));
+  const positionals = new Set((spec.args ?? []).map((arg) => arg.key));
+  let renamed = false;
+  const named = (issues as SchemaIssue[]).map((issue) => {
+    const [top = '', ...inner] = issue.path.split('.');
+    if (!Object.hasOwn(input, top)) return issue;
+    const flag = flags.get(top);
+    const name = positionals.has(top)
+      ? `<${flagName(top)}>`
+      : flag === undefined
+        ? undefined
+        : `--${flag}`;
+    if (name === undefined) return issue;
+    renamed = true;
+    // `labels.2` is the third label given.
+    const where =
+      inner.length === 0
+        ? name
+        : inner.length === 1 && /^\d+$/.test(inner[0] as string)
+          ? `${name}, value ${Number(inner[0]) + 1}`
+          : `${name} ${inner.join('.')}`;
+    return { path: where, message: issue.message };
+  });
+  if (!renamed) return error;
+  return fail(
+    'INVALID_INPUT',
+    `${describeIssues(named)}.`,
+    `\`clara ${spec.name} --help\` says what each takes.`,
+    error.details,
+  );
 }
 
 async function runOperation(

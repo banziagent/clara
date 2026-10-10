@@ -247,7 +247,7 @@ function settingPath(key: string): string[] {
       'INVALID_INPUT',
       `${parts[0]} cannot be changed with \`clara config\`.`,
       parts[0] === 'key'
-        ? 'Every ticket id carries the key, so changing it is a migration, not a setting.'
+        ? 'Every ticket id, link and branch name carries the key, so it stays as it is. `clara config` shows the settings you can change.'
         : '`clara migrate` sets the format version.',
     );
   }

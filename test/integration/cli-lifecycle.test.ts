@@ -149,6 +149,30 @@ describe('editing and undo', () => {
     expect(await s.ok(['list'])).toContain('Old idea');
   });
 
+  // Regression (CLA-42): validation errors named the operation and its fields, not the flags.
+  it("says which flag holds a bad value, and points at the command's help", async () => {
+    const s = cliSession();
+    await s.ok(['init', '--yes', '--key', 'WEB']);
+    const bad = await s.clara(['add', 'Expire links', '--due', '2026-02-30', '--points', '-3']);
+    expect(bad.code).toBe(2);
+    expect(bad.err).toContain(
+      '--points: must not be negative; --due: must be a date such as 2026-12-01.',
+    );
+    expect(bad.err).toContain('`clara add --help` says what each takes.');
+    expect(bad.err).not.toContain('ticket.create');
+    const json = await s.clara(['add', 'Expire links', '--due', '2026-02-30', '--json']);
+    expect(JSON.parse(json.err)).toMatchObject({
+      error: {
+        code: 'INVALID_INPUT',
+        message: '--due: must be a date such as 2026-12-01.',
+        details: { operation: 'ticket.create', issues: [{ path: 'due' }] },
+      },
+    });
+    const key = await s.clara(['config', 'key', 'NEW']);
+    expect(key.code).toBe(2);
+    expect(key.err).toContain('`clara config` shows the settings you can change.');
+  });
+
   // Regression (CLA-41): text that starts with a dash was an unknown flag, with no word of --.
   it('shows how to keep text that starts with a dash, and the way shown works', async () => {
     const s = cliSession();
