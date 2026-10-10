@@ -9,7 +9,7 @@ labels: [m2, review]
 epic: CLA-1
 rank: i09l
 created: 2026-11-17T19:37:51Z
-updated: 2026-11-17T22:46:57Z
+updated: 2026-11-17T22:49:14Z
 started: 2026-11-17T22:46:57Z
 ---
 
@@ -17,4 +17,8 @@ M2 review #10. cli/args.ts:106 uses Number(raw).
 
 ## Acceptance criteria
 
-- [ ] Number flags take plain decimal numbers only, with a property test
+- [x] Number flags take plain decimal numbers only, with a property test
+
+## Handoff
+
+Number flags take plain digits (DECIMAL in cli/args.ts convert); other JS forms are refused with the plain value as a hint. D-066. Property test in args tests.

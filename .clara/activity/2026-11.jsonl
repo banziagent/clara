@@ -159,3 +159,4 @@
 {"v":1,"id":"01M7NV0552A6YT6X5WT8TXCRPQ","ts":"2026-11-17T22:45:47Z","actor":"agent:claude","kind":"completed","ticket":"CLA-43","data":{"from":"in_progress","to":"in_review","summary":"clara log follows renumbers: a renumbered ticket's creation is filed under its new number, chains are followed, and the move prints as 'renumbered from X'. D-065.","commit":"40b2aaac29f07bdec3651007ecf11ab96f65ee22"}}
 {"v":1,"id":"01M7NV0553KXAAQPE7PK89E50X","ts":"2026-11-17T22:45:47Z","actor":"system","kind":"approved","ticket":"CLA-43","data":{"from":"in_review","to":"done","via":"gates"}}
 {"v":1,"id":"01M7NV2966P2DZC8BVF1Q8M4DS","ts":"2026-11-17T22:46:57Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-44","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
+{"v":1,"id":"01M7NV6ET8WJCP5BTQAER0BPN5","ts":"2026-11-17T22:49:14Z","actor":"agent:claude","kind":"checkpointed","ticket":"CLA-44","data":{"handoff":true,"ticked":[1]}}
