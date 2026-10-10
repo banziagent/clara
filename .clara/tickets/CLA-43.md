@@ -2,13 +2,15 @@
 id: CLA-43
 title: clara log keeps a renumbered ticket's history on its old id
 type: bug
-status: todo
+status: in_progress
 priority: p2
+assignee: agent:claude
 labels: [m2, review]
 epic: CLA-1
 rank: i09d
 created: 2026-11-17T19:37:51Z
-updated: 2026-11-17T19:37:51Z
+updated: 2026-11-17T22:44:30Z
+started: 2026-11-17T22:44:30Z
 ---
 
 M2 review #9. After doctor renumbers a ticket, log 2 shows both creations and log 3 only renumbered.
