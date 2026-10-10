@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { fail } from '../errors.js';
-import { concerns, effectiveEvents } from '../log/log.js';
+import { concerns, effectiveEvents, movedCreations } from '../log/log.js';
 import { isAgentActor } from '../model/ids.js';
 import type { Event, Ticket } from '../model/types.js';
 import { compareRank } from '../rules/rank.js';
@@ -21,7 +21,7 @@ export const activityList = defineOperation({
   name: 'activity.list',
   title: 'Show the activity log',
   description:
-    'What happened on the board, newest first: every event, or those of one ticket. Undone events are left out; the undo itself is shown.',
+    'What happened on the board, newest first: every event, or those of one ticket. Undone events are left out; the undo itself is shown. A ticket `clara doctor` renumbered keeps the creation it was made with; anything else done to the shared number before the repair stays with the ticket that kept the number, since the log cannot tell which branch did it.',
   input: z.strictObject({
     ticket: idIn.optional(),
     actor: z.string().min(1).max(80).optional(),
@@ -33,9 +33,11 @@ export const activityList = defineOperation({
   readOnly: true,
   async run(tx, input) {
     const id = input.ticket === undefined ? undefined : tx.ticketId(input.ticket);
-    const matched = effectiveEvents((await tx.log()).events).filter(
+    const effective = effectiveEvents((await tx.log()).events);
+    const moved = movedCreations(effective);
+    const matched = effective.filter(
       (event) =>
-        (id === undefined || concerns(event, id)) &&
+        (id === undefined || concerns(event, id, moved)) &&
         (input.actor === undefined || event.actor === input.actor),
     );
     matched.reverse();

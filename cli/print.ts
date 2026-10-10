@@ -141,6 +141,8 @@ export function eventText(event: Event): string {
       return `completed${quoted(text('summary'))}`;
     case 'checkpointed':
       return 'saved a checkpoint';
+    case 'renumbered':
+      return text('old_id') === '' ? 'renumbered' : `renumbered from ${text('old_id')}`;
     case 'assigned':
       return typeof data.assignee === 'string' ? `assigned to ${data.assignee}` : 'unassigned';
     case 'changes_requested':

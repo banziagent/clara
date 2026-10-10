@@ -320,6 +320,8 @@ describe('eventText', () => {
     ['completed', { summary: 'Done and tested' }, 'completed: "Done and tested"'],
     ['completed', { summary: 42 }, 'completed'],
     ['checkpointed', { handoff: 'x' }, 'saved a checkpoint'],
+    ['renumbered', { old_id: 'GEN-2', title: 'Email links' }, 'renumbered from GEN-2'],
+    ['renumbered', { old_id: 7 }, 'renumbered'],
     ['assigned', { assignee: 'agent:claude' }, 'assigned to agent:claude'],
     ['assigned', { assignee: null, was: 'ada' }, 'unassigned'],
     ['changes_requested', { note: 'Add a test' }, 'requested changes: "Add a test"'],

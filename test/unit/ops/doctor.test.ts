@@ -7,6 +7,7 @@ import {
   GITIGNORE_PATH,
   GITIGNORE_TEXT,
 } from '../../../library/format/paths.js';
+import { activityList } from '../../../library/ops/activity.js';
 import { doctorCheck, doctorFix, outsideCode } from '../../../library/ops/doctor.js';
 import { sprintCreate } from '../../../library/ops/sprints.js';
 import {
@@ -377,6 +378,22 @@ describe('doctor after a merge', () => {
     await expectReplayAgrees(board);
     expect((await check(board)).findings).toEqual([]);
     expect(await board.create('Session timeout')).toBe('GEN-6');
+
+    // Regression (CLA-43): each ticket's log has its own creation, under the number it had.
+    const log = async (id: string) =>
+      (await board.run(activityList, PERSON, { ticket: id })).value.events.map((event) => [
+        event.ticket,
+        event.kind,
+        event.data?.title,
+      ]);
+    expect(await log('GEN-2')).toEqual([
+      ['GEN-2', 'repaired', undefined],
+      ['GEN-2', 'created', 'Password reset'],
+    ]);
+    expect(await log('GEN-4')).toEqual([
+      ['GEN-4', 'renumbered', 'Email links'],
+      ['GEN-2', 'created', 'Email links'],
+    ]);
   });
 
   it('names a ticket that marks a renumbered one as its duplicate (CLA-8)', async () => {

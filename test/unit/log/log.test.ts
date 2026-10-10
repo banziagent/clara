@@ -10,6 +10,7 @@ import {
   highestAllocated,
   loadLog,
   makeEvent,
+  movedCreations,
 } from '../../../library/log/log.js';
 import type { Event } from '../../../library/model/types.js';
 import { memoryStorage } from '../../../library/storage/memory.js';
@@ -147,6 +148,75 @@ describe('concerns', () => {
         'GEN-3',
       ),
     ).toBe(false);
+  });
+});
+
+// Regression (CLA-43): after doctor renumbered a ticket, its creation stayed on the old number,
+// so `clara log` showed two creations on one ticket and none on the other.
+describe('movedCreations', () => {
+  const made = (id: string, ticket: string) => event(id, 'created', { ticket });
+  const renumbered = (id: string, ticket: string, from: string, creation?: string) =>
+    event(id, 'renumbered', {
+      ticket,
+      data: { old_id: from, ...(creation === undefined ? {} : { event: creation }) },
+    });
+
+  it('gives each renumbered creation to the ticket it became', () => {
+    const side = made('01JD3KQ800000000000000001A', 'GEN-2');
+    const main = made('01JD3KQ800000000000000001B', 'GEN-2');
+    const moved = renumbered('01JD3KQ800000000000000001C', 'GEN-3', 'GEN-2', main.id);
+    const owners = movedCreations([side, main, moved]);
+    expect(owners).toEqual(new Map([[main.id, 'GEN-3']]));
+    expect([side, main, moved].filter((item) => concerns(item, 'GEN-2', owners))).toEqual([side]);
+    expect([side, main, moved].filter((item) => concerns(item, 'GEN-3', owners))).toEqual([
+      main,
+      moved,
+    ]);
+    // Without the map, the creation stays where it was made.
+    expect(concerns(main, 'GEN-2')).toBe(true);
+  });
+
+  it('follows a ticket renumbered again and again to its last number', () => {
+    const first = made('01JD3KQ800000000000000001A', 'GEN-2');
+    const once = renumbered('01JD3KQ800000000000000001B', 'GEN-3', 'GEN-2', first.id);
+    const twice = renumbered('01JD3KQ800000000000000001C', 'GEN-4', 'GEN-3', once.id);
+    const thrice = renumbered('01JD3KQ800000000000000001D', 'GEN-5', 'GEN-4', twice.id);
+    const all = [first, once, twice, thrice];
+    const owners = movedCreations(all);
+    expect(owners).toEqual(
+      new Map([
+        [first.id, 'GEN-5'],
+        [once.id, 'GEN-5'],
+        [twice.id, 'GEN-5'],
+      ]),
+    );
+    expect(all.filter((item) => concerns(item, 'GEN-5', owners))).toEqual(all);
+    for (const before of ['GEN-2', 'GEN-3', 'GEN-4']) {
+      expect(all.filter((item) => concerns(item, before, owners))).toEqual([]);
+    }
+  });
+
+  it('reads only renumbered events that name a creation and a ticket, and survives a loop', () => {
+    const noCreation = renumbered('01JD3KQ800000000000000001A', 'GEN-3', 'GEN-2');
+    const noTicket = event('01JD3KQ800000000000000001B', 'renumbered', {
+      data: { old_id: 'GEN-2', event: 'x' },
+    });
+    const otherKind = event('01JD3KQ800000000000000001C', 'moved', {
+      ticket: 'GEN-3',
+      data: { event: 'y' },
+    });
+    expect(movedCreations([noCreation, noTicket, otherKind])).toEqual(new Map());
+    // Hand-edited events that replace each other: each is followed once, and the walk ends
+    // with some owner for each; which one does not matter, only that it ends.
+    const a = renumbered(
+      '01JD3KQ800000000000000001D',
+      'GEN-5',
+      'GEN-4',
+      '01JD3KQ800000000000000001E',
+    );
+    const b = renumbered('01JD3KQ800000000000000001E', 'GEN-6', 'GEN-5', a.id);
+    const owners = movedCreations([a, b]);
+    expect([...owners.keys()].sort()).toEqual([a.id, b.id]);
   });
 });
 

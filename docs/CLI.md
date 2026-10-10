@@ -735,7 +735,7 @@ Show the activity log.
 clara log [ticket] [flags]
 ```
 
-What happened on the board, newest first: every event, or those of one ticket. Undone events are left out; the undo itself is shown.
+What happened on the board, newest first: every event, or those of one ticket. Undone events are left out; the undo itself is shown. A ticket `clara doctor` renumbered keeps the creation it was made with; anything else done to the shared number before the repair stays with the ticket that kept the number, since the log cannot tell which branch did it.
 
 | Flag | What it does |
 | --- | --- |
