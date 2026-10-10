@@ -173,6 +173,22 @@ describe('editing and undo', () => {
     expect(key.err).toContain('`clara config` shows the settings you can change.');
   });
 
+  // Regression (CLA-44): 0x10 became 16 points and 1e1 ten, with no word said.
+  it('takes numbers in plain digits, and says the plain form of another', async () => {
+    const s = cliSession();
+    await s.ok(['init', '--yes', '--key', 'WEB']);
+    const hex = await s.clara(['add', 'Expire links', '--points', '0x10']);
+    expect(hex.code).toBe(2);
+    expect(hex.err).toContain('--points takes a number, not "0x10".');
+    // A new ticket has no points to clear, so there is no word of none.
+    expect(hex.err).toContain('Write it in plain digits, as 16.\n');
+    expect((await s.clara(['list', '--limit', '1e1'])).code).toBe(2);
+    await s.ok(['add', 'Expire links', '--points', ' 5 ']);
+    expect(JSON.parse(await s.ok(['show', '1', '--json']))).toMatchObject({
+      ticket: { id: 'WEB-1', points: 5 },
+    });
+  });
+
   // Regression (CLA-41): text that starts with a dash was an unknown flag, with no word of --.
   it('shows how to keep text that starts with a dash, and the way shown works', async () => {
     const s = cliSession();

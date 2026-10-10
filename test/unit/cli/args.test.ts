@@ -207,6 +207,71 @@ describe('tokenize', () => {
     );
   });
 
+  // Regression (CLA-44): `Number()` read 0x10 as 16 and 1e1 as 10.
+  it('takes numbers in plain digits only, and names the number another form meant', () => {
+    usageError(
+      () => parse(['--points', '0x10']),
+      '--points takes a number, not "0x10".',
+      'Write it in plain digits, as 16, or none to clear it.',
+    );
+    usageError(
+      () => parse(['--limit', '1e1']),
+      '--limit takes a whole number, not "1e1".',
+      'Write it in plain digits, as 10.',
+    );
+    for (const form of ['+5', '.5', '5.', '0b11', '0o7', '1_000', '5 5', '--5']) {
+      expect(() => parse([`--points=${form}`]), form).toThrow(ClaraError);
+    }
+    // A form whose number does not fit the flag gets the plain hint.
+    usageError(
+      () => parse(['--limit', '2.5e0']),
+      '--limit takes a whole number, not "2.5e0".',
+      'Write a number, such as 3.',
+    );
+    usageError(
+      () => parse(['--limit', '1e400']),
+      '--limit takes a whole number, not "1e400".',
+      'Write a number, such as 3.',
+    );
+    // Spaces around the digits are dropped, as around a list's items; minus zero is zero.
+    expect(parse(['--points', ' 5 ']).values).toEqual({ points: 5 });
+    expect(parse(['--points', '007']).values).toEqual({ points: 7 });
+    expect(Object.is(parse(['--points=-0']).values.points, 0)).toBe(true);
+  });
+
+  it('reads every plain decimal as its number, and nothing else as a number', () => {
+    const points = FLAGS.find((flag) => flag.name === 'points') as Flag;
+    const decimal = fc
+      .tuple(
+        fc.boolean(),
+        fc.stringMatching(/^[0-9]{1,9}$/),
+        fc.option(fc.stringMatching(/^[0-9]{1,6}$/), { nil: undefined }),
+      )
+      .map(
+        ([minus, whole, part]) =>
+          `${minus ? '-' : ''}${whole}${part === undefined ? '' : `.${part}`}`,
+      );
+    fc.assert(
+      fc.property(decimal, (text) => {
+        expect(convert(points, text)).toBe(Number(text) === 0 ? 0 : Number(text));
+      }),
+    );
+    fc.assert(
+      fc.property(fc.string({ maxLength: 12 }), (text) => {
+        let value: unknown;
+        try {
+          value = convert(points, text);
+        } catch (error) {
+          expect(error).toBeInstanceOf(ClaraError);
+          return;
+        }
+        // Anything taken is none, or a plain decimal between spaces.
+        if (value !== null) expect(text.trim()).toMatch(/^-?[0-9]+(\.[0-9]+)?$/);
+        else expect(text).toBe('none');
+      }),
+    );
+  });
+
   it('reads none as null for a field that can be cleared, and as text otherwise', () => {
     expect(parse(['--points', 'none']).values).toEqual({ points: null });
     expect(parse(['--sprint', 'none']).values).toEqual({ sprint: null });

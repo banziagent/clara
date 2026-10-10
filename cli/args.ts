@@ -97,20 +97,37 @@ export function flagsOf(schema: InputSchema, shorts: Record<string, string> = {}
 
 const usage = (message: string, hint: string) => fail('INVALID_INPUT', message, hint);
 
+/**
+ * A number as people write one: digits, maybe a minus and a decimal part. JavaScript's own
+ * `Number()` also reads `0x10`, `0b11`, `1e1` and `+5`, which nobody means as story points.
+ */
+const DECIMAL = /^-?[0-9]+(?:\.[0-9]+)?$/;
+
 /** Converts one value typed on the command line to what the field holds. */
 export function convert(flag: Flag, raw: string, label = `--${flag.name}`): unknown {
   if (flag.nullable && raw === 'none') return null;
   switch (flag.kind) {
     case 'number':
     case 'integer': {
-      const value = raw.trim() === '' ? Number.NaN : Number(raw);
-      if (!Number.isFinite(value) || (flag.kind === 'integer' && !Number.isInteger(value))) {
+      // Spaces around the digits are dropped, as they are around the items of a list.
+      const text = raw.trim();
+      const fits = (value: number) =>
+        Number.isFinite(value) && (flag.kind !== 'integer' || Number.isInteger(value));
+      const value = DECIMAL.test(text) ? Number(text) : Number.NaN;
+      if (!fits(value)) {
+        // `0x10` or `1e1` is a number to JavaScript; say which one, written plainly.
+        const meant = text === '' ? Number.NaN : Number(text);
         throw usage(
           `${label} takes ${flag.kind === 'integer' ? 'a whole number' : 'a number'}, not "${raw}".`,
-          flag.nullable ? `Write a number, or none to clear it.` : 'Write a number, such as 3.',
+          fits(meant)
+            ? `Write it in plain digits, as ${meant}${flag.nullable ? ', or none to clear it' : ''}.`
+            : flag.nullable
+              ? 'Write a number, or none to clear it.'
+              : 'Write a number, such as 3.',
         );
       }
-      return value;
+      // `-0` is zero.
+      return value === 0 ? 0 : value;
     }
     case 'switch':
       if (/^(true|yes|1)$/i.test(raw)) return true;
