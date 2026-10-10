@@ -154,3 +154,4 @@
 {"v":1,"id":"01M7NTN2M2Z1FHHZDJ3P3Q1D9Y","ts":"2026-11-17T22:39:44Z","actor":"agent:claude","kind":"completed","ticket":"CLA-42","data":{"from":"in_progress","to":"in_review","summary":"Validation errors in the CLI name the flag or argument typed and the command's own help, with the operation's names kept in details (D-064).","commit":"561f3dda69154c2bcf158d4577cf9215a1c53d67"}}
 {"v":1,"id":"01M7NTN2M3Y10907YAKCXNN91V","ts":"2026-11-17T22:39:44Z","actor":"system","kind":"approved","ticket":"CLA-42","data":{"from":"in_review","to":"done","via":"gates"}}
 {"v":1,"id":"01M7NTXSYGV3RR0VX1JTC5MDFJ","ts":"2026-11-17T22:44:30Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-43","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
+{"v":1,"id":"01M7NTZ32H689WZ649YGDEV30M","ts":"2026-11-17T22:45:12Z","actor":"agent:claude","kind":"checkpointed","ticket":"CLA-43","data":{"handoff":true,"ticked":[1]}}

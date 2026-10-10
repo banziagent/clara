@@ -9,7 +9,7 @@ labels: [m2, review]
 epic: CLA-1
 rank: i09d
 created: 2026-11-17T19:37:51Z
-updated: 2026-11-17T22:44:30Z
+updated: 2026-11-17T22:45:12Z
 started: 2026-11-17T22:44:30Z
 ---
 
@@ -17,4 +17,8 @@ M2 review #9. After doctor renumbers a ticket, log 2 shows both creations and lo
 
 ## Acceptance criteria
 
-- [ ] log follows renumbered events, with a regression test
+- [x] log follows renumbered events, with a regression test
+
+## Handoff
+
+clara log files a renumbered ticket's creation under its new number (movedCreations in library/log/log.ts, used by activity.list); prints 'renumbered from X'. D-065. Tests in log, doctor and print tests.
