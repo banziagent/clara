@@ -17,4 +17,8 @@ M2 review #8. engine.ts:100: ticket.create: due: must be a date. The CLI should 
 
 ## Acceptance criteria
 
-- [ ] CLI validation errors name --flags and the command's help, with tests
+- [x] CLI validation errors name --flags and the command's help, with tests
+
+## Handoff
+
+CLI validation errors name the typed flag or argument and the command's help; only typed fields of the command's own operation are renamed; details unchanged. D-064; unit and CLI tests; six mutations caught.

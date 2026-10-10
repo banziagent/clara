@@ -149,3 +149,4 @@
 {"v":1,"id":"01M7NTBEWPY7KHWTVA6NB7B639","ts":"2026-11-17T22:34:29Z","actor":"agent:claude","kind":"completed","ticket":"CLA-41","data":{"from":"in_progress","to":"in_review","summary":"Text starting with a dash is refused with the exact command that keeps it: the words as typed, -- before the word, quoted for a shell (D-063).","commit":"25d5348a1ad4ff312cb6c05e0726bb46f6a889e9"}}
 {"v":1,"id":"01M7NTBEWQCS21FTMTVNY0VSNN","ts":"2026-11-17T22:34:29Z","actor":"system","kind":"approved","ticket":"CLA-41","data":{"from":"in_review","to":"done","via":"gates"}}
 {"v":1,"id":"01M7NTM4C2WA9H440CESTK8X98","ts":"2026-11-17T22:39:13Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-42","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
+{"v":1,"id":"01M7NTM4HQX29BFEP8ADJG5RPH","ts":"2026-11-17T22:39:13Z","actor":"agent:claude","kind":"checkpointed","ticket":"CLA-42","data":{"handoff":true,"ticked":[1]}}
