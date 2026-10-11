@@ -1,0 +1,197 @@
+/**
+ * D15, privacy: "no telemetry, no update checks, no network calls beyond the ones the user
+ * configured." Clara has nobody to call. The board is files in the repository, git is asked
+ * only about the checkout, and the only other programs it starts are the person's editor and
+ * the checks they trusted.
+ *
+ * Two kinds of test hold it to that. One runs every command a person or an agent would, with
+ * every way out of the process trapped, and expects the trap to stay empty. The other reads
+ * the source: which of Node's modules it loads, and which programs it starts, so that a new
+ * way out is a change someone has to explain here.
+ */
+import dgram from 'node:dgram';
+import dns from 'node:dns';
+import fs from 'node:fs';
+import net from 'node:net';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cliSession } from '../helpers/cli.js';
+
+const ROOT = join(import.meta.dirname, '..', '..');
+const AGENT = ['--as', 'agent:claude'];
+const CLOSED = 'The network is closed in this test.';
+
+/** What tried to leave the process while the trap was set. */
+const attempts: string[] = [];
+
+/**
+ * Traps every way Node reaches the network: sockets (which HTTP, TLS and `fetch` are built
+ * on), name lookups, UDP, and `fetch` itself. Each records the attempt and fails it.
+ */
+function trapNetwork(): void {
+  attempts.length = 0;
+  const refuse = (what: string) => {
+    attempts.push(what);
+    throw new Error(CLOSED);
+  };
+  vi.spyOn(net.Socket.prototype, 'connect').mockImplementation(((...args: unknown[]) => {
+    // `net.connect` passes its arguments on as one list; a direct call passes options.
+    const first = Array.isArray(args[0]) ? args[0][0] : args[0];
+    const { host, port, path } = (typeof first === 'object' && first !== null ? first : {}) as {
+      host?: string;
+      port?: number;
+      path?: string;
+    };
+    return refuse(`socket ${path ?? `${host ?? 'localhost'}:${port ?? String(first)}`}`);
+  }) as never);
+  vi.spyOn(dns, 'lookup').mockImplementation(((host: string) => refuse(`dns ${host}`)) as never);
+  vi.spyOn(dns, 'resolve').mockImplementation(((host: string) => refuse(`dns ${host}`)) as never);
+  vi.spyOn(dns.promises, 'lookup').mockImplementation((async (host: string) =>
+    refuse(`dns ${host}`)) as never);
+  vi.spyOn(dgram, 'createSocket').mockImplementation((() => refuse('udp')) as never);
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+    refuse(`fetch ${String(input)}`),
+  );
+}
+
+/** Every `.ts` file under the folders the package is built from. */
+function source(): string[] {
+  const walk = (dir: string): string[] =>
+    fs.readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((entry) => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return walk(path);
+      return path.endsWith('.ts') ? [path] : [];
+    });
+  return [...walk('cli'), ...walk('library')];
+}
+const text = (path: string) => fs.readFileSync(join(ROOT, path), 'utf8');
+
+describe('no call home (D15)', () => {
+  beforeEach(trapNetwork);
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('notices a call when one is made, so an empty trap means something', async () => {
+    await expect(fetch('https://telemetry.example.com/v1')).rejects.toThrow(CLOSED);
+    expect(() => net.connect(443, 'updates.example.com')).toThrow(CLOSED);
+    expect(() => dns.lookup('example.com', () => {})).toThrow(CLOSED);
+    expect(() => dgram.createSocket('udp4')).toThrow(CLOSED);
+    expect(attempts).toEqual([
+      'fetch https://telemetry.example.com/v1',
+      'socket updates.example.com:443',
+      'dns example.com',
+      'udp',
+    ]);
+  });
+
+  it('makes none from any command, as a person or an agent, from setup to release', async () => {
+    const s = cliSession({ git: true });
+    const passing = `"${process.execPath}" -e "process.exit(0)"`;
+    // Each command must succeed: a refusal could end before the code that would call out.
+    for (const args of [
+      ['--version'],
+      ['help'],
+      ['add', '--help'],
+      ['init', '--yes', '--key', 'WEB'],
+      ['add', 'Magic sign-in links', '--priority', 'p1', '--points', '3', '--labels', 'auth'],
+      ['add', 'Expire unused links after a day', '--points', '2'],
+      ['add', 'Rate-limit link requests'],
+      ['list'],
+      ['list', 'label:auth'],
+      ['board'],
+      ['show', '1'],
+      ['search', 'links'],
+      ['status'],
+      [],
+      ['next', ...AGENT],
+      ['link', '2', 'depends_on', '1'],
+      ['unlink', '2', 'depends_on', '1'],
+      ['edit', '3', '--priority', 'p3'],
+      ['assign', '3', 'grace'],
+      ['rank', '2', '--position', 'top'],
+      ['sprint', 'create', 'Sign-in'],
+      ['sprint', 'start', 'S1'],
+      ['sprint', 'show'],
+      ['sprint', 'list'],
+      ['claim', '1', ...AGENT],
+      ['comment', '1', 'Tokens are stored hashed.', ...AGENT],
+      ['checkpoint', '1', 'Token table and the send endpoint are done.', ...AGENT],
+      ['block', '1', 'Reuse is unclear', '--question', 'Should a link work twice?', ...AGENT],
+      ['inbox'],
+      ['answer', '1', 'No, once.'],
+      ['config', 'checks', JSON.stringify([{ name: 'test', run: passing }])],
+      ['trust', '--yes'],
+      ['verify', '1', ...AGENT],
+      ['complete', '1', 'Links sign in once and expire.', ...AGENT],
+      ['approve', '1'],
+      ['standup'],
+      ['log'],
+      ['log', '1'],
+      ['view', 'save', 'auth', 'label:auth'],
+      ['view', 'list'],
+      ['view', 'delete', 'auth'],
+      ['release', 'create', 'v0.1', 'First cut'],
+      ['release', 'list'],
+      ['archive', '3'],
+      ['restore', '3'],
+      ['undo'],
+      ['doctor'],
+      ['doctor', '--fix'],
+      ['migrate'],
+      ['config'],
+      ['completion', 'zsh'],
+      ['list', '--json'],
+    ]) {
+      const result = await s.clara(args);
+      expect(result.code, `clara ${args.join(' ')}: ${result.err}`).toBe(0);
+    }
+    expect(attempts).toEqual([]);
+  });
+});
+
+describe('what the source can reach (D15)', () => {
+  it('loads none of the modules that talk to the network', () => {
+    const files = source();
+    expect(files.length).toBeGreaterThan(50);
+    const NETWORK =
+      /['"](?:node:)?(?:http|https|http2|net|tls|dgram|dns|inspector)(?:\/[a-z]+)?['"]/;
+    for (const path of files) {
+      const body = text(path);
+      for (const line of body.split('\n').filter((item) => /\bimport\b|\brequire\(/.test(item))) {
+        expect(line, path).not.toMatch(NETWORK);
+      }
+      // The browser's ways out, in case code meant for a page lands here.
+      expect(body, path).not.toMatch(
+        /\bfetch\(|\bWebSocket\b|\bXMLHttpRequest\b|\bEventSource\b|sendBeacon/,
+      );
+    }
+  });
+
+  it('starts programs from four places only, each for a reason a person chose', () => {
+    // git answers questions about the checkout; the editor is VISUAL or EDITOR; checks are
+    // the board's own commands, run only once trusted (commands.test.ts).
+    const starters = source().filter((path) => /['"]node:child_process['"]/.test(text(path)));
+    expect(starters.sort()).toEqual([
+      join('cli', 'custom.ts'),
+      join('cli', 'run.ts'),
+      join('library', 'conductor', 'gates.ts'),
+      join('library', 'git', 'repo.ts'),
+    ]);
+  });
+
+  it('asks git only what it can answer from the checkout, never a remote', () => {
+    const LOCAL = new Set(['rev-parse', 'symbolic-ref', 'status', 'config']);
+    const asked = [
+      ...[...text(join('library', 'git', 'repo.ts')).matchAll(/git\(cwd, \[\s*'([a-z-]+)'/g)],
+      ...[...text(join('cli', 'run.ts')).matchAll(/'git',\s*\[\s*'([a-z-]+)'/g)],
+    ].map((match) => match[1] as string);
+    expect(asked.length).toBeGreaterThanOrEqual(4);
+    for (const command of asked) expect(LOCAL, command).toContain(command);
+    // And git itself is started with arguments from these files only.
+    for (const path of source()) {
+      if (path.endsWith(join('git', 'repo.ts')) || path.endsWith(join('cli', 'run.ts'))) continue;
+      expect(text(path), path).not.toMatch(/(?:execFile|spawn|exec)(?:Sync)?\(\s*['"]git['"]/);
+    }
+  });
+});
