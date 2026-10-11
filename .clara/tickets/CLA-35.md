@@ -9,7 +9,7 @@ labels: [m2, security]
 epic: CLA-1
 rank: i07l
 created: 2026-11-17T19:24:36Z
-updated: 2026-11-17T19:24:36Z
+updated: 2026-11-17T23:02:49Z
 started: 2026-11-17T19:24:36Z
 ---
 
@@ -17,6 +17,10 @@ D15 asks for docs/SECURITY-MODEL.md and one test per item, in test/security/. M1
 
 ## Acceptance criteria
 
-- [ ] docs/SECURITY-MODEL.md covers every D15 item and says which are built
-- [ ] test/security/ has a test per built item, driving the CLI where a user would
-- [ ] SECURITY.md points to the model
+- [x] docs/SECURITY-MODEL.md covers every D15 item and says which are built
+- [x] test/security/ has a test per built item, driving the CLI where a user would
+- [x] SECURITY.md points to the model
+
+## Handoff
+
+docs/SECURITY-MODEL.md covers all nine D15 items with state, enforcement and test; local server and tokens are not built. test/security/ now has paths, commands, terminal, secrets, supply-chain and privacy tests. Writing it found that agents could grant trust: fixed (D-068). SECURITY.md sends reports to GitHub private reporting.
