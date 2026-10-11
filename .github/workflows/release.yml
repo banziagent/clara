@@ -1,0 +1,82 @@
+name: Release
+
+# Publishes the package to npm with provenance, so anyone can check which commit and which
+# workflow built what they install. Nothing starts it but a person:
+#
+#   gh workflow run release.yml --ref main -f version=0.1.0 -f dry_run=false
+#
+# It refuses unless `version` is the one in package.json, runs every gate, then publishes.
+# A dry run (the default) does everything but the upload. docs/LAUNCH-CHECKLIST.md lists the
+# steps that come before the first real run.
+#
+# It authenticates with npm's trusted publishing (OpenID Connect), so no long-lived token is
+# stored. Until trusted publishing is set up on npmjs.com, an NPM_TOKEN secret can stand in;
+# it is read from the environment and never written out.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version in package.json, typed again to confirm
+        required: true
+        type: string
+      dry_run:
+        description: Check and pack everything, but do not upload
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # Add required reviewers to this environment in the repository settings to make every
+    # release wait for a second person.
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Check the version and npm
+        env:
+          WANTED: ${{ inputs.version }}
+        run: |
+          actual=$(node -p "require('./package.json').version")
+          if [ "$actual" != "$WANTED" ]; then
+            echo "package.json says $actual, not $WANTED. Nothing was published." >&2
+            exit 1
+          fi
+          # Trusted publishing needs npm 11.5.1 or later.
+          node -e "const [a,b,c]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)" "$(npm --version)" \
+            || { echo "npm $(npm --version) cannot use trusted publishing; it needs 11.5.1 or later." >&2; exit 1; }
+      - run: npm ci --ignore-scripts
+      - name: All gates
+        run: node scripts/ci.mjs
+      - name: Publish
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            # npm reads the token from the environment when it meets ${NPM_TOKEN} in the file.
+            printf '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n' > "$RUNNER_TEMP/.npmrc"
+            export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/.npmrc"
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            npm publish --provenance --access public --dry-run
+          else
+            npm publish --provenance --access public
+          fi

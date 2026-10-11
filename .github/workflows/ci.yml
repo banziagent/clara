@@ -60,7 +60,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: All gates
         run: node scripts/ci.mjs
 
@@ -78,8 +78,9 @@ jobs:
           cache: npm
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: latest
-      - run: npm ci
+          # Exact: Bun changes behaviour between minor releases. Raise it on purpose.
+          bun-version: 1.4.4
+      - run: npm ci --ignore-scripts
       - run: node scripts/build.mjs --no-types
       - name: Run the built CLI under Bun
         run: node scripts/bun-smoke.mjs --require
