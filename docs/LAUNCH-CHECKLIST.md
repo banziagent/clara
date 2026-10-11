@@ -31,5 +31,38 @@ Do not make the README public before this is settled.
       are free: add `push: { branches: [main] }` under `on:` in `.github/workflows/ci.yml` and
       `.github/workflows/codeql.yml`. Until then, run it with `gh workflow run ci.yml --ref main`.
 
-Later milestones add their steps below (npm trusted publishing, Vercel, the OAuth app,
-GitHub Pages, the first release).
+- [ ] Turn on private vulnerability reporting (Settings, then Security, then "Private
+      vulnerability reporting"). `SECURITY.md` sends reporters there.
+
+## 3. Publishing to npm
+
+`.github/workflows/release.yml` publishes. Only a person can start it, and it runs every gate
+first. It refuses unless the version typed matches `package.json`. A dry run, the default,
+packs everything but uploads nothing. It authenticates with npm's trusted publishing, so after
+the first version there is no token to keep or leak (D-067).
+
+- [ ] Do step 1 first: the name must be yours.
+- [ ] Create an environment named `npm` (Settings, then Environments). Add the second
+      maintainer as a required reviewer, so every release waits for a second person.
+- [ ] Rehearse: `gh workflow run release.yml --ref main -f version=<version in package.json>`.
+      This is a dry run. Read the list of files it would publish in the run's log.
+- [ ] The first version. npm sets up a trusted publisher from the package's settings page,
+      which exists once a version does. For that first upload:
+  - [ ] Create a granular access token on npmjs.com that can publish `clara` and expires in a
+        day.
+  - [ ] Add it as a secret named `NPM_TOKEN` on the `npm` environment, not on the whole
+        repository.
+  - [ ] Run `gh workflow run release.yml --ref main -f version=<version> -f dry_run=false`.
+- [ ] Set up trusted publishing. On npmjs.com, open the package's Settings, then Trusted
+      publishing. Choose GitHub Actions, then enter:
+  - user: `sherwinvishesh`
+  - repository: `Clara`
+  - workflow: `release.yml`
+  - environment: `npm`
+- [ ] Delete the `NPM_TOKEN` secret and revoke the token.
+- [ ] Under the package's Publishing access, choose "Require two-factor authentication and
+      disallow tokens". From now on only `release.yml`, on this repository, can publish.
+- [ ] Check the provenance: the package page on npmjs.com shows a "Provenance" section that
+      links to the commit and the workflow run.
+
+Later milestones add their steps below (Vercel, the OAuth app, GitHub Pages, release-please).
