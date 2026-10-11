@@ -15,6 +15,7 @@ import {
 import { systemEnv } from '../library/env.js';
 import { fail } from '../library/errors.js';
 import { headCommit, uncommittedFiles } from '../library/git/repo.js';
+import { isAgentActor } from '../library/model/ids.js';
 import type { Config, Ticket } from '../library/model/types.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { pad, shown, width } from './colour.js';
@@ -70,7 +71,8 @@ async function ensureTrusted(context: Context, commands: readonly TrustedCommand
   if (store.isTrusted(root, commands)) return;
   const changed = store.record(root) !== undefined;
   const ask = context.io.ask;
-  if (ask !== undefined && context.io.isTTY && !context.globals.json) {
+  const agent = isAgentActor(await context.actor());
+  if (ask !== undefined && context.io.isTTY && !context.globals.json && !agent) {
     const p = context.printer.paint;
     context.io.stderr(
       `${[
@@ -91,7 +93,9 @@ async function ensureTrusted(context: Context, commands: readonly TrustedCommand
     changed
       ? 'The commands in this board changed since they were trusted on this machine.'
       : 'The commands in this board have not been trusted on this machine.',
-    'Read them with `clara trust`, then trust them with `clara trust --yes`.',
+    agent
+      ? 'Ask a person on this machine to read them with `clara trust` and trust them with `clara trust --yes`.'
+      : 'Read them with `clara trust`, then trust them with `clara trust --yes`.',
     { commands: commands.map(({ kind, name, run }) => ({ kind, name, run })) },
   );
 }
@@ -126,10 +130,26 @@ export const trust: Custom = async (context, input) => {
   let trusted = store.isTrusted(root, commands);
   const changed = !trusted && store.record(root) !== undefined;
   if (!trusted && commands.length > 0) {
+    // An agent may have read a ticket written to make it trust these commands, so only a
+    // person grants trust. An agent can still read them, and anyone can take trust away.
+    const agent = isAgentActor(await context.actor());
+    if (input.yes === true && agent) {
+      throw fail(
+        'PERSON_ONLY',
+        'Only a person can trust the commands in a board.',
+        'Ask a person on this machine to read them with `clara trust` and trust them with `clara trust --yes`.',
+        { commands: commands.map(({ kind, name, run }) => ({ kind, name, run })) },
+      );
+    }
     if (input.yes === true) {
       store.grant(root, commands, (context.io.clock ?? systemEnv()).clock.now());
       trusted = true;
-    } else if (context.io.ask !== undefined && context.io.isTTY && !context.globals.json) {
+    } else if (
+      context.io.ask !== undefined &&
+      context.io.isTTY &&
+      !context.globals.json &&
+      !agent
+    ) {
       context.out([
         changed
           ? p.yellow('The commands in this board changed since you trusted them. They are now:')

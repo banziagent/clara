@@ -168,7 +168,7 @@ Read the commands this board runs, and trust them on this machine.
 clara trust [flags]
 ```
 
-Checks and setup commands come from the repository's settings, so Clara runs none of them until you have read them and said yes on this machine. It asks again whenever they change. The answer is stored under CLARA_HOME, never in the repository.
+Checks and setup commands come from the repository's settings, so Clara runs none of them until you have read them and said yes on this machine. It asks again whenever they change. Only a person can trust them: an agent can read them and take trust away, but not give it. The answer is stored under CLARA_HOME, never in the repository.
 
 | Flag | What it does |
 | --- | --- |

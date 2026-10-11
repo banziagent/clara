@@ -150,4 +150,39 @@ describe('commands from the repository (D15)', () => {
     }
     expect(fs.existsSync(mark)).toBe(false);
   });
+
+  it('takes trust only from a person, never from an agent', async () => {
+    // An agent may have read a ticket written to get the board's commands run. It can read
+    // them, and it can take trust away, but it cannot give it, however it is named.
+    const { s, mark } = await cloned();
+    const asAgent = { CLARA_ACTOR: 'agent:claude' };
+    for (const [args, options] of [
+      [['trust', '--yes', ...AGENT], {}],
+      [['trust', '-y', ...AGENT], { tty: true }],
+      [['trust', '--yes', '--json', ...AGENT], {}],
+      [['trust', '--yes'], { env: asAgent }],
+    ] as const) {
+      const refused = await s.clara([...args], options);
+      expect(refused.code, `clara ${args.join(' ')}`).toBe(3);
+      expect(refused.err + refused.out).toMatch(/person/);
+      expect(JSON.parse(await s.ok(['trust', '--json'])).trusted).toBe(false);
+    }
+    // At a terminal an agent is shown the commands and asked nothing; checking then fails
+    // with the step a person takes.
+    s.answers.push('y', 'y');
+    const shown = await s.clara(['trust', ...AGENT], { tty: true });
+    expect(shown.code).toBe(0);
+    expect(shown.out).toContain(marking(mark));
+    const checked = await s.clara(['verify', '1', ...AGENT], { tty: true });
+    expect(checked.code).toBe(3);
+    expect(checked.err).toContain('Ask a person');
+    expect(s.asked).toEqual([]);
+    expect(fs.existsSync(mark)).toBe(false);
+
+    // A person trusts them; an agent may take that back.
+    await s.ok(['trust', '--yes']);
+    await s.ok(['trust', '--revoke', ...AGENT]);
+    expect((await s.clara(['verify', '1', ...AGENT])).code).toBe(3);
+    expect(fs.existsSync(mark)).toBe(false);
+  });
 });
