@@ -176,3 +176,4 @@
 {"v":1,"id":"01M7NX3YC29EP8Y20Y6CV6P58A","ts":"2026-11-17T23:22:49Z","actor":"agent:claude","kind":"created","ticket":"CLA-46","data":{"title":"Windows: make hosted CI pass again","type":"bug","status":"backlog","priority":"p0","epic":"CLA-1"}}
 {"v":1,"id":"01M7NX44QPRMAB4PNMBT4D6Y8S","ts":"2026-11-17T23:22:55Z","actor":"agent:claude","kind":"moved","ticket":"CLA-46","data":{"from":"backlog","to":"todo"}}
 {"v":1,"id":"01M7NX44TRCCDV17S484ZCJZGP","ts":"2026-11-17T23:22:55Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-46","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
+{"v":1,"id":"01M7NXDNCPQ3XSRWZK2NBVK2ZS","ts":"2026-11-17T23:28:07Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-12","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
