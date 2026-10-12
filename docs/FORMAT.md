@@ -236,7 +236,7 @@ Each item:
 | --- | --- | --- | --- |
 | `name` | slug | required | The check's name. |
 | `run` | text, 1 to 2000 characters | required | The command to run. |
-| `timeout_s` | whole number, 1 to 86400 | `600` | Seconds the command may take. |
+| `timeout_s` | whole number, 1 to 86400 | `600` | Seconds the command may take. Past it, the command and everything it started are stopped. |
 
 When the board has checks, `ticket.complete` needs a commit, and the newest `verified` event for
 the ticket must have passed on that commit. Otherwise it fails with `COMPLETE_UNVERIFIED`.
