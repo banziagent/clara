@@ -287,7 +287,10 @@ export function parseYamlMap(text: string): Record<string, unknown> {
   try {
     value = parseYamlDocument(text, { maxAliasCount: 50, prettyErrors: true });
   } catch (error) {
-    const reason = String((error as Error).message).split('\n')[0];
+    // The parser's first line ends with a colon that introduces a code frame we leave out.
+    const reason = String((error as Error).message)
+      .split('\n')[0]
+      ?.replace(/:\s*$/, '.');
     throw fail(
       'PARSE_ERROR',
       `The front matter is not valid YAML: ${reason}`,
