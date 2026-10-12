@@ -2,15 +2,16 @@
 id: CLA-45
 title: Lists hide a ticket they cannot read, without a word
 type: bug
-status: in_progress
+status: done
 priority: p2
 assignee: agent:claude
 labels: [m2, review]
 epic: CLA-1
 rank: i09t
 created: 2026-11-17T23:10:45Z
-updated: 2026-11-17T23:10:58Z
+updated: 2026-11-17T23:11:35Z
 started: 2026-11-17T23:10:45Z
+completed: 2026-11-17T23:11:35Z
 ---
 
 M2 review #5 follow-up. `list`, `board`, `search`, `next` and the other lists drop a ticket whose file cannot be read and say nothing, and `clara open` refuses it, though editing the file is how it gets fixed.
