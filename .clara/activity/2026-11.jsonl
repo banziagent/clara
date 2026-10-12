@@ -169,3 +169,4 @@
 {"v":1,"id":"01M7NW0G2SV6HV5H96ANBYXX0C","ts":"2026-11-17T23:03:27Z","actor":"system","kind":"approved","ticket":"CLA-35","data":{"from":"in_review","to":"done","via":"gates"}}
 {"v":1,"id":"01M7NWDW364ZKEFDBZ828B2J6B","ts":"2026-11-17T23:10:45Z","actor":"agent:claude","kind":"created","ticket":"CLA-45","data":{"title":"Lists hide a ticket they cannot read, without a word","type":"bug","status":"todo","priority":"p2","epic":"CLA-1"}}
 {"v":1,"id":"01M7NWDW6CHYYDHZ4MEPTX1AGD","ts":"2026-11-17T23:10:45Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-45","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
+{"v":1,"id":"01M7NWE8R94ZXWZPXZSNYX9AND","ts":"2026-11-17T23:10:58Z","actor":"agent:claude","kind":"checkpointed","ticket":"CLA-45","data":{"handoff":true,"ticked":[1,2,3]}}
