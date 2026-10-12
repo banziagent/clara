@@ -280,6 +280,7 @@ export const ticketList = defineOperation({
   readOnly: true,
   run(tx, input) {
     const query = mustParseQuery(input.query);
+    tx.warnUnreadable(input.archived);
     const pool = [...tx.liveTickets().values()];
     if (input.archived) pool.push(...tx.archivedTickets().values());
     const tickets = runQuery(query, pool, {
@@ -305,6 +306,7 @@ export const ticketNext = defineOperation({
   doors: EVERY_DOOR,
   readOnly: true,
   run(tx, input) {
+    tx.warnUnreadable();
     const ready = readyTickets(tx.liveTickets().values(), tx.lookup, {
       asker: tx.actor,
       activeSprint: activeSprintOf(tx.sprints().values())?.id,

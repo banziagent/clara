@@ -294,7 +294,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Tickets',
     summary: 'Open a ticket file in your editor',
     description:
-      "Opens the ticket's Markdown file in $VISUAL or $EDITOR. Without a terminal it prints the file's path instead, for a script to use.",
+      "Opens the ticket's Markdown file in $VISUAL or $EDITOR. Without a terminal it prints the file's path instead, for a script to use. A ticket whose file cannot be read opens too, with a warning saying why, since editing the file is how it gets fixed.",
     uses: ['ticket.get'],
     args: [id],
     examples: ['clara open 12', 'EDITOR=nano clara open 12'],

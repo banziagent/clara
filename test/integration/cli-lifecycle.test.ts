@@ -149,6 +149,88 @@ describe('editing and undo', () => {
     expect(await s.ok(['list'])).toContain('Old idea');
   });
 
+  // Regression (CLA-45, M2 review #5): a ticket whose file could not be read was left out of
+  // every list without a word, and `clara open`, the way to fix it, refused it.
+  it('says when a list leaves out a ticket it cannot read, and opens that file to fix it', async () => {
+    const s = cliSession();
+    await s.ok(['init', '--yes', '--key', 'WEB']);
+    await s.ok(['add', 'Sign-in links expire']);
+    await s.ok(['add', 'Rate-limit sign-in links']);
+    await s.ok(['add', 'Old mailer']);
+    await s.ok(['archive', '3']);
+    await s.ok(['sprint', 'create', 'Links']);
+    await s.ok(['release', 'create', 'v0.1.0']);
+    const live = join(s.dir, '.clara', 'tickets', 'WEB-2.md');
+    writeFileSync(live, s.file('tickets/WEB-2.md').replace('title:', 'title: [broken\nx:'));
+
+    const one =
+      'warning: 1 ticket file cannot be read, so it is left out. `clara doctor` says how to fix it.\n';
+    for (const args of [
+      ['list'],
+      ['list', '--json'],
+      ['board'],
+      ['search', 'links'],
+      ['next'],
+      ['inbox'],
+      ['standup'],
+      ['sprint', 'list'],
+      ['sprint', 'show', '1'],
+      ['release', 'list'],
+      ['release', 'show', 'v0.1.0'],
+    ]) {
+      const result = await s.clara(args);
+      expect(result.code, args.join(' ')).toBe(0);
+      // Once, however many lists the command reads.
+      expect(result.err, args.join(' ')).toBe(one);
+      expect(result.out, args.join(' ')).not.toContain('WEB-2');
+    }
+    expect((await s.clara(['list', '--quiet'])).err).toBe('');
+    // The home screen says it in its own words, so not twice.
+    const home = await s.clara([]);
+    expect(home.err).toBe('');
+    expect(home.out).toContain('1 file cannot be read. Run clara doctor.');
+    // Starting and closing a sprint and shipping a release count tickets too, so they say it.
+    await s.ok(['edit', '1', '--sprint', '1', '--release', 'v0.1.0']);
+    for (const args of [
+      ['sprint', 'start', '1'],
+      ['sprint', 'close'],
+      ['release', 'ship', 'v0.1.0'],
+    ]) {
+      const result = await s.clara(args);
+      expect(result.code, args.join(' ')).toBe(0);
+      expect(result.err.split(one).length - 1, args.join(' ')).toBe(1);
+    }
+
+    // A broken archived file counts only where archived tickets are read.
+    const archived = join(s.dir, '.clara', 'archive', 'WEB-3.md');
+    writeFileSync(archived, s.file('archive/WEB-3.md').replace('title:', 'title: [broken\nx:'));
+    expect((await s.clara(['list'])).err).toBe(one);
+    expect((await s.clara(['list', '--archived'])).err).toBe(
+      'warning: 2 ticket files cannot be read, so they are left out. `clara doctor` says how to fix them.\n',
+    );
+
+    // `show` still refuses it, saying why; `open` opens it, since that is how it gets fixed.
+    const show = await s.clara(['show', '2']);
+    expect(show.code).toBe(1);
+    expect(show.err).toContain('WEB-2 cannot be read');
+    const opened = await s.clara(['open', '2']);
+    expect(opened.code).toBe(0);
+    expect(opened.out).toBe(`${live}\n`);
+    expect(opened.err).toMatch(
+      /^warning: WEB-2 cannot be read\. tickets\/WEB-2\.md: The front matter is not valid YAML: .*\. Fix it in the file, then run `clara doctor` to check\.\n$/,
+    );
+    expect(JSON.parse((await s.clara(['open', '2', '--json'])).out)).toEqual({
+      path: live,
+      opened: false,
+    });
+    await s.ok(['open', '3'], { tty: true, env: { EDITOR: 'nano' } });
+    expect(s.launched).toEqual([{ command: 'nano', args: [archived] }]);
+    // A ticket that is not there at all is still not found.
+    const missing = await s.clara(['open', '9']);
+    expect(missing.code).toBe(1);
+    expect(missing.err).toContain('There is no ticket WEB-9.');
+  });
+
   // Regression (CLA-42): validation errors named the operation and its fields, not the flags.
   it("says which flag holds a bad value, and points at the command's help", async () => {
     const s = cliSession();

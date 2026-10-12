@@ -133,6 +133,7 @@ export const activityInbox = defineOperation({
   doors: EVERY_DOOR,
   readOnly: true,
   async run(tx) {
+    tx.warnUnreadable();
     const live = [...tx.liveTickets().values()].sort(compareRank);
     const events = effectiveEvents((await tx.log()).events);
     const agent = isAgentActor(tx.actor);

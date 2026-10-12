@@ -437,6 +437,24 @@ export class Transaction {
     if (!this.warnings.includes(text)) this.warnings.push(text);
   }
 
+  /**
+   * Warns that what an operation lists or counts leaves out the tickets whose files cannot
+   * be read, so whoever reads it knows it is short and how to fix that (M2 review #5).
+   * `archived` counts the archive's files too, for an operation that reads them.
+   */
+  warnUnreadable(archived = false): void {
+    const count = this.board.problems.filter(
+      ({ path }) =>
+        path.startsWith(`${TICKETS_DIR}/`) || (archived && path.startsWith(`${ARCHIVE_DIR}/`)),
+    ).length;
+    if (count === 0) return;
+    this.warn(
+      count === 1
+        ? '1 ticket file cannot be read, so it is left out. `clara doctor` says how to fix it.'
+        : `${count} ticket files cannot be read, so they are left out. \`clara doctor\` says how to fix them.`,
+    );
+  }
+
   /** The stored log, read once per transaction (and cached across them). */
   log(): Promise<LoadedLog> {
     this.history ??= loadLog(this.storage, this.cache?.log).then((loaded) => {

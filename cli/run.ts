@@ -69,6 +69,8 @@ export interface Globals {
 export interface CallOptions {
   /** The operation creates the board, so there need not be one yet. */
   creating?: boolean;
+  /** The command says what the operation's warnings say in its own words, so they are not printed. */
+  silent?: boolean;
 }
 
 /** One run of one command: where, who, and how to print. */
@@ -86,6 +88,8 @@ export interface Context {
   actor(): Promise<string>;
   /** Runs an operation and prints its warnings. */
   call<O>(op: AnyOperation, input: unknown, options?: CallOptions): Promise<Result<O>>;
+  /** Prints a warning to stderr, once per command however many operations give it. */
+  warn(text: string): void;
   out(lines: readonly string[]): void;
   json(value: unknown): void;
   /** Keeps what the command learned about the board for the next one (D-042). */
@@ -167,6 +171,8 @@ function makeContext(io: CliIO, globals: Globals): Context {
   let actor: Promise<string> | undefined;
   // Set while the actor is being looked up with git, which takes tens of milliseconds.
   let lookingUp = false;
+  // A command that runs several operations, like \`clara board\`, says each warning once.
+  const warned = new Set<string>();
   const context: Context = {
     io,
     globals,
@@ -221,10 +227,13 @@ function makeContext(io: CliIO, globals: Globals): Context {
       // operation itself, which reads it again from the cache.
       if (lookingUp && place.exists) await loadBoard(opened.storage, opened.cache).catch(() => {});
       const result = (await execute(op, opened, await asking, input)) as Result<O>;
-      if (!globals.quiet) {
-        for (const warning of result.warnings) io.stderr(forTerminal(`warning: ${warning}\n`));
-      }
+      if (options.silent !== true) for (const warning of result.warnings) context.warn(warning);
       return result;
+    },
+    warn(text) {
+      if (globals.quiet || warned.has(text)) return;
+      warned.add(text);
+      io.stderr(forTerminal(`warning: ${text}\n`));
     },
     // Everything Clara prints for people goes through forTerminal, and JSON through
     // jsonForTerminal: what the board holds is shown, never obeyed by the terminal.

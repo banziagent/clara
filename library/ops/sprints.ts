@@ -143,6 +143,7 @@ export const sprintStart = defineOperation({
   run(tx, input) {
     const sprint = tx.sprint(input.id);
     checkSprintStart(sprint, tx.sprints().values());
+    tx.warnUnreadable();
     const members = sprintTickets(sprint.id, tx.liveTickets().values());
     const commitment = sprintCommitment(members);
     const next = tx.saveSprint({
@@ -190,6 +191,7 @@ export const sprintClose = defineOperation({
       }
       into = target.id;
     }
+    tx.warnUnreadable();
     const members = sprintTickets(sprint.id, tx.liveTickets().values());
     const result = sprintResult(members);
     for (const ticket of members) {
@@ -235,6 +237,7 @@ export const sprintList = defineOperation({
   doors: EVERY_DOOR,
   readOnly: true,
   run(tx) {
+    tx.warnUnreadable(true);
     const live = [...tx.liveTickets().values(), ...tx.archivedTickets().values()];
     const sprints = [...tx.sprints().values()].sort(bySprintNumber).map((sprint) => {
       const members = sprintTickets(sprint.id, live);
@@ -267,6 +270,7 @@ export const sprintShow = defineOperation({
   readOnly: true,
   run(tx, input) {
     const sprint = sprintOrActive(tx, input.id);
+    tx.warnUnreadable(true);
     const pool = [...tx.liveTickets().values(), ...tx.archivedTickets().values()];
     const tickets = sprintTickets(sprint.id, pool).sort(compareRank);
     const done = tickets.filter((ticket) => ticket.status === 'done');
@@ -348,6 +352,7 @@ export const releaseShip = defineOperation({
         'Plan the next release with `clara release create`.',
       );
     }
+    tx.warnUnreadable(true);
     const pool = [...tx.liveTickets().values(), ...tx.archivedTickets().values()]
       .filter((ticket) => ticket.release === release.id)
       .sort(compareRank);
@@ -388,6 +393,7 @@ export const releaseList = defineOperation({
   doors: EVERY_DOOR,
   readOnly: true,
   run(tx) {
+    tx.warnUnreadable(true);
     const pool = [...tx.liveTickets().values(), ...tx.archivedTickets().values()];
     const releases = [...tx.releases().values()]
       .sort((a, b) =>

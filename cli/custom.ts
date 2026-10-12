@@ -6,7 +6,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { basename, join } from 'node:path';
-import { closest, fail } from '../library/errors.js';
+import { closest, fail, isClaraError } from '../library/errors.js';
 import { ARCHIVE_DIR, TICKETS_DIR } from '../library/format/paths.js';
 import type { Config, Release, Ticket, View } from '../library/model/types.js';
 import { STATUSES } from '../library/model/types.js';
@@ -26,7 +26,7 @@ import {
   table,
   ticketTable,
 } from './print.js';
-import type { Context } from './run.js';
+import type { CallOptions, Context } from './run.js';
 
 export type Custom = (context: Context, input: Record<string, unknown>) => Promise<number>;
 
@@ -36,12 +36,17 @@ function op(name: string): AnyOperation {
   return findOperation(name) as AnyOperation;
 }
 
-async function value<T = Value>(context: Context, name: string, input: Value = {}): Promise<T> {
-  return (await context.call<T>(op(name), input)).value;
+async function value<T = Value>(
+  context: Context,
+  name: string,
+  input: Value = {},
+  options: CallOptions = {},
+): Promise<T> {
+  return (await context.call<T>(op(name), input, options)).value;
 }
 
-const listOf = async (context: Context, query: string, archived = false) =>
-  value<{ tickets: Ticket[]; count: number }>(context, 'ticket.list', { query, archived });
+const listOf = async (context: Context, query: string, archived = false, options?: CallOptions) =>
+  value<{ tickets: Ticket[]; count: number }>(context, 'ticket.list', { query, archived }, options);
 
 /** A value written into a query as one quoted term, whatever it holds. */
 export function quoted(text: string): string {
@@ -81,14 +86,22 @@ const home: Custom = async (context) => {
     return 0;
   }
   const show = await value(context, 'project.show');
+  // The screen ends by saying how many files cannot be read, so the warnings that the
+  // tickets it lists are short of them would say it twice.
+  const silent = { silent: true };
   const inbox = await value<{ blocked: Ticket[]; review: Ticket[]; mentions: Value[] }>(
     context,
     'activity.inbox',
+    {},
+    silent,
   );
-  const progress = await listOf(context, 'status:in_progress');
-  const next = await value<{ tickets: Ticket[]; ready: number }>(context, 'ticket.next', {
-    limit: 5,
-  });
+  const progress = await listOf(context, 'status:in_progress', false, silent);
+  const next = await value<{ tickets: Ticket[]; ready: number }>(
+    context,
+    'ticket.next',
+    { limit: 5 },
+    silent,
+  );
   if (context.globals.json) {
     // Everything the screen shows, so a script sees what a person sees (D-049).
     context.json({
@@ -449,15 +462,31 @@ function launchProgram(command: string, args: string[]): number {
   return result.status ?? 1;
 }
 
+/** Where the file of a ticket that cannot be read is, from the refusal that says so. */
+function unreadableFile(error: unknown): string | undefined {
+  if (!isClaraError(error) || error.code !== 'PARSE_ERROR') return undefined;
+  const path = error.details?.path;
+  return typeof path === 'string' && /^(tickets|archive)\/[^/\\]+\.md$/.test(path)
+    ? path
+    : undefined;
+}
+
 const open: Custom = async (context, input) => {
-  const got = await value<{ ticket: Ticket; archived: boolean }>(context, 'ticket.get', {
-    id: input.id,
-  });
-  const path = join(
-    context.place.dir,
-    got.archived ? ARCHIVE_DIR : TICKETS_DIR,
-    `${got.ticket.id}.md`,
-  );
+  let path: string;
+  try {
+    const got = await value<{ ticket: Ticket; archived: boolean }>(context, 'ticket.get', {
+      id: input.id,
+    });
+    path = join(context.place.dir, got.archived ? ARCHIVE_DIR : TICKETS_DIR, `${got.ticket.id}.md`);
+  } catch (error) {
+    // Editing the file is how a ticket that cannot be read gets fixed, so it opens anyway.
+    const broken = unreadableFile(error);
+    if (broken === undefined) throw error;
+    path = join(context.place.dir, broken);
+    context.warn(
+      `${(error as Error).message} Fix it in the file, then run \`clara doctor\` to check.`,
+    );
+  }
   // An editor needs a terminal. Without one, as in a script, an agent or a pipe, Clara
   // says where the file is instead of starting a program nobody can see.
   if (!context.io.isTTY || context.globals.json) {

@@ -573,7 +573,7 @@ Open a ticket file in your editor.
 clara open <id>
 ```
 
-Opens the ticket's Markdown file in $VISUAL or $EDITOR. Without a terminal it prints the file's path instead, for a script to use.
+Opens the ticket's Markdown file in $VISUAL or $EDITOR. Without a terminal it prints the file's path instead, for a script to use. A ticket whose file cannot be read opens too, with a warning saying why, since editing the file is how it gets fixed.
 
 ```sh
 clara open 12
