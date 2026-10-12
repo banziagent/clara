@@ -55,7 +55,8 @@ function locate(
 ): { real: string; file: string } | undefined {
   let real: string;
   try {
-    real = fs.realpathSync(board);
+    // The system's own answer, so a board reached through a Windows short name is one board.
+    real = fs.realpathSync.native(board);
   } catch {
     return undefined;
   }

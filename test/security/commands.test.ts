@@ -122,7 +122,8 @@ describe('commands from the repository (D15)', () => {
     // Nothing in the repository changed: a commit cannot carry trust to another machine.
     expect(s.git('status', '--porcelain')).toBe('');
     const home = process.env.CLARA_HOME as string;
-    expect(fs.readFileSync(join(home, 'trust.json'), 'utf8')).toContain(s.dir.split('/').at(-1));
+    const stored = JSON.parse(fs.readFileSync(join(home, 'trust.json'), 'utf8'));
+    expect(Object.keys(stored.repos)).toContain(fs.realpathSync.native(s.dir));
     if (process.platform !== 'win32') {
       expect(fs.statSync(join(home, 'trust.json')).mode & 0o077).toBe(0);
     }

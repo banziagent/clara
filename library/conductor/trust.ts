@@ -54,10 +54,14 @@ export function trustDigest(commands: readonly TrustedCommand[]): string {
   return createHash('sha256').update(canonical).digest('hex');
 }
 
-/** The repository as trust knows it: its real path, so a link to it is the same repository. */
+/**
+ * The repository as trust knows it: its real path, so a link to it is the same repository.
+ * The system's own answer, which on Windows also spells out short names such as `RUNNER~1`
+ * the way git writes them, so a worktree finds the trust its main checkout was given.
+ */
 function repoKey(root: string): string {
   try {
-    return fs.realpathSync(root);
+    return fs.realpathSync.native(root);
   } catch {
     return resolve(root);
   }
