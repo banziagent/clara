@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   claraHome,
@@ -22,7 +22,8 @@ const COMMANDS: TrustedCommand[] = [
 
 describe('claraHome', () => {
   it('is CLARA_HOME when it is set, made absolute', () => {
-    expect(claraHome({ CLARA_HOME: '/srv/clara' })).toBe('/srv/clara');
+    // Rooted, so on Windows it is made absolute on the current drive.
+    expect(claraHome({ CLARA_HOME: '/srv/clara' })).toBe(resolve('/srv/clara'));
     expect(claraHome({ CLARA_HOME: 'relative/home' })).toBe(join(process.cwd(), 'relative/home'));
   });
 

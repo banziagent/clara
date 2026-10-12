@@ -207,9 +207,12 @@ describe('proposeChecks', () => {
 });
 
 describe('findAgentCommands', () => {
-  /** A fake program that would leave a mark if anything ran it. */
+  /**
+   * A fake program that would leave a mark if anything ran it, named the way this system
+   * finds programs: on Windows by an extension in PATHEXT.
+   */
   function program(dir: string, name: string, marker: string, mode = 0o755): void {
-    write(dir, name, `#!/bin/sh\necho ran > "${marker}"\n`, mode);
+    write(dir, posix ? name : `${name}.cmd`, `#!/bin/sh\necho ran > "${marker}"\n`, mode);
   }
 
   it('finds nothing with no PATH or an empty one', () => {

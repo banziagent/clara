@@ -9,7 +9,8 @@ import { tempDir } from '../../helpers/tmp.js';
  * A temp folder by its real path. On macOS the temp folder is reached through a symlink, and
  * git writes real paths into a worktree's files, so expectations use real paths throughout.
  */
-const base = (): string => realpathSync(tempDir('clara-where-'));
+// The system's real path: on Windows it spells out short names such as RUNNER~1, as git does.
+const base = (): string => realpathSync.native(tempDir('clara-where-'));
 
 function folder(...parts: string[]): string {
   const path = join(...parts);
