@@ -27,6 +27,11 @@ export interface RunChecksOptions {
   onResult?: (result: CheckRun) => void;
   /** How long a stopped check gets to exit before it is killed. Default 5_000 ms. */
   graceMs?: number;
+  /**
+   * How long to wait for the last output once a check has ended, while something it started
+   * still holds the output open. Default 1_000 ms.
+   */
+  drainMs?: number;
   /** The clock for durations. Default `Date.now`. */
   now?: () => number;
 }
@@ -45,12 +50,25 @@ export function tailOf(text: string, max = TAIL_CHARS): string {
   return newline >= 0 && newline < 200 ? cut.slice(newline + 1) : cut;
 }
 
+/** Said when a check ended but left something running that kept its output open. */
+export const LEFT_RUNNING =
+  'The check ended, but something it started is still running and holding its output open.';
+
 /** Stops the check and everything it started. */
 function stop(pid: number | undefined, signal: NodeJS.Signals): void {
   if (pid === undefined) return;
+  if (process.platform === 'win32') {
+    // Windows has no process group to signal, and ending the shell leaves what it started
+    // running, holding the output open. taskkill ends the whole tree.
+    spawn('taskkill', ['/pid', String(pid), '/t', '/f'], {
+      stdio: 'ignore',
+      windowsHide: true,
+    }).on('error', () => {});
+    return;
+  }
   try {
     // A check runs in a process group of its own, so `npm test` takes its test runner with it.
-    process.kill(process.platform === 'win32' ? pid : -pid, signal);
+    process.kill(-pid, signal);
   } catch {
     // It has exited already.
   }
@@ -83,19 +101,22 @@ function runOne(check: Check, options: RunChecksOptions): Promise<CheckRun> {
     child.stdout?.on('data', keep);
     child.stderr?.on('data', keep);
     let kill: ReturnType<typeof setTimeout> | undefined;
+    let drain: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       timedOut = true;
       stop(child.pid, 'SIGTERM');
       kill = setTimeout(() => stop(child.pid, 'SIGKILL'), options.graceMs ?? 5_000);
     }, check.timeout_s * 1000);
-    const finish = (code: number | null, problem?: string) => {
+    const finish = (code: number | null, problem?: string, note?: string) => {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
       if (kill !== undefined) clearTimeout(kill);
+      if (drain !== undefined) clearTimeout(drain);
       let text = output;
       if (timedOut) text += `\nStopped after ${check.timeout_s} s, the timeout of this check.`;
       if (problem !== undefined) text += `\n${problem}`;
+      if (note !== undefined) text += `\n${note}`;
       done({
         name: check.name,
         passed: !timedOut && problem === undefined && code === 0,
@@ -107,6 +128,17 @@ function runOne(check: Check, options: RunChecksOptions): Promise<CheckRun> {
     };
     child.on('error', (error) => finish(null, `Could not start "${check.run}": ${error.message}`));
     child.on('close', (code) => finish(code));
+    // 'close' waits for everything holding the output to let go, and something the check
+    // started and left running can hold it for good. Once the check itself has ended, wait a
+    // moment for its last output, then stop waiting.
+    child.on('exit', (code) => {
+      if (finished) return;
+      drain = setTimeout(() => {
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        finish(code, undefined, LEFT_RUNNING);
+      }, options.drainMs ?? 1_000);
+    });
   });
 }
 

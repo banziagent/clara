@@ -1,6 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { type CheckRun, runChecks, TAIL_CHARS, tailOf } from '../../../library/conductor/gates.js';
+import {
+  type CheckRun,
+  LEFT_RUNNING,
+  runChecks,
+  TAIL_CHARS,
+  tailOf,
+} from '../../../library/conductor/gates.js';
 import type { Check } from '../../../library/model/types.js';
 import { fc } from '../../helpers/property.js';
 import { tempDir } from '../../helpers/tmp.js';
@@ -78,6 +85,46 @@ describe('runChecks', () => {
     expect(result.passed).toBe(false);
     expect(result.exit_code).toBeNull();
     expect(result.tail).toContain('Stopped after 1 s, the timeout of this check.');
+  });
+
+  it('stops waiting once a check has ended, while something it started holds its output', async () => {
+    const cwd = tempDir();
+    // The program it leaves behind is a session of its own, out of reach of the check's
+    // process group, so only the runner's own wait can end the run.
+    const script = [
+      "const { spawn } = require('node:child_process')",
+      "const left = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 15000)'], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] })",
+      "require('node:fs').writeFileSync('left.pid', String(left.pid))",
+      'left.unref()',
+      "console.log('started a server')",
+    ].join('; ');
+    try {
+      const started = Date.now();
+      const [result] = (await runChecks([node('leaves', script)], {
+        cwd,
+        env,
+        drainMs: 100,
+      })) as [CheckRun];
+      expect(Date.now() - started).toBeLessThan(10_000);
+      expect(result.passed).toBe(true);
+      expect(result.exit_code).toBe(0);
+      expect(result.tail).toBe(`started a server\n\n${LEFT_RUNNING}`);
+    } finally {
+      try {
+        process.kill(Number(readFileSync(join(cwd, 'left.pid'), 'utf8')));
+      } catch {
+        // It never started, or has ended.
+      }
+    }
+  });
+
+  it('says nothing about a check that ends with everything it started', async () => {
+    const [result] = (await runChecks([node('tidy', "console.log('done')")], {
+      cwd: tempDir(),
+      env,
+      drainMs: 5_000,
+    })) as [CheckRun];
+    expect(result.tail).toBe('done');
   });
 
   it('fails a check that cannot start, and says why', async () => {
