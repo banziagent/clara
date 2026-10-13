@@ -39,7 +39,7 @@ Last updated at the end of milestone **M2** (2026-11-17).
 | Trust: nothing from the board's config runs until a person says yes in the terminal | done | `test/unit/conductor/trust.test.ts`, `test/integration/cli-lifecycle.test.ts` |
 | Inside a git worktree, the main checkout's board | done | `test/unit/cli/where.test.ts`, `test/integration/cli-lifecycle.test.ts` (real worktrees) |
 | The parsed board is kept between commands under `CLARA_HOME` | done | `test/unit/cli/cache.test.ts`, `test/integration/cli-cache.test.ts` |
-| Budget: `clara list` on 1,000 tickets under 200 ms (141 ms) | done | `scripts/budgets-library.mjs`; `docs/BENCHMARKS.md` |
+| Budget: `clara list` on 1,000 tickets under 200 ms (141 ms); 400 ms on Windows, where hosted CI measured 304 ms (D-071) | done | `scripts/budgets-library.mjs`; `docs/BENCHMARKS.md` |
 | Clara's own remaining work lives on its own board, worked as `agent:claude` and reviewed by its checks | done | `.clara/`; the doctor gate; `docs/DECISIONS.md` D-043 |
 | A ticket file that cannot be read is named, not hidden: lists warn, `show` says why, `open` opens it to fix | done | `test/integration/cli-lifecycle.test.ts`; D-069 |
 | Security model (D15) for what exists: paths, trusted commands (only a person grants trust), terminal output, secrets in check output, supply chain, privacy; `SECURITY.md` | done | `test/security/`; `docs/SECURITY-MODEL.md` |
@@ -83,7 +83,5 @@ claims are reported by `clara doctor` and released by `clara doctor --fix` (rule
   stubbed platform; the real file systems are covered when hosted CI runs on Linux, macOS
   and Windows.
 - Agent CLIs other than Claude Code: not installed here.
-- Windows timing: `clara list` on 1,000 tickets is reported there, not enforced, until a
-  hosted run measures it (D-037, CLA-13).
 - The release workflow has never run: publishing is a person's step, and its dry run needs
   the `npm` environment a person creates (`docs/LAUNCH-CHECKLIST.md`).

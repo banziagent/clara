@@ -35,8 +35,8 @@ the cache the CLI keeps under `CLARA_HOME` (D-042): 141 ms. The first command on
 the first after Clara is updated, reads and parses every file and writes that cache. It is
 reported on its own line and not enforced: 200 to 225 ms on this machine, of which writing
 the cache is about 20. DECISIONS D-038 and D-042 list what brought `list` down from 230 ms
-and what was tried and rejected. Windows reports these numbers without failing the run until
-the hosted CI has measured them there (D-037).
+and what was tried and rejected. On Windows the limit is 400 ms, set from the hosted CI's
+first measurement there (D-071, and the table below).
 
 **Board data for 10,000 tickets, warm** (`scripts/budgets-library.mjs`). A board of 10,000
 ticket files is written to a temporary `.clara` through the built `clara/node`, with statuses,
@@ -44,6 +44,25 @@ types, priorities, people, agents, labels, sprints and dependencies spread over 
 generator. It is read once to fill the cache. The measured step is `ticket.list` over every
 live ticket, which the web board runs whenever the board changes: it lists the folder,
 checks each file's tag against the cache, then queries and sorts the result.
+
+## On the hosted CI
+
+The hosted CI runs the same measurements on each system it tests. These are from run
+44199352044 at `07aac90` (2026-11-17), Node 24, best of 15 runs. The runners are shared
+machines, so their numbers vary from run to run more than a quiet laptop's.
+
+| Budget | Limit | Ubuntu | macOS | Windows |
+|---|---|---|---|---|
+| Node's own start-up (not a budget) | | 19.4 ms | 33.3 ms | 46.4 ms |
+| `clara --version` cold start | 100 ms | 22.3 ms | 36.4 ms | 53.1 ms |
+| Packed npm tarball | 3 MB | 0.24 MB | 0.24 MB | 0.24 MB |
+| `clara list` on 1,000 tickets | 200 ms; 400 ms on Windows | 124.2 ms | 151.6 ms | 303.8 ms |
+| `clara list`, first run (reported) | | 170.5 ms | 257.6 ms | 503.3 ms |
+| Board data for 10,000 tickets, warm | 500 ms | 51.1 ms | 79.4 ms | 210.8 ms |
+
+Windows starts processes and opens files two to four times slower than the others, which is
+why `clara list` has a limit of its own there (D-071). From the next run on, the budget
+output also gives how long `git config user.name` takes, because `clara list` waits for it.
 
 ## Other numbers worth knowing
 
