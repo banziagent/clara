@@ -36,8 +36,10 @@ function bestOf(times, fn) {
   return best;
 }
 
-// 1. Cold start of `clara --version`.
+// 1. Cold start of `clara --version`. Node's own start-up, and git's, which `clara list` asks
+// for the user's name, are printed alongside: they set the floor the budgets stand on.
 const nodeFloor = bestOf(15, () => spawnSync(process.execPath, ['-e', '0']));
+const gitFloor = bestOf(5, () => spawnSync('git', ['config', 'user.name'], { windowsHide: true }));
 const version = bestOf(15, () => {
   const run = spawnSync(process.execPath, [cli, '--version']);
   if (run.status !== 0) throw new Error(`clara --version exited ${run.status}: ${run.stderr}`);
@@ -66,7 +68,9 @@ function verdict(row) {
   return row.note === undefined ? word : `${word}, ${row.note}`;
 }
 
-console.log(`node itself starts in ${nodeFloor.toFixed(1)} ms on this machine\n`);
+console.log(
+  `node itself starts in ${nodeFloor.toFixed(1)} ms on this machine, and git config in ${gitFloor.toFixed(1)} ms\n`,
+);
 console.log('Budget                                   Measured      Limit');
 for (const row of rows) {
   const measured = `${row.value.toFixed(row.unit === 'MB' ? 2 : 1)} ${row.unit}`;
@@ -78,7 +82,7 @@ if (process.argv.includes('--write')) {
   mkdirSync(join(root, 'dist'), { recursive: true });
   writeFileSync(
     join(root, 'dist', 'budgets.json'),
-    `${JSON.stringify({ node: process.version, platform: `${process.platform}-${process.arch}`, nodeFloorMs: nodeFloor, rows }, null, 2)}\n`,
+    `${JSON.stringify({ node: process.version, platform: `${process.platform}-${process.arch}`, nodeFloorMs: nodeFloor, gitFloorMs: gitFloor, rows }, null, 2)}\n`,
   );
 }
 if (rows.some((row) => !row.ok && row.enforced)) process.exit(1);

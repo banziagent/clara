@@ -158,13 +158,11 @@ function measureList({ cli, record, bestOf, small }) {
   });
   const listed = bestOf(RUNS, list);
   if (!printed.includes('GEN-1000')) throw new Error('clara list did not list the 1,000 tickets');
-  // Windows opens files through the virus scanner, many times slower than macOS or Linux,
-  // and no Windows machine has measured this yet: it is reported there, not enforced,
-  // until the hosted CI gives a number to set a limit from (DECISIONS D-037).
+  // Windows starts Node and git and opens files several times slower than macOS or Linux.
+  // Its limit was set from the hosted CI's first measurement there, 304 ms (DECISIONS D-071).
   const windows = process.platform === 'win32';
-  record('clara list on 1,000 tickets', listed, 200, 'ms', {
-    enforced: !windows,
-    note: windows ? 'reported only on Windows (D-037)' : undefined,
+  record('clara list on 1,000 tickets', listed, windows ? 400 : 200, 'ms', {
+    note: windows ? 'the Windows limit (D-071)' : undefined,
   });
   record('clara list on 1,000 tickets, first run', first, 200, 'ms', {
     enforced: false,
