@@ -177,3 +177,4 @@
 {"v":1,"id":"01M7NX44QPRMAB4PNMBT4D6Y8S","ts":"2026-11-17T23:22:55Z","actor":"agent:claude","kind":"moved","ticket":"CLA-46","data":{"from":"backlog","to":"todo"}}
 {"v":1,"id":"01M7NX44TRCCDV17S484ZCJZGP","ts":"2026-11-17T23:22:55Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-46","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
 {"v":1,"id":"01M7NXDNCPQ3XSRWZK2NBVK2ZS","ts":"2026-11-17T23:28:07Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-12","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
+{"v":1,"id":"01M7NXKRP1RXNVP0F6AQSHXSCN","ts":"2026-11-17T23:31:27Z","actor":"agent:claude","kind":"checkpointed","ticket":"CLA-46","data":{"handoff":true,"ticked":[1,2,3,4]}}

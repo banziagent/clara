@@ -9,7 +9,7 @@ labels: [ci, windows]
 epic: CLA-1
 rank: i0a1
 created: 2026-11-17T23:22:49Z
-updated: 2026-11-17T23:22:55Z
+updated: 2026-11-17T23:31:27Z
 started: 2026-11-17T23:22:55Z
 ---
 
@@ -17,7 +17,11 @@ Hosted CI run 44197512471 at 6fab2cd failed 8 tests on windows-latest. A check t
 
 ## Acceptance criteria
 
-- [ ] A check that times out on Windows is stopped with everything it started, and the run returns
-- [ ] Once a check has ended, the run stops waiting for output something it left running still holds, and says so
-- [ ] A worktree finds the trust its main checkout was given, however the system spells the path
-- [ ] Hosted CI passes on every job
+- [x] A check that times out on Windows is stopped with everything it started, and the run returns
+- [x] Once a check has ended, the run stops waiting for output something it left running still holds, and says so
+- [x] A worktree finds the trust its main checkout was given, however the system spells the path
+- [x] Hosted CI passes on every job
+
+## Handoff
+
+Windows CI fixed: taskkill /t /f stops a timed-out check's whole tree; a check that ends while something it started holds the output returns after drainMs and says so (LEFT_RUNNING, D-070); trust and the cache key a checkout by realpathSync.native so short and long Windows names agree; three tests spell paths and programs the Windows way. Hosted run 44199352044 at 07aac90 passed on all seven jobs.
