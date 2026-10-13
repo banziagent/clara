@@ -41,6 +41,9 @@ Last updated at the end of milestone **M2** (2026-11-17).
 | The parsed board is kept between commands under `CLARA_HOME` | done | `test/unit/cli/cache.test.ts`, `test/integration/cli-cache.test.ts` |
 | Budget: `clara list` on 1,000 tickets under 200 ms (141 ms) | done | `scripts/budgets-library.mjs`; `docs/BENCHMARKS.md` |
 | Clara's own remaining work lives on its own board, worked as `agent:claude` and reviewed by its checks | done | `.clara/`; the doctor gate; `docs/DECISIONS.md` D-043 |
+| A ticket file that cannot be read is named, not hidden: lists warn, `show` says why, `open` opens it to fix | done | `test/integration/cli-lifecycle.test.ts`; D-069 |
+| Security model (D15) for what exists: paths, trusted commands (only a person grants trust), terminal output, secrets in check output, supply chain, privacy; `SECURITY.md` | done | `test/security/`; `docs/SECURITY-MODEL.md` |
+| Release workflow: a person starts it, it runs every gate, then publishes with provenance through trusted publishing | built, never run | `test/security/supply-chain.test.ts`; `docs/LAUNCH-CHECKLIST.md` |
 
 The operations run through the library and the command line. Each declares the doors it
 will be reachable through (CLI, MCP, REST, SDK); MCP arrives with M3 and the local REST
@@ -62,7 +65,7 @@ and `clara` answers it as an unknown command or flag.
 | Hosted | GitHub storage, sign-in, hosted MCP, the Vercel deploy | M8 |
 | Many projects | Workspaces (`init --workspace`) and the home view | M9 |
 | Reach | Notifications, routines, templates, importers (`import`, and `init` offering to import issues and TODOs), export to JSON, CSV and Markdown, attachments, `ask`, `do`, `scan`, `split`, `estimate`, live terminal views (`board --watch`, `top`) | M10 |
-| Launch kit | The full README, the docs site, release workflows | M11 |
+| Launch kit | The full README, the docs site, release-please on pushes to main | M11 |
 
 The settings for these features (`conductor`, `routing`, `git`, `notify`, `routines`,
 `automations.flag_stale` and `automations.sprint_digest`) are checked when the board is read
@@ -82,3 +85,5 @@ claims are reported by `clara doctor` and released by `clara doctor --fix` (rule
 - Agent CLIs other than Claude Code: not installed here.
 - Windows timing: `clara list` on 1,000 tickets is reported there, not enforced, until a
   hosted run measures it (D-037, CLA-13).
+- The release workflow has never run: publishing is a person's step, and its dry run needs
+  the `npm` environment a person creates (`docs/LAUNCH-CHECKLIST.md`).
