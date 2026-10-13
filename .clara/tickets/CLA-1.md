@@ -2,12 +2,13 @@
 id: CLA-1
 title: "M2: the command line, finished"
 type: epic
-status: todo
+status: done
 priority: p0
 labels: [m2, cli]
 rank: i001
 created: 2026-11-17T18:06:18Z
-updated: 2026-11-17T18:06:18Z
+updated: 2026-11-17T23:38:26Z
+completed: 2026-11-17T23:38:26Z
 ---
 
 Close out M2. The CLI does what the brief asks; what is left is the record of why it does it that way, the bugs the M1 review found in the format, and the evidence.
