@@ -10,7 +10,7 @@ labels: [m2, docs]
 epic: CLA-1
 rank: i02h
 created: 2026-11-17T18:06:19Z
-updated: 2026-11-17T23:28:07Z
+updated: 2026-11-17T23:37:46Z
 started: 2026-11-17T23:28:07Z
 ---
 
@@ -18,6 +18,10 @@ Each milestone ends with docs/EVIDENCE/M<n>.md: what was proven and how, and a f
 
 ## Acceptance criteria
 
-- [ ] EVIDENCE/M1.md has the fresh-eyes section, naming the commits that fixed each finding
-- [ ] EVIDENCE/M2.md exists with golden files, lifecycles and a fresh-eyes review
-- [ ] PROGRESS and CHANGELOG are current
+- [x] EVIDENCE/M1.md has the fresh-eyes section, naming the commits that fixed each finding
+- [x] EVIDENCE/M2.md exists with golden files, lifecycles and a fresh-eyes review
+- [x] PROGRESS and CHANGELOG are current
+
+## Handoff
+
+EVIDENCE/M1.md has its fresh-eyes section with the fixing commits; EVIDENCE/M2.md has the lifecycles, golden files, security tests, budgets, hosted CI (two runs, the Windows fixes) and the fresh-eyes review with each fix; PROGRESS, CHANGELOG and STATUS are current.
