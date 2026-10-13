@@ -928,6 +928,54 @@ describe('the disk adapter where files can be busy, as on Windows', () => {
     expect(pending.size).toBe(0);
     expect(await pathsOf(storage)).toEqual(['a.md']);
   });
+
+  it('waits when the lock cannot be read because its holder is removing it', async () => {
+    onPlatform('win32');
+    const { storage, lock } = board();
+    lockAs(lock, { pid: process.pid });
+    let refused = 0;
+    intercept('readFileSync', (call, path) => {
+      // Read once while another process holds it and removes it, as Windows reports that.
+      if (path !== lock || refused > 0) return call();
+      refused += 1;
+      fs.rmSync(lock);
+      throw errno('EPERM');
+    });
+
+    await storage.commit([write('a.md')], 'add');
+    expect(refused).toBe(1);
+    expect(fs.existsSync(lock)).toBe(false);
+    expect(await pathsOf(storage)).toEqual(['a.md']);
+  });
+
+  it('does not judge a lock old while it cannot be looked at', async () => {
+    onPlatform('win32');
+    const { storage, lock } = board();
+    // Not a lock Clara wrote, so only its age can say whether it is abandoned.
+    lockAs(lock, 'not a lock');
+    age(lock, 24 * 60 * 60 * 1000);
+    let looked = 0;
+    intercept('lstatSync', (call, path) => {
+      if (path !== lock || looked > 0) return call();
+      looked += 1;
+      throw errno('EBUSY');
+    });
+
+    await storage.commit([write('a.md')], 'add');
+    expect(looked).toBe(1);
+    expect(await pathsOf(storage)).toEqual(['a.md']);
+  });
+
+  it('still reports a lock it may not read on other systems', async () => {
+    onPlatform('linux');
+    const { storage, lock } = board();
+    lockAs(lock, { pid: process.pid });
+    intercept('readFileSync', (call, path) => {
+      if (path !== lock) return call();
+      throw errno('EACCES');
+    });
+    expect(await codeOf(() => storage.commit([write('a.md')], 'add'))).toBe('STORAGE_ERROR');
+  });
 });
 
 describe('a commit of the disk adapter that is cut short', () => {

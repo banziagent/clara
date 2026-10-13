@@ -206,8 +206,29 @@ function readText(full: string): string | undefined {
   }
 }
 
+/**
+ * The text of a lock another process may be removing. On Windows, reading a file in the
+ * moment it is removed fails with a permission error; that lock is as good as gone.
+ */
+function readLock(full: string): string | undefined {
+  try {
+    return readText(full);
+  } catch (error) {
+    if (isBusy(error)) return undefined;
+    throw error;
+  }
+}
+
+/** True when the file exists and was last written more than `ms` ago. */
 function olderThan(full: string, ms: number): boolean {
-  const stat = fs.lstatSync(full, { throwIfNoEntry: false });
+  let stat: fs.Stats | undefined;
+  try {
+    stat = fs.lstatSync(full, { throwIfNoEntry: false });
+  } catch (error) {
+    // Being removed on Windows, so not old: whoever removes it is alive.
+    if (isBusy(error)) return false;
+    throw error;
+  }
   return stat !== undefined && Date.now() - stat.mtimeMs > ms;
 }
 
@@ -669,7 +690,7 @@ function open(folder: string, options: DiskStorageOptions) {
    * `lock.steal` may remove it, and only if it is still the lock that was judged.
    */
   const stealIfStale = (): void => {
-    const seen = readText(lockPath);
+    const seen = readLock(lockPath);
     if (seen === undefined || !isStale(seen)) return;
     let fd: number;
     try {
@@ -681,7 +702,7 @@ function open(folder: string, options: DiskStorageOptions) {
     }
     try {
       fs.closeSync(fd);
-      if (readText(lockPath) === seen) insist(() => fs.rmSync(lockPath, { force: true }));
+      if (readLock(lockPath) === seen) insist(() => fs.rmSync(lockPath, { force: true }));
     } finally {
       fs.rmSync(stealPath, { force: true });
     }
@@ -726,7 +747,9 @@ function open(folder: string, options: DiskStorageOptions) {
     } finally {
       held = undefined;
       // A lock that was taken over in the meantime belongs to someone else now.
-      if (readText(lockPath) === mine) insist(() => fs.rmSync(lockPath, { force: true }));
+      insist(() => {
+        if (readText(lockPath) === mine) fs.rmSync(lockPath, { force: true });
+      });
     }
   };
 
