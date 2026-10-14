@@ -33,7 +33,6 @@ const candidates = {
   cli: 'cli/main.ts',
   index: 'library/index.ts',
   node: 'library/node.ts',
-  mcp: 'mcp/stdio.ts',
   server: 'server/index.ts',
   action: 'action/main.ts',
 };
@@ -82,6 +81,20 @@ function buildDigest() {
   return hash.digest('hex').slice(0, 16);
 }
 
+/**
+ * The MCP SDK picks its JSON Schema checker by runtime through `@modelcontextprotocol/server/_shims`,
+ * and on Node that is ajv. Clara never has the SDK check a JSON Schema, so the bundle takes
+ * `mcp/shims.ts` instead, which refuses if ever asked (D-076).
+ */
+const noAjv = {
+  name: 'no-ajv',
+  setup(builder) {
+    builder.onResolve({ filter: /^@modelcontextprotocol\/server\/_shims$/ }, () => ({
+      path: join(root, 'mcp/shims.ts'),
+    }));
+  },
+};
+
 const result = await build({
   absWorkingDir: root,
   entryPoints,
@@ -105,7 +118,7 @@ const result = await build({
   // The browser build of `yaml` is plain ES modules with no Node built-ins, which keeps the
   // library portable and avoids CommonJS wrappers in the bundle.
   alias: { yaml: join(root, 'node_modules/yaml/browser/index.js') },
-  plugins: [onlyEnglishZod],
+  plugins: [onlyEnglishZod, noAjv],
 });
 
 // A warning here is a bug waiting to ship: esbuild only warns when it drops an import or
@@ -113,6 +126,17 @@ const result = await build({
 if (result.warnings.length > 0) {
   console.error(
     `The build produced ${result.warnings.length} warning(s). Fix them; none are allowed.`,
+  );
+  process.exit(1);
+}
+
+// ajv is the largest thing the MCP SDK could bring in, and nothing here needs it.
+const unwanted = Object.keys(result.metafile.inputs).filter((input) =>
+  /node_modules\/(?:ajv|ajv-formats)\/|ajvProvider/.test(input),
+);
+if (unwanted.length > 0) {
+  console.error(
+    `The bundle took in ajv, which Clara never needs (D-076):\n  ${unwanted.join('\n  ')}`,
   );
   process.exit(1);
 }
