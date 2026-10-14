@@ -5,6 +5,7 @@
  * anything but the empty string, or when output is piped. `FORCE_COLOR` turns it on for a
  * pipe, except `FORCE_COLOR=0` or `false`, which turn it off.
  */
+import { caret, visible } from '../library/context/fence.js';
 
 export interface Paint {
   readonly on: boolean;
@@ -112,19 +113,6 @@ const OWN_CODES = new Set(Object.values(CODES).flatMap((pair) => pair.map((n) =>
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is found
 const CONTROLS = /\u001b\[[0-9;]*m|[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
-// Every control but tab, and the marks that reorder text right to left, which could make a
-// command read differently from what runs.
-const HIDING =
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is found
-  /[\u0000-\u0008\u000a-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
-
-function caret(char: string): string {
-  const point = char.charCodeAt(0);
-  if (point < 0x20) return `^${String.fromCharCode(point + 64)}`;
-  if (point === 0x7f) return '^?';
-  return `<U+${point.toString(16).toUpperCase().padStart(4, '0')}>`;
-}
-
 /**
  * Output made safe for a terminal: Clara's own colour codes, line feeds and tabs are kept,
  * and every other control character is shown in caret notation.
@@ -139,11 +127,11 @@ export function forTerminal(text: string): string {
 
 /**
  * Text a person must read in full before agreeing to it, such as a command to trust: every
- * control character but tab is shown, line feeds and colour codes too, and so are the
- * characters that reorder text right to left.
+ * control character but tab is shown, line feeds and colour codes too, and so is every
+ * character a person could not otherwise see, such as those that reorder text right to left.
  */
 export function shown(text: string): string {
-  return text.replace(HIDING, caret);
+  return visible(text, '\t');
 }
 
 /**

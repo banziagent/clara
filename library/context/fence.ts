@@ -7,25 +7,38 @@
  * same text is always fenced the same way.
  */
 
-// Every control character but tab and line feed, and the marks that reorder text right to
-// left, which could make a line read differently to a person checking what the model saw.
-const HIDING =
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is found
-  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩]/g;
+// What a person cannot see but a model reads: control characters, format characters (the
+// zero-width ones, the marks that reorder text right to left, the Unicode tag characters
+// that can spell a whole hidden message), private-use characters, the line and paragraph
+// separators, the supplementary variation selectors, and a variation selector stacked on
+// another. A single selector after a character, as in an emoji, is left alone.
+const HIDDEN =
+  // biome-ignore lint/suspicious/noMisleadingCharacterClass: variation selectors are matched one by one on purpose
+  /[\p{Cc}\p{Cf}\p{Co}\p{Zl}\p{Zp}\u{E0100}-\u{E01EF}]|[\uFE00-\uFE0F]{2,}/gu;
 
-function caret(char: string): string {
-  const point = char.charCodeAt(0);
-  if (point < 0x20) return `^${String.fromCharCode(point + 64)}`;
-  if (point === 0x7f) return '^?';
-  return `<U+${point.toString(16).toUpperCase().padStart(4, '0')}>`;
+/**
+ * Each character in caret notation, as `cat -v` writes it: ESC as ^[, a carriage return as
+ * ^M, DEL as ^?, and anything above as <U+202E>.
+ */
+export function caret(text: string): string {
+  let out = '';
+  for (const char of text) {
+    const point = char.codePointAt(0) ?? 0;
+    if (point < 0x20) out += `^${String.fromCharCode(point + 64)}`;
+    else if (point === 0x7f) out += '^?';
+    else out += `<U+${point.toString(16).toUpperCase().padStart(4, '0')}>`;
+  }
+  return out;
 }
 
 /**
- * Text with every control character but tab and line feed shown in caret notation, as
- * `cat -v` writes them, and the right-to-left marks as `<U+202E>`.
+ * Text with every character a person could not see shown in caret notation, except those in
+ * `keep`: by default tab and line feed, which a reader sees as space.
  */
-export function visible(text: string): string {
-  return text.replace(HIDING, caret);
+export function visible(text: string, keep = '\t\n'): string {
+  return text.replace(HIDDEN, (found) =>
+    found.length === 1 && keep.includes(found) ? found : caret(found),
+  );
 }
 
 // FNV-1a over UTF-16 code units: small, fast and the same everywhere. It needs no secrecy:

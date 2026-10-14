@@ -235,6 +235,11 @@ describe('shown', () => {
     expect(shown('echo \u202etxt.exe')).toBe('echo <U+202E>txt.exe');
     expect(shown('\u2066a\u2069\u200f\u061c')).toBe('<U+2066>a<U+2069><U+200F><U+061C>');
   });
+
+  it('shows the characters a person cannot see, so a command to trust hides nothing', () => {
+    expect(shown('rm -rf ./build\u200b /')).toBe('rm -rf ./build<U+200B> /');
+    expect(shown('make\u{E0020}\u{E0072}')).toBe('make<U+E0020><U+E0072>');
+  });
 });
 
 describe('jsonForTerminal', () => {

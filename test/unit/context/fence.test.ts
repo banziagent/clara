@@ -46,6 +46,27 @@ describe('fencing board text', () => {
     expect(visible('tabs\tand\nlines stay')).toBe('tabs\tand\nlines stay');
   });
 
+  it('shows the characters that hide a message from a person but not from a model', () => {
+    // Unicode tag characters spell ASCII invisibly: this is "hi" hidden after "ok".
+    expect(visible('ok\u{E0068}\u{E0069}')).toBe('ok<U+E0068><U+E0069>');
+    expect(visible('zero\u200bwidth\ufeff')).toBe('zero<U+200B>width<U+FEFF>');
+    expect(visible('soft\u00adhyphen, private \ue000')).toBe(
+      'soft<U+00AD>hyphen, private <U+E000>',
+    );
+    expect(visible('line\u2028para\u2029')).toBe('line<U+2028>para<U+2029>');
+    expect(visible('x\u{E0100}')).toBe('x<U+E0100>');
+    expect(visible('stacked\uFE00\uFE01')).toBe('stacked<U+FE00><U+FE01>');
+  });
+
+  it('leaves ordinary text alone, emoji and their single variation selector included', () => {
+    const text = 'Ship it \u2764\uFE0F, caf\u00e9, \u65e5\u672c\u8a9e, \u{1F680}';
+    expect(visible(text)).toBe(text);
+  });
+
+  it('keeps only what it is told to keep', () => {
+    expect(visible('a\tb\nc', '\t')).toBe('a\tb^Jc');
+  });
+
   it('keeps line breaks, written the Unix way, and drops trailing blank lines', () => {
     const { inside } = parts(fence('handoff', 'one\r\ntwo\rthree\n\n\n'));
     expect(inside).toEqual(['one', 'two', 'three']);
