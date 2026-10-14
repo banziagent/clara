@@ -37,12 +37,14 @@ TICKETS_DIR
 TICKET_TYPES
 VERSION
 VIEWS_DIR
+WORKING_AGREEMENT
 activeSprintOf
 activityInbox
 activityList
 activityUndo
 addCriteria
 agentPath
+agreementMarkdown
 applyMigration
 archivePath
 closest
@@ -60,6 +62,7 @@ effectiveEvents
 eventsUntil
 execute
 fail
+fence
 findOperation
 fixedEnv
 formatActor

@@ -15,6 +15,9 @@
  * Import `clara/node` for the storage that reads and writes a `.clara` folder on disk.
  */
 
+// Context for agents: the working agreement, and board text fenced as information.
+export { agreementMarkdown, WORKING_AGREEMENT } from './context/agreement.js';
+export { fence } from './context/fence.js';
 // The doctor: what `doctor.check` reports.
 export type { Finding, FindingCode } from './doctor/checks.js';
 export { FINDING_CODES } from './doctor/checks.js';
