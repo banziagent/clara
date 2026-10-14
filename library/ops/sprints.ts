@@ -234,7 +234,7 @@ export const sprintList = defineOperation({
     ),
   }),
   callers: PEOPLE_AND_AGENTS,
-  doors: EVERY_DOOR,
+  doors: NO_MCP,
   readOnly: true,
   run(tx) {
     tx.warnUnreadable(true);
@@ -390,7 +390,7 @@ export const releaseList = defineOperation({
     releases: z.array(releaseOut.extend({ tickets: z.number(), done: z.number() })),
   }),
   callers: PEOPLE_AND_AGENTS,
-  doors: EVERY_DOOR,
+  doors: NO_MCP,
   readOnly: true,
   run(tx) {
     tx.warnUnreadable(true);

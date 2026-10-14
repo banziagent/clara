@@ -483,7 +483,7 @@ export const ticketLink = defineOperation({
   input: linkInput,
   output: ticketResult,
   callers: PEOPLE_AND_AGENTS,
-  doors: EVERY_DOOR,
+  doors: NO_MCP,
   readOnly: false,
   run(tx, input) {
     const ticket = tx.ticket(input.id);
@@ -515,7 +515,7 @@ export const ticketUnlink = defineOperation({
   input: linkInput,
   output: ticketResult,
   callers: PEOPLE_AND_AGENTS,
-  doors: EVERY_DOOR,
+  doors: NO_MCP,
   readOnly: false,
   run(tx, input) {
     const ticket = tx.ticket(input.id);
@@ -558,7 +558,7 @@ export const ticketRank = defineOperation({
     ),
   output: ticketResult,
   callers: PEOPLE_AND_AGENTS,
-  doors: EVERY_DOOR,
+  doors: NO_MCP,
   readOnly: false,
   run(tx, input) {
     const ticket = tx.ticket(input.id);

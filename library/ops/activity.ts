@@ -14,7 +14,7 @@ import { latestUndo } from './undo-store.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
 const PEOPLE = ['person'] as const;
-const EVERY_DOOR = ['cli', 'mcp', 'rest', 'sdk'] as const;
+// Agents read the log on the command line; no MCP tool needs it (D-073).
 const NO_MCP = ['cli', 'rest', 'sdk'] as const;
 
 export const activityList = defineOperation({
@@ -29,7 +29,7 @@ export const activityList = defineOperation({
   }),
   output: z.object({ events: z.array(eventOut), more: z.boolean() }),
   callers: PEOPLE_AND_AGENTS,
-  doors: EVERY_DOOR,
+  doors: NO_MCP,
   readOnly: true,
   async run(tx, input) {
     const id = input.ticket === undefined ? undefined : tx.ticketId(input.ticket);
@@ -130,7 +130,7 @@ export const activityInbox = defineOperation({
     mentions: z.array(z.object({ ticket: ticketOut, event: eventOut })),
   }),
   callers: PEOPLE_AND_AGENTS,
-  doors: EVERY_DOOR,
+  doors: NO_MCP,
   readOnly: true,
   async run(tx) {
     tx.warnUnreadable();

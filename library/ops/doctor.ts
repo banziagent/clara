@@ -614,7 +614,7 @@ export const doctorCheck = defineOperation({
     fixable: z.number(),
   }),
   callers: ['person', 'agent'],
-  doors: ['cli', 'mcp', 'rest', 'sdk'],
+  doors: ['cli', 'rest', 'sdk'],
   readOnly: true,
   async run(tx) {
     const findings = diagnose(inputFor(tx, await survey(tx)));
