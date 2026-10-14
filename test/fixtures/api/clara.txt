@@ -4,6 +4,7 @@ ARCHIVE_DIR
 CONFIG_PATH
 CRITERIA_TITLE
 ClaraError
+DEFAULT_CONTEXT_BUDGET
 DOORS
 ERROR_CODES
 EVENT_KINDS
@@ -52,6 +53,7 @@ compareWithReplay
 compileQuery
 configGet
 configSet
+contextMarkdown
 createBoardCache
 createIdGen
 cryptoRandom
@@ -69,6 +71,7 @@ formatActor
 formatQuery
 getSection
 highestAllocated
+ideaGet
 isAgentActor
 isAgentName
 isClaraError
@@ -90,6 +93,7 @@ memoryStorage
 mustParseQuery
 normalizeSprintId
 normalizeTicketId
+oneLine
 operationsFor
 parseActor
 parseAgent
@@ -105,6 +109,7 @@ planMigration
 projectInit
 projectMigrate
 projectShow
+projectStandup
 releaseCreate
 releaseList
 releasePath
@@ -142,11 +147,16 @@ ticketCheckpoint
 ticketClaim
 ticketComment
 ticketComplete
+ticketContext
 ticketCreate
 ticketGet
+ticketHeader
 ticketId
+ticketLine
+ticketLines
 ticketLink
 ticketList
+ticketMarkdown
 ticketMove
 ticketNext
 ticketNumber

@@ -20,9 +20,6 @@ import {
 import type { Ticket } from '../model/types.js';
 import { PRIORITIES, STATUSES, TICKET_TYPES } from '../model/types.js';
 import { unique } from '../model/values.js';
-import { mustParseQuery } from '../query/parser.js';
-import { runQuery } from '../query/run.js';
-import { isStale } from '../rules/claims.js';
 import {
   dependents,
   findDependencyCycle,
@@ -31,8 +28,8 @@ import {
 } from '../rules/deps.js';
 import { epicChildren, epicProgress } from '../rules/epics.js';
 import { compareRank, lastRank, rankAfter, rankBetween, spacedRanks } from '../rules/rank.js';
-import { isReady, readyTickets } from '../rules/ready.js';
-import { checkWip, idIn, sprintIn, ticketOut, ticketResult } from './common.js';
+import { readyTickets } from '../rules/ready.js';
+import { checkWip, idIn, queryTickets, sprintIn, ticketOut, ticketResult } from './common.js';
 import { defineOperation } from './define.js';
 import type { Transaction } from './tx.js';
 
@@ -274,24 +271,24 @@ export const ticketList = defineOperation({
     query: z.string().default(''),
     archived: z.boolean().default(false),
   }),
-  output: z.object({ tickets: z.array(ticketOut), count: z.number() }),
+  output: z.object({
+    tickets: z.array(ticketOut),
+    count: z.number(),
+    /** For each listed ticket that waits for unfinished work, the tickets it waits for. */
+    waiting: z.record(z.string(), z.array(z.string())),
+  }),
   callers: PEOPLE_AND_AGENTS,
   doors: EVERY_DOOR,
   readOnly: true,
   run(tx, input) {
-    const query = mustParseQuery(input.query);
     tx.warnUnreadable(input.archived);
-    const pool = [...tx.liveTickets().values()];
-    if (input.archived) pool.push(...tx.archivedTickets().values());
-    const tickets = runQuery(query, pool, {
-      now: tx.now,
-      me: tx.actor,
-      activeSprint: activeSprintOf(tx.sprints().values())?.id,
-      key: tx.config.key,
-      isReady: (ticket) => isReady(ticket, tx.lookup, tx.actor),
-      isStale: (ticket) => isStale(ticket, tx.config, tx.now),
-    });
-    return { tickets, count: tickets.length };
+    const tickets = queryTickets(tx, input.query, input.archived);
+    const waiting: Record<string, string[]> = {};
+    for (const ticket of tickets) {
+      const unmet = unmetDependencies(ticket, tx.lookup);
+      if (unmet.length > 0) waiting[ticket.id] = unmet;
+    }
+    return { tickets, count: tickets.length, waiting };
   },
 });
 

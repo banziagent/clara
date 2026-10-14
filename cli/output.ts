@@ -6,7 +6,9 @@
  * keeps the line that answers the command (`add -q` prints only the new id) and drops the
  * rest.
  */
+import { contextMarkdown } from '../library/context/render.js';
 import type { Event, Release, Sprint, Ticket, View } from '../library/model/types.js';
+import type { ContextPack } from '../library/ops/context.js';
 import type { CommandSpec } from './commands.js';
 import {
   colourPriority,
@@ -57,6 +59,8 @@ export function readable(
     }
     case 'show':
       return showTicket(pr, value);
+    case 'context':
+      return contextMarkdown(value as unknown as ContextPack).split('\n');
     case 'list':
     case 'next':
       return listTickets(context, value, spec.name === 'next');

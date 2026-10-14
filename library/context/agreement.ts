@@ -1,7 +1,7 @@
 /**
  * The working agreement: the one text every agent on a Clara board receives (D6). The MCP
- * server sends it as its instructions, the plugin's skill carries it, `clara setup` writes it
- * into `AGENTS.md` or `CLAUDE.md`, and the conductor puts it at the top of a dispatch prompt.
+ * server sends it as its instructions, the plugin's skill carries it, the setup command writes
+ * it into `AGENTS.md` or `CLAUDE.md`, and the conductor puts it at the top of a dispatch prompt.
  * Every copy is made from this list, and a test fails if one drifts.
  */
 

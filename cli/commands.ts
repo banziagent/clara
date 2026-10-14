@@ -164,6 +164,14 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara show 12', 'clara show GEN-12 --json'],
   },
   {
+    name: 'context',
+    group: 'Tickets',
+    op: 'ticket.context',
+    summary: 'Gather what a ticket needs, as an agent reads it',
+    args: [id],
+    examples: ['clara context 12', 'clara context GEN-12 --budget 8000'],
+  },
+  {
     name: 'list',
     group: 'Tickets',
     op: 'ticket.list',
@@ -358,7 +366,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     summary: 'What was done, what is in progress and what is stuck',
     description:
       'Lists what was done in the period, 24h unless --since says otherwise, then what waits for review, what is in progress, and what is blocked and on what question.',
-    uses: ['ticket.list'],
+    uses: ['project.standup'],
     flags: [
       {
         key: 'since',

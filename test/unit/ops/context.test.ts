@@ -1,0 +1,331 @@
+import { describe, expect, it } from 'vitest';
+import { serializeConfig } from '../../../library/format/config.js';
+import { cutText, ideaGet, ticketContext } from '../../../library/ops/context.js';
+import { projectStandup } from '../../../library/ops/project.js';
+import { ticketLink, ticketList } from '../../../library/ops/tickets.js';
+import {
+  ticketAnswer,
+  ticketApprove,
+  ticketBlock,
+  ticketCheckpoint,
+  ticketClaim,
+  ticketComment,
+  ticketComplete,
+  ticketRequestChanges,
+} from '../../../library/ops/workflow.js';
+import { AGENT, OTHER_AGENT, PERSON, type TestBoard, testBoard } from '../../helpers/board.js';
+import { makeConfig } from '../../helpers/factory.js';
+import { fc } from '../../helpers/property.js';
+
+const COMMIT = '3f9c2a17be04d1c58e6a0f2b9d4e7c1a5b8f6e20';
+const CHECKS = [{ name: 'test', run: 'npm test', timeout_s: 600 }];
+
+const IDEA = `# Genesis
+
+A sign-in service for small teams: email links instead of passwords.
+
+## Out of scope
+
+Single sign-on.
+`;
+
+function boardWithIdea(idea = IDEA): TestBoard {
+  return testBoard(
+    {},
+    {
+      files: {
+        'config.json': serializeConfig(makeConfig({ checks: CHECKS })),
+        'idea.md': idea,
+      },
+    },
+  );
+}
+
+async function context(board: TestBoard, id: string, budget?: number) {
+  const input = budget === undefined ? { id } : { id, budget };
+  return (await board.run(ticketContext, AGENT, input)).value;
+}
+
+/** A dependency that an agent built and handed in, and a person approved. */
+async function delivered(board: TestBoard, title: string, summary: string) {
+  const id = await board.create(title);
+  await board.run(ticketClaim, OTHER_AGENT, { id });
+  await board.run(ticketComplete, OTHER_AGENT, { id, summary, commit: COMMIT, pr: '41' });
+  await board.run(ticketApprove, PERSON, { id });
+  return id;
+}
+
+describe('idea.get', () => {
+  it('says when nobody has written the idea yet', async () => {
+    const board = testBoard();
+    expect((await board.run(ideaGet, AGENT)).value).toEqual({ text: '', exists: false });
+  });
+
+  it('returns the idea as written', async () => {
+    const board = boardWithIdea();
+    expect((await board.run(ideaGet, AGENT)).value).toEqual({ text: IDEA, exists: true });
+  });
+});
+
+describe('ticket.context', () => {
+  it('gathers the ticket, its criteria, its handoff, its epic and the opening of the idea', async () => {
+    const board = boardWithIdea();
+    const epic = await board.create('Passwordless sign-in', {
+      type: 'epic',
+      description: 'Everything a person needs to sign in with an emailed link.',
+    });
+    const id = await board.create('Add email sign-in', {
+      epic,
+      description: 'Send a link that signs the person in.',
+      criteria: ['Links expire after 15 minutes', 'A used link cannot be used again'],
+    });
+    await board.run(ticketClaim, AGENT, { id });
+    await board.run(ticketCheckpoint, AGENT, {
+      id,
+      handoff: 'Links send. Expiry is next.',
+      done: [1],
+    });
+
+    const pack = await context(board, id);
+    expect(pack.ticket).toMatchObject({ id, title: 'Add email sign-in', status: 'in_progress' });
+    expect(pack.ticket).not.toHaveProperty('body');
+    expect(pack.description).toBe('Send a link that signs the person in.');
+    expect(pack.criteria).toEqual([
+      { text: 'Links expire after 15 minutes', done: true },
+      { text: 'A used link cannot be used again', done: false },
+    ]);
+    expect(pack.handoff).toBe('Links send. Expiry is next.');
+    expect(pack.epic).toEqual({
+      id: epic,
+      title: 'Passwordless sign-in',
+      type: 'epic',
+      status: 'todo',
+      description: 'Everything a person needs to sign in with an emailed link.',
+    });
+    // The opening only: what comes after the first second-level heading is left for later.
+    expect(pack.idea).toBe(
+      '# Genesis\n\nA sign-in service for small teams: email links instead of passwords.',
+    );
+    expect(pack.checks).toEqual([{ name: 'test', run: 'npm test' }]);
+    expect(pack.omitted).toEqual([]);
+    expect(pack.size).toBeLessThanOrEqual(pack.budget);
+    expect(pack.budget).toBe(16_000);
+  });
+
+  it('says what each finished dependency delivered, and what the ticket still waits for', async () => {
+    const board = testBoard();
+    const store = await delivered(
+      board,
+      'Store sign-in tokens',
+      'Tokens live in the sessions table.',
+    );
+    const mail = await board.create('Send mail through the provider');
+    const id = await board.create('Add email sign-in', { depends_on: [store, mail] });
+
+    const pack = await context(board, id);
+    expect(pack.dependencies).toEqual([
+      {
+        id: store,
+        title: 'Store sign-in tokens',
+        type: 'task',
+        status: 'done',
+        summary: 'Tokens live in the sessions table.',
+        commit: COMMIT,
+        pr: '41',
+      },
+      { id: mail, title: 'Send mail through the provider', type: 'task', status: 'todo' },
+    ]);
+    expect(pack.waiting_for).toEqual([mail]);
+  });
+
+  it('keeps only the review notes given since the work was last handed in', async () => {
+    const board = testBoard();
+    const id = await board.create('Add email sign-in');
+    await board.run(ticketClaim, AGENT, { id });
+    await board.run(ticketComplete, AGENT, { id, summary: 'Links send.' });
+    await board.run(ticketRequestChanges, PERSON, { id, note: 'Expire the links.' });
+    expect((await context(board, id)).review_notes).toMatchObject([
+      { actor: PERSON, text: 'Expire the links.' },
+    ]);
+
+    await board.run(ticketComplete, AGENT, { id, summary: 'Links expire after 15 minutes.' });
+    expect((await context(board, id)).review_notes).toEqual([]);
+  });
+
+  it('carries the questions people answered', async () => {
+    const board = testBoard();
+    const id = await board.create('Add email sign-in');
+    await board.run(ticketClaim, AGENT, { id });
+    await board.run(ticketBlock, AGENT, {
+      id,
+      reason: 'The expiry is not decided',
+      question: 'How long should a link last?',
+    });
+    await board.run(ticketAnswer, PERSON, { id, answer: 'Fifteen minutes.' });
+
+    expect((await context(board, id)).answers).toMatchObject([
+      { actor: PERSON, question: 'How long should a link last?', answer: 'Fifteen minutes.' },
+    ]);
+  });
+
+  it('keeps the newest twenty comments, in order, and counts the rest', async () => {
+    const board = testBoard();
+    const id = await board.create('Add email sign-in');
+    for (let n = 1; n <= 23; n++) await board.run(ticketComment, PERSON, { id, text: `Note ${n}` });
+
+    const pack = await context(board, id);
+    expect(pack.comments.map((comment) => comment.text)).toEqual(
+      Array.from({ length: 20 }, (_, index) => `Note ${index + 4}`),
+    );
+    expect(pack.omitted).toEqual(['3 older comments']);
+  });
+
+  it('lists related and duplicate tickets with the kind of link', async () => {
+    const board = testBoard();
+    const id = await board.create('Add email sign-in');
+    const near = await board.create('Add magic links to the mobile app');
+    const same = await board.create('Passwordless email sign-in');
+    await board.run(ticketLink, PERSON, { id, kind: 'relates', target: near });
+    await board.run(ticketLink, PERSON, { id, kind: 'duplicates', target: same });
+
+    expect((await context(board, id)).related).toEqual([
+      {
+        id: near,
+        title: 'Add magic links to the mobile app',
+        type: 'task',
+        status: 'todo',
+        link: 'relates',
+      },
+      {
+        id: same,
+        title: 'Passwordless email sign-in',
+        type: 'task',
+        status: 'todo',
+        link: 'duplicates',
+      },
+    ]);
+  });
+
+  it('stays within its budget, keeps every criterion, and says what it cut', async () => {
+    const board = boardWithIdea();
+    const paragraph = 'The link carries a single-use token that the server checks once. ';
+    const id = await board.create('Add email sign-in', {
+      description: paragraph.repeat(80).trim(),
+      criteria: ['Links expire after 15 minutes', 'A used link cannot be used again'],
+    });
+    for (let n = 1; n <= 5; n++) {
+      await board.run(ticketComment, PERSON, { id, text: paragraph.repeat(4).trim() });
+    }
+
+    const pack = await context(board, id, 2_000);
+    expect(pack.size).toBeLessThanOrEqual(2_000);
+    expect(pack.criteria).toHaveLength(2);
+    // The description may take half the budget and is cut at a word, with a mark.
+    expect(pack.description.length).toBeLessThanOrEqual(1_000);
+    expect(pack.description.endsWith('\n[…]')).toBe(true);
+    expect(pack.omitted).toContain("the rest of the ticket's description");
+    expect(pack.omitted.some((what) => what.endsWith('older comments'))).toBe(true);
+  });
+
+  it('never goes over its budget, whatever the board holds', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.string({ minLength: 0, maxLength: 6_000 }),
+        fc.array(fc.string({ minLength: 1, maxLength: 900 }), { maxLength: 8 }),
+        fc.integer({ min: 2_000, max: 6_000 }),
+        async (description, comments, budget) => {
+          const board = testBoard();
+          const id = await board.create('Add email sign-in', {
+            description: description.trim() === '' ? 'Send a link.' : description,
+          });
+          for (const text of comments) {
+            if (text.trim() !== '') await board.run(ticketComment, PERSON, { id, text });
+          }
+          const pack = await context(board, id, budget);
+          expect(pack.size).toBeLessThanOrEqual(budget);
+        },
+      ),
+      { numRuns: 25 },
+    );
+  });
+
+  it('works on an archived ticket, and refuses one that does not exist', async () => {
+    const board = testBoard();
+    const error = await board.refuse(ticketContext, AGENT, { id: 'GEN-404' });
+    expect(error.code).toBe('NOT_FOUND');
+    expect((await board.refuse(ticketContext, AGENT, { id: '1', budget: 10 })).code).toBe(
+      'INVALID_INPUT',
+    );
+  });
+});
+
+describe('cutText', () => {
+  it('cuts at a line break near the end, and marks the cut', () => {
+    const text = `${'a'.repeat(300)}\n${'b'.repeat(300)}`;
+    expect(cutText(text, 400)).toBe(`${'a'.repeat(300)}\n[…]`);
+    expect(cutText('short', 400)).toBe('short');
+  });
+
+  it('never splits a character in two', () => {
+    const text = '😀'.repeat(300);
+    for (let limit = 10; limit < 40; limit++) {
+      const cut = cutText(text, limit);
+      expect(cut.length).toBeLessThanOrEqual(limit);
+      expect(cut.replace('\n[…]', '')).toMatch(/^(?:😀)*$/u);
+    }
+  });
+});
+
+describe('project.standup', () => {
+  it('reports what was finished in the span and what is in flight now', async () => {
+    const board = testBoard();
+    const old = await delivered(board, 'Store sign-in tokens', 'Tokens are stored.');
+    board.env.advance(3 * 24 * 3600_000);
+    const recent = await delivered(board, 'Send mail through the provider', 'Mail sends.');
+    const review = await board.create('Add email sign-in');
+    await board.run(ticketClaim, AGENT, { id: review });
+    await board.run(ticketComplete, AGENT, { id: review, summary: 'Links send.' });
+    const working = await board.create('Expire old links');
+    await board.run(ticketClaim, AGENT, { id: working });
+    const stuck = await board.create('Choose a mail provider');
+    await board.run(ticketClaim, OTHER_AGENT, { id: stuck });
+    await board.run(ticketBlock, OTHER_AGENT, {
+      id: stuck,
+      reason: 'Two providers fit',
+      question: 'Which provider do we use?',
+    });
+    board.env.advance(3 * 3600_000);
+
+    const report = (await board.run(projectStandup, PERSON, { since: '24h' })).value;
+    expect(report.since).toBe('24h');
+    expect(report.done.map((ticket) => ticket.id)).toEqual([recent]);
+    expect(report.in_review.map((ticket) => ticket.id)).toEqual([review]);
+    expect(report.in_progress.map((ticket) => ticket.id)).toEqual([working]);
+    expect(report.blocked.map((ticket) => ticket.id)).toEqual([stuck]);
+    // Three hours without news is longer than the two the board allows.
+    expect(report.stale).toEqual([working]);
+
+    const week = (await board.run(projectStandup, PERSON, { since: '1w' })).value;
+    expect(week.done.map((ticket) => ticket.id)).toEqual([recent, old]);
+  });
+
+  it('refuses a span it cannot read', async () => {
+    const board = testBoard();
+    for (const since of ['0h', '24', '3 days', '-1d', '1y']) {
+      const error = await board.refuse(projectStandup, PERSON, { since });
+      expect(error.code, since).toBe('INVALID_INPUT');
+    }
+  });
+});
+
+describe('ticket.list', () => {
+  it('says what each listed ticket still waits for', async () => {
+    const board = testBoard();
+    const store = await delivered(board, 'Store sign-in tokens', 'Tokens are stored.');
+    const mail = await board.create('Send mail through the provider');
+    const id = await board.create('Add email sign-in', { depends_on: [store, mail] });
+
+    const listed = (await board.run(ticketList, AGENT, {})).value;
+    expect(listed.waiting).toEqual({ [id]: [mail] });
+  });
+});

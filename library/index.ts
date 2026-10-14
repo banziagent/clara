@@ -18,6 +18,15 @@
 // Context for agents: the working agreement, and board text fenced as information.
 export { agreementMarkdown, WORKING_AGREEMENT } from './context/agreement.js';
 export { fence } from './context/fence.js';
+export type { TicketFacts, TicketView } from './context/render.js';
+export {
+  contextMarkdown,
+  oneLine,
+  ticketHeader,
+  ticketLine,
+  ticketLines,
+  ticketMarkdown,
+} from './context/render.js';
 // The doctor: what `doctor.check` reports.
 export type { Finding, FindingCode } from './doctor/checks.js';
 export { FINDING_CODES } from './doctor/checks.js';
@@ -162,6 +171,8 @@ export {
 } from './model/types.js';
 // Operations: every change to a board, and every read the tools share.
 export { activityInbox, activityList, activityUndo } from './ops/activity.js';
+export type { ContextPack } from './ops/context.js';
+export { DEFAULT_CONTEXT_BUDGET, ideaGet, ticketContext } from './ops/context.js';
 export type { Door, Operation } from './ops/define.js';
 export { DOORS } from './ops/define.js';
 export { doctorCheck, doctorFix } from './ops/doctor.js';
@@ -175,6 +186,7 @@ export {
   projectInit,
   projectMigrate,
   projectShow,
+  projectStandup,
   viewDelete,
   viewList,
   viewSave,

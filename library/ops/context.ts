@@ -1,0 +1,395 @@
+/**
+ * What an agent reads before it starts: the idea, and a ticket's context pack (D10). The
+ * pack is assembled from the board alone, by explicit links, the epic and the activity log,
+ * within a size budget measured in characters. No embeddings and no model call.
+ */
+import { z } from 'zod';
+import {
+  CRITERIA_TITLE,
+  getSection,
+  HANDOFF_TITLE,
+  parseCriteria,
+  preamble,
+  setSection,
+} from '../format/body.js';
+import { IDEA_PATH } from '../format/paths.js';
+import { concerns, effectiveEvents, movedCreations } from '../log/log.js';
+import type { Event, Ticket } from '../model/types.js';
+import { unmetDependencies } from '../rules/deps.js';
+import { idIn, ticketOut } from './common.js';
+import { defineOperation } from './define.js';
+import type { Transaction } from './tx.js';
+
+const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
+const EVERY_DOOR = ['cli', 'mcp', 'rest', 'sdk'] as const;
+
+// -----------------------------------------------------------------------------------------
+// The idea
+// -----------------------------------------------------------------------------------------
+
+export const ideaGet = defineOperation({
+  name: 'idea.get',
+  title: 'Read the idea',
+  description:
+    'The text of `idea.md`: what the project is for, in the words of the people who own it. Empty when nobody has written it yet.',
+  input: z.strictObject({}),
+  output: z.object({ text: z.string(), exists: z.boolean() }),
+  callers: PEOPLE_AND_AGENTS,
+  // People read and edit `idea.md` as a file; the command for it comes with planning (M6).
+  doors: ['mcp', 'rest', 'sdk'],
+  readOnly: true,
+  async run(tx) {
+    const file = await tx.storage.read(IDEA_PATH);
+    return { text: file?.content ?? '', exists: file !== null };
+  },
+});
+
+// -----------------------------------------------------------------------------------------
+// The context pack
+// -----------------------------------------------------------------------------------------
+
+/** Characters, about four to a token. Enough for a ticket, its neighbours and the talk on it. */
+export const DEFAULT_CONTEXT_BUDGET = 16_000;
+
+// What each part may take at most, so one long text cannot crowd out the rest.
+const SHARE = { handoff: 0.25, description: 0.5 } as const;
+const IDEA_CAP = 1_500;
+const EPIC_CAP = 1_000;
+const SUMMARY_CAP = 1_200;
+const COMMENTS = 20;
+// Below this, a cut text says too little to be worth its marker.
+const SMALLEST_PIECE = 200;
+const CUT = '\n[…]';
+
+/**
+ * The text cut to at most `limit` characters, at a line break or a space when one is near
+ * the end, and marked as cut. A surrogate pair is never split.
+ */
+export function cutText(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  const room = Math.max(0, limit - CUT.length);
+  let end = text.lastIndexOf('\n', room);
+  if (end < room * 0.75) end = text.lastIndexOf(' ', room);
+  if (end < room * 0.75) end = room;
+  const code = text.charCodeAt(end - 1);
+  if (code >= 0xd800 && code <= 0xdbff) end -= 1;
+  return `${text.slice(0, end).trimEnd()}${CUT}`;
+}
+
+/** Counts what the pack holds and remembers what it had to leave out. */
+class Budget {
+  used = 0;
+  readonly omitted: string[] = [];
+
+  constructor(readonly limit: number) {}
+
+  private get left(): number {
+    return Math.max(0, this.limit - this.used);
+  }
+
+  /** Counts text that is always kept. */
+  keep(text: string): string {
+    this.used += text.length;
+    return text;
+  }
+
+  /**
+   * The text whole when it fits within what is left and within `cap`; otherwise cut to fit,
+   * or left out when too little would fit. `what` names it in the list of what was left out.
+   */
+  take(text: string, what: string, cap = Number.POSITIVE_INFINITY): string | undefined {
+    const room = Math.min(cap, this.left);
+    if (text.length <= room) return this.keep(text);
+    if (room < SMALLEST_PIECE) {
+      this.omitted.push(what);
+      return undefined;
+    }
+    this.omitted.push(`the rest of ${what}`);
+    return this.keep(cutText(text, room));
+  }
+
+  /**
+   * As many items as fit, at most `max`, in the order given. `what` names how many were left
+   * out.
+   */
+  some<T>(
+    items: readonly T[],
+    size: (item: T) => number,
+    what: (count: number) => string,
+    max = Number.POSITIVE_INFINITY,
+  ): T[] {
+    const kept: T[] = [];
+    for (const item of items) {
+      if (kept.length >= max) break;
+      const cost = size(item);
+      if (cost > this.left) break;
+      this.used += cost;
+      kept.push(item);
+    }
+    if (kept.length < items.length) this.omitted.push(what(items.length - kept.length));
+    return kept;
+  }
+}
+
+const brief = ticketOut.pick({ id: true, title: true, type: true, status: true });
+const note = z.object({ ts: z.string(), actor: z.string(), text: z.string() });
+const pluralise = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
+
+function briefOf(ticket: Ticket): z.infer<typeof brief> {
+  return { id: ticket.id, title: ticket.title, type: ticket.type, status: ticket.status };
+}
+
+function text(event: Event, key: string): string | undefined {
+  const value = event.data?.[key];
+  return typeof value === 'string' ? value : undefined;
+}
+
+/** The description of a ticket: its body without the criteria and the handoff note. */
+export function descriptionOf(body: string): string {
+  return setSection(setSection(body, CRITERIA_TITLE, ''), HANDOFF_TITLE, '').trim();
+}
+
+/** The start of the idea: its title and opening, down to the first second-level heading. */
+function ideaOpening(idea: string): string {
+  const heading = idea.search(/^## /m);
+  return (heading === -1 ? idea : idea.slice(0, heading)).trim();
+}
+
+const contextOutput = z.object({
+  ticket: ticketOut.omit({ body: true }),
+  /** The body without the criteria and the handoff note, which have their own fields. */
+  description: z.string(),
+  criteria: z.array(z.object({ text: z.string(), done: z.boolean() })),
+  handoff: z.string().optional(),
+  waiting_for: z.array(z.string()),
+  idea: z.string().optional(),
+  epic: brief.extend({ description: z.string() }).optional(),
+  parent: brief.optional(),
+  dependencies: z.array(
+    brief.extend({
+      summary: z.string().optional(),
+      commit: z.string().optional(),
+      pr: z.string().optional(),
+    }),
+  ),
+  related: z.array(brief.extend({ link: z.enum(['relates', 'duplicates']) })),
+  review_notes: z.array(note),
+  answers: z.array(
+    z.object({
+      ts: z.string(),
+      actor: z.string(),
+      question: z.string().optional(),
+      answer: z.string(),
+    }),
+  ),
+  comments: z.array(note),
+  checks: z.array(z.object({ name: z.string(), run: z.string() })),
+  omitted: z.array(z.string()),
+  size: z.number(),
+  budget: z.number(),
+});
+
+export type ContextPack = z.infer<typeof contextOutput>;
+
+export const ticketContext = defineOperation({
+  name: 'ticket.context',
+  title: 'Gather what a ticket needs',
+  description:
+    'Everything worth reading before starting a ticket, within a size budget in characters: the ticket, its criteria and handoff note, open review notes, answered questions, what each dependency delivered, the epic, the opening of the idea, recent comments and the checks. Built from links, the epic and the activity log; nothing is guessed. When something does not fit, `omitted` says what was left out.',
+  input: z.strictObject({
+    id: idIn,
+    budget: z.number().int().min(2_000).max(200_000).default(DEFAULT_CONTEXT_BUDGET),
+  }),
+  output: contextOutput,
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: true,
+  async run(tx, input) {
+    const ticket = tx.anyTicket(input.id);
+    const budget = new Budget(input.budget);
+    const events = ticketEvents(ticket.id, (await tx.log()).events);
+    const { body, ...front } = ticket;
+
+    // Most important first: what the work is, where the last session stopped, what the
+    // reviewer asked for, what people answered.
+    const criteria = parseCriteria(body);
+    for (const criterion of criteria) budget.keep(criterion.text);
+    const handoffText = getSection(body, HANDOFF_TITLE)?.trim();
+    const handoff =
+      handoffText === undefined || handoffText === ''
+        ? undefined
+        : budget.take(handoffText, 'the handoff note', input.budget * SHARE.handoff);
+    const reviewNotes = budget.some(
+      openReviewNotes(events),
+      (item) => item.text.length,
+      (count) => pluralise(count, 'older review note', 'older review notes'),
+    );
+    const description =
+      budget.take(
+        descriptionOf(body),
+        "the ticket's description",
+        input.budget * SHARE.description,
+      ) ?? '';
+    const answers = budget.some(
+      answersOf(events),
+      (item) => item.answer.length + (item.question?.length ?? 0),
+      (count) => pluralise(count, 'older answer', 'older answers'),
+    );
+
+    // Then the neighbours: what this work builds on, and why it exists.
+    const dependencies = dependencyReports(tx, ticket, events.all).map(({ summary, ...report }) => {
+      const kept =
+        summary === undefined
+          ? undefined
+          : budget.take(summary, `the summary of ${report.id}`, SUMMARY_CAP);
+      return kept === undefined ? report : { ...report, summary: kept };
+    });
+    const epicTicket = ticket.epic === undefined ? undefined : tx.findTicket(ticket.epic);
+    let epic: ContextPack['epic'];
+    if (epicTicket !== undefined) {
+      const epicText = budget.take(
+        preamble(epicTicket.body).trim(),
+        "the epic's description",
+        EPIC_CAP,
+      );
+      epic = { ...briefOf(epicTicket), description: epicText ?? '' };
+    }
+    const ideaFile = await tx.storage.read(IDEA_PATH);
+    const opening = ideaFile === null ? '' : ideaOpening(ideaFile.content);
+    const idea = opening === '' ? undefined : budget.take(opening, 'the idea', IDEA_CAP);
+
+    // Last, the talk on the ticket, newest first while it fits, then in order.
+    const comments = budget
+      .some(
+        commentsOf(events),
+        (item) => item.text.length,
+        (count) => pluralise(count, 'older comment', 'older comments'),
+        COMMENTS,
+      )
+      .reverse();
+
+    const parentTicket = ticket.parent === undefined ? undefined : tx.findTicket(ticket.parent);
+    const related: ContextPack['related'] = [];
+    for (const link of ['relates', 'duplicates'] as const) {
+      for (const id of ticket.links[link]) {
+        const other = tx.findTicket(id);
+        if (other !== undefined) related.push({ ...briefOf(other), link });
+      }
+    }
+
+    const pack: ContextPack = {
+      ticket: front,
+      description,
+      criteria,
+      waiting_for: unmetDependencies(ticket, tx.lookup),
+      dependencies,
+      related,
+      review_notes: reviewNotes.reverse(),
+      answers: answers.reverse(),
+      comments,
+      checks: tx.config.checks.map((check) => ({ name: check.name, run: check.run })),
+      omitted: budget.omitted,
+      size: budget.used,
+      budget: input.budget,
+    };
+    if (handoff !== undefined) pack.handoff = handoff;
+    if (idea !== undefined) pack.idea = idea;
+    if (epic !== undefined) pack.epic = epic;
+    if (parentTicket !== undefined) pack.parent = briefOf(parentTicket);
+    return pack;
+  },
+});
+
+interface TicketEvents {
+  /** This ticket's events that still count, newest first. */
+  own: Event[];
+  /** Every event that still counts, oldest first, to look up other tickets. */
+  all: Event[];
+}
+
+function ticketEvents(id: string, events: readonly Event[]): TicketEvents {
+  const all = effectiveEvents(events);
+  const moved = movedCreations(all);
+  const own = all.filter((event) => concerns(event, id, moved)).reverse();
+  return { own, all };
+}
+
+/**
+ * What reviewers asked for since the ticket was last handed in: the notes of `changes_requested`
+ * and `rejected` events newer than its latest `completed` event. Newest first.
+ */
+function openReviewNotes(events: TicketEvents): z.infer<typeof note>[] {
+  const notes: z.infer<typeof note>[] = [];
+  for (const event of events.own) {
+    if (event.kind === 'completed') break;
+    if (event.kind !== 'changes_requested' && event.kind !== 'rejected') continue;
+    const said = text(event, 'note');
+    if (said !== undefined) notes.push({ ts: event.ts, actor: event.actor, text: said });
+  }
+  return notes;
+}
+
+/** Questions the ticket was blocked on, with the answers people gave. Newest first. */
+function answersOf(events: TicketEvents): ContextPack['answers'] {
+  const answers: ContextPack['answers'] = [];
+  for (const event of events.own) {
+    if (event.kind !== 'answered') continue;
+    const answer = text(event, 'answer');
+    if (answer === undefined) continue;
+    const question = text(event, 'question');
+    answers.push({
+      ts: event.ts,
+      actor: event.actor,
+      answer,
+      ...(question === undefined ? {} : { question }),
+    });
+  }
+  return answers;
+}
+
+/** Comments, newest first. */
+function commentsOf(events: TicketEvents): z.infer<typeof note>[] {
+  const comments: z.infer<typeof note>[] = [];
+  for (const event of events.own) {
+    if (event.kind !== 'commented') continue;
+    const said = text(event, 'text');
+    if (said !== undefined) comments.push({ ts: event.ts, actor: event.actor, text: said });
+  }
+  return comments;
+}
+
+/**
+ * Each dependency, and for one that was handed in, what its holder said it built: the
+ * summary, commit and pull request of its latest completion.
+ */
+function dependencyReports(
+  tx: Transaction,
+  ticket: Ticket,
+  all: readonly Event[],
+): ContextPack['dependencies'] {
+  const latest = new Map<string, Event>();
+  const wanted = new Set(ticket.depends_on);
+  for (const event of all) {
+    if (event.kind === 'completed' && event.ticket !== undefined && wanted.has(event.ticket)) {
+      latest.set(event.ticket, event);
+    }
+  }
+  const reports: ContextPack['dependencies'] = [];
+  for (const id of ticket.depends_on) {
+    const other = tx.findTicket(id);
+    if (other === undefined) continue;
+    const report: ContextPack['dependencies'][number] = briefOf(other);
+    const completion = latest.get(id);
+    if (completion !== undefined && (other.status === 'in_review' || other.status === 'done')) {
+      const summary = text(completion, 'summary');
+      const commit = text(completion, 'commit');
+      const pr = text(completion, 'pr');
+      if (summary !== undefined) report.summary = summary;
+      if (commit !== undefined) report.commit = commit;
+      if (pr !== undefined) report.pr = pr;
+    }
+    reports.push(report);
+  }
+  return reports;
+}

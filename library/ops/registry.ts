@@ -3,6 +3,7 @@
  * the reference docs are all generated from it, and a test checks each door against it.
  */
 import { activityInbox, activityList, activityUndo } from './activity.js';
+import { ideaGet, ticketContext } from './context.js';
 import type { Door, Operation } from './define.js';
 import { doctorCheck, doctorFix } from './doctor.js';
 import {
@@ -11,6 +12,7 @@ import {
   projectInit,
   projectMigrate,
   projectShow,
+  projectStandup,
   viewDelete,
   viewList,
   viewSave,
@@ -60,11 +62,14 @@ export type AnyOperation = Operation<unknown, unknown>;
 export const OPERATIONS: readonly AnyOperation[] = [
   projectInit,
   projectShow,
+  projectStandup,
   projectMigrate,
+  ideaGet,
   configGet,
   configSet,
   ticketCreate,
   ticketGet,
+  ticketContext,
   ticketList,
   ticketNext,
   ticketUpdate,

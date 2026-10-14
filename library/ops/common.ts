@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { fail } from '../errors.js';
 import { effectiveEvents } from '../log/log.js';
+import { activeSprintOf } from '../model/board.js';
 import {
   configSchema,
   eventSchema,
@@ -14,7 +15,10 @@ import {
   timestampSchema,
 } from '../model/schemas.js';
 import type { Event, Status, Ticket } from '../model/types.js';
-import { holderOf, wipLimitHit, wipWarning } from '../rules/claims.js';
+import { mustParseQuery } from '../query/parser.js';
+import { runQuery } from '../query/run.js';
+import { holderOf, isStale, wipLimitHit, wipWarning } from '../rules/claims.js';
+import { isReady } from '../rules/ready.js';
 import type { Transaction } from './tx.js';
 
 const extraSchema = z.record(z.string(), z.unknown()).optional();
@@ -108,5 +112,23 @@ export function wrongStatus(
   throw fail(code, `${ticket.id} is ${ticket.status}; ${wanted}.`, hint, {
     ticket: ticket.id,
     status: ticket.status,
+  });
+}
+
+/**
+ * The tickets a query matches (docs/QUERY.md), live ones and, with `archived`, archived ones
+ * too, in the order the query asks for. `is:mine` means the caller.
+ */
+export function queryTickets(tx: Transaction, text: string, archived = false): Ticket[] {
+  const query = mustParseQuery(text);
+  const pool = [...tx.liveTickets().values()];
+  if (archived) pool.push(...tx.archivedTickets().values());
+  return runQuery(query, pool, {
+    now: tx.now,
+    me: tx.actor,
+    activeSprint: activeSprintOf(tx.sprints().values())?.id,
+    key: tx.config.key,
+    isReady: (ticket) => isReady(ticket, tx.lookup, tx.actor),
+    isStale: (ticket) => isStale(ticket, tx.config, tx.now),
   });
 }

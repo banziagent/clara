@@ -95,6 +95,10 @@ const OVERRIDES: Record<string, string> = {
   'ticket.list.query': 'A query, such as status:todo assignee:me. See docs/QUERY.md.',
   'ticket.next.limit': 'How many tickets to suggest, best first. Default 1.',
   'activity.list.limit': 'How many events, newest first. Default 50.',
+  'ticket.context.budget':
+    'How much board text to gather, in characters (about four to a token). Default 16000.',
+  'project.standup.since':
+    'How far back to look for finished work: 90m, 24h, 3d or 1w. Default 24h.',
 };
 
 /** The description of one input field of an operation. */

@@ -15,6 +15,7 @@ Setup
 Tickets
   add <title...>                Create a ticket
   show <id>                     Show a ticket
+  context <id>                  Gather what a ticket needs, as an agent reads it
   list [query...]               List tickets
   edit <id>                     Edit a ticket
   move <id> <to>                Move a ticket

@@ -33,7 +33,7 @@ import type { Config, Status, View } from '../model/types.js';
 import { STATUSES } from '../model/types.js';
 import { PROTOTYPE_KEYS } from '../model/values.js';
 import { mustParseQuery } from '../query/parser.js';
-import { configOut, sprintOut } from './common.js';
+import { configOut, queryTickets, sprintOut, ticketOut } from './common.js';
 import { defineOperation } from './define.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
@@ -133,6 +133,50 @@ export const projectShow = defineOperation({
       problems: [...tx.board.problems],
     };
     return active === undefined ? result : { ...result, active_sprint: active };
+  },
+});
+
+// -----------------------------------------------------------------------------------------
+// Standup
+// -----------------------------------------------------------------------------------------
+
+/** A span of time back from now: a whole number and m, h, d or w, such as 90m, 24h or 3d. */
+export const DURATION = /^[1-9][0-9]{0,5}[mhdw]$/;
+
+export const projectStandup = defineOperation({
+  name: 'project.standup',
+  title: 'Report what moved',
+  description:
+    'What was finished in a recent span of time, newest first, and what is waiting for review, in progress or blocked now. In-progress tickets with no news for a while are listed as stale.',
+  input: z.strictObject({
+    since: z
+      .string()
+      .regex(DURATION, 'must be a whole number and m, h, d or w, such as 24h or 3d')
+      .default('24h'),
+  }),
+  output: z.object({
+    since: z.string(),
+    done: z.array(ticketOut),
+    in_review: z.array(ticketOut),
+    in_progress: z.array(ticketOut),
+    blocked: z.array(ticketOut),
+    stale: z.array(z.string()),
+  }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: true,
+  run(tx, input) {
+    tx.warnUnreadable();
+    return {
+      since: input.since,
+      done: queryTickets(tx, `status:done completed<=${input.since} sort:-completed`),
+      in_review: queryTickets(tx, 'status:in_review sort:-updated'),
+      in_progress: queryTickets(tx, 'status:in_progress'),
+      blocked: queryTickets(tx, 'status:blocked'),
+      stale: queryTickets(tx, 'is:stale')
+        .map((ticket) => ticket.id)
+        .sort(),
+    };
   },
 });
 

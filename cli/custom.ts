@@ -615,22 +615,19 @@ const standup: Custom = async (context, input) => {
       'Write a whole number and m, h, d or w: 90m, 24h, 3d, 1w.',
     );
   }
-  const done = await listOf(context, `status:done completed<=${since} sort:-completed`);
-  const review = await listOf(context, 'status:in_review sort:-updated');
-  const progress = await listOf(context, 'status:in_progress');
-  const blocked = await listOf(context, 'status:blocked');
-  const stale = new Set((await listOf(context, 'is:stale')).tickets.map((ticket) => ticket.id));
+  const report = await value<{
+    since: string;
+    done: Ticket[];
+    in_review: Ticket[];
+    in_progress: Ticket[];
+    blocked: Ticket[];
+    stale: string[];
+  }>(context, 'project.standup', { since });
   if (context.globals.json) {
-    context.json({
-      since,
-      done: done.tickets,
-      in_review: review.tickets,
-      in_progress: progress.tickets,
-      blocked: blocked.tickets,
-      stale: [...stale].sort(),
-    });
+    context.json(report);
     return 0;
   }
+  const stale = new Set(report.stale);
   const p = context.printer.paint;
   const pr = context.printer;
   const section = (
@@ -651,15 +648,15 @@ const standup: Custom = async (context, input) => {
     ];
   };
   const lines = [p.bold(`Standup: the last ${since}`)];
-  lines.push(...section('Done', done.tickets));
-  lines.push(...section('Waiting for review', review.tickets));
+  lines.push(...section('Done', report.done));
+  lines.push(...section('Waiting for review', report.in_review));
   lines.push(
-    ...section('In progress', progress.tickets, (ticket) =>
+    ...section('In progress', report.in_progress, (ticket) =>
       stale.has(ticket.id) ? p.yellow('no news for a while') : undefined,
     ),
   );
   lines.push(
-    ...section('Blocked', blocked.tickets, (ticket) =>
+    ...section('Blocked', report.blocked, (ticket) =>
       ticket.blocked_question ? p.dim(ticket.blocked_question) : undefined,
     ),
   );
