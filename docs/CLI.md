@@ -19,6 +19,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
+- **Agents:** [`mcp`](#clara-mcp)
 
 ## Global flags
 
@@ -1048,6 +1049,25 @@ clara view delete mine
 ```
 
 Runs `view.delete`.
+
+## Agents
+
+### clara mcp
+
+Serve the board to a coding agent over MCP.
+
+```
+clara mcp
+```
+
+Speaks the Model Context Protocol on standard input and output, for a coding agent that starts it. The agent gets the working agreement and sixteen tools: find ready work, claim it, read its context, checkpoint, block with a question, comment, and hand it in for review. Everything it does is done as agent:&lt;name>, named by --as or CLARA_ACTOR when that names an agent, by the tool call, or by the agent's client; never as a person. Nothing is deleted over MCP.
+
+```sh
+clara mcp
+clara mcp --as agent:claude
+```
+
+Runs `project.show`, `idea.get`, `ticket.list`, `ticket.next`, `ticket.get`, `ticket.context`, `ticket.create`, `ticket.update`, `ticket.claim`, `ticket.release`, `ticket.checkpoint`, `ticket.block`, `ticket.comment`, `ticket.complete`, `ticket.approve`, `ticket.request_changes`, `sprint.show`, `project.standup`.
 
 ## Error codes
 

@@ -11,6 +11,7 @@
 import { execFile } from 'node:child_process';
 import { userInfo } from 'node:os';
 import { resolve } from 'node:path';
+import type { Readable, Writable } from 'node:stream';
 import { type Env, systemEnv } from '../library/env.js';
 import { type ClaraError, closest, fail, isClaraError, toClaraError } from '../library/errors.js';
 import { describeIssues, type SchemaIssue } from '../library/model/schemas.js';
@@ -31,7 +32,7 @@ import { currentCommit } from './gates.js';
 import { commandHelp, groupHelp, mainHelp, synopsis } from './help.js';
 import { readable } from './output.js';
 import type { Printer } from './print.js';
-import { type BoardPlace, findBoard } from './where.js';
+import { type BoardPlace, findBoard, noBoard } from './where.js';
 
 /** Everything the CLI touches in the outside world, so tests can drive it in-process. */
 export interface CliIO {
@@ -55,6 +56,8 @@ export interface CliIO {
    * ended. Only set when both input and output are a terminal; without it Clara never asks.
    */
   ask?: (question: string) => Promise<string | undefined>;
+  /** The process's own input and output, for `clara mcp`, which speaks a protocol on them. */
+  streams?: () => { stdin: Readable; stdout: Writable; interactive: boolean };
 }
 
 export interface Globals {
@@ -180,15 +183,7 @@ function makeContext(io: CliIO, globals: Globals): Context {
     printer: { paint: paint(on), columns: io.columns ?? 100 },
     session(creating = false) {
       if (session !== undefined) return session;
-      if (!place.exists && !creating) {
-        throw fail(
-          'NO_BOARD',
-          'There is no Clara board here.',
-          place.worktree !== undefined
-            ? `This is a git worktree; its board is ${place.dir}, which does not exist yet. Run \`clara init\` in the main checkout.`
-            : 'Run `clara init` to set one up, or run Clara inside the repository that has one.',
-        );
-      }
+      if (!place.exists && !creating) throw noBoard(place);
       kept = openCache(io.env, place.dir);
       session = {
         storage: diskStorage(place.dir),

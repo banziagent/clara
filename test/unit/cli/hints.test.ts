@@ -23,6 +23,11 @@ const FILLED = '\u0001';
  */
 const NOT_COMMANDS: ReadonlyArray<{ file: string; text: string; why: string }> = [
   {
+    file: 'mcp/tools.ts',
+    text: 'text.replace(/`clara ([a-z-]+)',
+    why: 'the pattern that finds commands in a hint, to name the tool instead',
+  },
+  {
     file: 'cli/help.ts',
     text: 'clara on its own shows',
     why: 'prose in the main help, about running bare `clara`',
@@ -57,6 +62,7 @@ function sources(): Array<{ path: string; text: string }> {
   };
   walk('library');
   walk('cli');
+  walk('mcp');
   out.push({ path: 'README.md', text: readFileSync(join(ROOT, 'README.md'), 'utf8') });
   return out;
 }
@@ -167,7 +173,7 @@ describe('hints that name a clara command (CLA-11)', () => {
     expect(problemWith(wordsOf('list --no-view'))).toBe('`clara list` has no flag --no-view.');
     expect(problemWith(wordsOf('add <title> -x 3'))).toBe('`clara add` has no flag -x.');
     // Commands the brief names for later milestones (docs/STATUS.md, "Not built").
-    expect(problemWith(wordsOf('mcp'))).toBe('Unknown command "mcp".');
+    expect(problemWith(wordsOf('serve'))).toBe('Unknown command "serve".');
     expect(problemWith(wordsOf('board --watch'))).toBe('`clara board` has no flag --watch.');
   });
 

@@ -6,6 +6,7 @@
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { type ClaraError, fail } from '../library/errors.js';
 
 export interface BoardPlace {
   /** The `.clara` folder, whether it exists yet or not. */
@@ -81,4 +82,15 @@ export function findBoard(cwd: string): BoardPlace {
   }
   const start = resolve(cwd);
   return { dir: join(start, '.clara'), root: start, exists: isDir(join(start, '.clara')) };
+}
+
+/** The refusal for a command that needs a board where there is none. */
+export function noBoard(place: BoardPlace): ClaraError {
+  return fail(
+    'NO_BOARD',
+    'There is no Clara board here.',
+    place.worktree !== undefined
+      ? `This is a git worktree; its board is ${place.dir}, which does not exist yet. Run \`clara init\` in the main checkout.`
+      : 'Run `clara init` to set one up, or run Clara inside the repository that has one.',
+  );
 }

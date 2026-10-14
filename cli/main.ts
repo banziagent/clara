@@ -36,5 +36,10 @@ if (argv.length === 1 && (argv[0] === '--version' || argv[0] === '-v' || argv[0]
     isTTY: Boolean(process.stdout.isTTY),
     columns: process.stdout.columns,
     ask: process.stdin.isTTY && process.stdout.isTTY ? ask : undefined,
+    streams: () => ({
+      stdin: process.stdin,
+      stdout: process.stdout,
+      interactive: Boolean(process.stdin.isTTY),
+    }),
   });
 }

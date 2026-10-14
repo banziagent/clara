@@ -14,6 +14,7 @@ export const GROUPS = [
   'Flow',
   'Sprints and releases',
   'Views',
+  'Agents',
 ] as const;
 export type Group = (typeof GROUPS)[number];
 
@@ -485,6 +486,36 @@ export const COMMANDS: readonly CommandSpec[] = [
     op: 'view.delete',
     args: [{ key: 'name' }],
     examples: ['clara view delete mine'],
+  },
+
+  // Agents ---------------------------------------------------------------------------------
+  {
+    name: 'mcp',
+    group: 'Agents',
+    summary: 'Serve the board to a coding agent over MCP',
+    description:
+      "Speaks the Model Context Protocol on standard input and output, for a coding agent that starts it. The agent gets the working agreement and sixteen tools: find ready work, claim it, read its context, checkpoint, block with a question, comment, and hand it in for review. Everything it does is done as agent:<name>, named by --as or CLARA_ACTOR when that names an agent, by the tool call, or by the agent's client; never as a person. Nothing is deleted over MCP.",
+    uses: [
+      'project.show',
+      'idea.get',
+      'ticket.list',
+      'ticket.next',
+      'ticket.get',
+      'ticket.context',
+      'ticket.create',
+      'ticket.update',
+      'ticket.claim',
+      'ticket.release',
+      'ticket.checkpoint',
+      'ticket.block',
+      'ticket.comment',
+      'ticket.complete',
+      'ticket.approve',
+      'ticket.request_changes',
+      'sprint.show',
+      'project.standup',
+    ],
+    examples: ['clara mcp', 'clara mcp --as agent:claude'],
   },
 ];
 

@@ -67,6 +67,9 @@ Views
   view save <name> <query...>  Save a view
   view delete <name>           Delete a view
 
+Agents
+  mcp  Serve the board to a coding agent over MCP
+
 Global flags
   --json        Print data as JSON.
   --as <actor>  Act as this person, or as agent:<name>.

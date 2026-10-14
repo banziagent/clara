@@ -5,9 +5,10 @@
  * Each one's `uses` in `commands.ts` names the operations it runs.
  */
 import { spawnSync } from 'node:child_process';
-import { basename, join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { closest, fail, isClaraError } from '../library/errors.js';
 import { ARCHIVE_DIR, TICKETS_DIR } from '../library/format/paths.js';
+import { tryParseActor } from '../library/model/ids.js';
 import type { Config, Release, Ticket, View } from '../library/model/types.js';
 import { STATUSES } from '../library/model/types.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
@@ -716,6 +717,41 @@ const releaseShow: Custom = async (context, input) => {
   return 0;
 };
 
+const mcp: Custom = async (context) => {
+  // `--as` is asked for by name, so a person there is refused rather than passed over.
+  const as = context.globals.as;
+  if (as !== undefined && as !== '' && tryParseActor(as)?.kind !== 'agent') {
+    throw fail(
+      'INVALID_INPUT',
+      `--as ${as} does not name an agent, and over MCP Clara acts only for agents.`,
+      'Use --as agent:<name>, such as --as agent:claude, or leave it out.',
+    );
+  }
+  const streams = context.io.streams?.();
+  if (streams === undefined) {
+    throw fail(
+      'INVALID_INPUT',
+      '`clara mcp` needs standard input and output to speak MCP on.',
+      "Start it from a coding agent's MCP settings, which run `clara mcp` for you.",
+    );
+  }
+  if (streams.interactive) {
+    context.io.stderr(
+      'clara mcp speaks the Model Context Protocol on standard input and output, for a coding agent to start. Press Ctrl-D to stop.\n',
+    );
+  }
+  const { serveMcp } = await import('../mcp/stdio.js');
+  await serveMcp({
+    cwd: resolve(context.io.cwd, context.globals.dir ?? '.'),
+    env: context.io.env,
+    actor: as,
+    stdin: streams.stdin,
+    stdout: streams.stdout,
+    warn: (text) => context.io.stderr(`${text}\n`),
+  });
+  return 0;
+};
+
 /** The commands that run their own code, by name. */
 export const CUSTOM: Record<string, Custom> = {
   home,
@@ -731,4 +767,5 @@ export const CUSTOM: Record<string, Custom> = {
   'release show': releaseShow,
   trust,
   verify,
+  mcp,
 };
