@@ -1,0 +1,225 @@
+/**
+ * The MCP server (D5): the tools in `tools.ts`, with the working agreement as its
+ * instructions. It knows nothing of how it is reached, so the same server answers over stdio
+ * (`clara mcp`) and over HTTP (the hosted app).
+ *
+ * Everything that arrives here is an agent (D-074). The agent is named, in order, by
+ * `CLARA_ACTOR` when the server was started with an agent in it, by an `actor` argument, or by
+ * the name the client gave when it connected. Whatever the name, it acts as `agent:<name>`:
+ * nothing said over MCP can act as a person.
+ */
+import {
+  type CallToolResult,
+  CLIENT_INFO_META_KEY,
+  McpServer,
+  type ServerContext,
+  type StandardSchemaWithJSON,
+} from '@modelcontextprotocol/server';
+import { agreementMarkdown } from '../library/context/agreement.js';
+import { visible } from '../library/context/fence.js';
+import { fail, isClaraError, toClaraError } from '../library/errors.js';
+import { isAgentName } from '../library/model/ids.js';
+import { execute, type Session } from '../library/ops/engine.js';
+import type { JsonSchemaObject } from '../library/ops/schema.js';
+import { VERSION } from '../library/version.js';
+import { type Call, forAgents, readsOnly, TOOLS, type ToolSpec, toolInput } from './tools.js';
+
+export interface ClaraServerOptions {
+  /** The board, for one tool call. It throws NO_BOARD while there is none. */
+  session(): Session;
+  /** `CLARA_ACTOR` as the server was started. It names the agent when it names an agent. */
+  actor?: string | undefined;
+  /** Told of an error that is not one of Clara's refusals: a bug. */
+  onBug?(error: unknown): void;
+}
+
+/** What the server tells every agent when it connects. */
+export const INSTRUCTIONS = [
+  'Clara is the project board for this repository: tickets, sprints and reviews, kept as Markdown in `.clara/` and shared through git. People own the board: they decide what is ready and approve what is done. You work tickets on it as an agent.',
+  '',
+  'The working agreement:',
+  '',
+  agreementMarkdown(),
+].join('\n');
+
+const ACTOR_FIELD =
+  'Your name as an agent: "claude" or "agent:claude". Usually left out: Clara takes it from CLARA_ACTOR or from your client. It always means an agent, never a person.';
+
+/** Names a client gives itself, read as the agent behind it: `claude-code` is claude. */
+const KNOWN_AGENTS = [
+  'antigravity',
+  'claude',
+  'cline',
+  'codex',
+  'copilot',
+  'cursor',
+  'gemini',
+  'goose',
+  'opencode',
+  'windsurf',
+];
+
+/** The agent named by `name` or `agent:name`, or undefined when it is not a valid name. */
+function agentIn(text: string): string | undefined {
+  const name = text.startsWith('agent:') ? text.slice('agent:'.length) : text;
+  return isAgentName(name) ? name : undefined;
+}
+
+/** The agent behind a client's name: `claude-code` is claude, `My Tool 2` is my-tool-2. */
+export function agentForClient(client: string): string | undefined {
+  const slug = client
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^[^a-z0-9]+/, '')
+    .slice(0, 40)
+    .replace(/[^a-z0-9]+$/, '');
+  const known = slug.split(/[._-]/).find((word) => KNOWN_AGENTS.includes(word));
+  const name = known ?? slug;
+  return isAgentName(name) ? name : undefined;
+}
+
+/**
+ * Who a call acts as, always `agent:<name>`. `fixed` is `CLARA_ACTOR`, which counts only when
+ * it names an agent; `asked` is the call's `actor` argument; `client` is the client's name.
+ */
+export function resolveAgent(sources: {
+  fixed?: string | undefined;
+  asked?: unknown;
+  client?: string | undefined;
+}): string {
+  let asked: string | undefined;
+  if (sources.asked !== undefined && sources.asked !== '') {
+    asked = typeof sources.asked === 'string' ? agentIn(sources.asked.trim()) : undefined;
+    if (asked === undefined) {
+      throw fail(
+        'INVALID_INPUT',
+        `${JSON.stringify(sources.asked)} is not a valid agent name.`,
+        'Use lower-case letters, digits, dots, dashes and underscores, such as "claude", or leave actor out.',
+      );
+    }
+  }
+  const fixed = sources.fixed?.startsWith('agent:') ? agentIn(sources.fixed) : undefined;
+  if (fixed !== undefined) {
+    if (asked !== undefined && asked !== fixed) {
+      throw fail(
+        'INVALID_INPUT',
+        `This server acts for agent:${fixed}, so it cannot act as agent:${asked}.`,
+        'Leave actor out. Another agent needs its own server, started with its own CLARA_ACTOR.',
+      );
+    }
+    return `agent:${fixed}`;
+  }
+  if (asked !== undefined) return `agent:${asked}`;
+  const client = sources.client === undefined ? undefined : agentForClient(sources.client);
+  return `agent:${client ?? 'mcp'}`;
+}
+
+/** The name the client gave: in this request under the current protocol, or when it connected. */
+function clientName(server: McpServer, context: ServerContext): string | undefined {
+  for (const meta of [context.mcpReq._meta, context.mcpReq.envelope]) {
+    const info = (meta as Record<string, unknown> | undefined)?.[CLIENT_INFO_META_KEY];
+    if (typeof info === 'object' && info !== null) {
+      const name = (info as Record<string, unknown>).name;
+      if (typeof name === 'string') return name;
+    }
+  }
+  return server.server.getClientVersion()?.name;
+}
+
+type Args = Record<string, unknown>;
+
+/**
+ * A tool's input as the SDK wants it: JSON Schema to list, and a check that only asks for an
+ * object. The operation checks the fields itself, with the error and hint every door gives.
+ */
+function inputSchema(tool: ToolSpec): StandardSchemaWithJSON<Args, Args> {
+  const base = toolInput(tool);
+  const json: JsonSchemaObject = {
+    ...base,
+    properties: { ...base.properties, actor: { type: 'string', description: ACTOR_FIELD } },
+  };
+  return {
+    '~standard': {
+      version: 1,
+      vendor: 'clara',
+      validate(value) {
+        if (value === undefined || value === null) return { value: {} };
+        if (typeof value !== 'object' || Array.isArray(value)) {
+          return { issues: [{ message: 'The arguments must be an object.' }] };
+        }
+        return { value: value as Args };
+      },
+      jsonSchema: { input: () => json, output: () => json },
+    },
+  };
+}
+
+function text(content: string, isError = false): CallToolResult {
+  return { content: [{ type: 'text', text: content }], ...(isError ? { isError } : {}) };
+}
+
+/** A refusal as a tool error an agent can act on: the code, what happened, what to do. */
+function refusal(error: unknown): CallToolResult {
+  const refused = toClaraError(error);
+  const lines = [`${refused.code}: ${forAgents(refused.message)}`];
+  if (refused.hint !== '') lines.push(forAgents(refused.hint));
+  return text(visible(lines.join('\n')), true);
+}
+
+/** A new server for one connection. */
+export function createServer(options: ClaraServerOptions): McpServer {
+  const server = new McpServer(
+    { name: 'clara', title: 'Clara', version: VERSION },
+    { instructions: INSTRUCTIONS },
+  );
+  for (const tool of TOOLS) {
+    const reads = readsOnly(tool);
+    server.registerTool(
+      tool.name,
+      {
+        title: tool.title,
+        description: tool.description,
+        inputSchema: inputSchema(tool),
+        annotations: reads
+          ? {
+              readOnlyHint: true,
+              destructiveHint: false,
+              idempotentHint: true,
+              openWorldHint: false,
+            }
+          : {
+              readOnlyHint: false,
+              destructiveHint: false,
+              idempotentHint: false,
+              openWorldHint: false,
+            },
+      },
+      async (args, context) => {
+        try {
+          const { actor: asked, ...input } = args;
+          const actor = resolveAgent({
+            fixed: options.actor,
+            asked,
+            client: clientName(server, context),
+          });
+          const session = options.session();
+          const warnings: string[] = [];
+          const call: Call = async (operation, given) => {
+            const result = await execute(operation, session, actor, given);
+            for (const warning of result.warnings) {
+              if (!warnings.includes(warning)) warnings.push(warning);
+            }
+            return result.value;
+          };
+          const answer = await tool.run(call, input);
+          const notes = warnings.map((warning) => `Warning: ${visible(forAgents(warning))}`);
+          return text(notes.length === 0 ? answer : `${answer}\n\n${notes.join('\n')}`);
+        } catch (error) {
+          if (!isClaraError(error)) options.onBug?.(error);
+          return refusal(error);
+        }
+      },
+    );
+  }
+  return server;
+}

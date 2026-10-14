@@ -151,7 +151,7 @@ export function descriptionOf(body: string): string {
 }
 
 /** The start of the idea: its title and opening, down to the first second-level heading. */
-function ideaOpening(idea: string): string {
+export function ideaOpening(idea: string): string {
   const heading = idea.search(/^## /m);
   return (heading === -1 ? idea : idea.slice(0, heading)).trim();
 }

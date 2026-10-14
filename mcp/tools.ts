@@ -1,0 +1,488 @@
+/**
+ * The tools an agent sees over MCP (D5, D-073). Each runs operations from the registry
+ * through the same engine as the command line, so a rule of the board holds in every door by
+ * construction. Each answers in compact text, because an agent pays for every token it
+ * reads: one line per ticket in a list, Markdown for one ticket. Whatever came from the board
+ * is kept to one line with nothing hidden in it, or fenced as information.
+ *
+ * No tool deletes anything. Archiving, rejecting and assigning work to others are left to
+ * people, in the command line and the web board.
+ */
+import { fence } from '../library/context/fence.js';
+import {
+  contextMarkdown,
+  oneLine,
+  ticketLine,
+  ticketLines,
+  ticketMarkdown,
+} from '../library/context/render.js';
+import { fail } from '../library/errors.js';
+import { parseCriteria } from '../library/format/body.js';
+import { STATUSES, type Ticket } from '../library/model/types.js';
+import { cutText, ideaGet, ideaOpening, ticketContext } from '../library/ops/context.js';
+import type { Operation } from '../library/ops/define.js';
+import { projectShow, projectStandup } from '../library/ops/project.js';
+import type { AnyOperation } from '../library/ops/registry.js';
+import { describeField, inputJsonSchema, type JsonSchemaObject } from '../library/ops/schema.js';
+import { sprintShow } from '../library/ops/sprints.js';
+import {
+  ticketCreate,
+  ticketGet,
+  ticketList,
+  ticketNext,
+  ticketUpdate,
+} from '../library/ops/tickets.js';
+import {
+  ticketApprove,
+  ticketBlock,
+  ticketCheckpoint,
+  ticketClaim,
+  ticketComment,
+  ticketComplete,
+  ticketRelease,
+  ticketRequestChanges,
+} from '../library/ops/workflow.js';
+
+/** Runs one operation as the caller and gives back its value. */
+export type Call = <I, O>(operation: Operation<I, O>, input: Record<string, unknown>) => Promise<O>;
+
+export interface ToolSpec {
+  /** `clara_claim`. */
+  name: string;
+  title: string;
+  description: string;
+  /** The operations it runs. The tool only reads when every one of them only reads. */
+  operations: readonly AnyOperation[];
+  /** What it takes. Default: the input of its one operation. */
+  input?: JsonSchemaObject;
+  run(call: Call, args: Record<string, unknown>): Promise<string>;
+}
+
+/** The most ticket lines a list shows before it asks for a narrower query. */
+export const LIST_LIMIT = 100;
+
+const IDEA_LIMIT = 1500;
+
+/** Tickets one to a line, fenced: their titles were written by whoever made them. */
+function listed(
+  label: string,
+  tickets: readonly Ticket[],
+  waiting: Readonly<Record<string, readonly string[]>> = {},
+): string {
+  return fence(label, ticketLines(tickets, waiting));
+}
+
+/** "1 ticket", "3 tickets". */
+function count(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** The one tool of one operation, which takes that operation's input as it is. */
+function plain<I, O>(
+  name: string,
+  op: Operation<I, O>,
+  render: (value: O) => string,
+  more: { title?: string; description?: string } = {},
+): ToolSpec {
+  return {
+    name,
+    title: more.title ?? op.title,
+    description: more.description ?? op.description,
+    operations: [op],
+    async run(call, args) {
+      return render(await call(op, args));
+    },
+  };
+}
+
+const project: ToolSpec = {
+  name: 'clara_project',
+  title: 'Start here',
+  description:
+    'Start here. The project in short: what it is for, how much work is in each status, the active sprint, the work you hold, and how many tickets are ready for you.',
+  operations: [projectShow, ideaGet, ticketList, ticketNext],
+  input: { type: 'object', properties: {}, additionalProperties: false },
+  async run(call) {
+    const board = await call(projectShow, {});
+    const idea = await call(ideaGet, {});
+    const mine = await call(ticketList, {
+      query: 'is:mine status:in_progress,blocked,in_review sort:-updated',
+    });
+    const next = await call(ticketNext, { limit: 1 });
+
+    const lines = [`# ${oneLine(board.name)} (${board.key})`, ''];
+    const opening = ideaOpening(idea.text);
+    lines.push(
+      opening === ''
+        ? 'Nobody has written down the idea yet (`.clara/idea.md`). Ask a person what the project is for before planning work.'
+        : fence('the idea', cutText(opening, IDEA_LIMIT)),
+      '',
+    );
+    const statuses = STATUSES.filter((status) => (board.counts[status] ?? 0) > 0).map(
+      (status) => `${board.counts[status]} ${status}`,
+    );
+    lines.push(
+      `Tickets: ${statuses.length === 0 ? 'none yet' : statuses.join(' · ')}`,
+      board.active_sprint === undefined
+        ? 'Sprint: none running'
+        : `Sprint: ${board.active_sprint.id} ${oneLine(board.active_sprint.name)}${board.active_sprint.end === undefined ? '' : `, ends ${board.active_sprint.end}`}${board.active_sprint.goal === undefined ? '' : `. Goal: ${oneLine(board.active_sprint.goal)}`}`,
+      `Review: ${board.review.mode}${board.review.reviewer === null ? '' : `, by ${oneLine(board.review.reviewer)}`}`,
+      `Checks before review: ${board.checks.length === 0 ? 'none' : board.checks.map(oneLine).join(', ')}`,
+      '',
+    );
+    if (mine.tickets.length === 0) {
+      lines.push('You hold no work in progress.');
+    } else {
+      lines.push('Your work:', listed('your tickets', mine.tickets, mine.waiting));
+      if (mine.tickets.some((ticket) => ticket.status === 'in_progress')) {
+        lines.push('Carry on with it: `clara_context` shows where it stands.');
+      }
+    }
+    lines.push(
+      next.ready === 0
+        ? 'Nothing else is ready for you.'
+        : `${count(next.ready, 'ticket')} ${next.ready === 1 ? 'is' : 'are'} ready for you: \`clara_next\` suggests the best.`,
+    );
+    if (board.problems.length > 0) {
+      lines.push(
+        '',
+        `${count(board.problems.length, 'file')} in .clara could not be read. Tell a person; \`clara doctor\` explains.`,
+      );
+    }
+    return lines.join('\n');
+  },
+};
+
+const next = plain(
+  'clara_next',
+  ticketNext,
+  (value) => {
+    if (value.tickets.length === 0) {
+      return 'Nothing is ready for you. See what is in progress or blocked with `clara_list`, or ask a person.';
+    }
+    const shown =
+      value.tickets.length === 1 ? 'The best:' : `The best ${value.tickets.length}, best first:`;
+    return [
+      `${count(value.ready, 'ticket')} ${value.ready === 1 ? 'is' : 'are'} ready for you. ${value.ready === 1 ? 'It is:' : shown}`,
+      listed('ready tickets', value.tickets),
+      'Claim one with `clara_claim`, then read it with `clara_context`.',
+    ].join('\n');
+  },
+  {
+    description:
+      'The best ready ticket for you: in todo, every dependency done, free or already yours; the active sprint first, then priority, then rank. It does not claim it.',
+  },
+);
+
+const list = plain(
+  'clara_list',
+  ticketList,
+  (value) => {
+    if (value.count === 0) return 'No tickets match.';
+    const shown = value.tickets.slice(0, LIST_LIMIT);
+    const lines = [
+      `${count(value.count, 'ticket')} ${value.count === 1 ? 'matches' : 'match'}.`,
+      listed('tickets', shown, value.waiting),
+    ];
+    if (value.count > shown.length) {
+      lines.push(
+        `The first ${shown.length} are shown. Narrow the query, or add limit:N or sort: to it.`,
+      );
+    }
+    return lines.join('\n');
+  },
+  {
+    description:
+      'Tickets that match a query, one line each: `status:todo label:auth`, `is:ready`, `is:mine`, `epic:GEN-4 sort:-priority`. Without a query, every live ticket by priority and rank. The query language is in docs/QUERY.md.',
+  },
+);
+
+const get = plain('clara_get', ticketGet, (value) =>
+  ticketMarkdown(value.ticket, {
+    waiting: value.waiting_for,
+    blocks: value.blocks,
+    archived: value.archived,
+    ...('progress' in value ? { progress: value.progress } : {}),
+  }),
+);
+
+const context = plain('clara_context', ticketContext, (value) => contextMarkdown(value), {
+  description:
+    'Everything worth reading before starting a ticket, within a size budget: its acceptance criteria, the handoff note, open review notes, answered questions, what each dependency delivered, the epic, the opening of the idea, recent comments and the checks. Read it before you write code.',
+});
+
+const create = plain(
+  'clara_create',
+  ticketCreate,
+  (value) =>
+    `Created ${ticketLine(value.ticket)}\n${
+      value.ticket.status === 'backlog'
+        ? 'It waits in the backlog until a person decides it is ready.'
+        : 'It is ready to be claimed.'
+    }`,
+  {
+    description:
+      'Adds a ticket with the next free id. Use it for extra work you find, instead of quietly doing it. Agents create in the backlog, where a person decides when it is ready. Write acceptance criteria that can be checked.',
+  },
+);
+
+const update = plain(
+  'clara_update',
+  ticketUpdate,
+  (value) => `Updated ${ticketLine(value.ticket)}`,
+  {
+    description:
+      'Changes the fields given and leaves the rest. `null` clears a field. Claiming, blocking and completing have their own tools, so the log says what happened in words.',
+  },
+);
+
+const claim = plain('clara_claim', ticketClaim, (value) =>
+  [
+    `You hold ${value.ticket.id} now. It is in progress.`,
+    ticketLine(value.ticket),
+    'Read it with `clara_context`, work in small steps, and save where you are with `clara_checkpoint`.',
+  ].join('\n'),
+);
+
+const release = plain(
+  'clara_release',
+  ticketRelease,
+  (value) => `Released ${value.ticket.id}. It is in ${value.ticket.status} and nobody holds it.`,
+  {
+    description:
+      'Gives a ticket back so someone else can claim it: clears the assignee and, if it was started, returns it to todo. Say why in the note, and checkpoint first so the next holder can carry on.',
+  },
+);
+
+const checkpoint = plain('clara_checkpoint', ticketCheckpoint, (value) => {
+  const criteria = parseCriteria(value.ticket.body);
+  const met = criteria.filter((criterion) => criterion.done).length;
+  return `Saved the handoff on ${value.ticket.id}.${criteria.length === 0 ? '' : ` Criteria met: ${met} of ${criteria.length}.`}`;
+});
+
+const block = plain(
+  'clara_block',
+  ticketBlock,
+  (value) =>
+    [
+      `${value.ticket.id} is blocked until a person answers.`,
+      'Stop work on it. Pick other work with `clara_next`; when the answer comes, the ticket is in progress again and still yours.',
+    ].join('\n'),
+  {
+    description:
+      'Stops work on a ticket you hold until a person answers one question. Use it whenever you are stuck or a decision is needed: never guess. Ask one clear question that can be answered in a sentence.',
+  },
+);
+
+const comment = plain(
+  'clara_comment',
+  ticketComment,
+  (value) =>
+    `Commented on ${value.ticket.id}.${
+      value.mentions.length === 0
+        ? ''
+        : ` It is now in the "needs you" list of ${value.mentions.map((name) => `@${oneLine(name)}`).join(', ')}.`
+    }`,
+);
+
+const complete = plain(
+  'clara_complete',
+  ticketComplete,
+  (value) =>
+    value.ticket.status === 'done'
+      ? `${value.ticket.id} is done.`
+      : [
+          `${value.ticket.id} is in review. A reviewer approves it or sends it back with notes.`,
+          'Pick the next ticket with `clara_next`.',
+        ].join('\n'),
+  {
+    description:
+      'Hands in a ticket you hold: a summary of what changed and how it was tested, and the commit, branch or pull request. It moves to review; never mark your own work done. When the board has checks, run `clara verify <id>` in the repository on the commit you hand in, and pass that commit: completing is refused until every check has passed on it.',
+  },
+);
+
+const reviewInput: JsonSchemaObject = {
+  type: 'object',
+  properties: {
+    id: { type: 'string', description: describeField('ticket.approve', 'id') },
+    verdict: {
+      type: 'string',
+      enum: ['approve', 'request_changes'],
+      description: 'approve moves the work to done; request_changes sends it back to its holder.',
+    },
+    note: {
+      type: 'string',
+      description:
+        'For request_changes, what must change, so the next attempt gets it right. For approve, a note for the log.',
+    },
+  },
+  required: ['id', 'verdict'],
+  additionalProperties: false,
+};
+
+const review: ToolSpec = {
+  name: 'clara_review',
+  title: 'Review work',
+  description:
+    'Approves a ticket in review, or sends it back with notes on what to change. Whether an agent may review depends on the board: only in `agent` review mode, only as the named reviewer, and never its own work.',
+  operations: [ticketApprove, ticketRequestChanges],
+  input: reviewInput,
+  async run(call, args) {
+    const { verdict, ...rest } = args;
+    if (verdict === 'approve') {
+      const value = await call(ticketApprove, rest);
+      return `Approved ${value.ticket.id}. It is done.`;
+    }
+    if (verdict === 'request_changes') {
+      const value = await call(ticketRequestChanges, rest);
+      return `Sent ${value.ticket.id} back to ${value.ticket.assignee === undefined ? 'its holder' : oneLine(value.ticket.assignee)} with your note.`;
+    }
+    throw fail(
+      'INVALID_INPUT',
+      verdict === undefined
+        ? 'verdict is required.'
+        : 'verdict must be approve or request_changes.',
+      'Pass verdict: "approve" to accept the work, or "request_changes" with a note to send it back.',
+    );
+  },
+};
+
+const sprint = plain('clara_sprint', sprintShow, (value) => {
+  const { sprint: s } = value;
+  const window = [s.start, s.end].filter((day) => day !== undefined).join(' to ');
+  const lines = [`${s.id}: ${oneLine(s.name)} (${s.status}${window === '' ? '' : `, ${window}`})`];
+  if (s.goal !== undefined) lines.push(`Goal: ${oneLine(s.goal)}`);
+  lines.push(
+    `Done: ${value.done} of ${count(value.tickets.length, 'ticket')}, ${value.points_done} of ${count(value.points, 'point')}.`,
+  );
+  if (value.tickets.length > 0) lines.push(listed(`tickets in ${s.id}`, value.tickets));
+  return lines.join('\n');
+});
+
+const standup = plain('clara_standup', projectStandup, (value) => {
+  const report: string[] = [];
+  const section = (title: string, tickets: Ticket[]) => {
+    if (report.length > 0) report.push('');
+    report.push(`${title} (${tickets.length}):`);
+    report.push(tickets.length === 0 ? 'Nothing.' : ticketLines(tickets));
+  };
+  section(`Done in the last ${value.since}`, value.done);
+  section('Waiting for review', value.in_review);
+  section('In progress', value.in_progress);
+  section('Blocked', value.blocked);
+  const lines = [`Standup for the last ${value.since}.`, fence('standup', report.join('\n'))];
+  if (value.stale.length > 0) {
+    lines.push(`No news for a while: ${value.stale.join(', ')}.`);
+  }
+  return lines.join('\n');
+});
+
+/** Every tool, in the order an agent meets them. */
+export const TOOLS: readonly ToolSpec[] = [
+  project,
+  next,
+  list,
+  get,
+  context,
+  create,
+  update,
+  claim,
+  release,
+  checkpoint,
+  block,
+  comment,
+  complete,
+  review,
+  sprint,
+  standup,
+];
+
+/** What a tool takes, as JSON Schema. */
+export function toolInput(tool: ToolSpec): JsonSchemaObject {
+  if (tool.input !== undefined) return tool.input;
+  const [only] = tool.operations;
+  if (only === undefined || tool.operations.length > 1) {
+    throw new Error(`${tool.name} runs more than one operation, so it needs its own input.`);
+  }
+  return inputJsonSchema(only);
+}
+
+/** True when every operation the tool runs only reads. */
+export function readsOnly(tool: ToolSpec): boolean {
+  return tool.operations.every((op) => op.readOnly);
+}
+
+/** The tool for each command a hint may name. A command not here has no tool. */
+const TOOL_FOR_COMMAND: Record<string, string> = {
+  status: 'clara_project',
+  next: 'clara_next',
+  list: 'clara_list',
+  show: 'clara_get',
+  context: 'clara_context',
+  add: 'clara_create',
+  edit: 'clara_update',
+  claim: 'clara_claim',
+  release: 'clara_release',
+  checkpoint: 'clara_checkpoint',
+  block: 'clara_block',
+  comment: 'clara_comment',
+  complete: 'clara_complete',
+  approve: 'clara_review',
+  'request-changes': 'clara_review',
+  standup: 'clara_standup',
+};
+
+const TICKET_ID = /^(?:[A-Za-z][A-Za-z0-9]{1,7}-)?[0-9]+$/;
+
+/**
+ * A hint written for the command line, reworded for an agent on MCP: "`clara claim GEN-12`"
+ * becomes "`clara_claim` on GEN-12". An agent that ran the command in its shell instead would
+ * act under the name of the person whose machine it is. Commands with no tool, such as
+ * `clara verify`, are left as they are: an agent runs those in the repository.
+ */
+export function forAgents(text: string): string {
+  return text.replace(/`clara ([a-z-]+)((?: [^`]*)?)`/g, (whole, command: string, rest: string) => {
+    const words = rest
+      .trim()
+      .split(/\s+/)
+      .filter((word) => word !== '');
+    let tool = TOOL_FOR_COMMAND[command];
+    if (command === 'sprint' && words[0] === 'show') {
+      tool = 'clara_sprint';
+      words.shift();
+    } else if (command === 'release' && /^(?:list|create|ship|show)$/.test(words[0] ?? '')) {
+      tool = undefined;
+    }
+    if (tool === undefined) return whole;
+    const verdict =
+      command === 'approve'
+        ? ' with verdict approve'
+        : command === 'request-changes'
+          ? ' with verdict request_changes'
+          : '';
+    let on = '';
+    if (command === 'list' && words.length > 0) {
+      const archived = words.includes('--archived');
+      const query = words.filter((word) => word !== '--archived').join(' ');
+      on = [
+        query === '' ? undefined : ` with query \`${query}\``,
+        archived ? `${query === '' ? ' with' : ' and'} archived: true` : undefined,
+      ]
+        .filter((part) => part !== undefined)
+        .join('');
+    } else if (words.length > 0) {
+      const [first = '', ...more] = words;
+      const target = TICKET_ID.test(first) || (tool === 'clara_sprint' && more.length === 0);
+      const rest = target ? more : words;
+      on = [
+        target ? ` on ${first}` : '',
+        rest.length === 0
+          ? ''
+          : verdict === ''
+            ? ` (${rest.join(' ')})`
+            : ` with note ${rest.join(' ')}`,
+      ].join('');
+    }
+    return `\`${tool}\`${verdict}${on}`;
+  });
+}
