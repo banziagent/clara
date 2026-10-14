@@ -191,8 +191,8 @@ export function contextMarkdown(pack: ContextPack): string {
     const parts: string[] = [];
     for (const dependency of pack.dependencies) {
       const where = [
-        dependency.commit === undefined ? undefined : `commit ${dependency.commit}`,
-        dependency.pr === undefined ? undefined : `PR ${dependency.pr}`,
+        dependency.commit === undefined ? undefined : `commit ${oneLine(dependency.commit)}`,
+        dependency.pr === undefined ? undefined : `PR ${oneLine(dependency.pr)}`,
       ].filter((part) => part !== undefined);
       parts.push(
         `- ${dependency.id} [${dependency.status}] ${dependency.type}: ${oneLine(dependency.title)}${where.length > 0 ? ` (${where.join(', ')})` : ''}`,
