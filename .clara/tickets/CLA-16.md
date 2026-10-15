@@ -11,7 +11,7 @@ epic: CLA-14
 depends_on: [CLA-15]
 rank: i03d
 created: 2026-11-17T18:06:20Z
-updated: 2026-11-18T00:39:43Z
+updated: 2026-11-18T00:39:52Z
 started: 2026-11-18T00:39:43Z
 ---
 
@@ -19,5 +19,9 @@ Resources `clara://idea`, `clara://guide` and `clara://ticket/{id}`; prompts pla
 
 ## Acceptance criteria
 
-- [ ] Each resource and prompt is listed and readable
-- [ ] A ticket id that is not valid is refused, never read from outside .clara
+- [x] Each resource and prompt is listed and readable
+- [x] A ticket id that is not valid is refused, never read from outside .clara
+
+## Handoff
+
+Resources in mcp/resources.ts, prompts in mcp/prompts.ts, registered by createServer. test/integration/mcp.test.ts lists and reads each over stdio and HTTP, and refuses ids that reach outside .clara.
