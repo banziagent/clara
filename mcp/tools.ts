@@ -43,6 +43,9 @@ import {
   ticketRequestChanges,
 } from '../library/ops/workflow.js';
 
+/** What an operation gives back. */
+export type OutputOf<T> = T extends Operation<unknown, infer O> ? O : never;
+
 /** Runs one operation as the caller and gives back its value. */
 export type Call = <I, O>(operation: Operation<I, O>, input: Record<string, unknown>) => Promise<O>;
 
@@ -197,14 +200,17 @@ const list = plain(
   },
 );
 
-const get = plain('clara_get', ticketGet, (value) =>
-  ticketMarkdown(value.ticket, {
+/** One ticket as `clara_get` and the `clara://ticket/{id}` resource give it. */
+export function ticketView(value: OutputOf<typeof ticketGet>): string {
+  return ticketMarkdown(value.ticket, {
     waiting: value.waiting_for,
     blocks: value.blocks,
     archived: value.archived,
     ...('progress' in value ? { progress: value.progress } : {}),
-  }),
-);
+  });
+}
+
+const get = plain('clara_get', ticketGet, ticketView);
 
 const context = plain('clara_context', ticketContext, (value) => contextMarkdown(value), {
   description:

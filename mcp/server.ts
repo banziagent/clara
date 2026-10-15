@@ -1,6 +1,6 @@
 /**
- * The MCP server (D5): the tools in `tools.ts`, with the working agreement as its
- * instructions. It knows nothing of how it is reached, so the same server answers over stdio
+ * The MCP server (D5): the tools in `tools.ts`, the resources in `resources.ts` and the
+ * prompts in `prompts.ts`, with the working agreement as its instructions. It knows nothing of how it is reached, so the same server answers over stdio
  * (`clara mcp`) and over HTTP (the hosted app).
  *
  * Everything that arrives here is an agent (D-074). The agent is named, in order, by
@@ -22,6 +22,8 @@ import { isAgentName } from '../library/model/ids.js';
 import { execute, type Session } from '../library/ops/engine.js';
 import type { JsonSchemaObject } from '../library/ops/schema.js';
 import { VERSION } from '../library/version.js';
+import { registerPrompts } from './prompts.js';
+import { registerResources } from './resources.js';
 import { type Call, forAgents, readsOnly, TOOLS, type ToolSpec, toolInput } from './tools.js';
 
 export interface ClaraServerOptions {
@@ -221,5 +223,11 @@ export function createServer(options: ClaraServerOptions): McpServer {
       },
     );
   }
+  registerResources(server, {
+    session: options.session,
+    actor: (context) => resolveAgent({ fixed: options.actor, client: clientName(server, context) }),
+    onBug: options.onBug,
+  });
+  registerPrompts(server);
   return server;
 }

@@ -139,3 +139,10 @@ export async function call(
     isError: result.isError === true,
   };
 }
+
+/** The text of a resource. */
+export async function readText(client: Client, uri: string): Promise<string> {
+  const [first] = (await client.readResource({ uri })).contents;
+  if (first === undefined || !('text' in first)) throw new Error(`${uri} has no text`);
+  return first.text;
+}
