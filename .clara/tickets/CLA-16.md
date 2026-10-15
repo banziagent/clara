@@ -2,15 +2,17 @@
 id: CLA-16
 title: MCP resources and prompts
 type: story
-status: todo
+status: in_progress
 priority: p1
 points: 3
+assignee: agent:claude
 labels: [m3, mcp]
 epic: CLA-14
 depends_on: [CLA-15]
 rank: i03d
 created: 2026-11-17T18:06:20Z
-updated: 2026-11-17T18:06:20Z
+updated: 2026-11-18T00:39:43Z
+started: 2026-11-18T00:39:43Z
 ---
 
 Resources `clara://idea`, `clara://guide` and `clara://ticket/{id}`; prompts plan, standup, review and retro. The idea resource reads IDEA_PATH, which nothing uses yet.
