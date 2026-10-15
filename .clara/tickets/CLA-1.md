@@ -7,7 +7,7 @@ priority: p0
 labels: [m2, cli]
 rank: i001
 created: 2026-11-17T18:06:18Z
-updated: 2026-11-17T23:38:26Z
+updated: 2026-11-18T00:33:16Z
 completed: 2026-11-17T23:38:26Z
 ---
 
@@ -17,6 +17,6 @@ From here on Clara's remaining work lives on this board, worked as `agent:claude
 
 ## Acceptance criteria
 
-- [ ] Every ticket in the epic is done
-- [ ] docs/EVIDENCE/M2.md exists and carries a fresh-eyes review
-- [ ] A hosted CI run on main is green
+- [x] Every ticket in the epic is done
+- [x] docs/EVIDENCE/M2.md exists and carries a fresh-eyes review
+- [x] A hosted CI run on main is green
