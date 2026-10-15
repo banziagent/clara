@@ -23,7 +23,7 @@ import { cutText, ideaGet, ideaOpening, ticketContext } from '../library/ops/con
 import type { Operation } from '../library/ops/define.js';
 import { projectShow, projectStandup } from '../library/ops/project.js';
 import type { AnyOperation } from '../library/ops/registry.js';
-import { describeField, inputJsonSchema, type JsonSchemaObject } from '../library/ops/schema.js';
+import { inputJsonSchema, type JsonSchemaObject } from '../library/ops/schema.js';
 import { sprintShow } from '../library/ops/sprints.js';
 import {
   ticketCreate,
@@ -58,6 +58,8 @@ export interface ToolSpec {
   operations: readonly AnyOperation[];
   /** What it takes. Default: the input of its one operation. */
   input?: JsonSchemaObject;
+  /** Fields of `input` the tool reads itself and passes to no operation: a verdict picks one. */
+  own?: readonly string[];
   run(call: Call, args: Record<string, unknown>): Promise<string>;
 }
 
@@ -307,17 +309,23 @@ const complete = plain(
   },
 );
 
+const approveFields = inputJsonSchema(ticketApprove).properties ?? {};
+
+/**
+ * Both verdicts take an id and a note, so the tool offers each as the operations check it. The
+ * note keeps the shorter limit of the two, so a note the tool accepts is one both accept.
+ */
 const reviewInput: JsonSchemaObject = {
   type: 'object',
   properties: {
-    id: { type: 'string', description: describeField('ticket.approve', 'id') },
+    id: { ...approveFields.id },
     verdict: {
       type: 'string',
       enum: ['approve', 'request_changes'],
       description: 'approve moves the work to done; request_changes sends it back to its holder.',
     },
     note: {
-      type: 'string',
+      ...approveFields.note,
       description:
         'For request_changes, what must change, so the next attempt gets it right. For approve, a note for the log.',
     },
@@ -333,6 +341,7 @@ const review: ToolSpec = {
     'Approves a ticket in review, or sends it back with notes on what to change. Whether an agent may review depends on the board: only in `agent` review mode, only as the named reviewer, and never its own work.',
   operations: [ticketApprove, ticketRequestChanges],
   input: reviewInput,
+  own: ['verdict'],
   async run(call, args) {
     const { verdict, ...rest } = args;
     if (verdict === 'approve') {
