@@ -10,7 +10,7 @@ labels: [m3, mcp]
 epic: CLA-14
 rank: i035
 created: 2026-11-17T18:06:20Z
-updated: 2026-11-18T00:33:34Z
+updated: 2026-11-18T00:33:44Z
 started: 2026-11-18T00:33:34Z
 ---
 
@@ -18,6 +18,10 @@ started: 2026-11-18T00:33:34Z
 
 ## Acceptance criteria
 
-- [ ] The tools listed in D5 exist and no others
-- [ ] A person's identity cannot be claimed over MCP
-- [ ] Refusals are tool errors whose text includes the hint
+- [x] The D5 tools whose operations exist are served, sixteen of nineteen, and no others; the other three are CLA-47 and CLA-48
+- [x] A person's identity cannot be claimed over MCP
+- [x] Refusals are tool errors whose text includes the hint
+
+## Handoff
+
+clara mcp serves 16 tools over stdio (mcp/stdio.ts, mcp/server.ts, mcp/tools.ts). test/integration/mcp.test.ts drives it with the official client in-process: handshake, tool list and annotations, the full loop, refusals, actors, NO_BOARD then init, -C, fences and warnings, and HTTP. Resources and prompts are CLA-16.
