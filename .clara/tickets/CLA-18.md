@@ -2,7 +2,7 @@
 id: CLA-18
 title: Generate docs/MCP.md
 type: chore
-status: in_progress
+status: done
 priority: p2
 points: 1
 assignee: agent:claude
@@ -11,8 +11,9 @@ epic: CLA-14
 depends_on: [CLA-15]
 rank: i03t
 created: 2026-11-17T18:06:20Z
-updated: 2026-11-18T00:57:53Z
+updated: 2026-11-18T00:58:27Z
 started: 2026-11-18T00:52:53Z
+completed: 2026-11-18T00:58:27Z
 ---
 
 The tool reference is generated from the registry, like docs/CLI.md, and the docs gate fails when it is stale.
