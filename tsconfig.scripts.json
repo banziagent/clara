@@ -1,6 +1,6 @@
 {
-  // The build and gate scripts are plain JavaScript. They are type-checked too, loosely:
-  // a misspelt property or a wrong argument in a gate script is a broken gate.
+  // The build and gate scripts, and the plugin's hook, are plain JavaScript. They are
+  // type-checked too, loosely: a misspelt property or a wrong argument in one is a bug.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "allowJs": true,
@@ -9,6 +9,6 @@
     "noImplicitAny": false,
     "lib": ["ES2023"]
   },
-  "include": ["scripts/**/*.mjs"],
+  "include": ["scripts/**/*.mjs", "plugin/**/*.mjs"],
   "exclude": ["node_modules", "dist"]
 }

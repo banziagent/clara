@@ -163,4 +163,22 @@ describe('the docs gate', () => {
     expect(gate(root).status).toBe(0);
     expect(gate(root, '--check').status).toBe(0);
   }, 30_000);
+
+  it('writes the plugin too, and fails on a skill file it does not write', () => {
+    const root = tempDir('clara-docs-');
+    mkdirSync(join(root, 'docs'));
+    execFileSync(process.execPath, [script, '--root', root]);
+    expect(readFileSync(join(root, 'plugin/skills/clara/SKILL.md'), 'utf8')).toContain(
+      '# Working on a Clara board',
+    );
+    expect(gate(root, '--check').status).toBe(0);
+
+    mkdirSync(join(root, 'plugin/skills/triage'));
+    writeFileSync(join(root, 'plugin/skills/triage/SKILL.md'), '---\ndescription: old\n---\n');
+    const stray = gate(root, '--check');
+    expect(stray.status).toBe(1);
+    expect(stray.stderr).toContain('Not generated, so remove: plugin/skills/triage/SKILL.md.');
+    // Writing does not remove it either: deleting a file is left to a person.
+    expect(gate(root).status).toBe(1);
+  }, 30_000);
 });

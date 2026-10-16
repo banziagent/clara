@@ -1,0 +1,239 @@
+# The clara_* tools
+
+Every tool takes `actor` besides the fields below: Your name as an agent: "claude" or "agent:claude". Usually left out: Clara takes it from CLARA_ACTOR or from your client. It always means an agent, never a person.
+
+A refusal comes back as a tool error whose text starts with its code, such as `CLAIM_DEPENDENCY:`, and says what to do next. No tool deletes anything.
+
+## clara_project
+
+Start here. The project in short: what it is for, how much work is in each status, the active sprint, the work you hold, and how many tickets are ready for you.
+
+Reads only: annotated `readOnlyHint`.
+
+It takes nothing but `actor`.
+
+Runs `project.show`, `idea.get`, `ticket.list`, `ticket.next`.
+
+## clara_next
+
+The best ready ticket for you: in todo, every dependency done, free or already yours; the active sprint first, then priority, then rank. It does not claim it.
+
+Reads only: annotated `readOnlyHint`.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `limit` | whole number from 1 to 50 |  | How many tickets to suggest, best first. Default 1. |
+
+Runs `ticket.next`.
+
+## clara_list
+
+Tickets that match a query, one line each: `status:todo label:auth`, `is:ready`, `is:mine`, `epic:GEN-4 sort:-priority`. Without a query, every live ticket by priority and rank. The query language is in docs/QUERY.md.
+
+Reads only: annotated `readOnlyHint`.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `query` | string |  | A query, such as status:todo assignee:me. See docs/QUERY.md. |
+| `archived` | true or false |  | Look at archived tickets too. Default `false`. |
+
+Runs `ticket.list`.
+
+## clara_get
+
+One ticket, live or archived, with what it waits for, what waits for it, its acceptance criteria and, for an epic, its progress.
+
+Reads only: annotated `readOnlyHint`.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
+
+Runs `ticket.get`.
+
+## clara_context
+
+Everything worth reading before starting a ticket, within a size budget: its acceptance criteria, the handoff note, open review notes, answered questions, what each dependency delivered, the epic, the opening of the idea, recent comments and the checks. Read it before you write code.
+
+Reads only: annotated `readOnlyHint`.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
+| `budget` | whole number from 2000 to 200000 |  | How much board text to gather, in characters (about four to a token). Default 16000. |
+
+Runs `ticket.context`.
+
+## clara_create
+
+Adds a ticket with the next free id. Use it for extra work you find, instead of quietly doing it. Agents create in the backlog, where a person decides when it is ready. Write acceptance criteria that can be checked.
+
+Changes the board; deletes nothing.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `title` | string, up to 200 characters | yes | One line saying what the work is. |
+| `type` | one of `epic`, `story`, `task`, `bug`, `chore`, `spike` |  | epic, story, task, bug, chore or spike. Default `task`. |
+| `priority` | one of `p0`, `p1`, `p2`, `p3` |  | p0 is the most urgent, p3 the least. Default `p2`. |
+| `status` | one of `backlog`, `todo` |  | Where the ticket starts: backlog or todo. |
+| `points` | number from 0 to 1000 |  | An estimate of size. |
+| `assignee` | string |  | A person by name, or an agent as agent:&lt;name>. |
+| `labels` | list of strings; up to 50 |  | Labels, such as auth or billing. |
+| `epic` | string, up to 40 characters |  | The epic this belongs to. |
+| `parent` | string, up to 40 characters |  | The ticket this is a part of. |
+| `sprint` | string, up to 12 characters |  | The sprint: 3 or S3. |
+| `release` | string |  | The release, such as v0.3.0. |
+| `depends_on` | list of strings, up to 40 characters; up to 100 |  | Tickets that must be done first. |
+| `due` | string |  | The due date, YYYY-MM-DD. |
+| `description` | string, up to 100000 characters |  | What the work is and why, in Markdown. |
+| `criteria` | list of strings, up to 500 characters; up to 100 |  | Acceptance criteria, one sentence each. |
+
+Runs `ticket.create`.
+
+## clara_update
+
+Changes the fields given and leaves the rest. `null` clears a field. Claiming, blocking and completing have their own tools, so the log says what happened in words.
+
+Changes the board; deletes nothing.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
+| `title` | string, up to 200 characters |  | A new title. |
+| `type` | one of `epic`, `story`, `task`, `bug`, `chore`, `spike` |  | epic, story, task, bug, chore or spike. |
+| `priority` | one of `p0`, `p1`, `p2`, `p3` |  | p0 is the most urgent, p3 the least. |
+| `points` | number from 0 to 1000, or `null` |  | An estimate of size. |
+| `labels` | list of strings; up to 50 |  | Replace every label with these. |
+| `add_labels` | list of strings; up to 50 |  | Labels to add. |
+| `remove_labels` | list of strings; up to 50 |  | Labels to remove. |
+| `epic` | string, up to 40 characters, or `null` |  | The epic this belongs to. |
+| `parent` | string, up to 40 characters, or `null` |  | The ticket this is a part of. |
+| `sprint` | string, up to 12 characters, or `null` |  | The sprint: 3 or S3. |
+| `release` | string, or `null` |  | The release, such as v0.3.0. |
+| `due` | string, or `null` |  | The due date, YYYY-MM-DD. |
+| `branch` | string, or `null` |  | The git branch with the work. |
+| `pr` | string, or `null` |  | The pull request: a number or a URL. |
+| `body` | string, up to 100000 characters |  | The whole Markdown body of the ticket, replacing what is there. |
+
+Runs `ticket.update`.
+
+## clara_claim
+
+Takes a ticket and starts it in one step: sets you as the assignee and moves it to in_progress. Refused when someone else holds it, a dependency is not done, a WIP limit is reached, or (for agents) it is still in the backlog. Of two claims at the same moment, exactly one succeeds.
+
+Changes the board; deletes nothing.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
+
+Runs `ticket.claim`.
+
+## clara_release
+
+Gives a ticket back so someone else can claim it: clears the assignee and, if it was started, returns it to todo. Say why in the note, and checkpoint first so the next holder can carry on.
+
+Changes the board; deletes nothing.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
+| `note` | string, up to 4000 characters |  | Why you let it go, for whoever picks it up. |
+
+Runs `ticket.release`.
+
+## clara_checkpoint
+
+Rewrites the ticket's Handoff section so a fresh session, or someone else, can carry on: what is done, what is next, what to watch out for. Can tick acceptance criteria by number, starting at 1.
+
+Changes the board; deletes nothing.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
+| `handoff` | string, up to 20000 characters |  | Where the work stands, for whoever picks it up next. |
+| `done` | list of whole number from 1 to 1000; up to 100 |  | Numbers of the acceptance criteria that are now met. |
+| `undone` | list of whole number from 1 to 1000; up to 100 |  | Numbers of the acceptance criteria that are no longer met. |
+
+Runs `ticket.checkpoint`.
+
+## clara_block
+
+Stops work on a ticket you hold until a person answers one question. Use it whenever you are stuck or a decision is needed: never guess. Ask one clear question that can be answered in a sentence.
+
+Changes the board; deletes nothing.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
+| `reason` | string, up to 4000 characters | yes | What is in the way. |
+| `question` | string, up to 4000 characters | yes | The question a person must answer before the work can go on. |
+
+Runs `ticket.block`.
+
+## clara_comment
+
+Adds a comment to the ticket's timeline. Mentioning @name puts the ticket in that person's "needs you" list until they act on it.
+
+Changes the board; deletes nothing.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
+| `text` | string, up to 20000 characters | yes | The comment, in Markdown. Mention people with @name. |
+
+Runs `ticket.comment`.
+
+## clara_complete
+
+Hands in a ticket you hold: a summary of what changed and how it was tested, and the commit, branch or pull request. It moves to review; never mark your own work done. When the board has checks, run `clara verify <id>` in the repository on the commit you hand in, and pass that commit: completing is refused until every check has passed on it.
+
+Changes the board; deletes nothing.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
+| `summary` | string, up to 20000 characters | yes | What was done, in a sentence or two, for the reviewer. |
+| `commit` | string |  | The commit with the work. |
+| `branch` | string |  | The git branch with the work. |
+| `pr` | string |  | The pull request: a number or a URL. |
+
+Runs `ticket.complete`.
+
+## clara_review
+
+Approves a ticket in review, or sends it back with notes on what to change. Whether an agent may review depends on the board: only in `agent` review mode, only as the named reviewer, and never its own work.
+
+Changes the board; deletes nothing.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
+| `verdict` | one of `approve`, `request_changes` | yes | approve moves the work to done; request_changes sends it back to its holder. |
+| `note` | string, up to 4000 characters |  | For request_changes, what must change, so the next attempt gets it right. For approve, a note for the log. |
+
+Runs `ticket.approve`, `ticket.request_changes`.
+
+## clara_sprint
+
+A sprint and its tickets in board order. Without an id, the active sprint.
+
+Reads only: annotated `readOnlyHint`.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string, up to 12 characters |  | The sprint: 3 or S3. Default: the active sprint. |
+
+Runs `sprint.show`.
+
+## clara_standup
+
+What was finished in a recent span of time, newest first, and what is waiting for review, in progress or blocked now. In-progress tickets with no news for a while are listed as stale.
+
+Reads only: annotated `readOnlyHint`.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `since` | string |  | How far back to look for finished work: 90m, 24h, 3d or 1w. Default 24h. |
+
+Runs `project.standup`.

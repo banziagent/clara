@@ -1,0 +1,16 @@
+{
+  "name": "clara",
+  "owner": {
+    "name": "Sherwin Vishesh"
+  },
+  "description": "The Claude Code plugin for Clara: project management for software teams that work with coding agents. No server. No database. No daemon. A folder in your repo.",
+  "plugins": [
+    {
+      "name": "clara",
+      "source": "./plugin",
+      "description": "Work the Clara board in your repository: the clara_* tools, the working agreement, /clara:plan, /clara:next, /clara:standup and /clara:review, and a note at the start of each session about the ticket you were working on.",
+      "homepage": "https://github.com/sherwinvishesh/Clara#readme",
+      "category": "productivity"
+    }
+  ]
+}

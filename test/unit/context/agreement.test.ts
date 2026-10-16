@@ -1,7 +1,7 @@
 /**
  * The working agreement (D6): ten rules written once. Every channel that gives an agent the
- * agreement must carry this exact text; each channel adds itself to the table below as it is
- * built, and the conductor's dispatch prompt joins in M5.
+ * agreement must carry this exact text; `test/unit/mcp/channels.test.ts` holds each channel to
+ * it, and the conductor's dispatch prompt joins that table in M5.
  */
 import { describe, expect, it } from 'vitest';
 import { agreementMarkdown, WORKING_AGREEMENT } from '../../../library/context/agreement.js';

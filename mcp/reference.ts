@@ -82,11 +82,11 @@ function fieldTable(schema: { properties?: Record<string, Schema>; required?: st
   ];
 }
 
-function toolSection(tool: ToolSpec): string[] {
+function toolSection(tool: ToolSpec, level = '###'): string[] {
   const { actor: _, ...properties } = advertisedInput(tool).properties ?? {};
   const input = { ...advertisedInput(tool), properties };
   return [
-    `### ${tool.name}`,
+    `${level} ${tool.name}`,
     '',
     prose(tool.description),
     '',
@@ -121,6 +121,23 @@ function promptSection(prompt: PromptSpec): string[] {
     );
   }
   return lines;
+}
+
+/**
+ * Every tool and each field it takes, for an agent to read beside the skill: the tool
+ * sections of the MCP reference, one level up.
+ */
+export function toolsReference(): string {
+  const lines = [
+    '# The clara_* tools',
+    '',
+    `Every tool takes \`actor\` besides the fields below: ${prose(ACTOR_FIELD)}`,
+    '',
+    'A refusal comes back as a tool error whose text starts with its code, such as `CLAIM_DEPENDENCY:`, and says what to do next. No tool deletes anything.',
+  ];
+  for (const tool of TOOLS) lines.push('', ...toolSection(tool, '##'));
+  lines.push('');
+  return lines.join('\n');
 }
 
 /** The whole reference, ending in one line feed. */
