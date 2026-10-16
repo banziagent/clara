@@ -8,15 +8,15 @@ Flags
   -t, --type <type>           epic, story, task, bug, chore or spike.
   -p, --priority <priority>   p0 is the most urgent, p3 the least.
       --status <status>       Where the ticket starts: backlog or todo.
-      --points <n>            An estimate of size. none clears it.
-  -a, --assignee <text>       A person by name, or an agent as agent:<name>. none clears it.
-  -l, --labels <a,b,...>      Labels, separated by commas.
-      --epic <text>           The epic this belongs to. none clears it.
-      --parent <text>         The ticket this is a part of. none clears it.
-      --sprint <text>         The sprint: 3 or S3. none clears it.
-      --release <text>        The release, such as v0.3.0. none clears it.
-      --depends-on <a,b,...>  Tickets that must be done first, separated by commas.
-      --due <text>            The due date, YYYY-MM-DD. none clears it.
+      --points <n>            An estimate of size.
+  -a, --assignee <text>       A person by name, or an agent as agent:<name>.
+  -l, --labels <a,b,...>      Labels, such as auth or billing. Separate them with commas.
+      --epic <text>           The epic this belongs to.
+      --parent <text>         The ticket this is a part of.
+      --sprint <text>         The sprint: 3 or S3.
+      --release <text>        The release, such as v0.3.0.
+      --depends-on <a,b,...>  Tickets that must be done first. Separate them with commas.
+      --due <text>            The due date, YYYY-MM-DD.
   -d, --description <text>    What the work is and why, in Markdown.
       --criteria <text>       Acceptance criteria, one sentence each. Repeat the flag for each one.
 

@@ -2,7 +2,9 @@
  * The JSON Schema of an operation's input, as the doors read it. The command line turns its
  * fields into flags and the MCP server offers it as a tool's input, so each field carries a
  * description written once here: the CLI help, the MCP tool list and `docs/CLI.md` all say
- * the same thing about `--depends-on`.
+ * the same thing about `--depends-on`. A description says what the value means, never how
+ * one door spells it: the command line adds that commas separate a list and `none` clears a
+ * field, while over MCP a list is an array and `null` clears.
  */
 import { z } from 'zod';
 import type { AnyOperation } from './registry.js';
@@ -14,17 +16,17 @@ const FIELDS: Record<string, string> = {
   type: 'epic, story, task, bug, chore or spike.',
   priority: 'p0 is the most urgent, p3 the least.',
   status: 'Where the ticket starts: backlog or todo.',
-  points: 'An estimate of size. none clears it.',
-  assignee: 'A person by name, or an agent as agent:<name>. none clears it.',
-  labels: 'Labels, separated by commas.',
-  add_labels: 'Labels to add, separated by commas.',
-  remove_labels: 'Labels to remove, separated by commas.',
-  epic: 'The epic this belongs to. none clears it.',
-  parent: 'The ticket this is a part of. none clears it.',
-  sprint: 'The sprint: 3 or S3. none clears it.',
-  release: 'The release, such as v0.3.0. none clears it.',
-  depends_on: 'Tickets that must be done first, separated by commas.',
-  due: 'The due date, YYYY-MM-DD. none clears it.',
+  points: 'An estimate of size.',
+  assignee: 'A person by name, or an agent as agent:<name>.',
+  labels: 'Labels, such as auth or billing.',
+  add_labels: 'Labels to add.',
+  remove_labels: 'Labels to remove.',
+  epic: 'The epic this belongs to.',
+  parent: 'The ticket this is a part of.',
+  sprint: 'The sprint: 3 or S3.',
+  release: 'The release, such as v0.3.0.',
+  depends_on: 'Tickets that must be done first.',
+  due: 'The due date, YYYY-MM-DD.',
   description: 'What the work is and why, in Markdown.',
   criteria: 'Acceptance criteria, one sentence each.',
   body: 'The whole Markdown body of the ticket, replacing what is there.',
@@ -38,8 +40,8 @@ const FIELDS: Record<string, string> = {
   answer: 'The answer to the question the ticket is blocked on.',
   text: 'The comment, in Markdown. Mention people with @name.',
   handoff: 'Where the work stands, for whoever picks it up next.',
-  done: 'Numbers of the acceptance criteria that are now met, separated by commas.',
-  undone: 'Numbers of the acceptance criteria that are no longer met, separated by commas.',
+  done: 'Numbers of the acceptance criteria that are now met.',
+  undone: 'Numbers of the acceptance criteria that are no longer met.',
   summary: 'What was done, in a sentence or two, for the reviewer.',
   kind: 'depends_on, relates or duplicates.',
   target: 'The other ticket.',
@@ -50,9 +52,9 @@ const FIELDS: Record<string, string> = {
   archived: 'Look at archived tickets too.',
   limit: 'At most this many.',
   name: 'The name.',
-  goal: 'What the sprint is for, in one sentence. none clears it.',
-  start: 'The first day, YYYY-MM-DD. none clears it.',
-  end: 'The last day, YYYY-MM-DD. none clears it.',
+  goal: 'What the sprint is for, in one sentence.',
+  start: 'The first day, YYYY-MM-DD.',
+  end: 'The last day, YYYY-MM-DD.',
   notes: 'Notes on the sprint, in Markdown.',
   into: 'The sprint that gets the unfinished tickets. Without it they go back to the backlog.',
   date: 'The planned day, YYYY-MM-DD.',
@@ -64,7 +66,7 @@ const FIELDS: Record<string, string> = {
   value: 'The new value. Numbers, true, false and JSON are read as such; anything else is text.',
   unset: 'Remove the setting.',
   dry_run: 'Say what would change, and change nothing.',
-  people: 'The people on the team, separated by commas.',
+  people: 'The people on the team.',
   checks: 'The commands that must pass before work is reviewed.',
   results: 'The result of each check.',
 };
@@ -87,7 +89,7 @@ const OVERRIDES: Record<string, string> = {
   'view.save.query': 'The query the view runs. See docs/QUERY.md.',
   'view.delete.name': 'The view to delete.',
   'ticket.update.title': 'A new title.',
-  'ticket.update.labels': 'Replace every label with these, separated by commas.',
+  'ticket.update.labels': 'Replace every label with these.',
   'ticket.release.note': 'Why you let it go, for whoever picks it up.',
   'ticket.approve.note': 'A note for the log.',
   'ticket.request_changes.note': 'What must change, so the next attempt gets it right.',

@@ -201,15 +201,15 @@ Adds a ticket with the next free id. People create in todo by default, agents in
 | `-t, --type <type>` | epic, story, task, bug, chore or spike. |
 | `-p, --priority <priority>` | p0 is the most urgent, p3 the least. One of `p0`, `p1`, `p2`, `p3`. |
 | `--status <status>` | Where the ticket starts: backlog or todo. |
-| `--points <n>` | An estimate of size. none clears it. |
-| `-a, --assignee <text>` | A person by name, or an agent as agent:&lt;name>. none clears it. |
-| `-l, --labels <a,b,...>` | Labels, separated by commas. |
-| `--epic <text>` | The epic this belongs to. none clears it. |
-| `--parent <text>` | The ticket this is a part of. none clears it. |
-| `--sprint <text>` | The sprint: 3 or S3. none clears it. |
-| `--release <text>` | The release, such as v0.3.0. none clears it. |
-| `--depends-on <a,b,...>` | Tickets that must be done first, separated by commas. |
-| `--due <text>` | The due date, YYYY-MM-DD. none clears it. |
+| `--points <n>` | An estimate of size. |
+| `-a, --assignee <text>` | A person by name, or an agent as agent:&lt;name>. |
+| `-l, --labels <a,b,...>` | Labels, such as auth or billing. Separate them with commas. |
+| `--epic <text>` | The epic this belongs to. |
+| `--parent <text>` | The ticket this is a part of. |
+| `--sprint <text>` | The sprint: 3 or S3. |
+| `--release <text>` | The release, such as v0.3.0. |
+| `--depends-on <a,b,...>` | Tickets that must be done first. Separate them with commas. |
+| `--due <text>` | The due date, YYYY-MM-DD. |
 | `-d, --description <text>` | What the work is and why, in Markdown. |
 | `--criteria <text>` | Acceptance criteria, one sentence each. Repeat the flag for each one. |
 
@@ -300,16 +300,16 @@ Changes the fields given and leaves the rest. `null` clears a field. Status, ass
 | `-t, --type <type>` | epic, story, task, bug, chore or spike. |
 | `-p, --priority <priority>` | p0 is the most urgent, p3 the least. One of `p0`, `p1`, `p2`, `p3`. |
 | `--points <n>` | An estimate of size. none clears it. |
-| `-l, --labels <a,b,...>` | Replace every label with these, separated by commas. |
-| `--add-labels <a,b,...>` | Labels to add, separated by commas. |
-| `--remove-labels <a,b,...>` | Labels to remove, separated by commas. |
+| `-l, --labels <a,b,...>` | Replace every label with these. Separate them with commas. |
+| `--add-labels <a,b,...>` | Labels to add. Separate them with commas. |
+| `--remove-labels <a,b,...>` | Labels to remove. Separate them with commas. |
 | `--epic <text>` | The epic this belongs to. none clears it. |
 | `--parent <text>` | The ticket this is a part of. none clears it. |
 | `--sprint <text>` | The sprint: 3 or S3. none clears it. |
 | `--release <text>` | The release, such as v0.3.0. none clears it. |
 | `--due <text>` | The due date, YYYY-MM-DD. none clears it. |
-| `--branch <text>` | The git branch with the work. |
-| `--pr <text>` | The pull request: a number or a URL. |
+| `--branch <text>` | The git branch with the work. none clears it. |
+| `--pr <text>` | The pull request: a number or a URL. none clears it. |
 | `--body <text>` | The whole Markdown body of the ticket, replacing what is there. |
 
 ```sh
@@ -452,8 +452,8 @@ Rewrites the ticket's Handoff section so a fresh session, or someone else, can c
 
 | Flag | What it does |
 | --- | --- |
-| `--done <n,...>` | Numbers of the acceptance criteria that are now met, separated by commas. |
-| `--undone <n,...>` | Numbers of the acceptance criteria that are no longer met, separated by commas. |
+| `--done <n,...>` | Numbers of the acceptance criteria that are now met. Separate them with commas. |
+| `--undone <n,...>` | Numbers of the acceptance criteria that are no longer met. Separate them with commas. |
 
 ```sh
 clara checkpoint 12 "Links send; expiry is next" --done 1,2
@@ -823,9 +823,9 @@ Adds a planned sprint with the next free number. Add tickets with `clara edit <i
 
 | Flag | What it does |
 | --- | --- |
-| `--goal <text>` | What the sprint is for, in one sentence. none clears it. |
-| `--start <text>` | The first day, YYYY-MM-DD. none clears it. |
-| `--end <text>` | The last day, YYYY-MM-DD. none clears it. |
+| `--goal <text>` | What the sprint is for, in one sentence. |
+| `--start <text>` | The first day, YYYY-MM-DD. |
+| `--end <text>` | The last day, YYYY-MM-DD. |
 
 ```sh
 clara sprint create "Sign-in week" --goal "People can sign in" --end 2026-12-04

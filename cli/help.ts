@@ -91,6 +91,18 @@ export function groupHelp(p: Paint, parent: string): string[] {
 /** What help says about a list of sentences, which is never split at commas. */
 export const WHOLE_NOTE = 'Repeat the flag for each one.';
 
+/**
+ * How a flag is written on the command line, beyond what its field means: a list is split
+ * at commas, or repeated when its items are sentences, and `none` clears a field that can be
+ * empty. Field descriptions leave this out, since over MCP the same field is a JSON value.
+ */
+export function spelling(flag: Flag): string[] {
+  const notes: string[] = [];
+  if (flag.kind === 'list') notes.push(flag.whole ? WHOLE_NOTE : 'Separate them with commas.');
+  if (flag.nullable) notes.push('none clears it.');
+  return notes;
+}
+
 /** What a flag's value looks like in help: ` <text>`, ` <n>`, or nothing for a switch. */
 export function valueHint(flag: Flag): string {
   switch (flag.kind) {
@@ -122,8 +134,7 @@ export function commandHelp(p: Paint, spec: CommandSpec): string[] {
     lines.push('', p.bold('Flags'));
     const rows = flags.map((flag) => {
       const name = `${flag.short ? `-${flag.short}, ` : '    '}--${flag.name}${valueHint(flag)}`;
-      const notes = [flag.description ?? ''];
-      if (flag.whole) notes.push(WHOLE_NOTE);
+      const notes = [flag.description ?? '', ...spelling(flag)];
       if (flag.required) notes.push('Required.');
       return [`  ${name}`, notes.filter((note) => note !== '').join(' ')];
     });
