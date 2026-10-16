@@ -1,7 +1,8 @@
 // Writes the generated reference docs, or with --check fails when one is out of date.
 //
-//   node scripts/docs.mjs           write them
-//   node scripts/docs.mjs --check   the docs gate: change nothing, fail on a difference
+//   node scripts/docs.mjs                 write them
+//   node scripts/docs.mjs --check         the docs gate: change nothing, fail on a difference
+//   node scripts/docs.mjs --root <dir>    the same, for the docs/ folder under another root
 //
 // Each is built from the sources the commands themselves use, through tsx, so a reference
 // can never describe a command, flag or error that does not exist.
@@ -10,13 +11,20 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tsImport } from 'tsx/esm/api';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const check = process.argv.includes('--check');
+const args = process.argv.slice(2);
+const at = args.indexOf('--root');
+const root =
+  at === -1 ? resolve(dirname(fileURLToPath(import.meta.url)), '..') : resolve(args[at + 1] ?? '.');
+const check = args.includes('--check');
 
 const { cliReference } = await tsImport('../cli/reference.ts', import.meta.url);
+const { mcpReference } = await tsImport('../mcp/reference.ts', import.meta.url);
 
 /** @type {[file: string, text: string][]} */
-const docs = [['docs/CLI.md', cliReference()]];
+const docs = [
+  ['docs/CLI.md', cliReference()],
+  ['docs/MCP.md', mcpReference()],
+];
 
 const stale = [];
 for (const [file, text] of docs) {

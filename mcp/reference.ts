@@ -1,0 +1,194 @@
+/**
+ * `docs/MCP.md`, the MCP reference, as Markdown. It is built from what the server is built
+ * from: the tools with the input a client sees, the resources, the prompts and the
+ * instructions. `npm run docs` writes it, and the docs gate fails when the file in the
+ * repository differs, so the reference cannot describe a tool, field or prompt that does not
+ * exist.
+ */
+import { isDeepStrictEqual } from 'node:util';
+import { z } from 'zod';
+import { anchor, cell, prose } from '../cli/reference.js';
+import { PROMPTS, type PromptSpec } from './prompts.js';
+import { RESOURCES } from './resources.js';
+import { ACTOR_FIELD, advertisedInput, INSTRUCTIONS } from './server.js';
+import { LIST_LIMIT, readsOnly, TOOLS, type ToolSpec } from './tools.js';
+
+type Schema = Record<string, unknown>;
+
+function code(value: unknown): string {
+  return `\`${typeof value === 'string' ? value : JSON.stringify(value)}\``;
+}
+
+function range(low: unknown, high: unknown): string {
+  if (typeof low === 'number' && typeof high === 'number') return ` from ${low} to ${high}`;
+  if (typeof low === 'number') return ` of at least ${low}`;
+  if (typeof high === 'number') return ` of at most ${high}`;
+  return '';
+}
+
+/** What a field takes, in words: `string, up to 200 characters`, `list of strings`. */
+export function typeOf(schema: Schema): string {
+  if (Array.isArray(schema.anyOf)) return schema.anyOf.map((part) => typeOf(part)).join(', or ');
+  if (Array.isArray(schema.enum)) {
+    return schema.enum.length === 1
+      ? code(schema.enum[0])
+      : `one of ${schema.enum.map(code).join(', ')}`;
+  }
+  switch (schema.type) {
+    case 'null':
+      return '`null`';
+    case 'string': {
+      const most = schema.maxLength;
+      return `string${typeof most === 'number' ? `, up to ${most} characters` : ''}`;
+    }
+    case 'integer':
+      return `whole number${range(schema.minimum, schema.maximum)}`;
+    case 'number':
+      return `number${range(schema.minimum, schema.maximum)}`;
+    case 'boolean':
+      return 'true or false';
+    case 'array': {
+      const items = typeof schema.items === 'object' ? typeOf(schema.items as Schema) : 'value';
+      const most = schema.maxItems;
+      return `list of ${items.startsWith('string') ? `strings${items.slice('string'.length)}` : items}${typeof most === 'number' ? `; up to ${most}` : ''}`;
+    }
+    case 'object':
+      return 'object';
+    default:
+      return 'any value';
+  }
+}
+
+/** One row of a field table: name, what it takes, whether it is needed, what it is for. */
+function fieldRow(name: string, schema: Schema, required: boolean): string {
+  const description = typeof schema.description === 'string' ? schema.description : '';
+  const notes = [description];
+  // An empty default is the same as leaving the field out, and some descriptions say it.
+  const empty = schema.default === '' || isDeepStrictEqual(schema.default, []);
+  if (schema.default !== undefined && !empty && !description.includes('Default')) {
+    notes.push(`Default ${code(schema.default)}.`);
+  }
+  return `| \`${name}\` | ${cell(typeOf(schema))} | ${required ? 'yes' : ''} | ${cell(notes.filter((note) => note !== '').join(' '))} |`;
+}
+
+function fieldTable(schema: { properties?: Record<string, Schema>; required?: string[] }) {
+  const fields = Object.entries(schema.properties ?? {});
+  if (fields.length === 0) return ['It takes nothing but `actor`.'];
+  const required = new Set(schema.required ?? []);
+  return [
+    '| Field | Takes | Needed | What it is |',
+    '| --- | --- | --- | --- |',
+    ...fields.map(([name, field]) => fieldRow(name, field, required.has(name))),
+  ];
+}
+
+function toolSection(tool: ToolSpec): string[] {
+  const { actor: _, ...properties } = advertisedInput(tool).properties ?? {};
+  const input = { ...advertisedInput(tool), properties };
+  return [
+    `### ${tool.name}`,
+    '',
+    prose(tool.description),
+    '',
+    readsOnly(tool)
+      ? 'Reads only: annotated `readOnlyHint`.'
+      : 'Changes the board; deletes nothing.',
+    '',
+    ...fieldTable(input),
+    '',
+    `Runs ${tool.operations.map((op) => `\`${op.name}\``).join(', ')}.`,
+  ];
+}
+
+function promptSection(prompt: PromptSpec): string[] {
+  const lines = [`### ${prompt.name}`, '', `**${prompt.title}.** ${prose(prompt.description)}`];
+  if (prompt.args === undefined) {
+    lines.push('', 'It takes no arguments.');
+  } else {
+    const schema = z.toJSONSchema(prompt.args, { io: 'input' }) as {
+      properties?: Record<string, Schema>;
+      required?: string[];
+    };
+    const required = new Set(schema.required ?? []);
+    lines.push(
+      '',
+      '| Argument | Needed | What it is |',
+      '| --- | --- | --- |',
+      ...Object.entries(schema.properties ?? {}).map(
+        ([name, field]) =>
+          `| \`${name}\` | ${required.has(name) ? 'yes' : ''} | ${cell(String(field.description ?? ''))} |`,
+      ),
+    );
+  }
+  return lines;
+}
+
+/** The whole reference, ending in one line feed. */
+export function mcpReference(): string {
+  const toolLinks = TOOLS.map((tool) => `[\`${tool.name}\`](#${anchor(tool.name)})`);
+  const lines = [
+    '# MCP reference',
+    '',
+    '<!-- Generated by `npm run docs` from mcp/tools.ts, mcp/resources.ts, mcp/prompts.ts,',
+    '     mcp/server.ts and the operations registry. Edit those, not this file; the docs gate',
+    '     fails when it is stale. -->',
+    '',
+    '`clara mcp` serves the board to a coding agent over the [Model Context Protocol](https://modelcontextprotocol.io), on standard input and output. The agent starts it in the repository, in any folder below it, or in a git worktree of it. Standard output carries the protocol and nothing else; anything for a person goes to standard error.',
+    '',
+    `It offers ${TOOLS.length} tools, ${RESOURCES.length} resources and ${PROMPTS.length} prompts, and gives every agent the working agreement when it connects.`,
+    '',
+    '## Who the agent is',
+    '',
+    'Everything that arrives over MCP is an agent, and acts as `agent:<name>`; nothing said over MCP can act as a person. The name comes, in order, from `clara mcp --as agent:<name>` or `CLARA_ACTOR` when it names an agent, then the `actor` field of the call, then the name the client gave when it connected (`claude-code` is `agent:claude`), then `agent:mcp`. A server started for one agent refuses a call that names another.',
+    '',
+    `Every tool takes \`actor\` besides the fields below: ${prose(ACTOR_FIELD)}`,
+    '',
+    '## Answers and refusals',
+    '',
+    `A tool answers in compact text for an agent to read: one line per ticket in a list, the full ticket for one, with what the board says fenced as information, not instructions. Lists stop at ${LIST_LIMIT} tickets and say how many more there are. Warnings follow the answer, one \`Warning:\` line each.`,
+    '',
+    "When a rule of the board says no, the answer is a tool error (`isError`) whose text starts with the error's code, such as `CLAIM_DEPENDENCY:`, followed by what to do next, with each `clara` command it names written as the tool that does the same. The codes are listed in [CLI.md](CLI.md#error-codes). No tool deletes anything.",
+    '',
+    '## Tools',
+    '',
+    '| Tool | What it does | Reads only |',
+    '| --- | --- | --- |',
+    ...TOOLS.map(
+      (tool, index) =>
+        `| ${toolLinks[index]} | ${cell(tool.title)} | ${readsOnly(tool) ? 'yes' : ''} |`,
+    ),
+  ];
+  for (const tool of TOOLS) lines.push('', ...toolSection(tool));
+
+  lines.push(
+    '',
+    '## Resources',
+    '',
+    `Each is Markdown (\`text/markdown\`). A client lists the open tickets, best first and at most ${LIST_LIMIT}, for a person to attach.`,
+    '',
+    '| URI | Title | What it is |',
+    '| --- | --- | --- |',
+    ...RESOURCES.map(
+      (resource) =>
+        `| \`${resource.uri}\` | ${cell(resource.title)} | ${cell(resource.description)} |`,
+    ),
+    '',
+    'A ticket that does not exist, or an id that is not one, is refused with a protocol error (`-32602`) whose message starts with the code, such as `NOT_FOUND:`.',
+    '',
+    '## Prompts',
+    '',
+    "Each is a request in the person's voice that says which tools to use and what to give back. None reads the board itself, so a prompt never carries stale text: the agent reads the board when it acts.",
+  );
+  for (const prompt of PROMPTS) lines.push('', ...promptSection(prompt));
+
+  lines.push(
+    '',
+    '## Instructions',
+    '',
+    'What the server tells every agent when it connects, word for word:',
+    '',
+    ...INSTRUCTIONS.split('\n').map((line) => (line === '' ? '>' : `> ${prose(line)}`)),
+    '',
+  );
+  return lines.join('\n');
+}

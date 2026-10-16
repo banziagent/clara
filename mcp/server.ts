@@ -44,7 +44,8 @@ export const INSTRUCTIONS = [
   agreementMarkdown(),
 ].join('\n');
 
-const ACTOR_FIELD =
+/** The field every tool adds for the agent's name (D-074). */
+export const ACTOR_FIELD =
   'Your name as an agent: "claude" or "agent:claude". Usually left out: Clara takes it from CLARA_ACTOR or from your client. It always means an agent, never a person.';
 
 /** Names a client gives itself, read as the agent behind it: `claude-code` is claude. */
@@ -130,16 +131,21 @@ function clientName(server: McpServer, context: ServerContext): string | undefin
 
 type Args = Record<string, unknown>;
 
+/** A tool's input as a client sees it: what the tool takes, and the agent's name. */
+export function advertisedInput(tool: ToolSpec): JsonSchemaObject {
+  const base = toolInput(tool);
+  return {
+    ...base,
+    properties: { ...base.properties, actor: { type: 'string', description: ACTOR_FIELD } },
+  };
+}
+
 /**
  * A tool's input as the SDK wants it: JSON Schema to list, and a check that only asks for an
  * object. The operation checks the fields itself, with the error and hint every door gives.
  */
 function inputSchema(tool: ToolSpec): StandardSchemaWithJSON<Args, Args> {
-  const base = toolInput(tool);
-  const json: JsonSchemaObject = {
-    ...base,
-    properties: { ...base.properties, actor: { type: 'string', description: ACTOR_FIELD } },
-  };
+  const json = advertisedInput(tool);
   return {
     '~standard': {
       version: 1,

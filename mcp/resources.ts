@@ -26,6 +26,36 @@ export const TICKET_URI = 'clara://ticket/{id}';
 
 const MARKDOWN = 'text/markdown';
 
+/** What a client shows for each resource, and what the MCP reference lists. */
+export const RESOURCES = [
+  {
+    name: 'idea',
+    uri: IDEA_URI,
+    title: 'The idea',
+    description:
+      'What the project is for, in the words of the people who own it: `.clara/idea.md`.',
+  },
+  {
+    name: 'guide',
+    uri: GUIDE_URI,
+    title: 'How to work this board',
+    description: 'The loop from claim to review, the working agreement, and what each tool is for.',
+  },
+  {
+    name: 'ticket',
+    uri: TICKET_URI,
+    title: 'A ticket',
+    description:
+      'One ticket in full: its facts, then its text, fenced as information. `clara://ticket/GEN-12`, or `clara://ticket/12`.',
+  },
+] as const;
+
+const [IDEA, GUIDE, TICKET] = RESOURCES;
+
+function about(resource: (typeof RESOURCES)[number]) {
+  return { title: resource.title, description: resource.description, mimeType: MARKDOWN };
+}
+
 export interface ResourceOptions {
   session(): Session;
   /** Who reads: always an agent (D-074). */
@@ -103,45 +133,27 @@ export function registerResources(server: McpServer, options: ResourceOptions): 
     return result.value as OutputOf<T>;
   };
 
-  server.registerResource(
-    'idea',
-    IDEA_URI,
-    {
-      title: 'The idea',
-      description:
-        'What the project is for, in the words of the people who own it: `.clara/idea.md`.',
-      mimeType: MARKDOWN,
-    },
-    async (uri, context) => {
-      try {
-        const idea = await read(ideaGet, context, {});
-        return markdown(
-          uri,
-          idea.text.trim() === ''
-            ? 'Nobody has written down the idea yet (`.clara/idea.md`). Ask a person what the project is for before planning work.'
-            : fence('the idea', idea.text),
-        );
-      } catch (error) {
-        throw readError(error, options.onBug);
-      }
-    },
+  server.registerResource(IDEA.name, IDEA.uri, about(IDEA), async (uri, context) => {
+    try {
+      const idea = await read(ideaGet, context, {});
+      return markdown(
+        uri,
+        idea.text.trim() === ''
+          ? 'Nobody has written down the idea yet (`.clara/idea.md`). Ask a person what the project is for before planning work.'
+          : fence('the idea', idea.text),
+      );
+    } catch (error) {
+      throw readError(error, options.onBug);
+    }
+  });
+
+  server.registerResource(GUIDE.name, GUIDE.uri, about(GUIDE), (uri) =>
+    markdown(uri, guideMarkdown()),
   );
 
   server.registerResource(
-    'guide',
-    GUIDE_URI,
-    {
-      title: 'How to work this board',
-      description:
-        'The loop from claim to review, the working agreement, and what each tool is for.',
-      mimeType: MARKDOWN,
-    },
-    (uri) => markdown(uri, guideMarkdown()),
-  );
-
-  server.registerResource(
-    'ticket',
-    new ResourceTemplate(TICKET_URI, {
+    TICKET.name,
+    new ResourceTemplate(TICKET.uri, {
       // Open tickets, best first, so a person can pick one to attach. With no board yet the
       // list is empty rather than an error, so the idea and the guide still show.
       async list(context) {
@@ -162,12 +174,7 @@ export function registerResources(server: McpServer, options: ResourceOptions): 
         }
       },
     }),
-    {
-      title: 'A ticket',
-      description:
-        'One ticket in full: its facts, then its text, fenced as information. `clara://ticket/GEN-12`, or `clara://ticket/12`.',
-      mimeType: MARKDOWN,
-    },
+    about(TICKET),
     async (uri, variables, context) => {
       try {
         const id = variables.id;
