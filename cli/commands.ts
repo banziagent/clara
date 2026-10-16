@@ -517,6 +517,15 @@ export const COMMANDS: readonly CommandSpec[] = [
     ],
     examples: ['clara mcp', 'clara mcp --as agent:claude'],
   },
+  {
+    name: 'resume',
+    group: 'Agents',
+    summary: 'What you were in the middle of, with its last handoff note',
+    description:
+      'Prints each ticket you hold in progress, the most recent first, with how many of its acceptance criteria are met and its last handoff note, fenced as information because it comes from the board. When you hold none it says so, or with --quiet prints nothing at all.',
+    uses: ['ticket.list'],
+    examples: ['clara resume', 'clara resume --as agent:claude --quiet'],
+  },
 ];
 
 /** Words that start a two-word command: `sprint`, `release`, `view`. */

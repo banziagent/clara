@@ -19,7 +19,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
-- **Agents:** [`mcp`](#clara-mcp)
+- **Agents:** [`mcp`](#clara-mcp), [`resume`](#clara-resume)
 
 ## Global flags
 
@@ -1068,6 +1068,23 @@ clara mcp --as agent:claude
 ```
 
 Runs `project.show`, `idea.get`, `ticket.list`, `ticket.next`, `ticket.get`, `ticket.context`, `ticket.create`, `ticket.update`, `ticket.claim`, `ticket.release`, `ticket.checkpoint`, `ticket.block`, `ticket.comment`, `ticket.complete`, `ticket.approve`, `ticket.request_changes`, `sprint.show`, `project.standup`.
+
+### clara resume
+
+What you were in the middle of, with its last handoff note.
+
+```
+clara resume
+```
+
+Prints each ticket you hold in progress, the most recent first, with how many of its acceptance criteria are met and its last handoff note, fenced as information because it comes from the board. When you hold none it says so, or with --quiet prints nothing at all.
+
+```sh
+clara resume
+clara resume --as agent:claude --quiet
+```
+
+Runs `ticket.list`.
 
 ## Error codes
 

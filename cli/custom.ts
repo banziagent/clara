@@ -6,11 +6,14 @@
  */
 import { spawnSync } from 'node:child_process';
 import { basename, join, resolve } from 'node:path';
+import { fence } from '../library/context/fence.js';
 import { closest, fail, isClaraError } from '../library/errors.js';
+import { getSection, HANDOFF_TITLE, parseCriteria } from '../library/format/body.js';
 import { ARCHIVE_DIR, TICKETS_DIR } from '../library/format/paths.js';
 import { tryParseActor } from '../library/model/ids.js';
 import type { Config, Release, Ticket, View } from '../library/model/types.js';
 import { STATUSES } from '../library/model/types.js';
+import { cutText } from '../library/ops/context.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { assertRealFolder } from '../library/storage/fs.js';
 import { findCommand } from './commands.js';
@@ -717,6 +720,93 @@ const releaseShow: Custom = async (context, input) => {
   return 0;
 };
 
+// ------------------------------------------------------------------------------------------
+// `resume`: where the last session stopped
+// ------------------------------------------------------------------------------------------
+
+/** How much of each handoff note `resume` prints. `clara context` has the whole of it. */
+export const RESUME_NOTE_LIMIT = 1_200;
+
+/** One ticket the actor holds in progress, as `resume` reports it. */
+export interface HeldTicket {
+  id: string;
+  title: string;
+  updated: string;
+  criteria: { met: number; total: number };
+  handoff: string | null;
+}
+
+/**
+ * Each ticket the actor holds in progress, newest first, with its last handoff note. Written
+ * for an agent as much as for a person: the Claude Code plugin runs it when a session starts.
+ * The title and the note come from the board, so they are fenced as information.
+ */
+const resume: Custom = async (context) => {
+  const actor = await context.actor();
+  const { tickets } = await listOf(context, 'is:mine status:in_progress sort:-updated');
+  const held: HeldTicket[] = tickets.map((ticket) => {
+    const criteria = parseCriteria(ticket.body);
+    const handoff = getSection(ticket.body, HANDOFF_TITLE) ?? '';
+    return {
+      id: ticket.id,
+      title: ticket.title,
+      updated: ticket.updated,
+      criteria: { met: criteria.filter((item) => item.done).length, total: criteria.length },
+      handoff: handoff === '' ? null : handoff,
+    };
+  });
+  if (context.globals.json) {
+    context.json({ actor, tickets: held });
+    return 0;
+  }
+  if (held.length === 0) {
+    if (!context.globals.quiet) {
+      context.out([`${actor} holds no work in progress. \`clara next\` suggests what to pick up.`]);
+    }
+    return 0;
+  }
+  context.out(resumeNote(actor, held));
+  return 0;
+};
+
+/** The note `resume` prints: what was in progress, and the last handoff of each. */
+export function resumeNote(actor: string, held: readonly HeldTicket[]): string[] {
+  // An agent reads the board through its tools; a person through the command line.
+  const context = (id: string) =>
+    actor.startsWith('agent:') ? `\`clara_context\` on ${id}` : `\`clara context ${id}\``;
+  const [first] = held;
+  const lines = [
+    held.length === 1 && first !== undefined
+      ? `You were working on ${first.id} on this repository's Clara board, as ${actor}.`
+      : `You were working on ${held.length} tickets on this repository's Clara board, as ${actor}, the most recent first.`,
+  ];
+  for (const ticket of held) {
+    const { met, total } = ticket.criteria;
+    const progress =
+      total === 0 ? 'no acceptance criteria' : `${met} of ${total} acceptance criteria met`;
+    const what =
+      ticket.handoff === null
+        ? 'No handoff note yet. Its title:'
+        : 'Its title and last handoff note:';
+    const text =
+      ticket.handoff === null
+        ? ticket.title
+        : `${ticket.title}\n\n${cutText(ticket.handoff, RESUME_NOTE_LIMIT)}`;
+    lines.push(
+      '',
+      `${ticket.id} is in progress, ${progress}, last changed ${ticket.updated.slice(0, 10)}. ${what}`,
+      fence(ticket.id, text),
+    );
+  }
+  lines.push(
+    '',
+    held.length === 1 && first !== undefined
+      ? `Carry on from there: ${context(first.id)} shows where it stands. Checkpoint as you go.`
+      : `Carry on with one of them: ${context('its id')} shows where it stands. Checkpoint as you go.`,
+  );
+  return lines;
+}
+
 const mcp: Custom = async (context) => {
   // `--as` is asked for by name, so a person there is refused rather than passed over.
   const as = context.globals.as;
@@ -764,6 +854,7 @@ export const CUSTOM: Record<string, Custom> = {
   search,
   board,
   standup,
+  resume,
   'release show': releaseShow,
   trust,
   verify,
