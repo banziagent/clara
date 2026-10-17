@@ -1,0 +1,8 @@
+Set up Claude Code in this repository:
+  updated  .mcp.json              Clara's MCP server, which names the agent from its client
+  created  .claude/skills/clara/  Clara's skill: the guide, the tools and the query language
+  updated  CLAUDE.md              Clara's block: the board and the working agreement
+
+Claude Code asks once before it starts a server that .mcp.json names; Clara's is named clara.
+The Clara plugin gives Claude Code more: /clara:plan, /clara:next, /clara:standup, /clara:review and a note at the start of each session about the ticket in hand. Install it with `claude plugin install clara --marketplace sherwinvishesh/Clara`.
+Commit these files so everyone who works on the repository gets them.

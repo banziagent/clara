@@ -490,6 +490,24 @@ export const COMMANDS: readonly CommandSpec[] = [
 
   // Agents ---------------------------------------------------------------------------------
   {
+    name: 'setup',
+    group: 'Agents',
+    summary: 'Give a coding agent what it needs to work the board',
+    description:
+      "Writes three things where the agent reads them: Clara's MCP server in its settings, Clara's skill where it reads skills, and Clara's block, the board and the working agreement, in AGENTS.md, CLAUDE.md or GEMINI.md. The agent is claude, codex, cursor, gemini, antigravity (or agy), opencode or copilot. It writes into this repository, or with --global into your user settings, and changes only Clara's entry or Clara's block, so running it again changes nothing and what you wrote stays. A file it cannot change safely, such as one with a broken block or JSON it cannot read, stops the run before anything is written, with the steps to do it by hand. For Claude Code's user settings, whose format is not confirmed, it prints the commands to run instead. Every agent but Claude Code is set up from its documentation alone, and says so.",
+    args: [{ key: 'agent' }],
+    uses: [],
+    flags: [
+      {
+        key: 'global',
+        kind: 'switch',
+        description: 'Write your user settings, for every repository, instead of this one.',
+      },
+      { key: 'dry_run', kind: 'switch', description: 'Say what would change, and change nothing.' },
+    ],
+    examples: ['clara setup claude', 'clara setup codex --dry-run', 'clara setup cursor --global'],
+  },
+  {
     name: 'mcp',
     group: 'Agents',
     summary: 'Serve the board to a coding agent over MCP',

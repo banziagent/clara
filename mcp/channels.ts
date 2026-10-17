@@ -69,11 +69,15 @@ export const MAIN_SKILL = 'clara';
 const MAIN_DESCRIPTION =
   "Work this repository's tickets on its Clara board, the .clara folder: find ready work, claim it, read what it needs, checkpoint, block with a question, and hand it in for review, with the clara_* tools. Use it whenever the repository has a .clara folder, or someone mentions tickets, the board, a sprint, a standup, a review, or a ticket id such as GEN-12.";
 
-function mainSkill(packageName: string): string {
+/** The note a skill folder `clara setup` writes carries in place of the one above. */
+export const SETUP_NOTE =
+  '<!-- Written by `clara setup`, which rewrites this folder each time it runs, so a change made here is lost. -->';
+
+function mainSkill(packageName: string, note: string): string {
   return [
     frontMatter({ name: MAIN_SKILL, description: MAIN_DESCRIPTION }),
     '',
-    GENERATED,
+    note,
     '',
     guideMarkdown(),
     '',
@@ -162,12 +166,16 @@ function personSkill(skill: PersonSkill): string {
 }
 
 /**
- * The main skill's files, by their path inside its folder. `clara setup` writes the same for
- * an agent that reads skills, so it is the one skill every such agent gets.
+ * The main skill's files, by their path inside its folder. `clara setup` writes the same, with
+ * its own note, for an agent that reads skills, so it is the one skill every such agent gets.
  */
-export function mainSkillFiles(queries: string, packageName = PACKAGE_NAME): ChannelFile[] {
+export function mainSkillFiles(
+  queries: string,
+  packageName = PACKAGE_NAME,
+  note = GENERATED,
+): ChannelFile[] {
   return [
-    { path: 'SKILL.md', content: mainSkill(packageName) },
+    { path: 'SKILL.md', content: mainSkill(packageName, note) },
     { path: 'tools.md', content: toolsReference() },
     { path: 'queries.md', content: queries },
   ];
@@ -279,9 +287,11 @@ function lowerFirst(text: string): string {
 // The block in AGENTS.md or CLAUDE.md
 // ------------------------------------------------------------------------------------------
 
-/** The line that opens Clara's block. A file's block is found by this line's start. */
-export const BLOCK_BEGIN =
-  '<!-- clara:begin. Clara rewrites what is between these two lines; edit outside them. -->';
+/** How the line that opens Clara's block starts, which is how a file's block is found. */
+export const BLOCK_OPENS = '<!-- clara:begin';
+
+/** The line that opens Clara's block. */
+export const BLOCK_BEGIN = `${BLOCK_OPENS}. \`clara setup\` rewrites what is between these two lines; edit outside them. -->`;
 export const BLOCK_END = '<!-- clara:end -->';
 
 /** The block `clara setup` keeps in `AGENTS.md` or `CLAUDE.md`: the board and the agreement. */

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "clara": {
+      "type": "local",
+      "command": "node",
+      "args": ["old-clara.js"],
+      "tools": ["clara_list", "clara_get"],
+      "env": { "TZ": "UTC" }
+    }
+  }
+}

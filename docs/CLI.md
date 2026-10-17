@@ -19,7 +19,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
-- **Agents:** [`mcp`](#clara-mcp), [`resume`](#clara-resume)
+- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`resume`](#clara-resume)
 
 ## Global flags
 
@@ -1052,6 +1052,27 @@ Runs `view.delete`.
 
 ## Agents
 
+### clara setup
+
+Give a coding agent what it needs to work the board.
+
+```
+clara setup <agent> [flags]
+```
+
+Writes three things where the agent reads them: Clara's MCP server in its settings, Clara's skill where it reads skills, and Clara's block, the board and the working agreement, in AGENTS.md, CLAUDE.md or GEMINI.md. The agent is claude, codex, cursor, gemini, antigravity (or agy), opencode or copilot. It writes into this repository, or with --global into your user settings, and changes only Clara's entry or Clara's block, so running it again changes nothing and what you wrote stays. A file it cannot change safely, such as one with a broken block or JSON it cannot read, stops the run before anything is written, with the steps to do it by hand. For Claude Code's user settings, whose format is not confirmed, it prints the commands to run instead. Every agent but Claude Code is set up from its documentation alone, and says so.
+
+| Flag | What it does |
+| --- | --- |
+| `--global` | Write your user settings, for every repository, instead of this one. |
+| `--dry-run` | Say what would change, and change nothing. |
+
+```sh
+clara setup claude
+clara setup codex --dry-run
+clara setup cursor --global
+```
+
 ### clara mcp
 
 Serve the board to a coding agent over MCP.
@@ -1123,6 +1144,7 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `UNDO_CHANGED` | `refused` | 3 | The files changed after the operation, so it cannot be undone safely. |
 | `NOT_TRUSTED` | `refused` | 3 | The commands in this repo have not been trusted on this machine. |
 | `UNCOMMITTED_CHANGES` | `refused` | 3 | The checkout has changes that are not committed, so no commit matches it. |
+| `UNSAFE_EDIT` | `refused` | 3 | A file Clara shares with another tool is not in a shape it can change safely. |
 | `NO_BOARD` | `error` | 1 | There is no Clara board here. |
 | `BOARD_EXISTS` | `error` | 1 | A Clara board already exists here. |
 | `NOT_FOUND` | `error` | 1 | No such ticket, sprint, agent or file. |

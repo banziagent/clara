@@ -1,0 +1,8 @@
+Set up Copilot CLI in this repository:
+  updated  .github/mcp.json       Clara's MCP server, as agent:copilot
+  created  .agents/skills/clara/  Clara's skill: the guide, the tools and the query language
+  created  AGENTS.md              Clara's block: the board and the working agreement
+
+Copilot CLI asks whether to trust this folder the first time. In `copilot -p` it skips the servers of a folder it does not trust, unless GITHUB_COPILOT_PROMPT_MODE_WORKSPACE_MCP=true is set.
+Experimental: written from Copilot CLI's documentation, read 2026-11-16, and not tested against the real CLI.
+Commit these files so everyone who works on the repository gets them.

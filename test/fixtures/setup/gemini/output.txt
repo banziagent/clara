@@ -1,0 +1,7 @@
+Set up Gemini CLI in this repository:
+  updated  .gemini/settings.json  Clara's MCP server, as agent:gemini
+  created  .agents/skills/clara/  Clara's skill: the guide, the tools and the query language
+  created  GEMINI.md              Clara's block: the board and the working agreement
+
+Experimental: written from Gemini CLI's documentation, read 2026-11-16, and not tested against the real CLI.
+Commit these files so everyone who works on the repository gets them.

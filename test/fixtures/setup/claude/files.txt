@@ -1,0 +1,5 @@
+.claude/skills/clara/SKILL.md
+.claude/skills/clara/queries.md
+.claude/skills/clara/tools.md
+.mcp.json
+CLAUDE.md

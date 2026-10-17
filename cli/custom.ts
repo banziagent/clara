@@ -1,7 +1,9 @@
 /**
  * The commands that are more than one operation: the home screen, `init`, `doctor`,
  * `config`, `board`, `standup`, `search`, `open`, `release show`, `list --view` and
- * `completion`, and from `gates.ts`, `trust` and `verify`. Each still changes the board only through `execute`, so every rule holds.
+ * `completion`, from `gates.ts`, `trust` and `verify`, and `setup` and `mcp`, which load
+ * their own modules. Each still changes the board only through `execute`, so every rule holds;
+ * `setup` writes an agent's settings, never the board.
  * Each one's `uses` in `commands.ts` names the operations it runs.
  */
 import { spawnSync } from 'node:child_process';
@@ -807,6 +809,12 @@ export function resumeNote(actor: string, held: readonly HeldTicket[]): string[]
   return lines;
 }
 
+const setup: Custom = async (context, input) => {
+  // Loaded when used: it carries the skill and the agreement, which no other command needs.
+  const { runSetup } = await import('./setup.js');
+  return runSetup(context, input);
+};
+
 const mcp: Custom = async (context) => {
   // `--as` is asked for by name, so a person there is refused rather than passed over.
   const as = context.globals.as;
@@ -858,5 +866,6 @@ export const CUSTOM: Record<string, Custom> = {
   'release show': releaseShow,
   trust,
   verify,
+  setup,
   mcp,
 };

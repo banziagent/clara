@@ -1,0 +1,16 @@
+{
+	"mcpServers": {
+		"github": { "command": "gh", "args": ["mcp", "serve"] },
+		"clara": {
+			"type": "stdio",
+			"command": "npx",
+			"args": [
+				"-y",
+				"clara",
+				"mcp",
+				"--as",
+				"agent:cursor"
+			]
+		}
+	}
+}

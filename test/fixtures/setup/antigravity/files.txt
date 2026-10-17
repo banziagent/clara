@@ -1,0 +1,6 @@
+.agents/mcp_config.json
+.agents/skills/clara/SKILL.md
+.agents/skills/clara/queries.md
+.agents/skills/clara/tools.md
+AGENTS.md
+README.md

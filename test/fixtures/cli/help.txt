@@ -68,8 +68,9 @@ Views
   view delete <name>           Delete a view
 
 Agents
-  mcp     Serve the board to a coding agent over MCP
-  resume  What you were in the middle of, with its last handoff note
+  setup <agent>  Give a coding agent what it needs to work the board
+  mcp            Serve the board to a coding agent over MCP
+  resume         What you were in the middle of, with its last handoff note
 
 Global flags
   --json        Print data as JSON.

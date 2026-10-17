@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "clara": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "clara",
+        "mcp",
+        "--as",
+        "agent:copilot"
+      ],
+      "tools": ["clara_list", "clara_get"],
+      "env": { "TZ": "UTC" }
+    }
+  }
+}

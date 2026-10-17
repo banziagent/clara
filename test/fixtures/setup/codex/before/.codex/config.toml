@@ -1,0 +1,6 @@
+# Codex settings for this repository.
+model = "gpt-5-codex"
+
+[mcp_servers.github]
+command = "gh"
+args = ["mcp", "serve"]

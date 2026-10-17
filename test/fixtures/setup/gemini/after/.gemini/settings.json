@@ -1,0 +1,16 @@
+{
+  // Gemini CLI settings for this repository.
+  "theme": "GitHub",
+  "mcpServers": {
+    "clara": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "clara",
+        "mcp",
+        "--as",
+        "agent:gemini"
+      ]
+    }
+  },
+}

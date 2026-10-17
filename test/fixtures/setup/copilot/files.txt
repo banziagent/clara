@@ -1,0 +1,5 @@
+.agents/skills/clara/SKILL.md
+.agents/skills/clara/queries.md
+.agents/skills/clara/tools.md
+.github/mcp.json
+AGENTS.md
