@@ -2,7 +2,7 @@
 id: CLA-20
 title: The Claude Code plugin
 type: story
-status: in_progress
+status: done
 priority: p1
 points: 5
 assignee: agent:claude
@@ -11,8 +11,9 @@ epic: CLA-14
 depends_on: [CLA-15, CLA-19]
 rank: i049
 created: 2026-11-17T18:06:20Z
-updated: 2026-11-18T01:20:01Z
+updated: 2026-11-18T01:20:40Z
 started: 2026-11-18T01:19:46Z
+completed: 2026-11-18T01:20:40Z
 ---
 
 plugin/ holds the main skill and its reference files, the user-invoked skills (plan, next, standup, review), an MCP config running `npx -y clara mcp`, and a session-start hook written against the current hooks docs. A marketplace file sits at the repo root.
