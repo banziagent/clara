@@ -2,7 +2,7 @@
 id: CLA-21
 title: clara setup <agent>
 type: story
-status: in_progress
+status: done
 priority: p1
 points: 5
 assignee: agent:claude
@@ -11,8 +11,9 @@ epic: CLA-14
 depends_on: [CLA-19]
 rank: i04h
 created: 2026-11-17T18:06:21Z
-updated: 2026-11-18T04:37:22Z
+updated: 2026-11-18T04:38:06Z
 started: 2026-11-18T01:20:40Z
+completed: 2026-11-18T04:38:06Z
 ---
 
 Writes the MCP entry, the skill and a marked block in AGENTS.md or CLAUDE.md for Claude Code, Codex, Cursor, Gemini/Antigravity, OpenCode and Copilot CLI. Project-level unless --global. Agents whose format could not be confirmed get printed steps instead, and say so.
