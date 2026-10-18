@@ -3,7 +3,7 @@
 What exists, what is tested, and what is not built. This file is the source of truth for
 every claim in the README: a feature is "done" only when it has a test that runs in CI.
 
-Last updated at the end of milestone **M2** (2026-11-17).
+Last updated at the end of milestone **M3** (2026-11-18).
 
 ## Built
 
@@ -28,7 +28,7 @@ Last updated at the end of milestone **M2** (2026-11-17).
 | Doctor: `doctor.check` finds and `doctor.fix` repairs what a merge or a hand edit broke | done | `test/unit/doctor/`, `test/unit/ops/doctor.test.ts` |
 | Library public API: `clara` (runs anywhere) and `clara/node` (adds disk storage) | done | `test/unit/core/public-api.test.ts`, `test/unit/core/boundaries.test.ts`, `scripts/pack-smoke-extra.mjs` |
 | Budget: board data for 10,000 tickets, warm, under 500 ms (74 ms) | done | `scripts/budgets-library.mjs`; `docs/BENCHMARKS.md` |
-| CLI: 50 commands for setup, tickets, flow, sprints, releases and saved views (D4 without the agent and planning commands) | done | `test/integration/cli-lifecycle.test.ts`, `test/unit/cli/` |
+| CLI: 54 commands for setting up, tickets, flow, sprints, releases, saved views and agents (`context`, `mcp`, `resume`, `setup`); D4 without the conductor and planning commands | done | `test/integration/cli-lifecycle.test.ts`, `test/unit/cli/` |
 | CLI conventions: `--json` everywhere, `--as`, `--quiet`, colour rules, exit codes 0 to 3, ids as `12`, `gen-12` or `GEN-12`, near-miss suggestions | done | `test/unit/cli/run.test.ts`, `test/unit/cli/args.test.ts`, `test/unit/cli/colour.test.ts` |
 | Output for people and for scripts, pinned by golden files | done | `test/integration/cli-golden.test.ts`, `test/fixtures/cli/` |
 | `clara` on its own: what needs you, what is in progress, what is ready | done | `test/fixtures/cli/home.txt` |
@@ -44,10 +44,18 @@ Last updated at the end of milestone **M2** (2026-11-17).
 | A ticket file that cannot be read is named, not hidden: lists warn, `show` says why, `open` opens it to fix | done | `test/integration/cli-lifecycle.test.ts`; D-069 |
 | Security model (D15) for what exists: paths, trusted commands (only a person grants trust), terminal output, secrets in check output, supply chain, privacy; `SECURITY.md` | done | `test/security/`; `docs/SECURITY-MODEL.md` |
 | Release workflow: a person starts it, it runs every gate, then publishes with provenance through trusted publishing | built, never run | `test/security/supply-chain.test.ts`; `docs/LAUNCH-CHECKLIST.md` |
+| MCP server (D5): `clara mcp` on standard input and output, 16 tools, 3 resources, 4 prompts; agents only, refusals as tool errors with the next step, no tool deletes | done | `test/integration/mcp-conformance.test.ts`, `test/integration/mcp.test.ts`, `test/unit/mcp/`; `docs/MCP.md` |
+| MCP over HTTP: the same server passes the same conformance suite through Streamable HTTP | built, not served | `test/integration/mcp-conformance.test.ts`; `clara serve` (M4) and the hosted app (M8) will serve it |
+| The working agreement (D6), one text in the MCP instructions, the skill, the plugin and the `AGENTS.md` block; board text fenced as information, not instructions | done | `test/unit/context/`, `test/unit/mcp/channels.test.ts` |
+| Context packs: what a ticket needs, within a budget (`clara_context`, `clara context`) | done | `test/unit/ops/context.test.ts`, `test/unit/context/render.test.ts` |
+| `clara resume`: the ticket you were working on and its last handoff | done | `test/unit/cli/resume.test.ts`, `test/integration/plugin-hook.test.ts` |
+| Claude Code plugin: the `clara` skill, `/clara:plan`, `/clara:next`, `/clara:standup`, `/clara:review`, the MCP server and a session-start note, generated from the server | done; validated, installed and connected in Claude Code 2.1.327 | `test/unit/mcp/channels.test.ts`, `test/integration/plugin-hook.test.ts`; `docs/EVIDENCE/M3.md` |
+| `clara setup claude`: `.mcp.json`, `.claude/skills/clara`, the block in `CLAUDE.md` | done; the server it writes was started by Claude Code 2.1.327 | `test/integration/cli-setup.test.ts`; `docs/EVIDENCE/M3.md` |
+| `clara setup` for Codex, Cursor, Gemini CLI, Antigravity, OpenCode and Copilot CLI, in the repository or with `--global` | experimental, not tested against the real CLI | `test/integration/cli-setup.test.ts` against fixtures of each documented format; `docs/VERIFIED.md` Part 2 |
 
 The operations run through the library and the command line. Each declares the doors it
-will be reachable through (CLI, MCP, REST, SDK); MCP arrives with M3 and the local REST
-server with M4. One operation, `verify.record`, is on no door: only `clara verify` records a
+will be reachable through (CLI, MCP, REST, SDK); the CLI and MCP doors exist, and the local
+REST server arrives with M4. One operation, `verify.record`, is on no door: only `clara verify` records a
 result, after running the checks.
 
 ## Not built
@@ -57,10 +65,9 @@ and `clara` answers it as an unknown command or flag.
 
 | Area | Commands and features | Milestone |
 |---|---|---|
-| The agents' door | MCP server (`clara mcp`), the Claude Code plugin and skills, `clara setup <agent>` | M3 |
 | The web board | Local server (`clara serve`), board, backlog, ticket, sprint and settings views, live updates | M4 |
-| The conductor | Running agents: `agents`, `start`, `work`, `stop`, `runs`, `logs`, `review`; agent adapters; the approval bridge; worktrees per run; `clara demo`; setup commands proposed by `init` | M5 |
-| The brain | Planning (`idea`, `plan`, `plan apply`), context packs, playbooks, insights (`stats`, `forecast`, `scorecard`), replay (`board --at`) | M6 |
+| The conductor | Running agents: `agents`, `start`, `work`, `stop`, `runs`, `logs`, `review`; agent adapters; the approval bridge and its `clara_permission` tool; worktrees per run; `clara demo`; setup commands proposed by `init` | M5 |
+| The brain | Planning (`idea`, `plan`, `plan apply`, and the `clara_plan_propose` and `clara_knowledge_propose` tools), playbooks, insights (`stats`, `forecast`, `scorecard`), replay (`board --at`) | M6 |
 | GitHub native | Linking commits and branches, merge means done, `sync`, `hooks install`, the GitHub Action, `github setup`, `export --static`, `badge` | M7 |
 | Hosted | GitHub storage, sign-in, hosted MCP, the Vercel deploy | M8 |
 | Many projects | Workspaces (`init --workspace`) and the home view | M9 |
@@ -82,6 +89,11 @@ claims are reported by `clara doctor` and released by `clara doctor --fix` (rule
 - Disk storage on Linux and Windows: the platform differences are tested here through a
   stubbed platform; the real file systems are covered when hosted CI runs on Linux, macOS
   and Windows.
-- Agent CLIs other than Claude Code: not installed here.
+- Agent CLIs other than Claude Code: not installed here, so `clara setup` for them is built
+  from their documentation (`docs/VERIFIED.md`, read 2026-11-16) and labelled experimental.
+- A Claude Code session that calls Clara's tools through a model: the Claude Code here had no
+  sign-in it could use without touching the owner's own settings. Claude Code started the
+  plugin's server and listed its tools; the calls were made over the same command
+  (`docs/EVIDENCE/M3.md`).
 - The release workflow has never run: publishing is a person's step, and its dry run needs
   the `npm` environment a person creates (`docs/LAUNCH-CHECKLIST.md`).
