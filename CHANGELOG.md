@@ -49,3 +49,20 @@ is written by release-please from the commit history.
 - The security model, `docs/SECURITY-MODEL.md`, with a test for each promise it makes, and
   `SECURITY.md` for reporting a problem.
 - A release workflow a person starts, which runs every gate and publishes with provenance.
+- The agents' door:
+  - `clara mcp`, an MCP server on standard input and output with 16 tools, 3 resources and
+    4 prompts (`docs/MCP.md`). Everything that arrives over it acts as an agent; a rule that
+    says no is a tool error with the next step; no tool deletes anything;
+  - one working agreement of ten rules, given to every agent by the MCP server, the skill,
+    the plugin and the block in `AGENTS.md`, and what the board says fenced as information,
+    not instructions;
+  - context packs: everything a ticket needs, within a size budget (`clara context`,
+    `clara_context`);
+  - a Claude Code plugin, with the `clara` skill, `/clara:plan`, `/clara:next`,
+    `/clara:standup` and `/clara:review`, the MCP server, and a note at the start of each
+    session about the ticket you were working on (`clara resume`);
+  - `clara setup <agent>` for Claude Code, Codex, Cursor, Gemini CLI, Antigravity, OpenCode
+    and Copilot CLI, which writes Clara's server, skill and block where the agent reads
+    them, changes nothing else in those files, and stops before a file it cannot change
+    safely. Every agent but Claude Code is experimental: set up from its documentation, not
+    tested against the real CLI.
