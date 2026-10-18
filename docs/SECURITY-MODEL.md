@@ -69,6 +69,31 @@ links.
 
 **Not built.** Attachment names (D14, M10).
 
+## Agent settings
+
+**Rule.** `clara setup <agent>` writes outside `.clara`, into files a coding agent shares with
+the people who use it, so it writes only what it names and only what is Clara's.
+
+- The agent is one of a fixed list, and each agent's paths are fixed in the code. No other
+  input becomes part of a path. Without `--global` every path is inside the repository; with
+  it, inside the home folder, which comes from `HOME` or `USERPROFILE` and is never guessed.
+- A link is followed only when it stays inside the repository, or the home folder (or the
+  folder `CODEX_HOME` or `COPILOT_HOME` names). A link that leads out, a link that leads
+  nowhere, or a folder where a file should be stops the run.
+- Each change is Clara's entry in a JSON or TOML file, Clara's block of lines between two
+  markers, or a file in Clara's own skill folder. Comments, other entries, indentation and
+  line endings stay as they were. A file Clara cannot read for sure, such as JSON with a
+  mistake in it, a block with one marker missing, or a TOML table of the same name that a
+  person wrote, is refused rather than guessed at.
+- Every file is planned before any is written, so one refusal writes nothing at all. Each
+  file is written whole: a new file beside it, renamed over it, with its permissions kept.
+- What it writes is Clara's own text: the working agreement, the guide and the server's
+  command. No ticket text reaches an agent's instructions file this way.
+
+**Tested by** `test/integration/cli-setup.test.ts`: a link out of the repository, a link
+inside it, a file's permissions, broken JSON and broken markers that leave every other file
+unwritten, a missing home folder, and goldens of each agent's files before and after.
+
 ## Commands
 
 **Rule.** Nothing from a repository's config runs without trust (D8).
