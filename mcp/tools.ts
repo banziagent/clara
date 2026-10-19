@@ -68,13 +68,27 @@ export const LIST_LIMIT = 100;
 
 const IDEA_LIMIT = 1500;
 
-/** Tickets one to a line, fenced: their titles were written by whoever made them. */
+/**
+ * Tickets one to a line, fenced: their titles were written by whoever made them. At most
+ * LIST_LIMIT of them, then how many more there are and the query that shows them all.
+ */
 function listed(
   label: string,
   tickets: readonly Ticket[],
   waiting: Readonly<Record<string, readonly string[]>> = {},
+  query = '',
 ): string {
-  return fence(label, ticketLines(tickets, waiting));
+  const shown = tickets.slice(0, LIST_LIMIT);
+  const text = fence(label, ticketLines(shown, waiting));
+  if (shown.length === tickets.length) return text;
+  return `${text}
+${more(tickets.length - shown.length, query)}`;
+}
+
+/** What a list cut at LIST_LIMIT says after it. */
+function more(left: number, query: string): string {
+  const narrow = query === '' ? 'a query' : `\`${query}\``;
+  return `${count(left, 'more ticket')} ${left === 1 ? 'is' : 'are'} not shown: \`clara_list\` with ${narrow} lists them all.`;
 }
 
 /** "1 ticket", "3 tickets". */
@@ -370,22 +384,33 @@ const sprint = plain('clara_sprint', sprintShow, (value) => {
   lines.push(
     `Done: ${value.done} of ${count(value.tickets.length, 'ticket')}, ${value.points_done} of ${count(value.points, 'point')}.`,
   );
-  if (value.tickets.length > 0) lines.push(listed(`tickets in ${s.id}`, value.tickets));
+  if (value.tickets.length > 0) {
+    lines.push(listed(`tickets in ${s.id}`, value.tickets, {}, `sprint:${s.id}`));
+  }
   return lines.join('\n');
 });
 
 const standup = plain('clara_standup', projectStandup, (value) => {
   const report: string[] = [];
-  const section = (title: string, tickets: Ticket[]) => {
+  const cut: string[] = [];
+  const section = (title: string, tickets: Ticket[], query: string) => {
     if (report.length > 0) report.push('');
     report.push(`${title} (${tickets.length}):`);
-    report.push(tickets.length === 0 ? 'Nothing.' : ticketLines(tickets));
+    report.push(tickets.length === 0 ? 'Nothing.' : ticketLines(tickets.slice(0, LIST_LIMIT)));
+    if (tickets.length > LIST_LIMIT) cut.push(more(tickets.length - LIST_LIMIT, query));
   };
-  section(`Done in the last ${value.since}`, value.done);
-  section('Waiting for review', value.in_review);
-  section('In progress', value.in_progress);
-  section('Blocked', value.blocked);
+  section(
+    `Done in the last ${value.since}`,
+    value.done,
+    `status:done completed<=${value.since} sort:-completed`,
+  );
+  section('Waiting for review', value.in_review, 'status:in_review');
+  section('In progress', value.in_progress, 'status:in_progress');
+  section('Blocked', value.blocked, 'status:blocked');
   const lines = [`Standup for the last ${value.since}.`, fence('standup', report.join('\n'))];
+  if (cut.length > 0) {
+    lines.push(`Each list stops at ${LIST_LIMIT} tickets. ${cut.join(' ')}`);
+  }
   if (value.stale.length > 0) {
     lines.push(`No news for a while: ${value.stale.join(', ')}.`);
   }
