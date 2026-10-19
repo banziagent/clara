@@ -308,7 +308,9 @@ export function mcpConformance(name: string, harness: McpHarness): void {
         const spec = TOOLS.find((candidate) => candidate.name === tool.name) as ToolSpec;
         expect(schemaInvalid(tool.inputSchema), tool.name).toBeUndefined();
         expect(schemaDisagreements(tool.inputSchema, spec), tool.name).toEqual([]);
-        expect(tool.annotations?.destructiveHint, tool.name).toBe(false);
+        expect(tool.annotations?.destructiveHint, tool.name).toBe(
+          ['clara_update', 'clara_checkpoint'].includes(tool.name),
+        );
       }
 
       // The loop, as an agent works it, through every tool.

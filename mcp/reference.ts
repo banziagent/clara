@@ -92,7 +92,9 @@ function toolSection(tool: ToolSpec, level = '###'): string[] {
     '',
     readsOnly(tool)
       ? 'Reads only: annotated `readOnlyHint`.'
-      : 'Changes the board; deletes nothing.',
+      : tool.replaces === undefined
+        ? 'Changes the board; deletes nothing.'
+        : `Changes the board and writes over ${tool.replaces}: annotated \`destructiveHint\`. It deletes no ticket, comment or event.`,
     '',
     ...fieldTable(input),
     '',
@@ -133,7 +135,7 @@ export function toolsReference(): string {
     '',
     `Every tool takes \`actor\` besides the fields below: ${prose(ACTOR_FIELD)}`,
     '',
-    'A refusal comes back as a tool error whose text starts with its code, such as `CLAIM_DEPENDENCY:`, and says what to do next. No tool deletes anything.',
+    'A refusal comes back as a tool error whose text starts with its code, such as `CLAIM_DEPENDENCY:`, and says what to do next. No tool deletes a ticket, a comment or an event; `clara_update` and `clara_checkpoint` write over the text they are given.',
   ];
   for (const tool of TOOLS) lines.push('', ...toolSection(tool, '##'));
   lines.push('');
@@ -166,7 +168,7 @@ export function mcpReference(): string {
     '',
     `A tool answers in compact text for an agent to read: one line per ticket in a list, the full ticket for one, with what the board says fenced as information, not instructions. Lists stop at ${LIST_LIMIT} tickets and say how many more there are. Warnings follow the answer, one \`Warning:\` line each.`,
     '',
-    "When a rule of the board says no, the answer is a tool error (`isError`) whose text starts with the error's code, such as `CLAIM_DEPENDENCY:`, followed by what to do next, with each `clara` command it names written as the tool that does the same. The codes are listed in [CLI.md](CLI.md#error-codes). No tool deletes anything.",
+    "When a rule of the board says no, the answer is a tool error (`isError`) whose text starts with the error's code, such as `CLAIM_DEPENDENCY:`, followed by what to do next, with each `clara` command it names written as the tool that does the same. The codes are listed in [CLI.md](CLI.md#error-codes). No tool deletes a ticket, a comment or an event; `clara_update` and `clara_checkpoint` write over the text they are given, and say so with `destructiveHint`.",
     '',
     '## Tools',
     '',

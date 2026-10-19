@@ -20,7 +20,7 @@ Every tool takes `actor` besides the fields below: Your name as an agent: "claud
 
 A tool answers in compact text for an agent to read: one line per ticket in a list, the full ticket for one, with what the board says fenced as information, not instructions. Lists stop at 100 tickets and say how many more there are. Warnings follow the answer, one `Warning:` line each.
 
-When a rule of the board says no, the answer is a tool error (`isError`) whose text starts with the error's code, such as `CLAIM_DEPENDENCY:`, followed by what to do next, with each `clara` command it names written as the tool that does the same. The codes are listed in [CLI.md](CLI.md#error-codes). No tool deletes anything.
+When a rule of the board says no, the answer is a tool error (`isError`) whose text starts with the error's code, such as `CLAIM_DEPENDENCY:`, followed by what to do next, with each `clara` command it names written as the tool that does the same. The codes are listed in [CLI.md](CLI.md#error-codes). No tool deletes a ticket, a comment or an event; `clara_update` and `clara_checkpoint` write over the text they are given, and say so with `destructiveHint`.
 
 ## Tools
 
@@ -131,9 +131,9 @@ Runs `ticket.create`.
 
 ### clara_update
 
-Changes the fields given and leaves the rest. `null` clears a field. Claiming, blocking and completing have their own tools, so the log says what happened in words.
+Changes the fields given and leaves the rest. `null` clears a field. Claiming, blocking and completing have their own tools, so the log says what happened in words. You rewrite the body only of a ticket you hold, and keep its acceptance criteria and handoff note as they are.
 
-Changes the board; deletes nothing.
+Changes the board and writes over the value of each field it is given: annotated `destructiveHint`. It deletes no ticket, comment or event.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -185,7 +185,7 @@ Runs `ticket.release`.
 
 Rewrites the ticket's Handoff section so a fresh session, or someone else, can carry on: what is done, what is next, what to watch out for. Can tick acceptance criteria by number, starting at 1.
 
-Changes the board; deletes nothing.
+Changes the board and writes over the handoff note, with the one it is given: annotated `destructiveHint`. It deletes no ticket, comment or event.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |

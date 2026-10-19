@@ -13,7 +13,7 @@ import {
   ticketUnlink,
   ticketUpdate,
 } from '../../../library/ops/tickets.js';
-import { ticketClaim, ticketMove } from '../../../library/ops/workflow.js';
+import { ticketCheckpoint, ticketClaim, ticketMove } from '../../../library/ops/workflow.js';
 import { AGENT, OTHER_AGENT, PERSON, testBoard } from '../../helpers/board.js';
 
 describe('ticket.create', () => {
@@ -298,6 +298,68 @@ describe('ticket.update', () => {
     expect((await board.refuse(ticketUpdate, PERSON, { id, sprint: 'S1' })).code).toBe(
       'SPRINT_STATUS',
     );
+  });
+
+  describe('a body an agent writes', () => {
+    const CRITERIA = ['A link signs you in', 'It expires'];
+    const body = (description: string) =>
+      `${description}\n\n## Acceptance criteria\n\n- [ ] A link signs you in\n- [ ] It expires`;
+
+    it('is only for a ticket the agent holds', async () => {
+      const board = testBoard();
+      const id = await board.create('Sign-in', { description: 'Email links.', criteria: CRITERIA });
+      const free = await board.refuse(ticketUpdate, AGENT, { id, body: body('Gone.') });
+      expect(free.code).toBe('NOT_HOLDER');
+      await board.run(ticketClaim, OTHER_AGENT, { id });
+      const held = await board.refuse(ticketUpdate, AGENT, { id, body: body('Gone.') });
+      expect(held.code).toBe('NOT_HOLDER');
+      expect((await board.ticket(id)).body).toBe(body('Email links.'));
+      // Fields other than the body are logged in words and stay open to any agent.
+      await board.run(ticketUpdate, AGENT, { id, add_labels: ['auth'] });
+    });
+
+    it('rewrites the description and keeps the criteria and the handoff note', async () => {
+      const board = testBoard();
+      const id = await board.create('Sign-in', { description: 'Email links.', criteria: CRITERIA });
+      await board.run(ticketClaim, AGENT, { id });
+      await board.run(ticketCheckpoint, AGENT, { id, handoff: 'Tokens table exists.', done: [1] });
+      const now = (await board.ticket(id)).body;
+      const rewritten = now.replace('Email links.', 'Email links, valid for fifteen minutes.');
+      const { value } = await board.run(ticketUpdate, AGENT, { id, body: rewritten });
+      expect(value.ticket.body).toBe(rewritten);
+
+      const weaker = rewritten.replace('- [ ] It expires', '- [x] It expires');
+      const criteria = await board.refuse(ticketUpdate, AGENT, { id, body: weaker });
+      expect(criteria.code).toBe('PERSON_ONLY');
+      expect(criteria.hint).toContain('clara checkpoint');
+      const dropped = rewritten.slice(0, rewritten.indexOf('## Acceptance criteria'));
+      expect((await board.refuse(ticketUpdate, AGENT, { id, body: dropped })).code).toBe(
+        'PERSON_ONLY',
+      );
+      const handoff = rewritten.replace('Tokens table exists.', 'Nothing done.');
+      expect((await board.refuse(ticketUpdate, AGENT, { id, body: handoff })).code).toBe(
+        'INVALID_INPUT',
+      );
+      expect((await board.ticket(id)).body).toBe(rewritten);
+    });
+
+    it('stops when the work is handed in', async () => {
+      const board = testBoard();
+      const id = await board.create('Sign-in', { description: 'Email links.', criteria: CRITERIA });
+      await board.run(ticketClaim, AGENT, { id });
+      await board.run(ticketMove, PERSON, { id, to: 'in_review' });
+      const late = await board.refuse(ticketUpdate, AGENT, { id, body: body('Later.') });
+      expect(late.code).toBe('PERSON_ONLY');
+      expect(late.message).toContain('is in review');
+    });
+
+    it('is not a rule for people, who may change any of it', async () => {
+      const board = testBoard();
+      const id = await board.create('Sign-in', { description: 'Email links.', criteria: CRITERIA });
+      await board.run(ticketClaim, AGENT, { id });
+      const { value } = await board.run(ticketUpdate, PERSON, { id, body: 'Rewritten.' });
+      expect(value.ticket.body).toBe('Rewritten.');
+    });
   });
 });
 

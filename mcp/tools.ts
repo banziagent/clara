@@ -5,8 +5,9 @@
  * reads: one line per ticket in a list, Markdown for one ticket. Whatever came from the board
  * is kept to one line with nothing hidden in it, or fenced as information.
  *
- * No tool deletes anything. Archiving, rejecting and assigning work to others are left to
- * people, in the command line and the web board.
+ * No tool deletes a ticket, a comment or a line of the log; the two that write over text, an
+ * edit and a checkpoint's handoff note, say so. Archiving, rejecting and assigning work to
+ * others are left to people, in the command line and the web board.
  */
 import { fence } from '../library/context/fence.js';
 import {
@@ -60,6 +61,11 @@ export interface ToolSpec {
   input?: JsonSchemaObject;
   /** Fields of `input` the tool reads itself and passes to no operation: a verdict picks one. */
   own?: readonly string[];
+  /**
+   * What it writes over, when it does: then it is annotated `destructiveHint`. No tool deletes
+   * a ticket, a comment or a line of the log, but an edit replaces the text it is given.
+   */
+  replaces?: string;
   run(call: Call, args: Record<string, unknown>): Promise<string>;
 }
 
@@ -101,13 +107,14 @@ function plain<I, O>(
   name: string,
   op: Operation<I, O>,
   render: (value: O) => string,
-  more: { title?: string; description?: string } = {},
+  more: { title?: string; description?: string; replaces?: string } = {},
 ): ToolSpec {
   return {
     name,
     title: more.title ?? op.title,
     description: more.description ?? op.description,
     operations: [op],
+    ...(more.replaces === undefined ? {} : { replaces: more.replaces }),
     async run(call, args) {
       return render(await call(op, args));
     },
@@ -254,7 +261,8 @@ const update = plain(
   (value) => `Updated ${ticketLine(value.ticket)}`,
   {
     description:
-      'Changes the fields given and leaves the rest. `null` clears a field. Claiming, blocking and completing have their own tools, so the log says what happened in words.',
+      'Changes the fields given and leaves the rest. `null` clears a field. Claiming, blocking and completing have their own tools, so the log says what happened in words. You rewrite the body only of a ticket you hold, and keep its acceptance criteria and handoff note as they are.',
+    replaces: 'the value of each field it is given',
   },
 );
 
@@ -276,11 +284,16 @@ const release = plain(
   },
 );
 
-const checkpoint = plain('clara_checkpoint', ticketCheckpoint, (value) => {
-  const criteria = parseCriteria(value.ticket.body);
-  const met = criteria.filter((criterion) => criterion.done).length;
-  return `Saved the handoff on ${value.ticket.id}.${criteria.length === 0 ? '' : ` Criteria met: ${met} of ${criteria.length}.`}`;
-});
+const checkpoint = plain(
+  'clara_checkpoint',
+  ticketCheckpoint,
+  (value) => {
+    const criteria = parseCriteria(value.ticket.body);
+    const met = criteria.filter((criterion) => criterion.done).length;
+    return `Saved the handoff on ${value.ticket.id}.${criteria.length === 0 ? '' : ` Criteria met: ${met} of ${criteria.length}.`}`;
+  },
+  { replaces: 'the handoff note, with the one it is given' },
+);
 
 const block = plain(
   'clara_block',

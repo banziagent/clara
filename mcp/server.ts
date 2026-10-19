@@ -226,7 +226,7 @@ export function createServer(options: ClaraServerOptions): McpServer {
             }
           : {
               readOnlyHint: false,
-              destructiveHint: false,
+              destructiveHint: tool.replaces !== undefined,
               idempotentHint: false,
               openWorldHint: false,
             },

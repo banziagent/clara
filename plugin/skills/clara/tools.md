@@ -2,7 +2,7 @@
 
 Every tool takes `actor` besides the fields below: Your name as an agent: "claude" or "agent:claude". Usually left out: Clara takes it from CLARA_ACTOR or from your client, and then refuses any other name. It always means an agent, never a person, and a connection keeps the name its first call used.
 
-A refusal comes back as a tool error whose text starts with its code, such as `CLAIM_DEPENDENCY:`, and says what to do next. No tool deletes anything.
+A refusal comes back as a tool error whose text starts with its code, such as `CLAIM_DEPENDENCY:`, and says what to do next. No tool deletes a ticket, a comment or an event; `clara_update` and `clara_checkpoint` write over the text they are given.
 
 ## clara_project
 
@@ -92,9 +92,9 @@ Runs `ticket.create`.
 
 ## clara_update
 
-Changes the fields given and leaves the rest. `null` clears a field. Claiming, blocking and completing have their own tools, so the log says what happened in words.
+Changes the fields given and leaves the rest. `null` clears a field. Claiming, blocking and completing have their own tools, so the log says what happened in words. You rewrite the body only of a ticket you hold, and keep its acceptance criteria and handoff note as they are.
 
-Changes the board; deletes nothing.
+Changes the board and writes over the value of each field it is given: annotated `destructiveHint`. It deletes no ticket, comment or event.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -146,7 +146,7 @@ Runs `ticket.release`.
 
 Rewrites the ticket's Handoff section so a fresh session, or someone else, can carry on: what is done, what is next, what to watch out for. Can tick acceptance criteria by number, starting at 1.
 
-Changes the board; deletes nothing.
+Changes the board and writes over the handoff note, with the one it is given: annotated `destructiveHint`. It deletes no ticket, comment or event.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |

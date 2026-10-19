@@ -512,7 +512,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Agents',
     summary: 'Serve the board to a coding agent over MCP',
     description:
-      "Speaks the Model Context Protocol on standard input and output, for a coding agent that starts it. The agent gets the working agreement; sixteen tools to find ready work, claim it, read its context, checkpoint, block with a question, comment, and hand it in for review; the idea, a guide and each ticket to read; and four prompts: plan, standup, review and retro. Everything it does is done as agent:<name>, named by --as or CLARA_ACTOR when that names an agent, by the tool call, or by the agent's client; never as a person. Nothing is deleted over MCP. docs/MCP.md describes every tool, resource and prompt.",
+      "Speaks the Model Context Protocol on standard input and output, for a coding agent that starts it. The agent gets the working agreement; sixteen tools to find ready work, claim it, read its context, checkpoint, block with a question, comment, and hand it in for review; the idea, a guide and each ticket to read; and four prompts: plan, standup, review and retro. Everything it does is done as agent:<name>, named by --as or CLARA_ACTOR when that names an agent, by the agent's client, or by the tool call; never as a person, and never as another agent. Nothing is deleted over MCP. docs/MCP.md describes every tool, resource and prompt.",
     uses: [
       'project.show',
       'idea.get',

@@ -4,7 +4,13 @@
  */
 import { z } from 'zod';
 import { fail } from '../errors.js';
-import { addCriteria, parseCriteria } from '../format/body.js';
+import {
+  addCriteria,
+  CRITERIA_TITLE,
+  getSection,
+  HANDOFF_TITLE,
+  parseCriteria,
+} from '../format/body.js';
 import { activeSprintOf } from '../model/board.js';
 import { isAgentActor, ticketNumber } from '../model/ids.js';
 import {
@@ -29,7 +35,15 @@ import {
 import { epicChildren, epicProgress } from '../rules/epics.js';
 import { compareRank, lastRank, rankAfter, rankBetween, spacedRanks } from '../rules/rank.js';
 import { readyTickets } from '../rules/ready.js';
-import { checkWip, idIn, queryTickets, sprintIn, ticketOut, ticketResult } from './common.js';
+import {
+  checkWip,
+  idIn,
+  queryTickets,
+  requireHolder,
+  sprintIn,
+  ticketOut,
+  ticketResult,
+} from './common.js';
 import { defineOperation } from './define.js';
 import type { Transaction } from './tx.js';
 
@@ -332,11 +346,44 @@ const FIELDS = [
   'body',
 ] as const;
 
+/**
+ * An agent rewrites the description of a ticket it holds and is working on, and nothing else
+ * of the body: once handed in, the body is what the review judges; the acceptance criteria are what its work is judged by, so a person changes them and the agent
+ * ticks them with a checkpoint; the handoff note is what a checkpoint writes.
+ */
+function agentMayRewrite(tx: Transaction, ticket: Ticket, body: string): void {
+  requireHolder(tx, ticket);
+  if (ticket.status === 'in_review') {
+    throw fail(
+      'PERSON_ONLY',
+      `${ticket.id} is in review, so only a person changes its body now.`,
+      `Comment on it instead with \`clara comment ${ticket.id}\`. If the work changes, the review sends it back.`,
+      { ticket: ticket.id },
+    );
+  }
+  if (getSection(body, CRITERIA_TITLE) !== getSection(ticket.body, CRITERIA_TITLE)) {
+    throw fail(
+      'PERSON_ONLY',
+      `Only a person changes the acceptance criteria of ${ticket.id}.`,
+      `Keep the "${CRITERIA_TITLE}" section as it is. Tick criteria with \`clara checkpoint ${ticket.id}\`, or comment to ask a person for a change.`,
+      { ticket: ticket.id },
+    );
+  }
+  if (getSection(body, HANDOFF_TITLE) !== getSection(ticket.body, HANDOFF_TITLE)) {
+    throw fail(
+      'INVALID_INPUT',
+      `An edit cannot change the handoff note of ${ticket.id}.`,
+      `Keep the "${HANDOFF_TITLE}" section as it is, and write it with \`clara checkpoint ${ticket.id}\`.`,
+      { ticket: ticket.id },
+    );
+  }
+}
+
 export const ticketUpdate = defineOperation({
   name: 'ticket.update',
   title: 'Edit a ticket',
   description:
-    'Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words.',
+    'Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body only of a ticket it holds, and keeps its acceptance criteria and handoff note as they are.',
   input: z.strictObject({
     id: idIn,
     title: titleSchema.optional(),
@@ -390,7 +437,10 @@ export const ticketUpdate = defineOperation({
     set('due', input.due);
     set('branch', input.branch);
     set('pr', input.pr);
-    if (input.body !== undefined) next.body = input.body;
+    if (input.body !== undefined && input.body !== ticket.body) {
+      if (tx.isAgent) agentMayRewrite(tx, ticket, input.body);
+      next.body = input.body;
+    }
     let labels = input.labels ?? ticket.labels;
     labels = [...labels, ...input.add_labels].filter(
       (label) => !input.remove_labels.includes(label),

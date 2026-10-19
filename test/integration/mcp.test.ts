@@ -72,7 +72,8 @@ describe('clara mcp over stdio', () => {
       expect(tool.inputSchema.properties?.actor, tool.name).toMatchObject({ type: 'string' });
       expect(tool.annotations, tool.name).toMatchObject({
         readOnlyHint: READS.includes(tool.name),
-        destructiveHint: false,
+        // Only an edit and a checkpoint's handoff note write over text; nothing deletes.
+        destructiveHint: ['clara_update', 'clara_checkpoint'].includes(tool.name),
         openWorldHint: false,
       });
     }
