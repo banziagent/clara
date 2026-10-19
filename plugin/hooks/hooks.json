@@ -11,6 +11,8 @@
               "${CLAUDE_PLUGIN_ROOT}/hooks/session-start.mjs",
               "npx",
               "-y",
+              "--prefix",
+              "${CLAUDE_PLUGIN_ROOT}",
               "clara"
             ],
             "timeout": 20

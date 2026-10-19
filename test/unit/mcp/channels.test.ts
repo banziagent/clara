@@ -194,10 +194,15 @@ describe('the plugin', () => {
   });
 
   it('starts the server and the hook through npx, by the package name, as agent:claude', () => {
+    // npx looks the package up from the plugin's own folder, not the repository that is open
+    // (test/security/launcher.test.ts).
     const mcp = JSON.parse(file(`${PLUGIN_DIR}/.mcp.json`));
     expect(mcp).toEqual({
       mcpServers: {
-        clara: { command: 'npx', args: ['-y', pkg.name, 'mcp', '--as', PLUGIN_AGENT] },
+        clara: {
+          command: 'npx',
+          args: ['-y', '--prefix', PLUGIN_ROOT, pkg.name, 'mcp', '--as', PLUGIN_AGENT],
+        },
       },
     });
     expect(RESUME).toEqual(['resume', '--quiet', '--as', PLUGIN_AGENT]);
@@ -212,7 +217,7 @@ describe('the plugin', () => {
       {
         type: 'command',
         command: 'node',
-        args: [`${PLUGIN_ROOT}/${HOOK_SCRIPT}`, 'npx', '-y', pkg.name],
+        args: [`${PLUGIN_ROOT}/${HOOK_SCRIPT}`, 'npx', '-y', '--prefix', PLUGIN_ROOT, pkg.name],
         timeout: HOOK_TIMEOUT_SECONDS,
       },
     ]);

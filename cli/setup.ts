@@ -111,17 +111,27 @@ interface AgentSpec {
   files: (place: Place) => Target[];
   /** Said after the files, for each scope. */
   notes?: (place: Place) => string[];
-  /** For a scope Clara does not write, the steps to do it by hand. */
-  manual?: Partial<Record<SetupScope, () => string[]>>;
+  /** For a scope Clara does not write, the steps to do it by hand, at the place given. */
+  manual?: Partial<Record<SetupScope, (place: Place) => string[]>>;
 }
 
 // ------------------------------------------------------------------------------------------
 // The three things each agent gets
 // ------------------------------------------------------------------------------------------
 
-/** How every agent starts Clara's server: `npx -y clara mcp`, as the agent named. */
-export function serverCommand(agent?: string): string[] {
-  return [...pluginCommand(PACKAGE_NAME), 'mcp', ...(agent === undefined ? [] : ['--as', agent])];
+/**
+ * How every agent starts Clara's server: `npx -y clara mcp`, as the agent named. A repository's
+ * own settings already decide what runs in it, so they keep the plain command, which also runs
+ * the version the repository installs. A user's settings start Clara in whatever repository is
+ * open, so they look the package up from the home folder, never from that repository.
+ */
+export function serverCommand(place: Pick<Place, 'scope' | 'root'>, agent?: string): string[] {
+  const from = place.scope === 'project' ? undefined : place.root;
+  return [
+    ...pluginCommand(PACKAGE_NAME, from),
+    'mcp',
+    ...(agent === undefined ? [] : ['--as', agent]),
+  ];
 }
 
 const MARKDOWN: Markers = { begin: BLOCK_OPENS, end: BLOCK_END };
@@ -214,6 +224,11 @@ function skillTargets(place: Place, skills: string, queries: () => string): Targ
   }));
 }
 
+/** A word as a POSIX shell reads it back: quoted only when it has to be. */
+function shellWord(word: string): string {
+  return /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
+}
+
 /** Whether a skill's guide is one Clara wrote: by `clara setup`, or copied from the plugin. */
 function isClaraSkill(guide: string): boolean {
   return guide.split('\n').some((line) => line === SETUP_NOTE || line === GENERATED_NOTE);
@@ -269,7 +284,7 @@ const AGENTS: readonly AgentSpec[] = [
       // A CLAUDE.md that imports AGENTS.md gets the block from there, so it is written once.
       const claude = place.read(join(root, 'CLAUDE.md'));
       const imports = claude !== undefined && /^@(?:\.\/)?AGENTS\.md\s*$/m.test(claude);
-      const [command, ...args] = serverCommand();
+      const [command, ...args] = serverCommand(place);
       return [
         // No --as: Copilot CLI reads .mcp.json too, so the server names the agent from its client.
         jsonTarget(place, join(root, '.mcp.json'), ['mcpServers', PLUGIN_NAME], { command, args }),
@@ -282,11 +297,11 @@ const AGENTS: readonly AgentSpec[] = [
       `The Clara plugin gives Claude Code more: /clara:plan, /clara:next, /clara:standup, /clara:review and a note at the start of each session about the ticket in hand. Install it with \`claude plugin install ${PLUGIN_NAME} --marketplace ${MARKETPLACE}\`.`,
     ],
     manual: {
-      user: () => [
+      user: (place) => [
         "Clara does not write Claude Code's user settings, whose format it has not confirmed. Run one of these yourself:",
         `  claude plugin install ${PLUGIN_NAME} --marketplace ${MARKETPLACE}`,
         '      the plugin: the tools, the working agreement, /clara:plan, /clara:next, /clara:standup, /clara:review and a note at the start of each session',
-        `  claude mcp add --scope user ${PLUGIN_NAME} -- ${serverCommand('agent:claude').join(' ')}`,
+        `  claude mcp add --scope user ${PLUGIN_NAME} -- ${serverCommand(place, 'agent:claude').map(shellWord).join(' ')}`,
         '      the tools and the working agreement only',
       ],
     },
@@ -302,7 +317,7 @@ const AGENTS: readonly AgentSpec[] = [
           : homeOf(place, 'CODEX_HOME', '.codex');
       const base = place.scope === 'project' ? place.root : home;
       const config = join(home, 'config.toml');
-      const [command, ...args] = serverCommand('agent:codex');
+      const [command, ...args] = serverCommand(place, 'agent:codex');
       const block = [
         `${TOML.begin}. \`clara setup\` rewrites what is between these two lines; edit outside them.`,
         `[mcp_servers.${PLUGIN_NAME}]`,
@@ -362,7 +377,7 @@ const AGENTS: readonly AgentSpec[] = [
     name: 'Cursor',
     tried: false,
     files: (place) => {
-      const [command, ...args] = serverCommand('agent:cursor');
+      const [command, ...args] = serverCommand(place, 'agent:cursor');
       const targets = [
         jsonTarget(
           place,
@@ -389,7 +404,7 @@ const AGENTS: readonly AgentSpec[] = [
     name: 'Gemini CLI',
     tried: false,
     files: (place) => {
-      const [command, ...args] = serverCommand('agent:gemini');
+      const [command, ...args] = serverCommand(place, 'agent:gemini');
       return [
         jsonTarget(
           place,
@@ -411,7 +426,7 @@ const AGENTS: readonly AgentSpec[] = [
     name: 'Antigravity',
     tried: false,
     files: (place) => {
-      const [command, ...args] = serverCommand('agent:antigravity');
+      const [command, ...args] = serverCommand(place, 'agent:antigravity');
       const project = place.scope === 'project';
       return [
         jsonTarget(
@@ -449,7 +464,7 @@ const AGENTS: readonly AgentSpec[] = [
           place,
           config,
           ['mcp', 'servers', PLUGIN_NAME],
-          { type: 'local', command: serverCommand('agent:opencode') },
+          { type: 'local', command: serverCommand(place, 'agent:opencode') },
           {
             agent: 'agent:opencode',
             start: '{\n  "$schema": "https://opencode.ai/config.json"\n}\n',
@@ -469,7 +484,7 @@ const AGENTS: readonly AgentSpec[] = [
       const project = place.scope === 'project';
       const home = project ? place.root : homeOf(place, 'COPILOT_HOME', '.copilot');
       const config = join(home, project ? '.github/mcp.json' : 'mcp-config.json');
-      const [command, ...args] = serverCommand('agent:copilot');
+      const [command, ...args] = serverCommand(place, 'agent:copilot');
       return [
         {
           ...jsonTarget(
@@ -747,6 +762,12 @@ export async function runSetup(context: Context, input: Record<string, unknown>)
 
   const manual = agent.manual?.[scope];
   if (manual !== undefined) {
+    const steps = manual({
+      scope,
+      root: scope === 'project' ? context.place.root : homeFolder(context.io.env),
+      env: context.io.env,
+      read: readIfFile,
+    });
     if (context.globals.json)
       context.json({
         agent: agent.id,
@@ -754,9 +775,9 @@ export async function runSetup(context: Context, input: Record<string, unknown>)
         dry_run: dryRun,
         files: [],
         notes: [],
-        manual: manual(),
+        manual: steps,
       });
-    else context.out(manual());
+    else context.out(steps);
     return 0;
   }
 

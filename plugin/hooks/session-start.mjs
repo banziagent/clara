@@ -1,7 +1,7 @@
 // The plugin's session-start hook. Claude Code runs it when a session starts, resumes, is
 // cleared or is compacted, and adds what it prints to the session as context.
 //
-//   node session-start.mjs <command...>     for the plugin: node session-start.mjs npx -y clara
+//   node session-start.mjs <command...>     for the plugin: node session-start.mjs npx -y --prefix <plugin> clara
 //
 // It looks for a Clara board the way `clara` does. Where there is none it prints nothing and
 // runs nothing, so a session in any other project costs no time and no download. Where there

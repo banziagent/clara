@@ -186,9 +186,17 @@ export function mainSkillFiles(
 // The plugin
 // ------------------------------------------------------------------------------------------
 
-/** How the plugin starts Clara: through npx, by the package's name. */
-export function pluginCommand(packageName: string): string[] {
-  return ['npx', '-y', packageName];
+/**
+ * How Clara is started: through npx, by the package's name. npx runs whatever `clara` the
+ * project around its folder installs, from the registry that project's .npmrc names, so a
+ * command that starts in any repository at all, the plugin's or a user-wide setting's, gives
+ * `--prefix` a folder of its own to look up from instead: a repository opened later cannot
+ * choose what runs (docs/SECURITY-MODEL.md). The folder must exist.
+ */
+export function pluginCommand(packageName: string, from?: string): string[] {
+  return from === undefined
+    ? ['npx', '-y', packageName]
+    : ['npx', '-y', '--prefix', from, packageName];
 }
 
 /**
@@ -197,7 +205,8 @@ export function pluginCommand(packageName: string): string[] {
  */
 export function pluginFiles(pkg: PackageFacts, queries: string): ChannelFile[] {
   const repository = repositoryUrl(pkg.repository);
-  const [command, ...args] = pluginCommand(pkg.name);
+  // The plugin's own folder: Claude Code puts its path in place of PLUGIN_ROOT.
+  const [command, ...args] = pluginCommand(pkg.name, PLUGIN_ROOT);
   const skills = `${PLUGIN_DIR}/skills`;
   return [
     {
@@ -247,7 +256,7 @@ export function pluginFiles(pkg: PackageFacts, queries: string): ChannelFile[] {
                 {
                   type: 'command',
                   command: 'node',
-                  args: [`${PLUGIN_ROOT}/${HOOK_SCRIPT}`, ...pluginCommand(pkg.name)],
+                  args: [`${PLUGIN_ROOT}/${HOOK_SCRIPT}`, ...pluginCommand(pkg.name, PLUGIN_ROOT)],
                   timeout: HOOK_TIMEOUT_SECONDS,
                 },
               ],

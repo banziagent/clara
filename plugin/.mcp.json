@@ -4,6 +4,8 @@
       "command": "npx",
       "args": [
         "-y",
+        "--prefix",
+        "${CLAUDE_PLUGIN_ROOT}",
         "clara",
         "mcp",
         "--as",

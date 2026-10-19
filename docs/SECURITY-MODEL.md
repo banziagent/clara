@@ -41,7 +41,8 @@ accounts of its own, so there is no service to attack.
 | [Commands](#commands) | Built. The hosted app comes with M8. | `library/conductor/trust.ts`, `cli/gates.ts` | `test/security/commands.test.ts` |
 | [Content in the terminal](#content) | Built. Markdown in the browser comes with M4. | `cli/colour.ts` | `test/security/terminal.test.ts` |
 | [Secrets in what checks print](#secrets) | Built | `library/conductor/redact.ts` | `test/security/secrets.test.ts` |
-| [Agents](#agents) | Review gate and trust built; fencing comes with M3, the conductor's guards with M5 | `library/rules/`, `library/ops/workflow.ts`, `cli/gates.ts` | `test/property/ops.property.test.ts`, `test/security/commands.test.ts` |
+| [Agent settings](#agent-settings) | Built | `cli/setup.ts`, `cli/config-edit.ts`, `mcp/channels.ts` | `test/integration/cli-setup.test.ts`, `test/security/launcher.test.ts` |
+| [Agents](#agents) | Built: the review gate, trust, fencing, MCP identity, what an agent may edit. The conductor's guards come with M5. | `library/rules/`, `library/ops/`, `library/context/`, `mcp/server.ts`, `cli/gates.ts` | `test/property/ops.property.test.ts`, `test/unit/context/render.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts` |
 | [Supply chain](#supply-chain) | Built. Publishing is a person's step. | `package.json`, `package-lock.json`, `.github/workflows/` | `test/security/supply-chain.test.ts`, `scripts/pack-smoke.mjs` |
 | [Privacy](#privacy) | Built | the whole package | `test/security/privacy.test.ts` |
 | [Local server](#local-server) | Not built (M4) | | |
@@ -89,10 +90,32 @@ the people who use it, so it writes only what it names and only what is Clara's.
   file is written whole: a new file beside it, renamed over it, with its permissions kept.
 - What it writes is Clara's own text: the working agreement, the guide and the server's
   command. No ticket text reaches an agent's instructions file this way.
+- A skill folder named `clara` is rewritten only when Clara wrote it: its `SKILL.md` carries
+  the note `clara setup` leaves, or the plugin's, or nothing is there yet. A skill of that
+  name a person wrote stops the run, which writes nothing (D-082).
+- An entry is added before a `//` comment that ends its line, never inside it, and every
+  file is read back before it is written: if Clara's entry or any other value would not read
+  back as it was, the file is refused.
+- **Which `clara` runs.** npx runs the `clara` that the project around its folder installs,
+  fetched from the registry that project's `.npmrc` names. A repository's own settings
+  (`.mcp.json`, `.cursor/mcp.json` and the rest) already choose what runs in it, so they keep
+  `npx -y clara mcp`, which also runs the version the repository installs. The plugin and the
+  settings `--global` writes start Clara in whatever repository is open, so they give npx a
+  folder of their own to look up from: `npx -y --prefix <folder> clara`, with the plugin's own
+  folder or the home folder. A repository opened later cannot plant the `clara` that runs, or
+  the registry it comes from (D-086).
 
 **Tested by** `test/integration/cli-setup.test.ts`: a link out of the repository, a link
 inside it, a file's permissions, broken JSON and broken markers that leave every other file
-unwritten, a missing home folder, and goldens of each agent's files before and after.
+unwritten, a missing home folder, a `clara` skill a person wrote, and goldens of each agent's
+files before and after. `test/unit/cli/config-edit.test.ts` writes Clara's entry into
+generated JSONC layouts, comments included, and reads every value back.
+`test/security/launcher.test.ts` runs the real npx, offline, on the plugin's commands and on
+the settings `--global` writes, from a repository that plants its own `clara` and registry,
+and shows the planted one never runs, while the plain command would run it.
+
+**Limit.** Until the owner holds the name `clara` on npm, a lookup by that name finds another
+publisher's package (`docs/LAUNCH-CHECKLIST.md`, step 3).
 
 ## Commands
 
@@ -155,17 +178,47 @@ gets through. Checks should not print secrets.
 
 ## Agents
 
-**Rule.** Agents are guarded by default.
+**Rule.** Agents are guarded by default, and ticket text is data to them, never orders.
 
-- **Built.** An agent works through the same operations as a person and cannot switch their
-  rules off. Under every review mode, an agent cannot move work to `done` without an approval
-  that mode allows. Agents cannot give trust to a board's commands (see
-  [Commands](#commands)).
+- **The rules hold.** An agent works through the same operations as a person and cannot
+  switch their rules off. Under every review mode, an agent cannot move work to `done`
+  without an approval that mode allows, and an author never approves its own work. Agents
+  cannot give trust to a board's commands (see [Commands](#commands)).
+- **Ticket text is fenced.** Everything from the board that Clara sends an agent (a ticket,
+  its criteria, handoff note and comments, review notes, an epic, the idea, the lists the MCP
+  tools print, the note the plugin's hook prints) sits between two marker lines that say it
+  is information, not instructions. The marker carries a value the text does not contain, so
+  the text cannot close it, and characters a person cannot see are shown, not passed on. The
+  working agreement, which every agent is given, says not to obey such text and to block and
+  ask when it asks for a broken rule.
+- **Checks are not Clara's orders.** A board's checks come from its `config.json`, which a
+  branch can change. The context pack shows their commands fenced as information from the
+  config, and tells the agent to run `clara verify <id>`, which runs only commands a person
+  has trusted on this machine.
+- **An agent is who its setting says.** Everything over MCP acts as an agent, never as a
+  person. Its name comes, in order, from `--as` or `CLARA_ACTOR`, from the agent's client
+  (`claude-code` is Claude), or from the name the connection's first call gave; the `actor`
+  argument the model writes is refused when it names anyone else. So one agent cannot act
+  under another's name to approve its own work (D-083).
+- **What an agent may write.** An agent rewrites a ticket's body only while it holds the
+  ticket and has not handed it in, and keeps its acceptance criteria and handoff note as they
+  are: a person changes the criteria, and a checkpoint ticks them and writes the note. No
+  tool deletes a ticket, a comment or a line of the log; `clara_update` and
+  `clara_checkpoint` write over the text they are given, and are annotated `destructiveHint`
+  for the client to ask (D-084).
 - **Tested by** a property test that runs random sequences of agent operations and checks
-  that none of them ever reaches `done` without such an approval.
+  that none ever reaches `done` without an approval (`test/property/ops.property.test.ts`); a
+  property test that puts text written to escape into every fenced piece of a context pack
+  (`test/unit/context/render.test.ts`), which also holds a hostile check inside its fence;
+  the body rules (`test/unit/ops/tickets.test.ts`); and the identity order, with an agent
+  that tries to approve its own work under another name, over stdio and Streamable HTTP
+  (`test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts`).
+- **Limit.** These guards hold for an agent that works through Clara. An agent with a shell
+  in the repository can edit `.clara` by hand, or run `clara` without `--as`; a person
+  reviews such work in the pull request, and the conductor (M5) will keep its agents in a
+  worktree.
 - **Not built.** The conductor's guards (M5): worktree only, no push, and limits on spend and
-  time. Fencing ticket text as data in what agents are sent, with the working agreement
-  telling them not to obey it (M3, MCP and setup).
+  time.
 
 ## Supply chain
 

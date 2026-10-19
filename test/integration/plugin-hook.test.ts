@@ -213,11 +213,13 @@ describe('the hook as Claude Code runs it', () => {
     const project = tempDir('clara-project-');
     tree(project, { '.git/': '', '.clara/config.json': '{}', 'src/': '' });
     const [, , ...command] = hookCommand();
-    expect(command).toEqual(['npx', '-y', 'clara']);
+    expect(command).toEqual(['npx', '-y', '--prefix', pluginRoot, 'clara']);
     const ran = runHook(command, join(project, 'src'), npx.env);
     expect(ran.status).toBe(0);
     const [said, where] = ran.stdout.trim().split(/\r?\n/);
-    expect(said?.trim()).toBe('fake npx -y clara resume --quiet --as agent:claude');
+    expect(said?.trim()).toBe(
+      `fake npx -y --prefix ${pluginRoot} clara resume --quiet --as agent:claude`,
+    );
     expect(realpathSync(where?.trim() ?? '')).toBe(realpathSync(join(project, 'src')));
     expect(existsSync(npx.mark)).toBe(true);
   });
