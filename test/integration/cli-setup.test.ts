@@ -220,6 +220,53 @@ describe('clara setup, in a repository', () => {
     expect(existsSync(join(s.dir, '.agents'))).toBe(false);
   });
 
+  it('leaves a skill named clara that a person wrote, and writes nothing at all', async () => {
+    const s = await repository();
+    const guide = '---\nname: clara\ndescription: My own notes on Clara.\n---\n\nMine.\n';
+    mkdirSync(join(s.dir, '.agents/skills/clara'), { recursive: true });
+    writeFileSync(join(s.dir, '.agents/skills/clara/SKILL.md'), guide);
+    const result = await s.clara(['setup', 'cursor']);
+    expect(result.code).toBe(3);
+    expect(result.err).toContain(
+      '.agents/skills/clara/SKILL.md: Clara did not write the skill there',
+    );
+    expect(result.err).toContain('Move or rename .agents/skills/clara');
+    expect(tree(s.dir)).toEqual(['.agents/skills/clara/SKILL.md']);
+    expect(readFileSync(join(s.dir, '.agents/skills/clara/SKILL.md'), 'utf8')).toBe(guide);
+
+    // A folder with no guide, but a file of someone else's in it, is not Clara's either.
+    const t = await repository();
+    mkdirSync(join(t.dir, '.agents/skills/clara'), { recursive: true });
+    writeFileSync(join(t.dir, '.agents/skills/clara/tools.md'), 'Mine.\n');
+    const other = await t.clara(['setup', 'cursor']);
+    expect(other.code).toBe(3);
+    expect(other.err).toContain(
+      '.agents/skills/clara/tools.md: a file Clara did not write is there',
+    );
+    expect(tree(t.dir)).toEqual(['.agents/skills/clara/tools.md']);
+  });
+
+  it('rewrites a skill folder Clara wrote, or one copied from the plugin', async () => {
+    const s = await repository();
+    await s.ok(['setup', 'cursor']);
+    const guide = join(s.dir, '.agents/skills/clara/SKILL.md');
+    writeFileSync(guide, `${readFileSync(guide, 'utf8')}\nA line someone added.\n`);
+    writeFileSync(join(s.dir, '.agents/skills/clara/tools.md'), 'Old.\n');
+    await s.ok(['setup', 'cursor']);
+    for (const file of SKILL) {
+      const text = readFileSync(join(s.dir, '.agents/skills/clara', file.path), 'utf8');
+      expect(text, file.path).toBe(file.content);
+    }
+
+    const t = await repository();
+    cpSync(join(root, PLUGIN_DIR, 'skills/clara'), join(t.dir, '.agents/skills/clara'), {
+      recursive: true,
+    });
+    await t.ok(['setup', 'cursor']);
+    const copied = readFileSync(join(t.dir, '.agents/skills/clara/SKILL.md'), 'utf8');
+    expect(copied).toBe(SKILL.find((file) => file.path === 'SKILL.md')?.content);
+  });
+
   it('refuses a block whose markers are broken, rather than guess which lines are Clara’s', async () => {
     const s = await repository();
     writeFileSync(join(s.dir, 'GEMINI.md'), `# Mine\n\nNo opening line, but\n${BLOCK_END}\n`);

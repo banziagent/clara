@@ -30,6 +30,7 @@ import {
   agentsBlock,
   BLOCK_END,
   BLOCK_OPENS,
+  GENERATED_NOTE,
   MAIN_SKILL,
   mainSkillFiles,
   PLUGIN_DIR,
@@ -191,10 +192,31 @@ function skillTargets(place: Place, skills: string, queries: () => string): Targ
     folder,
     edit: (current) => {
       const content = all().find((file) => file.path === name)?.content ?? '';
-      return { ok: true, changed: current !== content, content };
+      if (current === content) return { ok: true, changed: false, content };
+      // The folder is Clara's to rewrite only when its guide says Clara wrote it, or when
+      // nothing is there yet. A skill of the same name that a person wrote stays as it is.
+      const guide = name === 'SKILL.md' ? current : readIfFile(join(folder, 'SKILL.md'));
+      const ours = guide === undefined ? current === undefined : isClaraSkill(guide);
+      if (!ours) {
+        return {
+          ok: false,
+          why:
+            guide === undefined
+              ? 'a file Clara did not write is there, in a folder with no SKILL.md'
+              : 'Clara did not write the skill there: its SKILL.md lacks the note `clara setup` leaves',
+        };
+      }
+      return { ok: true, changed: true, content };
     },
-    manual: [`Take out what is in the way at ${shown(place, folder)}, and run this again.`],
+    manual: [
+      `Clara rewrites a skill folder only when it wrote it. Move or rename ${shown(place, folder)}, and run this again; or give its skill another name.`,
+    ],
   }));
+}
+
+/** Whether a skill's guide is one Clara wrote: by `clara setup`, or copied from the plugin. */
+function isClaraSkill(guide: string): boolean {
+  return guide.split('\n').some((line) => line === SETUP_NOTE || line === GENERATED_NOTE);
 }
 
 /** The query guide the skill carries, as the package ships it beside the plugin. */
