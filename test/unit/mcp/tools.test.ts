@@ -119,15 +119,34 @@ describe('who an MCP call acts as', () => {
     expect(agentForClient('x'.repeat(80))).toBe('x'.repeat(40));
   });
 
-  it('is always an agent, named by CLARA_ACTOR, then the call, then the client', () => {
+  it('is always an agent, named by CLARA_ACTOR, a known client, the connection, the call, then any client', () => {
     expect(resolveAgent({ fixed: 'agent:codex', asked: 'codex', client: 'claude-code' })).toBe(
       'agent:codex',
     );
-    expect(resolveAgent({ asked: 'agent:claude', client: 'cursor' })).toBe('agent:claude');
+    expect(resolveAgent({ client: 'cursor', pinned: 'agent:ada' })).toBe('agent:cursor');
+    expect(resolveAgent({ asked: 'cursor', client: 'Cursor' })).toBe('agent:cursor');
+    expect(resolveAgent({ client: 'My Tool', pinned: 'agent:ada' })).toBe('agent:ada');
+    expect(resolveAgent({ asked: 'agent:claude', client: 'My Tool' })).toBe('agent:claude');
+    expect(resolveAgent({ client: 'My Tool' })).toBe('agent:my-tool');
     expect(resolveAgent({ asked: 'sherwin' })).toBe('agent:sherwin');
     expect(resolveAgent({ fixed: 'sherwin', client: 'claude-code' })).toBe('agent:claude');
     expect(resolveAgent({ fixed: '', asked: '' })).toBe('agent:mcp');
     expect(resolveAgent({})).toBe('agent:mcp');
+  });
+
+  it('never lets the actor argument, which the model writes, outrank a name set outside it', () => {
+    // A known client is that agent, whatever the model writes: no approving one's own work
+    // under another agent's name, in review mode agent.
+    expect(refusal(() => resolveAgent({ asked: 'codex', client: 'claude-code' }))).toBe(
+      'INVALID_INPUT: This client is claude, so its calls act as agent:claude, not agent:codex.',
+    );
+    // Any other client keeps the name its connection first acted as.
+    expect(
+      refusal(() => resolveAgent({ asked: 'codex', client: 'My Tool', pinned: 'agent:ada' })),
+    ).toBe('INVALID_INPUT: This connection acts as agent:ada, so it cannot act as agent:codex.');
+    expect(resolveAgent({ asked: 'ada', client: 'My Tool', pinned: 'agent:ada' })).toBe(
+      'agent:ada',
+    );
   });
 
   it('refuses a name that is not an agent, or one the server does not act for', () => {

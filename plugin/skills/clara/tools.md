@@ -1,6 +1,6 @@
 # The clara_* tools
 
-Every tool takes `actor` besides the fields below: Your name as an agent: "claude" or "agent:claude". Usually left out: Clara takes it from CLARA_ACTOR or from your client. It always means an agent, never a person.
+Every tool takes `actor` besides the fields below: Your name as an agent: "claude" or "agent:claude". Usually left out: Clara takes it from CLARA_ACTOR or from your client, and then refuses any other name. It always means an agent, never a person, and a connection keeps the name its first call used.
 
 A refusal comes back as a tool error whose text starts with its code, such as `CLAIM_DEPENDENCY:`, and says what to do next. No tool deletes anything.
 

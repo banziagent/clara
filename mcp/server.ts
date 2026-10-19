@@ -46,7 +46,7 @@ export const INSTRUCTIONS = [
 
 /** The field every tool adds for the agent's name (D-074). */
 export const ACTOR_FIELD =
-  'Your name as an agent: "claude" or "agent:claude". Usually left out: Clara takes it from CLARA_ACTOR or from your client. It always means an agent, never a person.';
+  'Your name as an agent: "claude" or "agent:claude". Usually left out: Clara takes it from CLARA_ACTOR or from your client, and then refuses any other name. It always means an agent, never a person, and a connection keeps the name its first call used.';
 
 /** Names a client gives itself, read as the agent behind it: `claude-code` is claude. */
 const KNOWN_AGENTS = [
@@ -83,12 +83,19 @@ export function agentForClient(client: string): string | undefined {
 
 /**
  * Who a call acts as, always `agent:<name>`. `fixed` is `CLARA_ACTOR`, which counts only when
- * it names an agent; `asked` is the call's `actor` argument; `client` is the client's name.
+ * it names an agent; `asked` is the call's `actor` argument; `client` is the client's name;
+ * `pinned` is who earlier calls on this connection acted as.
+ *
+ * The `actor` argument is written by the model, so it cannot outrank anything set outside
+ * the model: a server started for one agent, or a client that names a known agent, keeps that
+ * name, and a connection keeps the name its first call acted as. Otherwise an agent could
+ * approve its own work under another agent's name.
  */
 export function resolveAgent(sources: {
   fixed?: string | undefined;
   asked?: unknown;
   client?: string | undefined;
+  pinned?: string | undefined;
 }): string {
   let asked: string | undefined;
   if (sources.asked !== undefined && sources.asked !== '') {
@@ -112,9 +119,29 @@ export function resolveAgent(sources: {
     }
     return `agent:${fixed}`;
   }
-  if (asked !== undefined) return `agent:${asked}`;
   const client = sources.client === undefined ? undefined : agentForClient(sources.client);
-  return `agent:${client ?? 'mcp'}`;
+  if (client !== undefined && KNOWN_AGENTS.includes(client)) {
+    if (asked !== undefined && asked !== client) {
+      throw fail(
+        'INVALID_INPUT',
+        `This client is ${client}, so its calls act as agent:${client}, not agent:${asked}.`,
+        'Leave actor out. To act as another agent, start a server with CLARA_ACTOR=agent:<name>.',
+      );
+    }
+    return `agent:${client}`;
+  }
+  const pinned = sources.pinned === undefined ? undefined : agentIn(sources.pinned);
+  if (pinned !== undefined) {
+    if (asked !== undefined && asked !== pinned) {
+      throw fail(
+        'INVALID_INPUT',
+        `This connection acts as agent:${pinned}, so it cannot act as agent:${asked}.`,
+        'Leave actor out. Another agent needs its own connection.',
+      );
+    }
+    return `agent:${pinned}`;
+  }
+  return `agent:${asked ?? client ?? 'mcp'}`;
 }
 
 /** The name the client gave: in this request under the current protocol, or when it connected. */
@@ -180,6 +207,8 @@ export function createServer(options: ClaraServerOptions): McpServer {
     { name: 'clara', title: 'Clara', version: VERSION },
     { instructions: INSTRUCTIONS },
   );
+  /** Who this connection's first call acted as; every later call acts as the same agent. */
+  let pinned: string | undefined;
   for (const tool of TOOLS) {
     const reads = readsOnly(tool);
     server.registerTool(
@@ -209,7 +238,9 @@ export function createServer(options: ClaraServerOptions): McpServer {
             fixed: options.actor,
             asked,
             client: clientName(server, context),
+            pinned,
           });
+          pinned = actor;
           const session = options.session();
           const warnings: string[] = [];
           const call: Call = async (operation, given) => {
@@ -231,7 +262,8 @@ export function createServer(options: ClaraServerOptions): McpServer {
   }
   registerResources(server, {
     session: options.session,
-    actor: (context) => resolveAgent({ fixed: options.actor, client: clientName(server, context) }),
+    actor: (context) =>
+      resolveAgent({ fixed: options.actor, client: clientName(server, context), pinned }),
     onBug: options.onBug,
   });
   registerPrompts(server);

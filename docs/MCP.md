@@ -10,9 +10,11 @@ It offers 16 tools, 3 resources and 4 prompts, and gives every agent the working
 
 ## Who the agent is
 
-Everything that arrives over MCP is an agent, and acts as `agent:<name>`; nothing said over MCP can act as a person. The name comes, in order, from `clara mcp --as agent:<name>` or `CLARA_ACTOR` when it names an agent, then the `actor` field of the call, then the name the client gave when it connected (`claude-code` is `agent:claude`), then `agent:mcp`. A server started for one agent refuses a call that names another.
+Everything that arrives over MCP is an agent, and acts as `agent:<name>`; nothing said over MCP can act as a person. The name comes, in order, from `clara mcp --as agent:<name>` or `CLARA_ACTOR` when it names an agent, then the name of a client Clara knows (`claude-code` is `agent:claude`; also Antigravity, Cline, Codex, Copilot, Cursor, Gemini, Goose, opencode and Windsurf), then the name the connection's first call acted as, then the `actor` field of the call, then the name any other client gave, then `agent:mcp`.
 
-Every tool takes `actor` besides the fields below: Your name as an agent: "claude" or "agent:claude". Usually left out: Clara takes it from CLARA_ACTOR or from your client. It always means an agent, never a person.
+The `actor` field is written by the model, so it never outranks a name set outside it. A server started for one agent, a known client and a connection that has already acted each refuse a call that names another agent: otherwise an agent could approve its own work, or pass as the holder of a ticket, under another agent's name. An agent that needs a second name needs its own server, started with its own `CLARA_ACTOR`.
+
+Every tool takes `actor` besides the fields below: Your name as an agent: "claude" or "agent:claude". Usually left out: Clara takes it from CLARA_ACTOR or from your client, and then refuses any other name. It always means an agent, never a person, and a connection keeps the name its first call used.
 
 ## Answers and refusals
 

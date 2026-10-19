@@ -206,10 +206,15 @@ describe('clara mcp over stdio', () => {
     const bad = await call(named.client, 'clara_project', { actor: 'Ada Lovelace' });
     expect(bad.isError).toBe(true);
     expect(bad.text).toContain('"Ada Lovelace" is not a valid agent name.');
-    expect((await call(named.client, 'clara_claim', { id: 'GEN-1' })).text).toContain(
+    await named.close();
+
+    // Without a name in the call, another client is named by the name it gave.
+    const unnamed = await stdioClient({ cwd: s.dir, client: 'My Own Tool' });
+    expect((await call(unnamed.client, 'clara_claim', { id: 'GEN-1' })).text).toContain(
       '@agent:my-own-tool',
     );
-    await named.close();
+    await call(unnamed.client, 'clara_release', { id: 'GEN-1' });
+    await unnamed.close();
 
     // A server started for one agent acts for no other.
     const fixed = await stdioClient({ cwd: s.dir, env: { CLARA_ACTOR: 'agent:codex' } });
@@ -222,6 +227,37 @@ describe('clara mcp over stdio', () => {
       false,
     );
     await fixed.close();
+  });
+
+  it("never lets an agent act under another agent's name to approve its own work", async () => {
+    const s = await genesis();
+    await s.ok(['config', 'review.mode', 'agent']);
+    const claude = await stdioClient({ cwd: s.dir, client: 'claude-code' });
+    await call(claude.client, 'clara_claim', { id: 'GEN-1' });
+    await call(claude.client, 'clara_complete', { id: 'GEN-1', summary: 'Done and tested.' });
+    // The model writes actor; the client said it is Claude Code. Claude stays Claude.
+    const posing = await call(claude.client, 'clara_review', {
+      id: 'GEN-1',
+      verdict: 'approve',
+      actor: 'codex',
+    });
+    expect(posing.isError).toBe(true);
+    expect(posing.text).toContain('This client is claude, so its calls act as agent:claude');
+    await claude.close();
+
+    // Another client keeps the name its first call used.
+    const tool = await stdioClient({ cwd: s.dir, client: 'My Own Tool' });
+    expect((await call(tool.client, 'clara_project', { actor: 'ada' })).isError).toBe(false);
+    const switched = await call(tool.client, 'clara_review', {
+      id: 'GEN-1',
+      verdict: 'approve',
+      actor: 'claude',
+    });
+    expect(switched.isError).toBe(true);
+    expect(switched.text).toContain(
+      'This connection acts as agent:ada, so it cannot act as agent:claude.',
+    );
+    await tool.close();
   });
 
   it('acts for the agent --as names, before CLARA_ACTOR, and refuses a person there', async () => {
