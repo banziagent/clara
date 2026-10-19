@@ -52,6 +52,8 @@ Last updated at the end of milestone **M3** (2026-11-18).
 | Claude Code plugin: the `clara` skill, `/clara:plan`, `/clara:next`, `/clara:standup`, `/clara:review`, the MCP server and a session-start note, generated from the server | done; validated, installed and connected in Claude Code 2.1.327 | `test/unit/mcp/channels.test.ts`, `test/integration/plugin-hook.test.ts`; `docs/EVIDENCE/M3.md` |
 | `clara setup claude`: `.mcp.json`, `.claude/skills/clara`, the block in `CLAUDE.md` | done; the server it writes was started by Claude Code 2.1.327 | `test/integration/cli-setup.test.ts`; `docs/EVIDENCE/M3.md` |
 | `clara setup` for Codex, Cursor, Gemini CLI, Antigravity, OpenCode and Copilot CLI, in the repository or with `--global` | experimental, not tested against the real CLI | `test/integration/cli-setup.test.ts` against fixtures of each documented format; `docs/VERIFIED.md` Part 2 |
+| Guards for agents: over MCP, the name set outside the model wins and a connection keeps its name (D-083); an agent rewrites only the description of a ticket it holds and not in review (D-084); context packs send agents to `clara verify` and fence the config's checks (D-085) | done | `test/integration/mcp.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/context/render.test.ts` |
+| The plugin and `--global` settings start `npx -y --prefix <their own folder> clara`, so the open repository cannot choose what runs as Clara (D-086) | done; the plugin connected this way in Claude Code 2.1.327 | `test/security/launcher.test.ts` (the real npx, offline); `docs/EVIDENCE/M3.md` |
 
 The operations run through the library and the command line. Each declares the doors it
 will be reachable through (CLI, MCP, REST, SDK); the CLI and MCP doors exist, and the local

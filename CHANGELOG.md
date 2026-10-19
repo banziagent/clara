@@ -65,4 +65,10 @@ is written by release-please from the commit history.
     and Copilot CLI, which writes Clara's server, skill and block where the agent reads
     them, changes nothing else in those files, and stops before a file it cannot change
     safely. Every agent but Claude Code is experimental: set up from its documentation, not
-    tested against the real CLI.
+    tested against the real CLI;
+  - guards for the door: over MCP, who an agent is comes from what the person or the client
+    set, never from the model alone, so an agent cannot approve its own work under another
+    name; an agent rewrites only the description of a ticket it holds, never its criteria or
+    handoff; a context pack sends the agent to `clara verify` and shows the config's checks
+    as information; and the plugin and user-wide settings start Clara from a folder of their
+    own, so the repository that is open cannot choose what runs as Clara.

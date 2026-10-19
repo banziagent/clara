@@ -35,14 +35,23 @@ server, Markdown in the browser and tokens come with the milestones that build t
 `agent:claude` with `review.mode: gates`. The maintainers should switch it to `human` after
 launch (D-043, "For the maintainers").
 
-Nothing for agents yet: MCP, the plugin and `clara setup` are M3.
+**The agents' door (M3)** is `clara mcp`, an MCP server over stdio with 16 tools, 3 resources
+and 4 prompts generated from the registry; one working agreement of ten rules sent by every
+door; context packs within a size budget; the Claude Code plugin with its skill, commands, MCP
+server and a session-start note from `clara resume`; and `clara setup <agent>` for seven coding
+agents. The plugin was validated, installed and connected in a real Claude Code 2.1.327 in a
+throwaway folder, and its server answered the calls Claude Code makes. No model-driven call
+was made: that needs a signed-in Claude Code, which is a person's step. The six agents other
+than Claude Code are experimental (`docs/EVIDENCE/M3.md`). A fresh-eyes review found seven
+problems, four of them in what an agent could do or make run; all seven are fixed and tested,
+and the plugin was connected again in Claude Code after the last fix.
 
 ## Milestones
 
 - [x] M0. Foundations (`d1d6428`, CI fix `cbffdb7`)
 - [x] M1. The library (`e0ba4e6`..`844cf88`, review fixes to `95eb7d7`; `docs/EVIDENCE/M1.md`)
 - [x] M2. The CLI (`11759b6`..the commit closing CLA-12; `docs/EVIDENCE/M2.md`)
-- [ ] M3. The agents' door
+- [x] M3. The agents' door (`3c91250`..the commit closing CLA-14; `docs/EVIDENCE/M3.md`)
 - [ ] M4. The board
 - [ ] M5. The conductor
 - [ ] M6. The brain
@@ -54,16 +63,16 @@ Nothing for agents yet: MCP, the plugin and `clara setup` are M3.
 
 ## In flight
 
-M3, the agents' door: epic CLA-14 on the board. In order:
+M4, the board: an epic on Clara's board with a ticket per piece. In order:
 
-1. CLA-19: one working agreement of ten rules, sent everywhere (D6).
-2. CLA-15: the operations as MCP tools over stdio, from the registry, 20 or fewer (D5).
-3. CLA-16: MCP resources and prompts.
-4. CLA-17: MCP conformance over stdio.
-5. CLA-18: `docs/MCP.md`, generated.
-6. CLA-20: the Claude Code plugin in `plugin/`, with a marketplace file at the root.
-7. CLA-21: `clara setup <agent>`.
-8. CLA-22: load the plugin in a real Claude Code, once, in a throwaway folder.
+1. `docs/DESIGN.md`: palette, type, spacing, components, motion (D7, design direction).
+2. The local server: REST from the registry, live updates, and the D15 rules for a local
+   server (localhost only, a local Host header, no cross-site writes, JSON only, a size limit).
+3. `clara serve`, which serves the web app and the API on 127.0.0.1.
+4. The web app: board, backlog, ticket, sprint, activity, idea, settings, needs-you and the
+   command palette, with Markdown sanitised before display.
+5. Playwright with axe, the screenshot rounds at three widths in light and dark, and the
+   web budgets.
 
 ## Known problems
 
@@ -86,4 +95,8 @@ M3, the agents' door: epic CLA-14 on the board. In order:
   environment a person creates (`docs/LAUNCH-CHECKLIST.md`).
 - Windows and Linux are proven only by hosted CI, which runs by hand. Results are in each
   milestone's evidence.
-- Agent CLIs other than Claude Code are not installed on the build machine.
+- Agent CLIs other than Claude Code are not installed on the build machine, so `clara setup`
+  for them is written from each agent's documentation and labelled experimental.
+- No model has called Clara's tools through Claude Code: the isolated Claude Code used for the
+  M3 proof is not signed in, and the owner's own settings are not touched. Everything below
+  the model was run for real; the signed-in run is in `docs/LAUNCH-CHECKLIST.md`.
