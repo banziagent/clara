@@ -20,6 +20,7 @@ import {
   tomlDefines,
   tomlValue,
 } from '../../../cli/config-edit.js';
+import { fc } from '../../helpers/property.js';
 
 /** The new text of an edit that must succeed. */
 function content(edit: Edit): string {
@@ -145,6 +146,68 @@ describe('setJson', () => {
       '{"a": 1, "b": {"c":[1,2]}}\n',
     );
     expect(content(setJson('{"a": {}}', ['a', 'b'], 1))).toBe('{"a": {"b": 1}}');
+  });
+
+  it('writes before a comment that runs to the end of the line, never inside it', () => {
+    const entry = { command: 'clara' };
+    const cases: [string, string[], string][] = [
+      ['{"a": 1 // note\n}', ['b'], '{"a": 1, "b": {"command":"clara"} // note\n}'],
+      ['{"a": 1, // note\n}', ['b'], '{"a": 1, "b": {"command":"clara"}, // note\n}'],
+      [
+        '{"mcp": { // servers go here\n}}',
+        ['mcp', 'clara'],
+        '{"mcp": {"clara": {"command":"clara"} // servers go here\n}}',
+      ],
+    ];
+    for (const [before, path, after] of cases) {
+      const written = content(setJson(before, path, entry));
+      expect(written).toBe(after);
+      expect(readJson(written, path)).toEqual(entry);
+    }
+  });
+
+  it('either refuses or writes a file that reads back with the entry and every other value', () => {
+    // Settings files as people write them: comments of both kinds, trailing commas, one line
+    // or many, in any mix. Whatever the layout, an edit never loses the entry or a neighbour.
+    const gap = fc.constantFrom('', ' ', '\n  ', ' // c\n', ' /* c */ ', '\n// c\n  ', '\t');
+    const leaf = fc.oneof(fc.integer({ min: 0, max: 9 }), fc.constant('x'), fc.constant([1]));
+    const object = (value: fc.Arbitrary<unknown>) =>
+      fc
+        .record({
+          keys: fc.uniqueArray(fc.constantFrom('a', 'b', 'mcp', 'clara'), { maxLength: 3 }),
+          values: fc.array(value, { minLength: 3, maxLength: 3 }),
+          gaps: fc.array(gap, { minLength: 13, maxLength: 13 }),
+          trailing: fc.boolean(),
+        })
+        .map(({ keys, values, gaps, trailing }) => {
+          const g = (i: number) => gaps[i] ?? '';
+          const members = keys.map(
+            (key, i) =>
+              `${g(4 * i)}${JSON.stringify(key)}${g(4 * i + 1)}:${g(4 * i + 2)}${values[i]}`,
+          );
+          const comma = trailing && members.length > 0 ? ',' : '';
+          return `{${members.join(`,${g(3)}`)}${comma}${g(12)}}`;
+        });
+    const nested = object(leaf.map((value) => JSON.stringify(value)));
+    const file = object(
+      fc.oneof(
+        leaf.map((value) => JSON.stringify(value)),
+        nested,
+      ),
+    );
+    const path = fc.constantFrom(['b'], ['mcp', 'clara'], ['clara']);
+    fc.assert(
+      fc.property(file, path, (text, at) => {
+        const before = readJson(text) as Record<string, unknown>;
+        const edit = setJson(text, at, { command: 'clara' });
+        if (!edit.ok) return;
+        const after = readJson(edit.content) as Record<string, unknown>;
+        expect(readJson(edit.content, at)).toEqual({ command: 'clara' });
+        for (const key of Object.keys(before)) {
+          if (key !== at[0]) expect(after[key]).toEqual(before[key]);
+        }
+      }),
+    );
   });
 
   it('leaves an equal value alone, whatever the order of its keys', () => {

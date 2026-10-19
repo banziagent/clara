@@ -236,18 +236,24 @@ function addMember(
   const outer = lineIndent(text, object.start);
   const last = object.members.at(-1);
   if (last === undefined) {
-    if (step === '')
-      return `${text.slice(0, tail)}"${escapeKey(key)}": ${JSON.stringify(value)}${text.slice(tail)}`;
+    // On one line, straight after the brace: anything later may be a comment to the line's end.
+    if (step === '') {
+      const at = object.start + 1;
+      return `${text.slice(0, at)}"${escapeKey(key)}": ${JSON.stringify(value)}${text.slice(at)}`;
+    }
     const inner = outer + step;
     const entry = `${JSON.stringify(key)}: ${serialise(value, inner, step, eol)}`;
     return `${text.slice(0, tail)}${eol}${inner}${entry}${eol}${outer}${text.slice(close)}`;
   }
   const own = leadingSpace(text, (object.members[0] as JsonMember).keyStart);
+  if (own === null || step === '') {
+    // On one line, straight after the last value, for the same reason. A trailing comma or a
+    // comment that followed it now follows the new member.
+    const at = last.value.end;
+    return `${text.slice(0, at)}, ${JSON.stringify(key)}: ${JSON.stringify(value)}${text.slice(at)}`;
+  }
   const comma = text[skipBlank(text, last.value.end)] === ',' ? '' : ',';
   const head = `${text.slice(0, last.value.end)}${comma}${text.slice(last.value.end, tail)}`;
-  if (own === null || step === '') {
-    return `${head} ${JSON.stringify(key)}: ${JSON.stringify(value)}${text.slice(tail)}`;
-  }
   const entry = `${JSON.stringify(key)}: ${serialise(value, own, step, eol)}`;
   return `${head}${eol}${own}${entry}${text.slice(tail)}`;
 }
@@ -259,6 +265,23 @@ function escapeKey(key: string): string {
 /** Where a key path is, for a person: `mcp.servers`, or the file itself. */
 function named(path: readonly string[]): string {
   return path.length === 0 ? 'the file' : `"${path.join('.')}"`;
+}
+
+/**
+ * An edit, once the text it made has been read again and holds `value` at `path`. A file laid
+ * out in a way the edit did not foresee is refused, never written with the entry lost.
+ */
+function readsBack(content: string, path: readonly string[], value: unknown): Edit {
+  let found: unknown;
+  try {
+    found = readJson(content, path);
+  } catch (error) {
+    if (!(error instanceof JsonSyntaxError)) throw error;
+  }
+  if (found === undefined || !sameJson(found, value)) {
+    return { ok: false, why: "Clara's entry would not read back from it as written" };
+  }
+  return { ok: true, changed: true, content };
 }
 
 /**
@@ -293,7 +316,7 @@ export function setJson(
     const member = node.members.findLast((candidate) => candidate.key === key);
     if (member === undefined) {
       const content = addMember(text, node, key, nest(path.slice(depth + 1), value), step, eol);
-      return { ok: true, changed: true, content };
+      return readsBack(content, path, value);
     }
     if (depth === path.length - 1) {
       if (onlyIfMissing || sameJson(jsonValue(member.value), value)) {
@@ -301,7 +324,7 @@ export function setJson(
       }
       const written = serialise(value, leadingSpace(text, member.keyStart), step, eol);
       const content = text.slice(0, member.value.start) + written + text.slice(member.value.end);
-      return { ok: true, changed: true, content };
+      return readsBack(content, path, value);
     }
     node = member.value;
   }
