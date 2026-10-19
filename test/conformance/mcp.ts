@@ -342,10 +342,23 @@ export function mcpConformance(name: string, harness: McpHarness): void {
         summary: 'Tokens expire after fifteen minutes; covered by the token tests.',
         commit: '3f9c2a1',
       });
-      // The board's reviewer is codex: another agent, never the one that did the work.
-      expect(
-        await ok('clara_review', { id: 'GEN-1', verdict: 'approve', actor: 'codex' }),
-      ).toContain('Approved GEN-1.');
+      // The board's reviewer is codex: another agent, on its own connection, never the one
+      // that did the work. Claude cannot pass for it by naming it in the call.
+      const posing = await call(c, 'clara_review', {
+        id: 'GEN-1',
+        verdict: 'approve',
+        actor: 'codex',
+      });
+      expect(posing.isError).toBe(true);
+      expect(posing.text).toContain('This client is claude, so its calls act as agent:claude');
+      const reviewer = await harness.connect(s.dir, 'codex-mcp-client');
+      const approved = await call(reviewer.client, 'clara_review', {
+        id: 'GEN-1',
+        verdict: 'approve',
+      });
+      expect(approved.text).toContain('Approved GEN-1.');
+      expect(trafficProblems(reviewer.recorder)).toEqual([]);
+      await reviewer.close();
       expect(await ok('clara_sprint')).toContain('Sign-in week');
       expect(await ok('clara_standup')).toContain('GEN-1');
       const called = new Set(
