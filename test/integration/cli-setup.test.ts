@@ -19,7 +19,7 @@ import {
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { tomlValue } from '../../cli/config-edit.js';
-import { MARKETPLACE, SETUP_AGENTS } from '../../cli/setup.js';
+import { MARKETPLACE, SETUP_AGENTS, shellWord } from '../../cli/setup.js';
 import { PACKAGE_NAME } from '../../library/version.js';
 import {
   agentsBlock,
@@ -177,7 +177,8 @@ describe('clara setup, in a repository', () => {
     const settings = join(s.dir, '.gemini/settings.json');
     chmodSync(settings, 0o600);
     await s.ok(['setup', 'gemini']);
-    expect(statSync(settings).mode & 0o777).toBe(0o600);
+    // Windows has no POSIX modes: Node reports every writable file as 0o666 there.
+    if (process.platform !== 'win32') expect(statSync(settings).mode & 0o777).toBe(0o600);
     expect(readFileSync(settings, 'utf8')).toContain('"clara"');
   });
 
@@ -442,7 +443,14 @@ describe('clara setup --global', () => {
     // A home folder the shell would split or unquote is quoted, so the line can be pasted.
     const odd = join(home, "Ada's files");
     const quoted = await s.ok(['setup', 'claude', '--global'], { env: { HOME: odd } });
-    expect(quoted).toContain(`npx -y --prefix '${home}/Ada'\\''s files' clara mcp`);
+    expect(quoted).toContain(`npx -y --prefix ${shellWord(odd)} clara mcp`);
+  });
+
+  it('quotes a word the way the person’s shell reads it back', () => {
+    expect(shellWord('/home/ada/.clara', 'linux')).toBe('/home/ada/.clara');
+    expect(shellWord("/home/Ada's files", 'darwin')).toBe("'/home/Ada'\\''s files'");
+    expect(shellWord('C:\\Users\\RUNNER~1\\AppData', 'win32')).toBe('C:\\Users\\RUNNER~1\\AppData');
+    expect(shellWord("C:\\Users\\Ada's files", 'win32')).toBe('"C:\\Users\\Ada\'s files"');
   });
 
   it('will not guess the home folder', async () => {

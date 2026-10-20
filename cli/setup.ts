@@ -224,8 +224,15 @@ function skillTargets(place: Place, skills: string, queries: () => string): Targ
   }));
 }
 
-/** A word as a POSIX shell reads it back: quoted only when it has to be. */
-function shellWord(word: string): string {
+/**
+ * A word as the person's shell reads it back, quoted only when it has to be. On Windows the
+ * line goes to PowerShell or cmd: a path keeps its backslashes, and a word with a space is
+ * put in double quotes, which a Windows path cannot hold and both shells read as one word.
+ * (PowerShell would still expand a `$` inside them; a home folder with one is left to the
+ * person.)
+ */
+export function shellWord(word: string, platform: NodeJS.Platform = process.platform): string {
+  if (platform === 'win32') return /^[\w@%+=:,.\\/~-]+$/.test(word) ? word : `"${word}"`;
   return /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
 }
 
@@ -301,7 +308,9 @@ const AGENTS: readonly AgentSpec[] = [
         "Clara does not write Claude Code's user settings, whose format it has not confirmed. Run one of these yourself:",
         `  claude plugin install ${PLUGIN_NAME} --marketplace ${MARKETPLACE}`,
         '      the plugin: the tools, the working agreement, /clara:plan, /clara:next, /clara:standup, /clara:review and a note at the start of each session',
-        `  claude mcp add --scope user ${PLUGIN_NAME} -- ${serverCommand(place, 'agent:claude').map(shellWord).join(' ')}`,
+        `  claude mcp add --scope user ${PLUGIN_NAME} -- ${serverCommand(place, 'agent:claude')
+          .map((word) => shellWord(word))
+          .join(' ')}`,
         '      the tools and the working agreement only',
       ],
     },
