@@ -1,0 +1,249 @@
+# Design
+
+Clara means clear. The board in the browser is calm and exact: neutral surfaces, compact rows,
+hairlines, and colour only where it means something. It should feel like a well-made tool, not
+a dashboard. This file is the contract the web app is built against; `web/styles/tokens.css`
+is its code, and a test holds the two to the same contrast rules.
+
+## Principles
+
+1. **Colour carries meaning and nothing else.** Surfaces, text, borders and controls are
+   neutral. Three kinds of colour exist, and each means one thing:
+   - **An agent's hue** says which agent holds a card. Six hues, fixed, never used for
+     anything else.
+   - **The warm colour** says "this needs you": a blocker with a question, a review, an
+     approval, a mention. It appears nowhere else, so a glance finds every place it is.
+   - **Red** says something failed or will be destroyed; **green** says a check passed.
+2. **Text first.** Every state has words. A colour or an icon is never the only way to tell
+   two things apart, so the board reads the same in greyscale, to a screen reader, and to
+   someone who cannot tell the hues apart.
+3. **Compact and quiet.** A 4-pixel grid, 13-pixel body text, hairline borders, small radii,
+   almost no shadow. Density comes from alignment, not from cramming.
+4. **One signature motion.** When a card changes column, it travels there. Everything else
+   is still or fades.
+5. **Nothing waits.** Changes show at once and roll back if the board says no. Moving between
+   views shows no spinner. Text being typed is never lost to an update.
+
+What we avoid: purple gradients, glass, glow, emoji as icons, rows of identical rounded cards,
+all-caps labels, shadows on everything, a colour per status, a colour per priority.
+
+## Colour
+
+Every value is a custom property on `:root`, prefixed `--clara-`, so an app that embeds Clara
+can re-theme it by setting variables (C4.9). The light theme is the hero; the dark theme is
+finished to the same standard, not inverted.
+
+### Neutrals
+
+| Token | Light | Dark | Used for |
+|---|---|---|---|
+| `--clara-canvas` | `#F7F7F8` | `#0E0E10` | The page behind columns and lists |
+| `--clara-surface` | `#FFFFFF` | `#161618` | Cards, panels, inputs, menus |
+| `--clara-sunken` | `#F1F1F3` | `#1E1E21` | Hover, selected rows, code, column wells |
+| `--clara-border` | `#E4E4E7` | `#2A2A2E` | Hairlines between things |
+| `--clara-border-strong` | `#D4D4D8` | `#3A3A40` | Dividers that must read at a glance |
+| `--clara-control` | `#8A8A93` | `#6E6E77` | Outlines of inputs and checkboxes (3:1 or more) |
+| `--clara-text` | `#18181B` | `#EDEDEF` | Titles and body |
+| `--clara-text-2` | `#52525B` | `#B4B4BB` | Secondary text: meta, labels |
+| `--clara-text-3` | `#6B6B74` | `#8F8F98` | Quiet text: timestamps, hints, placeholders |
+| `--clara-ink` | `#18181B` | `#EDEDEF` | The primary button's fill |
+| `--clara-on-ink` | `#FFFFFF` | `#161618` | Text on the primary button |
+| `--clara-focus` | `#18181B` | `#EDEDEF` | The focus ring |
+
+The primary action is ink on paper, not a brand colour. The focus ring is the strongest
+neutral, two pixels with a two-pixel gap, so it shows on every surface and in both themes.
+
+### Meaning
+
+| Token | Light | Dark | Meaning |
+|---|---|---|---|
+| `--clara-warm` | `#C2410C` | `#FB923C` | Needs you: text, icons, the counter |
+| `--clara-warm-tint` | `#FFF4E5` | `#2A1A0E` | Needs you: the background of a question |
+| `--clara-warm-line` | `#FDBA74` | `#7C3A12` | Needs you: the border of a question |
+| `--clara-danger` | `#B91C1C` | `#F87171` | Failed, refused, destructive |
+| `--clara-danger-tint` | `#FEF2F2` | `#2A1215` | The background of an error |
+| `--clara-success` | `#166534` | `#4ADE80` | A check passed, criteria met |
+
+### Agent hues
+
+An agent's hue comes from its name: the same agent has the same hue on every board and every
+machine. A card an agent holds has a two-pixel bar in that hue on its left edge and the
+agent's mark in the hue; nothing else on the card is coloured.
+
+| Token | Light | Dark |
+|---|---|---|
+| `--clara-agent-1` teal | `#0F766E` | `#2DD4BF` |
+| `--clara-agent-2` sky | `#0369A1` | `#38BDF8` |
+| `--clara-agent-3` blue | `#1D4ED8` | `#60A5FA` |
+| `--clara-agent-4` violet | `#6D28D9` | `#A78BFA` |
+| `--clara-agent-5` fuchsia | `#A21CAF` | `#E879F9` |
+| `--clara-agent-6` pink | `#BE185D` | `#F472B6` |
+
+The hues skip the warm range (it means "needs you") and the red and green ranges (failure and
+success). Each meets 4.5:1 as text on every surface of its theme, so an agent's name can be
+written in its own hue. Each has a tint for the agent's mark: the hue at 12% over the surface.
+
+People are neutral: initials on `--clara-sunken`, in `--clara-text-2`.
+
+### Contrast
+
+Body text is at least 7:1 on its surface; secondary text at least 4.5:1 on every surface it
+sits on, including `--clara-sunken`; control outlines and icons that carry meaning at least 3:1.
+`test/unit/web/tokens.test.ts` reads `tokens.css` and fails when a pair drops below its rule.
+
+## Type
+
+System fonts, so nothing is downloaded and every platform looks native:
+
+- Sans: `-apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif`
+- Mono: `ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace`
+
+| Token | Size / line | Weight | Used for |
+|---|---|---|---|
+| `--clara-text-xs` | 11 / 16 | 500 | Counters, keyboard hints |
+| `--clara-text-sm` | 12 / 16 | 400 | Meta lines, labels, timestamps |
+| `--clara-text-md` | 13 / 20 | 400 | Body, card titles, rows (the default) |
+| `--clara-text-lg` | 15 / 20 | 500 | Section titles |
+| `--clara-text-xl` | 20 / 28 | 600 | A ticket's title, a view's title |
+| `--clara-text-2xl` | 24 / 32 | 600 | Empty-state headlines |
+
+Weights are 400, 500 and 600, never bold-on-bold. Ticket ids, counts, points and dates use
+tabular figures (`font-variant-numeric: tabular-nums`) so columns of numbers line up. Ids are
+in the sans face, not mono: `CLA-12` is a name, not code. Labels are sentence case; nothing is
+set in capitals.
+
+## Space, size and shape
+
+- **Grid.** Every size is a multiple of 4 pixels. Spacing tokens: `--clara-space-1` 4,
+  `-2` 8, `-3` 12, `-4` 16, `-5` 20, `-6` 24, `-8` 32, `-10` 40, `-12` 48, `-16` 64.
+- **Controls.** 28 pixels tall (24 when small, 32 for the main input of a view). Touch targets
+  on a phone are at least 40 by 40, with the extra as padding, not as visual size.
+- **Radii.** `--clara-radius-sm` 4 (controls, chips), `--clara-radius-md` 6 (cards, panels),
+  `--clara-radius-lg` 8 (dialogs, the palette), `--clara-radius-full` (avatars).
+- **Borders.** One pixel, `--clara-border`. Cards sit on a sunken column well with a border,
+  not a shadow.
+- **Elevation.** Only things that float above the page cast a shadow: menus, the palette,
+  dialogs, toasts and the card being dragged. One token, `--clara-shadow-float`:
+  `0 1px 2px rgb(0 0 0 / 6%), 0 8px 24px rgb(0 0 0 / 10%)` in light, stronger in dark.
+
+## Layout
+
+- **Shell.** A sidebar on the left with the project and the views (board, backlog, sprint,
+  activity, idea, settings), and a header over the content with the view's title, its
+  filter, the needs-you counter and a hint for the palette.
+- **Breakpoints.** At 1200 pixels and wider the sidebar is 224 wide with labels. From 768 to
+  1199 it is a 56-pixel rail of icons with tooltips. Below 768 there is no sidebar: the header
+  holds a menu button that opens the views as a sheet, and board columns scroll sideways one
+  column per screen, snapping.
+- **The ticket** opens as a panel on the right, 560 wide, over the view it was opened from,
+  so the board stays in sight. Below 1024 pixels it takes the whole screen. Its address is its
+  own (`/ticket/CLA-12`), so it can be linked, reloaded and opened in a new tab.
+- **Width.** Text blocks (descriptions, the idea) are at most 72 characters wide.
+
+## Components
+
+Each component has a default, hover, active, focus, disabled and, where it applies, selected
+and error state. Hover is `--clara-sunken`; selected is `--clara-sunken` with
+`--clara-border-strong`; focus is the ring; disabled is `--clara-text-3` text with no hover.
+
+- **Button.** Primary (ink), secondary (surface with a border), quiet (no border, for toolbars)
+  and danger (secondary with danger text; filled only inside a confirming dialog). Label in
+  sentence case, a verb first: "Add ticket", "Start sprint".
+- **Input, text area, select.** Surface fill, control outline, 28 pixels. The select is the
+  native one, styled, so it works with every keyboard and screen reader.
+- **Menu and popover.** Surface, border, float shadow, 4-pixel inset items 28 tall. Type to
+  filter, arrows to move, Enter to choose, Escape to close.
+- **Card.** A ticket on the board. Line 1: id, then the title (up to three lines). Line 2:
+  criteria met (2 of 3), priority, points, labels, the holder's mark. A card held
+  by an agent has the agent's bar and, while it works, a live line of what it is doing. A
+  blocked card shows its question in the warm tint with an answer field one click away.
+- **Row.** A ticket in a list: the same facts as a card on one line, 36 pixels tall.
+- **Chip.** A label: neutral outline, 20 tall, no fill. Never coloured.
+- **Mark.** Who holds a ticket. A person: initials in a neutral circle. An agent: the first
+  letter in the agent's hue on its tint, in a rounded square, so people and agents differ by
+  shape as well as colour.
+- **Status icon.** Drawn, not coloured: an empty dashed circle for backlog, an empty circle for
+  todo, a half circle for in progress, a three-quarter circle for in review, a filled circle
+  with a tick for done, a circle with a bar for blocked (in the warm colour, because a blocker
+  needs someone).
+- **Priority icon.** Signal bars, neutral: four bars for p0, three, two, one for p3.
+- **Counter.** The needs-you count in the header: warm text on the warm tint, hidden at zero.
+- **Toast.** Bottom right (bottom centre on a phone), one line saying what happened and an
+  action ("Undo", "Retry"). Errors stay until dismissed; everything else leaves after five
+  seconds and pauses while hovered or focused.
+- **Dialog.** For the few things that cannot be undone. The title says what will happen; the
+  confirm button repeats the verb ("Reject ticket").
+- **Empty state.** One sentence on what this view is for and one action to take next, never
+  an illustration.
+- **Kbd.** A key in a hint: 11-pixel text on `--clara-sunken`, radius 4.
+
+## Icons
+
+A small set drawn for Clara in inline SVG: a 16-pixel grid, 1.5-pixel strokes, round caps and
+joins, `currentColor`, no fills except for status icons. Each icon is a function in
+`web/icons.tsx`; no icon font and no library. Icons beside text are hidden from screen
+readers; an icon alone has a label.
+
+## Motion
+
+| Token | Duration | Easing | For |
+|---|---|---|---|
+| `--clara-motion-fast` | 100 ms | `ease-out` | Hover, press, focus |
+| `--clara-motion-base` | 180 ms | `cubic-bezier(0.2, 0, 0, 1)` | Panels, menus, toasts |
+| `--clara-motion-travel` | 360 ms | `cubic-bezier(0.2, 0.8, 0.2, 1)` | A card changing column |
+
+**Card travel** is the one signature motion. When a ticket changes status, by your hand or
+anyone else's, its card is measured where it was and where it lands, and moves between the
+two (FLIP), with a brief highlight in the mover's colour if an agent moved it. Cards that make
+room slide by the same rule. When several move at once, they start 30 ms apart.
+
+With `prefers-reduced-motion: reduce`, nothing travels or slides: a moved card appears in its
+new place with a short fade of its outline, and panels open without sliding.
+
+## Words
+
+- Sentence case everywhere, including buttons and titles.
+- Say what happened, then what to do: "Someone else claimed CLA-12 a moment ago. Pick another
+  ticket from Ready." Errors from the board carry Clara's hint; the web shows it as is.
+- Name things the way the CLI does: ticket, sprint, claim, review, approve, request changes.
+- Times are relative when recent ("4 min ago") and absolute on hover and in the timeline.
+- Agents are named as they are on the board: `agent:claude` reads "claude" with its mark.
+
+## Accessibility
+
+- Contrast as above; focus always visible; nothing depends on hover alone.
+- Every action works from the keyboard, including moving cards (below), and every control
+  has an accessible name.
+- A polite live region announces moves made by others ("claude moved CLA-12 to In review"),
+  throttled to one announcement every two seconds, summarising a burst ("4 tickets moved").
+- `prefers-reduced-motion` and `prefers-color-scheme` are respected; the theme can also be
+  set by hand and is remembered on this browser.
+- Axe reports no serious or critical violations on any view, in either theme.
+
+## Keyboard
+
+`?` lists every shortcut. Single keys work when no text field has focus.
+
+| Keys | Action |
+|---|---|
+| `Ctrl K` or `⌘ K` | The command palette: every view, every action, every ticket |
+| `c` | Add a ticket |
+| `/` | Filter the view with the query language |
+| `j` `k`, arrows | Move between cards or rows |
+| `Enter` | Open the focused ticket |
+| `Escape` | Close the panel, menu or dialog |
+| `s` | Change the focused ticket's status |
+| `a` | Assign the focused ticket |
+| `p` | Change its priority |
+| `n` | What needs you |
+| `g` then `b`, `l`, `s`, `a`, `i`, `,` | Go to board, backlog, sprint, activity, idea, settings |
+
+**Moving a card by keyboard:** focus the card, `Space` to pick it up, left and right to change
+column, up and down to change place, `Space` to drop, `Escape` to put it back. Each step is
+announced ("CLA-12, In progress, position 2 of 5").
+
+## Screenshots
+
+Each major view is captured at 1440, 1024 and 390 pixels wide, in light and dark, against a
+sample board of realistic tickets made through the operations, by `npm run screenshots`. The captures were reviewed in two rounds; what each round
+changed is in `docs/EVIDENCE/M4.md`, and the final set is in `docs/screenshots/`.
