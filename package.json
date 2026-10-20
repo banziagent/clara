@@ -48,6 +48,11 @@
       "import": "./dist/node.js",
       "default": "./dist/node.js"
     },
+    "./server": {
+      "types": "./dist/types/server/index.d.ts",
+      "import": "./dist/server.js",
+      "default": "./dist/server.js"
+    },
     "./schemas/*": "./dist/schemas/*",
     "./package.json": "./package.json"
   },

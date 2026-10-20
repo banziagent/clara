@@ -8,6 +8,6 @@
     "outDir": "dist/types",
     "stripInternal": true
   },
-  "include": ["library"],
+  "include": ["library", "server"],
   "exclude": ["node_modules", "dist"]
 }

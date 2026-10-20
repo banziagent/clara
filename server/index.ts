@@ -1,0 +1,95 @@
+/**
+ * Starts Clara's local server: the board in a browser on this machine, for the person who
+ * runs `clara serve`. It listens on 127.0.0.1 only, and answers only a browser holding the key
+ * it was started with, which the link it prints carries (D15).
+ */
+import { randomBytes } from 'node:crypto';
+import type { AddressInfo } from 'node:net';
+import { createAdaptorServer } from '@hono/node-server';
+import type { Session } from '../library/ops/engine.js';
+import { createApp } from './app.js';
+import type { Assets } from './assets.js';
+import { type LiveBoard, liveBoard } from './live.js';
+
+export { createApp, keyCookie } from './app.js';
+export { findWebBuild, loadAssets } from './assets.js';
+export { liveBoard } from './live.js';
+
+/** "CLARA" on a phone's keypad. */
+export const DEFAULT_PORT = 25272;
+
+/** How many ports after the default are tried when it is taken, unless one was asked for. */
+const PORTS_TO_TRY = 10;
+
+export interface StartOptions {
+  session: Session;
+  /** The person the board acts as. */
+  actor: string;
+  /** The port asked for. Without it, the default or one of the few after it. */
+  port?: number;
+  /** The built web app; without it, the API alone. */
+  assets?: Assets;
+  /** The key a browser must hold. A new random one by default. */
+  key?: string;
+  onBug?(error: unknown): void;
+}
+
+export interface RunningServer {
+  /** Where the board is, such as http://127.0.0.1:25272/. */
+  url: string;
+  /** The link that gives a browser the key, then opens the board. */
+  link: string;
+  port: number;
+  live: LiveBoard;
+  /** Ends every connection and stops listening. */
+  close(): Promise<void>;
+}
+
+const HOST = '127.0.0.1';
+
+export async function startServer(options: StartOptions): Promise<RunningServer> {
+  const key = options.key ?? randomBytes(32).toString('base64url');
+  const caller = { session: options.session, actor: options.actor };
+  const live = liveBoard({ ...caller, onBug: options.onBug });
+  let port = 0;
+  const app = createApp({
+    caller: () => caller,
+    live: () => live,
+    local: { key, port: () => port },
+    ...(options.assets === undefined ? {} : { assets: options.assets }),
+    ...(options.onBug === undefined ? {} : { onBug: options.onBug }),
+  });
+  const server = createAdaptorServer({ fetch: app.fetch });
+  const first = options.port ?? DEFAULT_PORT;
+  const last = options.port === undefined ? first + PORTS_TO_TRY - 1 : first;
+  for (let candidate = first; ; candidate++) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(candidate, HOST, () => {
+          server.off('error', reject);
+          resolve();
+        });
+      });
+      break;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'EADDRINUSE' || candidate >= last) throw error;
+    }
+  }
+  port = (server.address() as AddressInfo).port;
+  const url = `http://${HOST}:${port}/`;
+  return {
+    url,
+    link: `${url}k/${key}`,
+    port,
+    live,
+    close() {
+      live.close();
+      return new Promise((resolve) => {
+        server.close(() => resolve());
+        if ('closeAllConnections' in server) server.closeAllConnections();
+      });
+    },
+  };
+}
