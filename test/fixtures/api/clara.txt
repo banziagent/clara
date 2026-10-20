@@ -1,6 +1,7 @@
 ACTIVITY_DIR
 AGENTS_DIR
 ARCHIVE_DIR
+BOARD_PARTS
 CONFIG_PATH
 CRITERIA_TITLE
 ClaraError
@@ -47,10 +48,12 @@ addCriteria
 agentPath
 agreementMarkdown
 applyMigration
+applyPatch
 archivePath
 boardGet
 cardOf
 closest
+compareCards
 compareWithReplay
 compileQuery
 configGet
@@ -60,6 +63,7 @@ createBoardCache
 createIdGen
 cryptoRandom
 defaultConfig
+diffBoards
 doctorCheck
 doctorFix
 effectiveEvents
@@ -78,6 +82,7 @@ ideaUpdate
 isAgentActor
 isAgentName
 isClaraError
+isEmptyPatch
 isPersonName
 isSafePath
 isSprintId

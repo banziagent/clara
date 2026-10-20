@@ -120,6 +120,15 @@ export {
   ticketNumber,
   tryParseActor,
 } from './model/ids.js';
+export {
+  applyPatch,
+  BOARD_PARTS,
+  type BoardValue,
+  compareCards,
+  diffBoards,
+  isEmptyPatch,
+  type Patch,
+} from './model/patch.js';
 export { jsonSchemas } from './model/schemas.js';
 export type {
   Actor,
