@@ -22,6 +22,13 @@ export interface CliOptions {
   env?: Record<string, string | undefined>;
   /** Run in this folder instead of the board's. */
   cwd?: string;
+  /**
+   * For a command that runs until stopped, like `clara serve`: called once it is running,
+   * with what it has printed so far; the command stops when this resolves.
+   */
+  until?: (printed: () => string) => Promise<void>;
+  /** Links `clara serve --open` asked a browser to open. */
+  browsed?: string[];
 }
 
 export interface CliSession {
@@ -92,6 +99,16 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
             return answers.shift();
           }
         : undefined,
+      ...(opts.until === undefined
+        ? {}
+        : { until: () => (opts.until as NonNullable<CliOptions['until']>)(() => result.out) }),
+      ...(opts.browsed === undefined
+        ? {}
+        : {
+            browse: async (url: string) => {
+              opts.browsed?.push(url);
+            },
+          }),
     };
     result.code = await run([...args], io);
     return result;

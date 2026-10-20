@@ -16,7 +16,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Setup:** [`init`](#clara-init), [`doctor`](#clara-doctor), [`migrate`](#clara-migrate), [`config`](#clara-config), [`completion`](#clara-completion), [`trust`](#clara-trust)
 - **Tickets:** [`add`](#clara-add), [`show`](#clara-show), [`context`](#clara-context), [`list`](#clara-list), [`edit`](#clara-edit), [`move`](#clara-move), [`assign`](#clara-assign), [`claim`](#clara-claim), [`release`](#clara-release), [`block`](#clara-block), [`answer`](#clara-answer), [`comment`](#clara-comment), [`checkpoint`](#clara-checkpoint), [`complete`](#clara-complete), [`link`](#clara-link), [`unlink`](#clara-unlink), [`rank`](#clara-rank), [`archive`](#clara-archive), [`restore`](#clara-restore), [`undo`](#clara-undo), [`open`](#clara-open)
 - **Review:** [`verify`](#clara-verify), [`approve`](#clara-approve), [`request-changes`](#clara-request-changes), [`reject`](#clara-reject)
-- **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status)
+- **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
 - **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`resume`](#clara-resume)
@@ -808,6 +808,29 @@ clara status
 ```
 
 Runs `project.show`.
+
+### clara serve
+
+Open the board in a browser, from this machine only.
+
+```
+clara serve [flags]
+```
+
+Starts the board’s web app on 127.0.0.1, port 25272 or the next free one, and prints a link that carries a fresh key. The browser that opens the link can read and change the board as you; any other program or user on this machine, and every other website, is refused. The page follows the board as it changes, from the commands, an agent or a `git pull`, without reloading. It runs until Ctrl-C. An agent cannot start it: the page acts for a person. docs/SECURITY-MODEL.md says what it guards against.
+
+| Flag | What it does |
+| --- | --- |
+| `--port <n>` | The port to listen on, or 0 for any free one. Default: 25272, or the next free. |
+| `--open` | Open the link in your browser as well. |
+
+```sh
+clara serve
+clara serve --open
+clara serve --port 8080 --json
+```
+
+Runs `board.get`, `activity.list`.
 
 ## Sprints and releases
 

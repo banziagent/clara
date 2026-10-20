@@ -397,6 +397,24 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara search sign-in link', 'clara search --archived mailer'],
   },
   { name: 'status', group: 'Flow', op: 'project.show', examples: ['clara status'] },
+  {
+    name: 'serve',
+    group: 'Flow',
+    summary: 'Open the board in a browser, from this machine only',
+    description:
+      'Starts the board’s web app on 127.0.0.1, port 25272 or the next free one, and prints a link that carries a fresh key. The browser that opens the link can read and change the board as you; any other program or user on this machine, and every other website, is refused. The page follows the board as it changes, from the commands, an agent or a `git pull`, without reloading. It runs until Ctrl-C. An agent cannot start it: the page acts for a person. docs/SECURITY-MODEL.md says what it guards against.',
+    uses: ['board.get', 'activity.list'],
+    flags: [
+      {
+        key: 'port',
+        kind: 'integer',
+        description:
+          'The port to listen on, or 0 for any free one. Default: 25272, or the next free.',
+      },
+      { key: 'open', kind: 'switch', description: 'Open the link in your browser as well.' },
+    ],
+    examples: ['clara serve', 'clara serve --open', 'clara serve --port 8080 --json'],
+  },
 
   // Sprints and releases -------------------------------------------------------------------
   {

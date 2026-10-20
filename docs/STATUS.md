@@ -45,7 +45,7 @@ Last updated at the end of milestone **M3** (2026-11-18).
 | Security model (D15) for what exists: paths, trusted commands (only a person grants trust), terminal output, secrets in check output, supply chain, privacy; `SECURITY.md` | done | `test/security/`; `docs/SECURITY-MODEL.md` |
 | Release workflow: a person starts it, it runs every gate, then publishes with provenance through trusted publishing | built, never run | `test/security/supply-chain.test.ts`; `docs/LAUNCH-CHECKLIST.md` |
 | MCP server (D5): `clara mcp` on standard input and output, 16 tools, 3 resources, 4 prompts; agents only, refusals as tool errors with the next step, no tool deletes | done | `test/integration/mcp-conformance.test.ts`, `test/integration/mcp.test.ts`, `test/unit/mcp/`; `docs/MCP.md` |
-| MCP over HTTP: the same server passes the same conformance suite through Streamable HTTP | built, not served | `test/integration/mcp-conformance.test.ts`; `clara serve` (M4) and the hosted app (M8) will serve it |
+| MCP over HTTP: the same server passes the same conformance suite through Streamable HTTP | built, not served | `test/integration/mcp-conformance.test.ts`; the hosted app (M8) will serve it. The local server does not: locally, agents use `clara mcp` (D-088) |
 | The working agreement (D6), one text in the MCP instructions, the skill, the plugin and the `AGENTS.md` block; board text fenced as information, not instructions | done | `test/unit/context/`, `test/unit/mcp/channels.test.ts` |
 | Context packs: what a ticket needs, within a budget (`clara_context`, `clara context`) | done | `test/unit/ops/context.test.ts`, `test/unit/context/render.test.ts` |
 | `clara resume`: the ticket you were working on and its last handoff | done | `test/unit/cli/resume.test.ts`, `test/integration/plugin-hook.test.ts` |
@@ -54,10 +54,12 @@ Last updated at the end of milestone **M3** (2026-11-18).
 | `clara setup` for Codex, Cursor, Gemini CLI, Antigravity, OpenCode and Copilot CLI, in the repository or with `--global` | experimental, not tested against the real CLI | `test/integration/cli-setup.test.ts` against fixtures of each documented format; `docs/VERIFIED.md` Part 2 |
 | Guards for agents: over MCP, the name set outside the model wins and a connection keeps its name (D-083); an agent rewrites only the description of a ticket it holds and not in review (D-084); context packs send agents to `clara verify` and fence the config's checks (D-085) | done | `test/integration/mcp.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/context/render.test.ts` |
 | The plugin and `--global` settings start `npx -y --prefix <their own folder> clara`, so the open repository cannot choose what runs as Clara (D-086) | done; the plugin connected this way in Claude Code 2.1.327 | `test/security/launcher.test.ts` (the real npx, offline); `docs/EVIDENCE/M3.md` |
+| `board.get`: the whole board as cards, with the sprints, views, agents, settings and unreadable files; `idea.update` writes an idea, refusing an edit made over a newer one | done | `test/unit/ops/board.test.ts`, `test/unit/ops/context.test.ts` |
+| Local server (D15, D-088): `clara serve` on 127.0.0.1, every REST operation at `POST /api/ops/<name>`, live updates as patches over Server-Sent Events; local names only, writes from its own page only, JSON only, 1 MiB bodies, a key per start in an `HttpOnly` cookie, a strict content security policy; mountable under a path (`clara/server`) | done; the web app it serves is not built yet | `test/security/server.test.ts`, `test/integration/server.test.ts`, `test/integration/cli-serve.test.ts`, `test/unit/server/`, `test/unit/model/patch.test.ts`; `docs/SECURITY-MODEL.md` |
 
 The operations run through the library and the command line. Each declares the doors it
-will be reachable through (CLI, MCP, REST, SDK); the CLI and MCP doors exist, and the local
-REST server arrives with M4. One operation, `verify.record`, is on no door: only `clara verify` records a
+will be reachable through (CLI, MCP, REST, SDK); the CLI, MCP and REST doors exist, the
+last through `clara serve`. One operation, `verify.record`, is on no door: only `clara verify` records a
 result, after running the checks.
 
 ## Not built
@@ -67,7 +69,7 @@ and `clara` answers it as an unknown command or flag.
 
 | Area | Commands and features | Milestone |
 |---|---|---|
-| The web board | Local server (`clara serve`), board, backlog, ticket, sprint and settings views, live updates | M4 |
+| The web board | The page `clara serve` serves: board, backlog, ticket, sprint, activity, idea and settings views, the palette, needs-you | M4 |
 | The conductor | Running agents: `agents`, `start`, `work`, `stop`, `runs`, `logs`, `review`; agent adapters; the approval bridge and its `clara_permission` tool; worktrees per run; `clara demo`; setup commands proposed by `init` | M5 |
 | The brain | Planning (`idea`, `plan`, `plan apply`, and the `clara_plan_propose` and `clara_knowledge_propose` tools), playbooks, insights (`stats`, `forecast`, `scorecard`), replay (`board --at`) | M6 |
 | GitHub native | Linking commits and branches, merge means done, `sync`, `hooks install`, the GitHub Action, `github setup`, `export --static`, `badge` | M7 |

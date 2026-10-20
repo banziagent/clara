@@ -58,6 +58,10 @@ export interface CliIO {
   ask?: (question: string) => Promise<string | undefined>;
   /** The process's own input and output, for `clara mcp`, which speaks a protocol on them. */
   streams?: () => { stdin: Readable; stdout: Writable; interactive: boolean };
+  /** Resolves when the person asks a long-running command to stop, as with Ctrl-C. */
+  until?: () => Promise<void>;
+  /** Opens a link in a browser, for `clara serve --open`. Default: the system's browser. */
+  browse?: (url: string) => Promise<void>;
 }
 
 export interface Globals {

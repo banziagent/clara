@@ -173,7 +173,7 @@ describe('hints that name a clara command (CLA-11)', () => {
     expect(problemWith(wordsOf('list --no-view'))).toBe('`clara list` has no flag --no-view.');
     expect(problemWith(wordsOf('add <title> -x 3'))).toBe('`clara add` has no flag -x.');
     // Commands the brief names for later milestones (docs/STATUS.md, "Not built").
-    expect(problemWith(wordsOf('serve'))).toBe('Unknown command "serve".');
+    expect(problemWith(wordsOf('top'))).toBe('Unknown command "top".');
     expect(problemWith(wordsOf('board --watch'))).toBe('`clara board` has no flag --watch.');
   });
 

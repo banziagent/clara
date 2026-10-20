@@ -24,8 +24,10 @@ Who it is protected from:
   everywhere it is shown.
 - **An agent steered by what it read.** Agents act through the same operations as people,
   under rules they cannot switch off.
-- **A web page open in the same browser.** This matters once the local board server exists.
-  It is not built yet; see below.
+- **A web page open in the same browser,** which can send requests to the local board server
+  and point a domain of its own at this machine.
+- **Other programs and users on the same machine,** which can reach the local server's port
+  too, and send any request they like.
 - **The supply chain.** That covers the packages Clara is built from, the actions that build
   and release it, and whoever controls a tag or a registry entry.
 
@@ -45,7 +47,7 @@ accounts of its own, so there is no service to attack.
 | [Agents](#agents) | Built: the review gate, trust, fencing, MCP identity, what an agent may edit. The conductor's guards come with M5. | `library/rules/`, `library/ops/`, `library/context/`, `mcp/server.ts`, `cli/gates.ts` | `test/property/ops.property.test.ts`, `test/unit/context/render.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts` |
 | [Supply chain](#supply-chain) | Built. Publishing is a person's step. | `package.json`, `package-lock.json`, `.github/workflows/` | `test/security/supply-chain.test.ts`, `scripts/pack-smoke.mjs` |
 | [Privacy](#privacy) | Built | the whole package | `test/security/privacy.test.ts` |
-| [Local server](#local-server) | Not built (M4) | | |
+| [Local server](#local-server) | Built | `server/http.ts`, `server/app.ts`, `server/index.ts`, `cli/serve.ts` | `test/security/server.test.ts`, `test/unit/server/http.test.ts`, `test/integration/server.test.ts`, `test/integration/cli-serve.test.ts` |
 | [Tokens](#tokens) | Not built (M7, M8) | | |
 
 "Built" means the behaviour exists, has a test under `test/security/` (or the one named), and
@@ -254,9 +256,11 @@ native binaries. They are build-time only and never reach the published package.
 **Rule.** No telemetry, no update checks, and no network calls beyond the ones the user
 configured.
 
-- Clara makes no network call. The source loads none of Node's network modules. Programs are
-  started from four files only: two ask git about the checkout (one of them only for
-  `user.name`), one opens the person's editor, and one runs the board's trusted checks.
+- Clara makes no network call. The source loads none of Node's network modules. `clara serve`
+  listens on 127.0.0.1 for the person's own browser and calls nothing. Programs are started
+  from five files only: two ask git about the checkout (one of them only for `user.name`), one
+  opens the person's editor, one opens their browser on `clara serve --open`, and one runs the
+  board's trusted checks.
 - git is asked only what the checkout can answer (`rev-parse`, `symbolic-ref`, `status`,
   `config`), never anything about a remote. Pushing and pulling are the person's own git
   commands.
@@ -269,9 +273,79 @@ modules, and for the places that start programs.
 
 ## Local server
 
-Not built (M4). When it is, it will listen on localhost only and reject a `Host` header that
-is not local, which stops DNS rebinding. It will reject cross-site writes, require JSON, and
-limit the size of a request body. Each of these gets a test here before the server ships.
+**Rule.** The local server binds to localhost only, rejects requests whose `Host` header is
+not local, rejects cross-site writes, requires JSON and limits body size (D15). Clara adds a
+key, because a browser is not the only thing that can reach a port on this machine.
+
+`clara serve` puts the board in a browser. Each check below runs before anything reads the
+board, in this order:
+
+- **This machine only.** It listens on `127.0.0.1` and nowhere else: not `0.0.0.0`, not `::`,
+  not the machine's address on its network.
+- **Its own name only.** Every request, for a page, a script or the API, must name the server
+  as `127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>`. A site that points a domain of
+  its own at 127.0.0.1 (DNS rebinding) sends its own name, and gets 403 with nothing set.
+- **Writes from its own page only.** A request that can change something must carry an
+  `Origin` that is exactly the server's own. If the browser sends `Sec-Fetch-Site`, it must
+  say `same-origin`. A write with no `Origin` is refused, since every browser sends one on a
+  `fetch` that writes.
+- **JSON only.** A write must say `application/json`. The three kinds of body a form on another
+  site can send without asking (`text/plain`, `application/x-www-form-urlencoded`,
+  `multipart/form-data`) are refused. A site that asks to send JSON triggers a preflight,
+  which the server never answers with a CORS header, so the browser sends nothing.
+- **A megabyte at most.** A body is counted as it arrives. One over 1 MiB is cut off with 413,
+  whatever length it claims and whether or not it arrives in chunks.
+- **The key.** Other programs and other users on this machine can reach 127.0.0.1 as well,
+  and they can send any `Host` and `Origin` they like. So each start makes a new 256-bit key.
+  The link `clara serve` prints carries it, and opening the link gives that browser the key as
+  a cookie: `HttpOnly`, so no script can read it, and `SameSite=Strict`, so no other site's
+  request carries it. The cookie is named for the port, because cookies ignore ports. Every
+  call to the API and the live updates needs the key; it is compared in constant time. The
+  page itself (its HTML, scripts and styles) needs none, since it holds no data. A link left in
+  a terminal's scrollback or the browser's history opens nothing once the server stops.
+- **What it sends.** Every response, refusals included, carries a strict content security
+  policy: nothing loads from anywhere but the server, no inline script or style runs, and no
+  site may frame the page. They also carry `nosniff`, `no-referrer`, `X-Frame-Options: DENY`,
+  and same-origin opener and resource policies. Answers from the API are never cached.
+- **Only the app's own files.** The built web app is read into memory when the server starts.
+  A request path is looked up among those files, and is never joined to a folder, so no
+  spelling of a path reaches another file.
+- **Who it acts as.** It acts as the person who started it, as their commands do. An agent
+  cannot start it (`PERSON_ONLY`), since the page may do what only a person may. It offers the
+  operations of the REST door. Those are everything a person can do at the command line except
+  `init`, `migrate` and recording a verification, which only `clara verify` does after running
+  the checks. Nothing it offers can grant trust to a board's commands (D8). That takes
+  `clara trust` at a terminal.
+- **Bugs.** An error that is not one of Clara's refusals answers 500 with no details. The
+  details go to the terminal running the server.
+
+**Tested by** `test/security/server.test.ts`:
+
+- A foreign `Host`, including look-alikes such as `localhost.evil.example`, on every route.
+- Writes with no `Origin`, a foreign one, `null` or another local name, and with `Sec-Fetch-Site`
+  saying `cross-site` or `same-site`. Each leaves the board unchanged.
+- Each form content type, and a preflight, which gets no CORS header.
+- A body over the limit that says so, one that lies about its length, and one sent in chunks
+  over a real socket.
+- No cookie, a wrong key, the right key under another port's name, and a wrong link.
+- The headers on every kind of response: page, script, 404, refusal, API answer, error and
+  event stream.
+- Seven spellings of a path that tries to climb out.
+- Whether the machine's network address can connect.
+
+`test/integration/server.test.ts` holds every REST operation to an answer with a code and a
+hint, and shows that a bug's details stay out of the answer. `test/integration/cli-serve.test.ts`
+runs the command on a real port, from the printed link to Ctrl-C.
+
+**Known limits.**
+
+- `clara serve --open` hands the link to the system's browser as a program argument, so
+  another user on the machine who lists processes at that moment could see it. Without
+  `--open`, the link appears only in the terminal.
+- An app that embeds Clara's server (C4.9) leaves out these local checks and brings its own;
+  `createApp` then acts as whoever that app's `caller` says.
+- Markdown in the page is sanitised by the web app, which comes later in M4. See
+  [Content](#content).
 
 ## Tokens
 

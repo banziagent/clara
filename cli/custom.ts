@@ -850,6 +850,12 @@ const mcp: Custom = async (context) => {
   return 0;
 };
 
+const serve: Custom = async (context, input) => {
+  // Loaded when used: it carries the HTTP server, which no other command needs.
+  const { runServe } = await import('./serve.js');
+  return runServe(context, input);
+};
+
 /** The commands that run their own code, by name. */
 export const CUSTOM: Record<string, Custom> = {
   home,
@@ -868,4 +874,5 @@ export const CUSTOM: Record<string, Custom> = {
   verify,
   setup,
   mcp,
+  serve,
 };

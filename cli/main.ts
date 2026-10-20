@@ -36,6 +36,16 @@ if (argv.length === 1 && (argv[0] === '--version' || argv[0] === '-v' || argv[0]
     isTTY: Boolean(process.stdout.isTTY),
     columns: process.stdout.columns,
     ask: process.stdin.isTTY && process.stdout.isTTY ? ask : undefined,
+    until: () =>
+      new Promise((resolve) => {
+        const stop = (): void => {
+          process.off('SIGINT', stop);
+          process.off('SIGTERM', stop);
+          resolve();
+        };
+        process.once('SIGINT', stop);
+        process.once('SIGTERM', stop);
+      }),
     streams: () => ({
       stdin: process.stdin,
       stdout: process.stdout,

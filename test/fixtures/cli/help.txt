@@ -49,6 +49,7 @@ Flow
   log [ticket]      Show the activity log
   search <text...>  Find tickets by the words in their id, title or description
   status            Show the board
+  serve             Open the board in a browser, from this machine only
 
 Sprints and releases
   sprint create [name...]        Plan a sprint

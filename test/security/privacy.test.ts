@@ -62,7 +62,7 @@ function source(): string[] {
       if (entry.isDirectory()) return walk(path);
       return path.endsWith('.ts') ? [path] : [];
     });
-  return [...walk('cli'), ...walk('library')];
+  return [...walk('cli'), ...walk('library'), ...walk('mcp'), ...walk('server')];
 }
 const text = (path: string) => fs.readFileSync(join(ROOT, path), 'utf8');
 
@@ -158,7 +158,11 @@ describe('what the source can reach (D15)', () => {
       /['"](?:node:)?(?:http|https|http2|net|tls|dgram|dns|inspector)(?:\/[a-z]+)?['"]/;
     for (const path of files) {
       const body = text(path);
-      for (const line of body.split('\n').filter((item) => /\bimport\b|\brequire\(/.test(item))) {
+      // A type import is gone before the code runs: `server/` names Node's address type.
+      const loads = body
+        .split('\n')
+        .filter((item) => /\bimport\b|\brequire\(/.test(item) && !/^import type\b/.test(item));
+      for (const line of loads) {
         expect(line, path).not.toMatch(NETWORK);
       }
       // The browser's ways out, in case code meant for a page lands here.
@@ -168,13 +172,15 @@ describe('what the source can reach (D15)', () => {
     }
   });
 
-  it('starts programs from four places only, each for a reason a person chose', () => {
-    // git answers questions about the checkout; the editor is VISUAL or EDITOR; checks are
-    // the board's own commands, run only once trusted (commands.test.ts).
+  it('starts programs from five places only, each for a reason a person chose', () => {
+    // git answers questions about the checkout; the editor is VISUAL or EDITOR; the browser
+    // opens only on `clara serve --open`; checks are the board's own commands, run only once
+    // trusted (commands.test.ts).
     const starters = source().filter((path) => /['"]node:child_process['"]/.test(text(path)));
     expect(starters.sort()).toEqual([
       join('cli', 'custom.ts'),
       join('cli', 'run.ts'),
+      join('cli', 'serve.ts'),
       join('library', 'conductor', 'gates.ts'),
       join('library', 'git', 'repo.ts'),
     ]);
