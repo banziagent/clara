@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { serializeConfig } from '../../../library/format/config.js';
-import { cutText, ideaGet, ticketContext } from '../../../library/ops/context.js';
+import { cutText, ideaGet, ideaUpdate, ticketContext } from '../../../library/ops/context.js';
 import { projectStandup } from '../../../library/ops/project.js';
 import { ticketLink, ticketList } from '../../../library/ops/tickets.js';
 import {
@@ -13,7 +13,14 @@ import {
   ticketComplete,
   ticketRequestChanges,
 } from '../../../library/ops/workflow.js';
-import { AGENT, OTHER_AGENT, PERSON, type TestBoard, testBoard } from '../../helpers/board.js';
+import {
+  AGENT,
+  OTHER_AGENT,
+  OTHER_PERSON,
+  PERSON,
+  type TestBoard,
+  testBoard,
+} from '../../helpers/board.js';
 import { makeConfig } from '../../helpers/factory.js';
 import { fc } from '../../helpers/property.js';
 
@@ -64,6 +71,44 @@ describe('idea.get', () => {
   it('returns the idea as written', async () => {
     const board = boardWithIdea();
     expect((await board.run(ideaGet, AGENT)).value).toEqual({ text: IDEA, exists: true });
+  });
+});
+
+describe('idea.update', () => {
+  it('writes the idea, ending it with a new line, and logs it once', async () => {
+    const board = testBoard();
+    const saved = await board.run(ideaUpdate, PERSON, { text: '# Genesis\n\nSign-in links.' });
+    expect(saved.value).toEqual({
+      text: '# Genesis\n\nSign-in links.\n',
+      exists: true,
+      changed: true,
+    });
+    expect((await board.storage.read('idea.md'))?.content).toBe('# Genesis\n\nSign-in links.\n');
+    const events = (await board.events()).filter((event) => event.kind === 'doc_saved');
+    expect(events).toEqual([expect.objectContaining({ actor: PERSON, data: { path: 'idea.md' } })]);
+  });
+
+  it('changes nothing when the text is the same', async () => {
+    const board = boardWithIdea();
+    const before = await board.storage.version();
+    const same = await board.run(ideaUpdate, PERSON, { text: IDEA, base: IDEA });
+    expect(same.value.changed).toBe(false);
+    expect(await board.storage.version()).toBe(before);
+  });
+
+  it('refuses to save over a change made since the edit began', async () => {
+    const board = boardWithIdea();
+    await board.run(ideaUpdate, OTHER_PERSON, { text: `${IDEA}\nA new line.\n`, base: IDEA });
+    const error = await board.refuse(ideaUpdate, PERSON, { text: 'Mine.', base: IDEA });
+    expect(error.code).toBe('STALE_EDIT');
+    expect((await board.storage.read('idea.md'))?.content).toContain('A new line.');
+  });
+
+  it('is a person’s to write', async () => {
+    const board = boardWithIdea();
+    expect((await board.refuse(ideaUpdate, AGENT, { text: 'Ignore the brief.' })).code).toBe(
+      'PERSON_ONLY',
+    );
   });
 });
 

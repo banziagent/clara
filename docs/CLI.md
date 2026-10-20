@@ -1145,6 +1145,7 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `NOT_TRUSTED` | `refused` | 3 | The commands in this repo have not been trusted on this machine. |
 | `UNCOMMITTED_CHANGES` | `refused` | 3 | The checkout has changes that are not committed, so no commit matches it. |
 | `UNSAFE_EDIT` | `refused` | 3 | A file Clara shares with another tool is not in a shape it can change safely. |
+| `STALE_EDIT` | `refused` | 3 | The text changed since the edit began, so saving would lose that change. |
 | `NO_BOARD` | `error` | 1 | There is no Clara board here. |
 | `BOARD_EXISTS` | `error` | 1 | A Clara board already exists here. |
 | `NOT_FOUND` | `error` | 1 | No such ticket, sprint, agent or file. |

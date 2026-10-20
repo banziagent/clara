@@ -45,6 +45,7 @@ export const ERROR_CODES = {
   NOT_TRUSTED: 'The commands in this repo have not been trusted on this machine.',
   UNCOMMITTED_CHANGES: 'The checkout has changes that are not committed, so no commit matches it.',
   UNSAFE_EDIT: 'A file Clara shares with another tool is not in a shape it can change safely.',
+  STALE_EDIT: 'The text changed since the edit began, so saving would lose that change.',
   // error: something is missing or broken
   NO_BOARD: 'There is no Clara board here.',
   BOARD_EXISTS: 'A Clara board already exists here.',
@@ -96,6 +97,7 @@ const KIND_BY_CODE: Record<ErrorCode, ErrorKind> = {
   NOT_TRUSTED: 'refused',
   UNCOMMITTED_CHANGES: 'refused',
   UNSAFE_EDIT: 'refused',
+  STALE_EDIT: 'refused',
   NO_BOARD: 'error',
   BOARD_EXISTS: 'error',
   NOT_FOUND: 'error',

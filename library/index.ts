@@ -171,8 +171,9 @@ export {
 } from './model/types.js';
 // Operations: every change to a board, and every read the tools share.
 export { activityInbox, activityList, activityUndo } from './ops/activity.js';
+export { boardGet, type Card, cardOf } from './ops/board.js';
 export type { ContextPack } from './ops/context.js';
-export { DEFAULT_CONTEXT_BUDGET, ideaGet, ticketContext } from './ops/context.js';
+export { DEFAULT_CONTEXT_BUDGET, ideaGet, ideaUpdate, ticketContext } from './ops/context.js';
 export type { Door, Operation } from './ops/define.js';
 export { DOORS } from './ops/define.js';
 export { doctorCheck, doctorFix } from './ops/doctor.js';

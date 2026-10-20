@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import * as activity from '../../../library/ops/activity.js';
+import * as board from '../../../library/ops/board.js';
 import * as context from '../../../library/ops/context.js';
 import { DOORS } from '../../../library/ops/define.js';
 import * as doctor from '../../../library/ops/doctor.js';
@@ -16,7 +17,7 @@ function looksLikeOperation(value: unknown): boolean {
 
 describe('the operations registry', () => {
   it('lists every operation the modules define, once each', () => {
-    const defined = [activity, context, doctor, project, sprints, tickets, workflow].flatMap(
+    const defined = [activity, board, context, doctor, project, sprints, tickets, workflow].flatMap(
       (module) => Object.values(module).filter(looksLikeOperation),
     );
     expect(new Set(OPERATIONS)).toEqual(new Set(defined));

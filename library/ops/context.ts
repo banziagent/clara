@@ -4,6 +4,7 @@
  * within a size budget measured in characters. No embeddings and no model call.
  */
 import { z } from 'zod';
+import { fail } from '../errors.js';
 import {
   CRITERIA_TITLE,
   getSection,
@@ -21,6 +22,7 @@ import { defineOperation } from './define.js';
 import type { Transaction } from './tx.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
+const PEOPLE = ['person'] as const;
 const EVERY_DOOR = ['cli', 'mcp', 'rest', 'sdk'] as const;
 
 // -----------------------------------------------------------------------------------------
@@ -41,6 +43,50 @@ export const ideaGet = defineOperation({
   async run(tx) {
     const file = await tx.storage.read(IDEA_PATH);
     return { text: file?.content ?? '', exists: file !== null };
+  },
+});
+
+/** The longest idea a person can save: about 25,000 words. */
+export const IDEA_LIMIT = 200_000;
+
+export const ideaUpdate = defineOperation({
+  name: 'idea.update',
+  title: 'Write the idea',
+  description:
+    'Replaces the text of `idea.md`. With `base`, the text the edit started from, it refuses when someone else has changed the idea since, so neither change is lost. Saving the same text changes nothing.',
+  input: z.strictObject({
+    text: z
+      .string()
+      .max(IDEA_LIMIT, `must be at most ${IDEA_LIMIT} characters`)
+      .describe('The whole new text of the idea, in Markdown.'),
+    base: z
+      .string()
+      .max(IDEA_LIMIT)
+      .optional()
+      .describe(
+        'The text the edit started from. When the idea is no longer this, nothing is saved.',
+      ),
+  }),
+  output: z.object({ text: z.string(), exists: z.boolean(), changed: z.boolean() }),
+  callers: PEOPLE,
+  // The CLI edits the idea as a file, in the person's own editor; planning (M6) adds more.
+  doors: ['rest', 'sdk'],
+  readOnly: false,
+  async run(tx, input) {
+    const file = await tx.storage.read(IDEA_PATH);
+    const current = file?.content ?? '';
+    if (input.base !== undefined && input.base !== current) {
+      throw fail(
+        'STALE_EDIT',
+        'The idea has changed since you started editing it.',
+        'Copy your text, load the idea again, and make your change on top of the new version.',
+      );
+    }
+    const text = input.text.endsWith('\n') || input.text === '' ? input.text : `${input.text}\n`;
+    if (file !== null && text === current) return { text: current, exists: true, changed: false };
+    tx.writeFile(IDEA_PATH, text, file?.tag ?? null);
+    tx.emit('doc_saved', { data: { path: IDEA_PATH } });
+    return { text, exists: true, changed: true };
   },
 });
 

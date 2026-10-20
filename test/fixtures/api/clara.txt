@@ -48,6 +48,8 @@ agentPath
 agreementMarkdown
 applyMigration
 archivePath
+boardGet
+cardOf
 closest
 compareWithReplay
 compileQuery
@@ -72,6 +74,7 @@ formatQuery
 getSection
 highestAllocated
 ideaGet
+ideaUpdate
 isAgentActor
 isAgentName
 isClaraError
