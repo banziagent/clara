@@ -80,7 +80,9 @@ describe('commands from the repository (D15)', () => {
     await s.ok(['trust', '--yes']);
     await s.ok(['verify', '1']);
     expect(fs.existsSync(mark)).toBe(true);
-  });
+    // Twenty-eight runs of the CLI and a clone: about 5 s alone, past 20 s beside the rest
+    // of the suite on a busy machine.
+  }, 60_000);
 
   it('asks again when a pull changes a command, and runs nothing until then', async () => {
     const { s, mark, upstream } = await cloned();
