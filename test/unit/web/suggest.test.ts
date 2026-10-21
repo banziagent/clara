@@ -1,6 +1,13 @@
 /** Autocomplete for the filter, from the query language's table of fields. */
 import { describe, expect, it } from 'vitest';
-import { applySuggestion, type SuggestContext, suggest } from '../../../web/lib/suggest.js';
+import {
+  applySuggestion,
+  awaitsValue,
+  contextOf,
+  type SuggestContext,
+  suggest,
+} from '../../../web/lib/suggest.js';
+import { board, card } from './fakes.js';
 
 const context: SuggestContext = {
   people: ['ada', 'bharat'],
@@ -77,5 +84,54 @@ describe('suggest', () => {
       text: 'status:in_progress label:x',
       caret: 18,
     });
+  });
+});
+
+describe('contextOf', () => {
+  it('offers the board’s people and whoever is here, its agents, labels in use, sprints, epics and releases', () => {
+    const value = board(
+      [
+        card('CLA-1', { labels: ['web', 'api'], assignee: 'agent:codex' }),
+        card('CLA-2', { labels: ['web'], assignee: 'dana' }),
+        card('CLA-9', { type: 'epic', title: 'Payments' }),
+      ],
+      {
+        sprints: [{ id: 's2' } as never],
+        releases: [{ id: 'v0-2' } as never],
+      },
+    );
+    expect(contextOf(value, 'cleo')).toEqual({
+      people: ['ada', 'bharat', 'cleo', 'dana'],
+      agents: ['agent:claude', 'agent:codex'],
+      labels: ['api', 'web'],
+      sprints: ['s2'],
+      epics: [{ id: 'CLA-9', title: 'Payments' }],
+      releases: ['v0-2'],
+    });
+    // An agent at the page is not one of the people.
+    expect(contextOf(value, 'agent:gemini')).toMatchObject({
+      people: ['ada', 'bharat', 'dana'],
+      agents: ['agent:claude', 'agent:codex', 'agent:gemini'],
+    });
+    expect(contextOf(undefined, undefined)).toEqual({
+      people: [],
+      agents: [],
+      labels: [],
+      sprints: [],
+      epics: [],
+      releases: [],
+    });
+  });
+});
+
+describe('awaitsValue', () => {
+  it('holds back a query whose last word is a field with no value yet', () => {
+    expect(awaitsValue('status:todo assignee:')).toBe(true);
+    expect(awaitsValue('points>=')).toBe(true);
+    expect(awaitsValue('-(label:')).toBe(true);
+    expect(awaitsValue('status:todo')).toBe(false);
+    expect(awaitsValue('status:todo ')).toBe(false);
+    expect(awaitsValue('refund')).toBe(false);
+    expect(awaitsValue('')).toBe(false);
   });
 });

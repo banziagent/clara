@@ -698,8 +698,51 @@ code {
   color: var(--clara-text-3);
 }
 
-.filter-input::-webkit-search-cancel-button {
-  display: none;
+/* Under the filter, over the board: what the word being typed could become. */
+.filter-suggest {
+  position: absolute;
+  top: calc(100% + var(--clara-space-1));
+  right: 0;
+  left: 0;
+  z-index: 40;
+  display: grid;
+  /* A long description is cut short, never let widen the list past the filter. */
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--clara-space-1);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-surface);
+  box-shadow: var(--clara-shadow-float);
+}
+
+.filter-option {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-3);
+  height: var(--clara-row);
+  padding: 0 var(--clara-space-2);
+  border-radius: var(--clara-radius-sm);
+  cursor: pointer;
+}
+
+.filter-option-active {
+  background: var(--clara-sunken);
+}
+
+.filter-option-label {
+  flex: none;
+  font: var(--clara-text-sm);
+  font-family: var(--clara-font-mono);
+}
+
+.filter-option-detail {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font: var(--clara-text-sm);
+  color: var(--clara-text-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .filter .kbd {

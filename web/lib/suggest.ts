@@ -5,6 +5,7 @@
  */
 import { QUERY_FIELDS } from '../../library/query/fields.js';
 import type { QueryFieldInfo } from '../../library/query/types.js';
+import type { BoardValue } from '../client/types.js';
 
 export interface SuggestContext {
   people: readonly string[];
@@ -144,4 +145,44 @@ export function applySuggestion(
   const space = item.insert.endsWith(':') || after.startsWith(' ') ? '' : ' ';
   const next = `${text.slice(0, found.from)}${item.insert}${space}${after}`;
   return { text: next, caret: found.from + item.insert.length + space.length };
+}
+
+/**
+ * True while the last word is a field still waiting for its value, as in `assignee:`. The
+ * filter holds such a query back rather than have the board say it is unfinished.
+ */
+export function awaitsValue(text: string): boolean {
+  const word = /\S*$/.exec(text)?.[0] ?? '';
+  return /^-?\(?[a-z_]+(?:<=|>=|:|=|<|>)$/i.test(word);
+}
+
+/**
+ * The board as the filter offers it: the board's people and agents, whoever holds a ticket or
+ * is here, every label in use, and the sprints, epics and releases.
+ */
+export function contextOf(board: BoardValue | undefined, me: string | undefined): SuggestContext {
+  const people = new Set(board?.config.people ?? []);
+  const agents = new Set((board?.agents ?? []).map((agent) => `agent:${agent.name}`));
+  const add = (actor: string | undefined) => {
+    if (actor === undefined) return;
+    if (actor.startsWith('agent:')) agents.add(actor);
+    else people.add(actor);
+  };
+  add(me);
+  const labels = new Set<string>();
+  const epics: { id: string; title: string }[] = [];
+  for (const card of board?.tickets ?? []) {
+    add(card.assignee);
+    for (const label of card.labels) labels.add(label);
+    if (card.type === 'epic') epics.push({ id: card.id, title: card.title });
+  }
+  const sorted = (values: Iterable<string>) => [...values].sort((a, b) => a.localeCompare(b));
+  return {
+    people: sorted(people),
+    agents: sorted(agents),
+    labels: sorted(labels),
+    sprints: (board?.sprints ?? []).map((sprint) => sprint.id),
+    epics,
+    releases: (board?.releases ?? []).map((release) => release.id),
+  };
 }

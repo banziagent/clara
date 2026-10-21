@@ -1,12 +1,21 @@
 /**
  * Over every view: its title, its filter, what needs you and the way to the palette
  * (docs/DESIGN.md, "Layout"). The filter is the query language, kept in the address so a
- * filtered board can be linked.
+ * filtered board can be linked. As it is typed it offers the fields, and then each field's
+ * values on this board: arrows to move, Tab or Enter to take one, Escape to close the list.
  */
 import { useSignalEffect } from '@preact/signals';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Button, Kbd } from '../components/ui.js';
 import { MenuIcon, NeedsIcon, PlusIcon, SearchIcon } from '../icons.js';
+import {
+  applySuggestion,
+  awaitsValue,
+  contextOf,
+  type Suggestion,
+  type Suggestions,
+  suggest,
+} from '../lib/suggest.js';
 import { useClara } from '../state/context.js';
 import { formatRoute } from '../state/router.js';
 import type { ViewEntry } from '../views/registry.js';
@@ -17,11 +26,19 @@ const SETTLE_MS = 200;
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 function Filter() {
-  const { router, ui } = useClara();
+  const { router, store, ui } = useClara();
   const query = router.route.value.params.q ?? '';
   const [text, setText] = useState(query);
+  const [found, setFound] = useState<Suggestions | undefined>(undefined);
+  // No suggestion is chosen until the arrows choose one, so Enter still applies the filter.
+  const [active, setActive] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const id = 'filter-suggestions';
+  const context = useMemo(
+    () => contextOf(store.board.value, store.me.value),
+    [store.board.value, store.me.value],
+  );
 
   // Another view, or the palette, set the filter: show what it set.
   useEffect(() => {
@@ -36,8 +53,37 @@ function Filter() {
 
   const send = (value: string) => {
     clearTimeout(timer.current);
+    if (awaitsValue(value)) return;
     timer.current = setTimeout(() => router.setParams({ q: value.trim() }), SETTLE_MS);
   };
+
+  /** What the word at the caret could become. */
+  const look = (value: string, caret: number | null) => {
+    setFound(caret === null ? undefined : suggest(value, caret, context));
+    setActive(-1);
+  };
+
+  const close = () => {
+    setFound(undefined);
+    setActive(-1);
+  };
+
+  const choose = (item: Suggestion) => {
+    if (found === undefined) return;
+    const next = applySuggestion(text, found, item);
+    setText(next.text);
+    send(next.text);
+    look(next.text, next.caret);
+    const box = input.current;
+    if (box !== null) {
+      box.value = next.text;
+      box.setSelectionRange(next.caret, next.caret);
+      box.focus();
+    }
+  };
+
+  const items = found?.items ?? [];
+  const open = items.length > 0;
 
   return (
     <search class="filter">
@@ -45,31 +91,87 @@ function Filter() {
       <input
         ref={input}
         class="filter-input"
-        type="search"
+        type="text"
+        enterKeyHint="search"
+        role="combobox"
         aria-label="Filter tickets with a query"
+        aria-expanded={open}
+        aria-controls={id}
+        aria-autocomplete="list"
+        aria-activedescendant={open && active >= 0 ? `${id}-${active}` : undefined}
         placeholder="Filter, as in status:todo assignee:me"
         spellcheck={false}
         autoComplete="off"
         value={text}
         onInput={(event) => {
-          setText(event.currentTarget.value);
-          send(event.currentTarget.value);
+          const box = event.currentTarget;
+          setText(box.value);
+          send(box.value);
+          look(box.value, box.selectionStart);
         }}
+        onClick={(event) => look(text, event.currentTarget.selectionStart)}
+        onKeyUp={(event) => {
+          if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key))
+            look(text, event.currentTarget.selectionStart);
+        }}
+        onBlur={close}
         onKeyDown={(event) => {
-          if (event.key === 'Escape') {
+          if (open && event.key === 'ArrowDown') {
             event.preventDefault();
-            if (text === '') event.currentTarget.blur();
+            setActive((at) => (at + 1) % items.length);
+          } else if (open && event.key === 'ArrowUp') {
+            event.preventDefault();
+            setActive((at) => (at <= 0 ? items.length - 1 : at - 1));
+          } else if (open && event.key === 'Tab' && !event.shiftKey) {
+            const item = items[Math.max(active, 0)];
+            if (item !== undefined) {
+              event.preventDefault();
+              choose(item);
+            }
+          } else if (open && event.key === 'Enter' && active >= 0) {
+            event.preventDefault();
+            const item = items[active];
+            if (item !== undefined) choose(item);
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            if (open) close();
+            else if (text === '') event.currentTarget.blur();
             else {
               setText('');
               send('');
             }
           } else if (event.key === 'Enter') {
             clearTimeout(timer.current);
+            close();
             router.setParams({ q: text.trim() });
           }
         }}
       />
-      {query === '' ? <Kbd>/</Kbd> : null}
+      {query === '' && !open ? <Kbd>/</Kbd> : null}
+      {open ? (
+        <div class="filter-suggest" id={id} role="listbox" aria-label="Suggestions">
+          {items.map((item, index) => (
+            // The input keeps the keyboard and points at the active option
+            // (aria-activedescendant), so an option takes only the pointer.
+            // biome-ignore lint/a11y/useKeyWithClickEvents: the combobox input handles keys.
+            <div
+              key={item.insert}
+              id={`${id}-${index}`}
+              role="option"
+              tabIndex={-1}
+              aria-selected={index === active}
+              class={index === active ? 'filter-option filter-option-active' : 'filter-option'}
+              // Keeps the focus in the input, which would otherwise close the list first.
+              onPointerDown={(event) => event.preventDefault()}
+              onPointerMove={() => setActive(index)}
+              onClick={() => choose(item)}
+            >
+              <span class="filter-option-label">{item.label}</span>
+              {item.detail === '' ? null : <span class="filter-option-detail">{item.detail}</span>}
+            </div>
+          ))}
+        </div>
+      ) : null}
     </search>
   );
 }
