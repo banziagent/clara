@@ -1,5 +1,6 @@
-// Builds everything that ships: the Node bundles (lazy chunks per command), the type
-// declarations for the library, and the third-party licence file for bundled code.
+// Builds what ships for Node: the bundles (lazy chunks per command), the type declarations
+// for the library, and the third-party licence file for bundled code. The web app is built by
+// `scripts/build-web.mjs`, which this leaves in dist/web.
 //
 //   node scripts/build.mjs            full build
 //   node scripts/build.mjs --no-types skip declarations (used by the test run)
@@ -25,8 +26,11 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const args = new Set(process.argv.slice(2));
 const started = Date.now();
 
-rmSync(dist, { recursive: true, force: true });
+// Everything but the web app, which `scripts/build-web.mjs` builds on its own.
 mkdirSync(dist, { recursive: true });
+for (const entry of readdirSync(dist)) {
+  if (entry !== 'web') rmSync(join(dist, entry), { recursive: true, force: true });
+}
 
 /** Entry points that exist today. Later milestones add theirs here. */
 const candidates = {
