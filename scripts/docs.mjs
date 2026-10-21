@@ -22,6 +22,7 @@ const check = args.includes('--check');
 const { cliReference } = await tsImport('../cli/reference.ts', import.meta.url);
 const { mcpReference } = await tsImport('../mcp/reference.ts', import.meta.url);
 const { pluginFiles, PLUGIN_DIR } = await tsImport('../mcp/channels.ts', import.meta.url);
+const { restReference } = await tsImport('../server/reference.ts', import.meta.url);
 
 // The facts the plugin takes from package.json and the query guide it carries come from this
 // repository, whatever --root says, as the references do.
@@ -33,6 +34,7 @@ const queries = readFileSync(join(source, 'docs/QUERY.md'), 'utf8');
 const docs = [
   ['docs/CLI.md', cliReference()],
   ['docs/MCP.md', mcpReference()],
+  ['docs/REST.md', restReference()],
   ...pluginFiles(
     {
       name: pkg.name,
