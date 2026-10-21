@@ -9,7 +9,6 @@ import { createAdaptorServer } from '@hono/node-server';
 import type { Session } from '../library/ops/engine.js';
 import { createApp } from './app.js';
 import type { Assets } from './assets.js';
-import { onceTokens } from './http.js';
 import { type LiveBoard, liveBoard } from './live.js';
 
 export { type AppOptions, type Caller, createApp, type LocalGuard } from './app.js';
@@ -41,11 +40,6 @@ export interface RunningServer {
   url: string;
   /** The board, with the key after `#`, where a browser keeps it from every server. */
   link: string;
-  /**
-   * A link for handing to another program, such as the system's browser: in place of the key
-   * it carries a token the page can trade for the key once, within a minute.
-   */
-  openLink(): string;
   port: number;
   live: LiveBoard;
   /** Ends every connection and stops listening. */
@@ -53,18 +47,16 @@ export interface RunningServer {
 }
 
 const HOST = '127.0.0.1';
-const secret = (): string => randomBytes(32).toString('base64url');
 
 export async function startServer(options: StartOptions): Promise<RunningServer> {
-  const key = options.key ?? secret();
-  const once = onceTokens(secret);
+  const key = options.key ?? randomBytes(32).toString('base64url');
   const caller = { session: options.session, actor: options.actor };
   const live = liveBoard({ ...caller, onBug: options.onBug });
   let port = 0;
   const app = createApp({
     caller: () => caller,
     live: () => live,
-    local: { key, port: () => port, once },
+    local: { key, port: () => port },
     ...(options.assets === undefined ? {} : { assets: options.assets }),
     ...(options.onBug === undefined ? {} : { onBug: options.onBug }),
   });
@@ -91,7 +83,6 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
   return {
     url,
     link: `${url}#key=${key}`,
-    openLink: () => `${url}#once=${once.mint()}`,
     port,
     live,
     close() {

@@ -415,7 +415,7 @@ export const COMMANDS: readonly CommandSpec[] = [
         key: 'open',
         kind: 'switch',
         description:
-          'Open the board in your browser as well, with a link that works once, within a minute.',
+          'Open the board in your browser as well, through a file only you can read, so the key never appears in its arguments.',
       },
     ],
     examples: ['clara serve', 'clara serve --open', 'clara serve --port 8080 --json'],

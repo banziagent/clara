@@ -73,11 +73,6 @@ describe('the REST reference', () => {
     await events.body?.cancel();
     server.live.close();
     expect(doc).toContain('`GET /api/events`');
-    const key = await server.request('/api/key', {
-      method: 'POST',
-      body: JSON.stringify({ once: server.once.mint() }),
-    });
-    expect(key.status).toBe(200);
-    expect(doc).toContain('`POST /api/key`');
+    expect(doc).not.toContain('/api/key');
   });
 });

@@ -2,9 +2,13 @@
  * `clara serve` on a real socket: it prints a link with a key, a page that sends the key
  * reads and changes the board as the person who started it, and Ctrl-C closes the port.
  */
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, isAbsolute } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { OPENER_TTL_MS, writeOpener } from '../../cli/serve.js';
 import { KEY_HEADER } from '../../server/http.js';
 import { cliSession } from '../helpers/cli.js';
+import { tempDir } from '../helpers/tmp.js';
 
 interface Started {
   url: string;
@@ -69,21 +73,18 @@ describe('clara serve', () => {
     const s = await board();
     const browsed: string[] = [];
     let printed = '';
-    let traded: unknown[] = [];
+    let opener = '';
+    let mode = 0;
+    let folderMode = 0;
     const result = await s.clara(['serve', '--port', '0', '--open'], {
       browsed,
       until: async (out) => {
         printed = out();
-        // The browser's link is in the system's process list for a moment, so it carries a
-        // token the page trades for the key once, not the key itself.
-        const opened = new URL(browsed[0] as string);
-        const trade = () =>
-          fetch(new URL('api/key', opened), {
-            method: 'POST',
-            body: JSON.stringify({ once: opened.hash.slice('#once='.length) }),
-            headers: { origin: opened.origin, 'content-type': 'application/json' },
-          }).then((response) => response.json());
-        traded = [await trade(), await trade()];
+        // Another user can list the browser's arguments, so they name a file only this user
+        // can read, which sends the browser on to the link.
+        opener = readFileSync(browsed[0] as string, 'utf8');
+        mode = statSync(browsed[0] as string).mode & 0o777;
+        folderMode = statSync(dirname(browsed[0] as string)).mode & 0o777;
       },
     });
     expect(result.code, result.err).toBe(0);
@@ -92,10 +93,28 @@ describe('clara serve', () => {
     expect(printed).toContain('Keep it to yourself');
     expect(printed).toContain('Ctrl-C');
     expect(browsed).toHaveLength(1);
-    expect(browsed[0]).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/#once=[\w-]{43}$/);
     expect(browsed[0]).not.toContain(link?.[2]);
-    expect(traded[0]).toEqual({ ok: true, value: { key: link?.[2] } });
-    expect(traded[1]).toMatchObject({ ok: false, error: { code: 'LINK_USED' } });
+    expect(isAbsolute(browsed[0] as string)).toBe(true);
+    expect(opener).toContain(`<meta http-equiv="refresh" content="0; url=${link?.[1]}">`);
+    expect(opener).toContain('<meta name="referrer" content="no-referrer">');
+    if (process.platform !== 'win32') {
+      expect(mode).toBe(0o600);
+      expect(folderMode).toBe(0o700);
+    }
+    // Gone once the server stops, with the key it held.
+    expect(existsSync(dirname(browsed[0] as string))).toBe(false);
+  });
+
+  it('keeps the file it opens a browser with for a minute at most', async () => {
+    const link = 'http://127.0.0.1:25272/#key=a"<b>&c';
+    const dir = tempDir();
+    const opener = writeOpener(link, dir);
+    const text = readFileSync(opener.path, 'utf8');
+    expect(text).toContain('url=http://127.0.0.1:25272/#key=a&#34;&#60;b&#62;&#38;c"');
+    expect(text).not.toContain('<b>');
+    opener.remove();
+    expect(readdirSync(dir)).toEqual([]);
+    expect(OPENER_TTL_MS).toBeLessThanOrEqual(60_000);
   });
 
   it('uses a fresh key each time it starts', async () => {

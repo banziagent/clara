@@ -28,7 +28,6 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`. |
 | `POST /api/ops/<name>` | Runs one of the 47 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
-| `POST /api/key` | Trades the single-use token in the link `clara serve --open` gives a browser (`#once=…`) for the key: `{ "once": "<token>" }`. It is the one route that needs no key. A token works once, within 60 seconds. |
 
 Anything else under `/api/` is 404, and any other path is a file of the web app or 404.
 
@@ -58,7 +57,6 @@ The server itself turns these away before they reach the board:
 | `CROSS_SITE` | 403 | Only Clara's own page may change the board, and this request came from another. | Make the change from the board itself, or with the clara command. |
 | `NO_KEY` | 401 | This page does not have the key to the board. | Open the link `clara serve` printed in the terminal; it carries the key. |
 | `WRONG_KEY` | 403 | That is not the key `clara serve` printed for this board. | Open the link from the terminal where `clara serve` runs. A key lasts until the server stops. |
-| `LINK_USED` | 403 | That link opened the board once already, or is more than a minute old. | Open the link `clara serve` printed in the terminal instead. |
 | `NOT_JSON` | 415 | The request must be JSON, sent as application/json. | Set Content-Type: application/json and send a JSON object. |
 | `BAD_JSON` | 400 | The request body is not valid JSON. | Send one JSON object, such as {}. |
 | `TOO_LARGE` | 413 | The request is larger than 1024 KB. | Send less: long text belongs in a file in the repository, linked from the ticket. |

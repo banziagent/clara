@@ -7,16 +7,54 @@
  * grant trust to a board's commands: that is `clara trust`, at a terminal (D8).
  * It prints a link that carries a fresh key; the page that opens it keeps the key and sends
  * it with every request, and every other request to the board, from another user or program
- * on this machine, is refused (docs/SECURITY-MODEL.md). The browser `--open` starts gets a
- * single-use link instead, since a program's arguments can be listed by other users.
+ * on this machine, is refused (docs/SECURITY-MODEL.md). `--open` hands the system's browser a
+ * file only this user can read, which sends it on to the link, since a program's arguments
+ * can be listed by other users and the link must not be.
  */
 import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fail } from '../library/errors.js';
 import { isAgentActor } from '../library/model/ids.js';
 import { findWebBuild, loadAssets, startServer } from '../server/index.js';
 import type { Context } from './run.js';
 
 const PORT_LIMIT = 65_535;
+
+/** How long the file `--open` writes is kept: long enough for a browser to start cold. */
+export const OPENER_TTL_MS = 60_000;
+
+const escapeHtml = (text: string): string =>
+  text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+/**
+ * A page that sends a browser on to `link`, in a folder only this user can open, for handing
+ * to the system's browser in place of the link itself. Another user can list the arguments a
+ * program was started with, but cannot read this file.
+ */
+export function writeOpener(
+  link: string,
+  dir: string = tmpdir(),
+): { path: string; remove(): void } {
+  const folder = mkdtempSync(join(dir, 'clara-open-'));
+  const path = join(folder, 'open.html');
+  const href = escapeHtml(link);
+  writeFileSync(
+    path,
+    [
+      '<!doctype html>',
+      '<meta charset="utf-8">',
+      '<meta name="referrer" content="no-referrer">',
+      `<meta http-equiv="refresh" content="0; url=${href}">`,
+      '<title>Opening the board</title>',
+      `<p>Opening the board. If nothing happens, <a href="${href}">open it here</a>.</p>`,
+      '',
+    ].join('\n'),
+    { mode: 0o600 },
+  );
+  return { path, remove: () => rmSync(folder, { recursive: true, force: true }) };
+}
 
 /** Opens a link in the system's browser, without waiting for it or tying it to the terminal. */
 export function openInBrowser(url: string): Promise<void> {
@@ -78,6 +116,7 @@ export async function runServe(context: Context, input: Record<string, unknown>)
         `clara serve hit a bug, and carried on: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
       ),
   });
+  let opener: ReturnType<typeof writeOpener> | undefined;
   try {
     if (context.globals.json) {
       context.json({ url: running.url, link: running.link, port: running.port, actor });
@@ -94,13 +133,17 @@ export async function runServe(context: Context, input: Record<string, unknown>)
       ]);
     }
     if (input.open === true) {
+      opener = writeOpener(running.link);
+      const timer = setTimeout(() => opener?.remove(), OPENER_TTL_MS);
+      timer.unref();
       const browse = context.io.browse ?? openInBrowser;
-      await browse(running.openLink()).catch((error: Error) =>
+      await browse(opener.path).catch((error: Error) =>
         context.warn(`No browser opened (${error.message}). Open the link above yourself.`),
       );
     }
     await until();
   } finally {
+    opener?.remove();
     await running.close();
   }
   return 0;

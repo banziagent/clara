@@ -6,8 +6,6 @@ import {
   isLocalHost,
   isSameOrigin,
   isWrite,
-  ONCE_TTL_MS,
-  onceTokens,
   sameSecret,
   statusOf,
 } from '../../../server/http.js';
@@ -123,27 +121,6 @@ describe('the other rules', () => {
     for (const given of ['', 'ab', 'abd', 'abcd', 'ABC'])
       expect(sameSecret(given, 'abc')).toBe(false);
     fc.assert(fc.property(fc.string(), fc.string(), (a, b) => sameSecret(a, b) === (a === b)));
-  });
-
-  it('gives a single-use token one use, within a minute', () => {
-    let now = 0;
-    let n = 0;
-    const once = onceTokens(
-      () => `token-${++n}`,
-      () => now,
-    );
-    const first = once.mint();
-    const second = once.mint();
-    expect(first).not.toBe(second);
-    expect(once.take('token-9')).toBe(false);
-    expect(once.take('')).toBe(false);
-    expect(once.take(first)).toBe(true);
-    expect(once.take(first)).toBe(false);
-    now += ONCE_TTL_MS;
-    expect(once.take(second)).toBe(false);
-    const third = once.mint();
-    now += ONCE_TTL_MS - 1;
-    expect(once.take(third)).toBe(true);
   });
 
   it('gives each refusal a status a browser understands', () => {

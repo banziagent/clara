@@ -309,11 +309,11 @@ board, in this order:
   page's own script calls. Another site cannot add the header without a preflight, which is
   never granted. The cost is that a script running in the page could read the key, so the page
   runs only its own scripts (the content security policy below) and sanitises all Markdown.
-- **`--open`.** A program's arguments can be listed by other users of the machine, so the link
-  `clara serve --open` hands the system's browser carries no key. It carries a single-use token
-  (`#once=…`) instead, which the page trades for the key at `POST /api/key`, once, within a
-  minute. That call has every other check: this machine's name, the page's own origin, JSON.
-  A token is used up when traded, and is worth nothing after a minute or when the server stops.
+- **`--open`.** A program's arguments can be listed by other users of the machine, so
+  `clara serve --open` never hands the system's browser the link, nor any secret that could be
+  traded for the key. It writes a page that sends the browser on to the link into a new folder
+  in the temporary folder, readable by this user alone (`0700`, the file `0600`), and hands the
+  browser that file's path. The file is deleted after a minute, or when the server stops.
 - **What it sends.** Every response, refusals included, carries a strict content security
   policy: nothing loads from anywhere but the server, no inline script or style runs, and no
   site may frame the page. They also carry `nosniff`, `no-referrer`, `X-Frame-Options: DENY`,
@@ -340,9 +340,9 @@ board, in this order:
   over a real socket.
 - No key, a wrong one, one a character too long, and the right key sent as a cookie, in the
   query or as `Authorization`.
-- A single-use token traded twice, a stale one, made-up ones, and one sent from another site,
-  with another content type or to another host name. A refusal never uses the token up. On a
-  real socket, the printed link keeps the key after `#`, and `openLink` never contains it.
+- On a real socket, the printed link keeps the key after `#`, with nothing in its path or
+  query. `test/integration/cli-serve.test.ts` checks that `--open` hands the browser a path
+  without the key, to a file only this user can read, which is gone when the server stops.
 - The headers on every kind of response: page, script, 404, refusal, API answer, error and
   event stream.
 - Seven spellings of a path that tries to climb out.
@@ -358,6 +358,8 @@ runs the command on a real port, from the printed link to Ctrl-C.
   though the page removes it from the address bar. Either opens nothing once the server stops,
   since each start makes a new key.
 - A browser extension that may read every page can read the key, as it can read the page.
+- A browser that cannot read the temporary folder, such as Firefox installed as a Snap, cannot
+  open the file `--open` writes. The printed link works in any browser.
 - An app that embeds Clara's server (C4.9) leaves out these local checks and brings its own;
   `createApp` then acts as whoever that app's `caller` says.
 - Markdown in the page is sanitised by the web app, which comes later in M4. See

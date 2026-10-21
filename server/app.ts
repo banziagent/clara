@@ -24,7 +24,6 @@ import {
   isSameOrigin,
   isWrite,
   KEY_HEADER,
-  type OnceTokens,
   REFUSALS,
   type Refusal,
   SECURITY_HEADERS,
@@ -45,8 +44,6 @@ export interface LocalGuard {
   key: string;
   /** The port the server listens on, which the Host header must name. */
   port(): number;
-  /** Single-use tokens a page may trade for the key, from the link `--open` hands a browser. */
-  once?: OnceTokens;
 }
 
 export interface AppOptions {
@@ -86,9 +83,7 @@ export function createApp(options: AppOptions): Hono {
       if (isWrite(c.req.method) && !isSameOrigin(c.req.raw.headers, host as string)) {
         return refuse(c, 'CROSS_SITE');
       }
-      // Trading a single-use token for the key is the one call made before the page has it.
-      const trading = c.req.method === 'POST' && c.req.path === '/api/key';
-      if (c.req.path.startsWith('/api/') && !trading) {
+      if (c.req.path.startsWith('/api/')) {
         const held = c.req.header(KEY_HEADER);
         if (held === undefined) return refuse(c, 'NO_KEY');
         if (!sameSecret(held, local.key)) return refuse(c, 'WRONG_KEY');
@@ -125,26 +120,6 @@ export function createApp(options: AppOptions): Hono {
     await next();
     c.res.headers.set('Cache-Control', 'no-store');
   });
-
-  if (local !== undefined) {
-    api.post(
-      '/key',
-      bodyLimit({ maxSize: 1024, onError: (c) => refuse(c, 'TOO_LARGE') }),
-      async (c) => {
-        if (!isJson(c.req.header('content-type'))) return refuse(c, 'NOT_JSON');
-        let once: unknown;
-        try {
-          once = (JSON.parse(await c.req.text()) as { once?: unknown }).once;
-        } catch {
-          return refuse(c, 'BAD_JSON');
-        }
-        if (typeof once !== 'string' || local.once === undefined || !local.once.take(once)) {
-          return refuse(c, 'LINK_USED');
-        }
-        return c.json({ ok: true, value: { key: local.key } });
-      },
-    );
-  }
 
   api.get('/session', async (c) => {
     const caller = await options.caller(c.req.raw);

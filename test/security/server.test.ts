@@ -7,7 +7,7 @@ import { createConnection } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import type { Assets } from '../../server/assets.js';
-import { BODY_LIMIT, CONTENT_SECURITY_POLICY, KEY_HEADER, ONCE_TTL_MS } from '../../server/http.js';
+import { BODY_LIMIT, CONTENT_SECURITY_POLICY, KEY_HEADER } from '../../server/http.js';
 import { startServer } from '../../server/index.js';
 import { PERSON, testBoard } from '../helpers/board.js';
 import { KEY, PORT, testServer } from '../helpers/server.js';
@@ -48,7 +48,6 @@ describe('the local server’s host check', () => {
         ['/api/session', {}],
         ['/api/ops/board.get', { method: 'POST', body: '{}' }],
         ['/api/ops/ticket.create', create('Rebound')],
-        ['/api/key', { method: 'POST', body: JSON.stringify({ once: server.once.mint() }) }],
       ] as const) {
         const response = await server.request(path, { ...init, headers: { host } });
         expect(response.status, `${host} ${path}`).toBe(403);
@@ -170,66 +169,6 @@ describe('the local server’s key', () => {
     expect(events.status).toBe(401);
   });
 
-  it('trades a single-use token for the key once, and never a second time', async () => {
-    const server = testServer(testBoard());
-    const once = server.once.mint();
-    const trade = (body: string, headers: Record<string, string | null> = {}) =>
-      server.request('/api/key', {
-        method: 'POST',
-        body,
-        headers: { [KEY_HEADER]: null, ...headers },
-      });
-    const traded = await trade(JSON.stringify({ once }));
-    expect(traded.status).toBe(200);
-    expect(traded.headers.get('cache-control')).toBe('no-store');
-    expect((await traded.json()).value).toEqual({ key: KEY });
-    const again = await trade(JSON.stringify({ once }));
-    expect(again.status).toBe(403);
-    expect((await again.json()).error.code).toBe('LINK_USED');
-    for (const body of [
-      '{}',
-      '{"once":""}',
-      '{"once":"once-1"}',
-      `{"once":"${KEY}"}`,
-      '{"once":7}',
-    ]) {
-      const response = await trade(body);
-      expect(response.status, body).toBe(403);
-      expect(await response.text()).not.toContain(KEY);
-    }
-  });
-
-  it('lets a token go stale after a minute, and only its own page trade it', async () => {
-    const server = testServer(testBoard());
-    const stale = server.once.mint();
-    server.wait(ONCE_TTL_MS);
-    const late = await server.request('/api/key', {
-      method: 'POST',
-      body: JSON.stringify({ once: stale }),
-    });
-    expect((await late.json()).error.code).toBe('LINK_USED');
-    const once = server.once.mint();
-    for (const [headers, code] of [
-      [{ origin: 'http://evil.example' }, 'CROSS_SITE'],
-      [{ origin: null }, 'CROSS_SITE'],
-      [{ 'content-type': 'text/plain' }, 'NOT_JSON'],
-      [{ host: 'evil.example' }, 'HOST_NOT_LOCAL'],
-    ] as const) {
-      const response = await server.request('/api/key', {
-        method: 'POST',
-        body: JSON.stringify({ once }),
-        headers,
-      });
-      expect((await response.json()).error.code, JSON.stringify(headers)).toBe(code);
-    }
-    // Each refusal came before the token was looked at, so the page itself can still use it.
-    const own = await server.request('/api/key', {
-      method: 'POST',
-      body: JSON.stringify({ once }),
-    });
-    expect(own.status).toBe(200);
-  });
-
   it('serves the page itself without the key, since it holds no data', async () => {
     const server = testServer(testBoard(), { assets: ASSETS });
     const page = await server.request('/', { headers: { [KEY_HEADER]: null } });
@@ -250,7 +189,7 @@ describe('the local server’s headers', () => {
       await server.request('/api/ops/ticket.get', { method: 'POST', body: '{"id":"GEN-404"}' }),
       await server.request('/api/ops/board.get', { method: 'POST', body: '{', headers: {} }),
       await server.request('/', { headers: { host: 'evil.example' } }),
-      await server.request('/api/key', { method: 'POST', body: '{"once":"x"}' }),
+      await server.request('/api/ops/nothing', { method: 'POST', body: '{}' }),
       await server.request('/api/events'),
     ];
     for (const response of responses) {
@@ -375,32 +314,6 @@ describe('the local server on a socket', () => {
       });
       expect(response.status).toBe(200);
       expect(await ticketCount(board)).toBe(1);
-    } finally {
-      await running.close();
-    }
-  });
-
-  it('hands another program a link without the key, good once', async () => {
-    const board = testBoard();
-    const running = await startServer({ session: board.session, actor: PERSON, port: 0, key: KEY });
-    try {
-      const first = running.openLink();
-      const second = running.openLink();
-      expect(first).not.toBe(second);
-      for (const link of [first, second]) {
-        expect(link).not.toContain(KEY);
-        expect(link).toMatch(new RegExp(`^${running.url}#once=[\\w-]{43}$`));
-      }
-      const host = `127.0.0.1:${running.port}`;
-      const trade = (link: string) =>
-        fetch(`${running.url}api/key`, {
-          method: 'POST',
-          body: JSON.stringify({ once: new URL(link).hash.slice('#once='.length) }),
-          headers: { origin: `http://${host}`, 'content-type': 'application/json' },
-        });
-      const traded = await trade(first);
-      expect((await traded.json()).value).toEqual({ key: KEY });
-      expect((await trade(first)).status).toBe(403);
     } finally {
       await running.close();
     }

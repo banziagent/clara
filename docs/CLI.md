@@ -822,7 +822,7 @@ Starts the board’s web app on 127.0.0.1, port 25272 or the next free one, and 
 | Flag | What it does |
 | --- | --- |
 | `--port <n>` | The port to listen on, or 0 for any free one. Default: 25272, or the next free. |
-| `--open` | Open the board in your browser as well, with a link that works once, within a minute. |
+| `--open` | Open the board in your browser as well, through a file only you can read, so the key never appears in its arguments. |
 
 ```sh
 clara serve

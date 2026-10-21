@@ -11,7 +11,7 @@ import type { AnyOperation } from '../library/ops/registry.js';
 import { operationsFor } from '../library/ops/registry.js';
 import { inputJsonSchema } from '../library/ops/schema.js';
 import { typeOf } from '../mcp/reference.js';
-import { BODY_LIMIT, KEY_HEADER, ONCE_TTL_MS, REFUSALS, type Refusal } from './http.js';
+import { BODY_LIMIT, KEY_HEADER, REFUSALS, type Refusal } from './http.js';
 import { DEFAULT_PORT } from './index.js';
 
 type Schema = Record<string, unknown>;
@@ -90,7 +90,6 @@ export function restReference(): string {
     '| `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`. |',
     `| \`POST /api/ops/<name>\` | Runs one of the ${operations.length} [operations](#operations) below. |`,
     '| `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |',
-    `| \`POST /api/key\` | Trades the single-use token in the link \`clara serve --open\` gives a browser (\`#once=…\`) for the key: \`{ "once": "<token>" }\`. It is the one route that needs no key. A token works once, within ${ONCE_TTL_MS / 1000} seconds. |`,
     '',
     'Anything else under `/api/` is 404, and any other path is a file of the web app or 404.',
     '',

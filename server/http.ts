@@ -16,9 +16,6 @@ export const BODY_LIMIT = 1024 * 1024;
  */
 export const KEY_HEADER = 'x-clara-key';
 
-/** How long a link made for `clara serve --open` can be used, and only once. */
-export const ONCE_TTL_MS = 60_000;
-
 /** The names a browser on this machine uses for it. Nothing else may be the Host. */
 export const LOCAL_NAMES = ['127.0.0.1', 'localhost', '[::1]'] as const;
 
@@ -70,11 +67,6 @@ export const REFUSALS = {
     status: 403,
     message: 'That is not the key `clara serve` printed for this board.',
     hint: 'Open the link from the terminal where `clara serve` runs. A key lasts until the server stops.',
-  },
-  LINK_USED: {
-    status: 403,
-    message: 'That link opened the board once already, or is more than a minute old.',
-    hint: 'Open the link `clara serve` printed in the terminal instead.',
   },
   NOT_JSON: {
     status: 415,
@@ -166,46 +158,4 @@ export function sameSecret(given: string, expected: string): boolean {
   let diff = a.length ^ b.length;
   for (let i = 0; i < b.length; i++) diff |= (a[i % Math.max(a.length, 1)] ?? 0) ^ (b[i] ?? 0);
   return diff === 0;
-}
-
-/**
- * Single-use secrets for the link `clara serve --open` hands the system's browser. That link
- * passes through a program's arguments, which other users of the machine can list, so it
- * carries one of these instead of the key: the page trades it for the key once, within
- * a minute, and it is worth nothing after.
- */
-export interface OnceTokens {
-  /** A new token, good for one use within the time allowed. */
-  mint(): string;
-  /** Whether `token` is good; it is used up either way. */
-  take(token: string): boolean;
-}
-
-export function onceTokens(
-  random: () => string,
-  now: () => number = Date.now,
-  ttlMs: number = ONCE_TTL_MS,
-): OnceTokens {
-  const live = new Map<string, number>();
-  const sweep = (): void => {
-    for (const [token, expires] of live) if (expires <= now()) live.delete(token);
-  };
-  return {
-    mint() {
-      sweep();
-      const token = random();
-      live.set(token, now() + ttlMs);
-      return token;
-    },
-    take(token) {
-      sweep();
-      for (const [held] of live) {
-        if (sameSecret(token, held)) {
-          live.delete(held);
-          return true;
-        }
-      }
-      return false;
-    },
-  };
 }
