@@ -2,13 +2,15 @@
 id: CLA-51
 title: "The web app's shell: tokens, routes, palette, keys and needs you"
 type: story
-status: todo
+status: in_progress
 priority: p1
+assignee: agent:claude
 labels: [m4, web]
 epic: CLA-23
 rank: i0b5
 created: 2026-11-18T05:30:22Z
-updated: 2026-11-18T05:30:22Z
+updated: 2026-11-18T06:17:41Z
+started: 2026-11-18T06:17:41Z
 ---
 
 The frame every view lives in: the design tokens from docs/DESIGN.md, the header with the needs-you counter, routing, the Cmd/Ctrl-K command palette, single-key shortcuts listed on ?, light and dark themes, and a client interface over HTTP.
