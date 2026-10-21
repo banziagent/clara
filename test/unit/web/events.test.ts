@@ -1,7 +1,8 @@
 /** What events say in the feed, on a card and in the live region. */
 import { describe, expect, it } from 'vitest';
 import { EVENT_KINDS, type Event } from '../../../library/model/types.js';
-import { eventSentence, eventText } from '../../../web/lib/events.js';
+import { eventSentence, eventText, liveLine } from '../../../web/lib/events.js';
+import { card } from './fakes.js';
 
 const event = (
   kind: string,
@@ -96,5 +97,25 @@ describe('eventSentence', () => {
     expect(eventSentence(event('config_changed', {}, 'ada', null))).toBe(
       'ada changed the settings',
     );
+  });
+});
+
+describe('liveLine', () => {
+  const handoff = 'Vault client written\nNext: the token exchange';
+
+  it('says the newest thing the agent did', () => {
+    const finished = event('completed', { summary: 'Cards are tokenised' });
+    expect(liveLine(card('CLA-12', { handoff }), finished)).toBe('finished: “Cards are tokenised”');
+  });
+
+  it('says the handoff instead of “saved a checkpoint”, or when no event is known', () => {
+    expect(liveLine(card('CLA-12', { handoff }), event('checkpointed'))).toBe(
+      'Vault client written',
+    );
+    expect(liveLine(card('CLA-12', { handoff: '\n  Wiring it in  ' }), undefined)).toBe(
+      'Wiring it in',
+    );
+    expect(liveLine(card('CLA-12'), event('checkpointed'))).toBe('saved a checkpoint');
+    expect(liveLine(card('CLA-12'), undefined)).toBeUndefined();
   });
 });

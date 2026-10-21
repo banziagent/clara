@@ -2,7 +2,7 @@
  * What an event says, in a few words, as the activity feed, the timeline, the agent's line on
  * a card and the live region say it. The CLI says the same things (`cli/print.ts`).
  */
-import type { Event } from '../client/types.js';
+import type { Card, Event } from '../client/types.js';
 import { actorName, statusLabel } from './format.js';
 
 function firstLine(text: string, max: number): string {
@@ -97,4 +97,18 @@ export function eventSentence(event: Event): string {
   if (event.kind === 'commented') return `${who} commented on ${event.ticket}`;
   if (event.kind === 'changes_requested') return `${who} asked for changes on ${event.ticket}`;
   return `${who} ${eventText(event, 60)} on ${event.ticket}`;
+}
+
+/**
+ * What the agent holding a card is doing: its newest event, unless that is a checkpoint, when
+ * the handoff it saved says more than "saved a checkpoint" does.
+ */
+export function liveLine(card: Card, event: Event | undefined): string | undefined {
+  const handoff = card.handoff
+    ?.split('\n')
+    .find((line) => line.trim() !== '')
+    ?.trim();
+  if (event === undefined) return handoff;
+  if (event.kind === 'checkpointed' && handoff !== undefined) return handoff;
+  return eventText(event, 90);
 }

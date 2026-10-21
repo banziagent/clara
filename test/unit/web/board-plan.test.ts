@@ -1,6 +1,14 @@
 /** The board's arithmetic: lanes, what a drop sends, carrying by keyboard, moving the focus. */
 import { describe, expect, it } from 'vitest';
-import { carry, dropSteps, groupingOf, lanesOf, neighbour } from '../../../web/views/board/plan.js';
+import {
+  carry,
+  dropSteps,
+  groupingOf,
+  lanesOf,
+  neighbour,
+  placeCarried,
+  spotOf,
+} from '../../../web/views/board/plan.js';
 import { card } from './fakes.js';
 
 const ids = (cards: readonly { id: string }[]) => cards.map((c) => c.id);
@@ -189,5 +197,32 @@ describe('neighbour', () => {
     expect(neighbour(lanes, 'CLA-3', 'left')).toBe('CLA-1');
     expect(neighbour(lanes, 'CLA-3', 'right')).toBeUndefined();
     expect(neighbour(lanes, 'CLA-404', 'down')).toBeUndefined();
+  });
+});
+
+describe('spotOf and placeCarried', () => {
+  const lanes = lanesOf(
+    [
+      card('CLA-1', { status: 'todo' }),
+      card('CLA-2', { status: 'todo' }),
+      card('CLA-3', { status: 'in_progress' }),
+    ],
+    'none',
+  );
+
+  it('finds where a card is, or nothing for one not shown', () => {
+    expect(spotOf(lanes, 'CLA-2')).toEqual({ status: 'todo', lane: null, index: 1 });
+    expect(spotOf(lanes, 'CLA-404')).toBeUndefined();
+  });
+
+  it('shows a carried card at its new spot without changing it', () => {
+    const [moved] = placeCarried(lanes, 'CLA-1', { status: 'in_progress', lane: null, index: 1 });
+    expect(ids(moved?.columns.todo ?? [])).toEqual(['CLA-2']);
+    expect(ids(moved?.columns.in_progress ?? [])).toEqual(['CLA-3', 'CLA-1']);
+    expect(moved?.columns.in_progress[1]?.status).toBe('todo');
+    expect(moved?.count).toBe(3);
+    const [far] = placeCarried(lanes, 'CLA-1', { status: 'done', lane: null, index: 9 });
+    expect(ids(far?.columns.done ?? [])).toEqual(['CLA-1']);
+    expect(placeCarried(lanes, 'CLA-404', { status: 'done', lane: null, index: 0 })).toEqual(lanes);
   });
 });

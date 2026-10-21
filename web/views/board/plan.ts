@@ -260,3 +260,39 @@ function firstOf(
   }
   return undefined;
 }
+
+// --- showing a carried card -----------------------------------------------------------------
+
+/** Where a card sits on the board as laid out, or nothing when it is not shown. */
+export function spotOf(lanes: readonly Lane[], id: string): Spot | undefined {
+  for (const lane of lanes) {
+    for (const status of STATUSES) {
+      const index = lane.columns[status].findIndex((card) => card.id === id);
+      if (index !== -1) return { status, lane: lane.value, index };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The lanes with one card taken from where it is and shown at `spot` instead, as it is
+ * carried by the keyboard before it is dropped. The card's own fields are left as they are.
+ */
+export function placeCarried(lanes: readonly Lane[], id: string, spot: Spot): Lane[] {
+  const found = lanes
+    .flatMap((lane) => STATUSES.flatMap((status) => lane.columns[status]))
+    .find((card) => card.id === id);
+  if (found === undefined) return [...lanes];
+  return lanes.map((lane) => {
+    const columns = emptyColumns();
+    for (const status of STATUSES) {
+      const cards = lane.columns[status].filter((card) => card.id !== id);
+      if (lane.value === spot.lane && status === spot.status) {
+        cards.splice(Math.max(0, Math.min(spot.index, cards.length)), 0, found);
+      }
+      columns[status] = cards;
+    }
+    const count = STATUSES.reduce((sum, status) => sum + columns[status].length, 0);
+    return { ...lane, columns, count };
+  });
+}
