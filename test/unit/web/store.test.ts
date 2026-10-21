@@ -522,7 +522,16 @@ describe('createStore', () => {
     });
     store.start();
     expect(store.needsCount.value).toBe(0);
-    fake.follower().board(board('v1', []));
+    // The count is of what the board still shows as waiting (lib/needs.ts), so the board
+    // holds the two tickets the inbox names.
+    fake
+      .follower()
+      .board(
+        board('v1', [
+          card('CLA-1', 'a', { status: 'blocked' }),
+          card('CLA-2', 'b', { status: 'in_review' }),
+        ]),
+      );
     fake.follower().patch(patch('v1', 'v2', []));
     time.advance(300);
     await flush();

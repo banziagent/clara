@@ -12,7 +12,6 @@
  */
 import { batch, computed, type ReadonlySignal, type Signal, signal } from '@preact/signals';
 import { applyPatch, compareCards } from '../../library/model/patch.js';
-import type { Ticket } from '../../library/model/types.js';
 import {
   type Answer,
   type BoardProblem,
@@ -25,13 +24,7 @@ import {
   type Following,
 } from '../client/types.js';
 import { eventSentence } from '../lib/events.js';
-
-/** What needs the person at this page, as `activity.inbox` answers. */
-export interface Inbox {
-  blocked: Ticket[];
-  review: Ticket[];
-  mentions: { ticket: Ticket; event: Event }[];
-}
+import { countNeeds, type Inbox, type Needs, needsOf } from '../lib/needs.js';
 
 export interface Toast {
   id: number;
@@ -249,17 +242,12 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     }, inboxMs);
   }
 
-  /** How many things wait on the person at this page. */
-  const needsCount: ReadonlySignal<number> = computed(() => {
-    const found = inbox.value;
-    if (found === undefined) return 0;
-    const tickets = new Set([
-      ...found.blocked.map((ticket) => ticket.id),
-      ...found.review.map((ticket) => ticket.id),
-      ...found.mentions.map((mention) => mention.ticket.id),
-    ]);
-    return tickets.size;
-  });
+  /** What waits on the person at this page, as the board now stands (lib/needs.ts). */
+  const needs: ReadonlySignal<Needs> = computed(() =>
+    needsOf(inbox.value, byId.value, events.value, me.value),
+  );
+  /** How many tickets wait on the person, for the header's counter. */
+  const needsCount: ReadonlySignal<number> = computed(() => countNeeds(needs.value));
 
   // --- following the board ------------------------------------------------------------------
 
@@ -437,6 +425,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     announcement,
     clock,
     inbox,
+    needs,
     needsCount,
     cards,
     byId,
