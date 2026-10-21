@@ -50,13 +50,15 @@ export function Picker({
     [choices, typed, limit],
   );
 
+  // Only on opening: the choices change under an open picker when the board does, and what
+  // was typed stays.
   useEffect(() => {
     if (!open) return;
     setTyped('');
     const current = choices.findIndex((choice) => choice.current === true);
     setActive(current === -1 ? 0 : current);
     queueMicrotask(() => input.current?.focus());
-  }, [open, choices]);
+  }, [open]);
 
   useEffect(() => {
     if (active >= shown.length) setActive(Math.max(0, shown.length - 1));

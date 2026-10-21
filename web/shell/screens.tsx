@@ -1,0 +1,121 @@
+/**
+ * What the page shows when it has no board to show, and the banners over a board it cannot
+ * fully trust: offline, or with files that could not be read. Every one says what happened
+ * and what to do (docs/DESIGN.md, "Words").
+ */
+import type { ComponentChildren } from 'preact';
+import { AlertIcon, LockIcon } from '../icons.js';
+import { useClara } from '../state/context.js';
+
+function Screen({
+  icon,
+  title,
+  children,
+}: {
+  icon?: ComponentChildren;
+  title: string;
+  children: ComponentChildren;
+}) {
+  return (
+    <main class="screen" id="clara-main">
+      <div class="screen-box">
+        {icon === undefined ? null : <div class="screen-icon">{icon}</div>}
+        <h1 class="screen-title">{title}</h1>
+        {children}
+      </div>
+    </main>
+  );
+}
+
+/** The key is missing or is not this server's. */
+export function Locked() {
+  return (
+    <Screen icon={<LockIcon size={20} />} title="This page needs its key">
+      <p class="screen-text">
+        Open the link that <code>clara serve</code> printed in the terminal. It carries a key that
+        lets this browser use the board, and the key never leaves this computer.
+      </p>
+      <p class="screen-text screen-quiet">
+        Started the server again? Each run makes a new key, so use the new link.
+      </p>
+    </Screen>
+  );
+}
+
+/** Before the first board has arrived. */
+export function Waiting() {
+  const { store } = useClara();
+  const problem = store.problem.value;
+  if (problem !== undefined) {
+    return (
+      <Screen icon={<AlertIcon size={20} />} title="The board cannot be read">
+        <p class="screen-text">{problem.message}</p>
+        <p class="screen-text screen-quiet">{problem.hint}</p>
+      </Screen>
+    );
+  }
+  if (store.connection.value === 'offline') {
+    return (
+      <Screen title="Clara’s server is not answering">
+        <p class="screen-text">
+          Check that <code>clara serve</code> is still running in the terminal. This page keeps
+          trying, and shows the board as soon as the server answers.
+        </p>
+      </Screen>
+    );
+  }
+  return (
+    <Screen title="Connecting to the board…">
+      <p class="screen-text screen-quiet">This takes a moment on a large board.</p>
+    </Screen>
+  );
+}
+
+/** Over a board that is shown but may be behind, or missing files. */
+export function Banners() {
+  const { store } = useClara();
+  const offline = store.connection.value === 'offline';
+  const problems = store.board.value?.problems ?? [];
+  const problem = store.problem.value;
+  if (!offline && problems.length === 0 && problem === undefined) return null;
+  return (
+    <div class="banners">
+      {offline ? (
+        <p class="banner" role="status">
+          <AlertIcon size={14} />
+          <span>
+            Lost touch with <code>clara serve</code>. Trying again; changes made now will not save
+            until it answers.
+          </span>
+        </p>
+      ) : null}
+      {problem === undefined ? null : (
+        <p class="banner banner-danger" role="alert">
+          <AlertIcon size={14} />
+          <span>
+            {problem.message} {problem.hint}
+          </span>
+        </p>
+      )}
+      {problems.length === 0 ? null : (
+        <details class="banner banner-details">
+          <summary>
+            <AlertIcon size={14} />
+            <span>
+              {problems.length === 1
+                ? '1 file on the board could not be read, so its ticket is not shown.'
+                : `${problems.length} files on the board could not be read, so their tickets are not shown.`}
+            </span>
+          </summary>
+          <ul class="banner-list">
+            {problems.map((found) => (
+              <li key={found.path}>
+                <code>{found.path}</code>: {found.message} {found.hint}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}

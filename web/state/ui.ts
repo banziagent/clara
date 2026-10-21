@@ -4,6 +4,7 @@
  */
 import { type Signal, signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
+import type { Theme } from '../lib/theme.js';
 
 /** One thing to choose in a picker or the palette. */
 export interface Choice {
@@ -41,9 +42,11 @@ export interface Ui {
   nav: Signal<boolean>;
   /** Asks the current view's filter for the keyboard, for `/`. */
   filterFocus: Signal<number>;
+  /** Light, dark, or as the system says; kept on this browser. */
+  theme: Signal<Theme>;
 }
 
-export function createUi(): Ui {
+export function createUi(theme: Theme = 'system'): Ui {
   return {
     focused: signal(undefined),
     palette: signal(false),
@@ -52,5 +55,6 @@ export function createUi(): Ui {
     creating: signal(undefined),
     nav: signal(false),
     filterFocus: signal(0),
+    theme: signal(theme),
   };
 }

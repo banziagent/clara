@@ -1,0 +1,101 @@
+/**
+ * The page around every view (docs/DESIGN.md, "Layout"): the sidebar, the header, the view,
+ * and the overlays any view can open. It draws only what the store has: a screen while there
+ * is no board, the board's views once there is.
+ */
+import { useSignalEffect } from '@preact/signals';
+import type { ComponentType } from 'preact';
+import { useEffect } from 'preact/hooks';
+import { Announcer, Toasts } from '../components/toasts.js';
+import { applyTheme } from '../lib/theme.js';
+import { type Clara, ClaraContext, useClara } from '../state/context.js';
+import type { ViewEntry } from '../views/registry.js';
+import { Header } from './header.js';
+import { createKeys } from './keys.js';
+import { NewTicketDialog } from './new-ticket.js';
+import { Palette, PickerHost } from './palette.js';
+import { Banners, Locked, Waiting } from './screens.js';
+import { Shortcuts } from './shortcuts.js';
+import { NavSheet, Sidebar } from './sidebar.js';
+
+export interface AppProps {
+  clara: Clara;
+  /** The views this page has; the first is where an unknown address lands. */
+  views: readonly ViewEntry[];
+  /** The open ticket, over whichever view it was opened from. */
+  panel?: ComponentType<{ id: string }>;
+  /** Where the theme is remembered; none in an embedding that keeps its own. */
+  storage?: Pick<Storage, 'setItem' | 'removeItem'>;
+  /** The element whose `data-theme` the theme sets. */
+  root?: HTMLElement;
+}
+
+function focusMain() {
+  const main = document.getElementById('clara-main');
+  main?.focus();
+}
+
+function Shell({ views, panel: Panel }: Pick<AppProps, 'views' | 'panel'>) {
+  const clara = useClara();
+  const { store, router } = clara;
+
+  useEffect(() => {
+    const names = views.map((view) => view.name);
+    const filtered = views.filter((view) => view.filter).map((view) => view.name);
+    const handle = createKeys(clara, { views: names, filtered });
+    // Before the board arrives there is nothing for a key to act on.
+    const listener = (event: KeyboardEvent) => {
+      if (clara.store.board.value !== undefined) handle(event);
+    };
+    document.addEventListener('keydown', listener);
+    return () => document.removeEventListener('keydown', listener);
+  }, [clara, views]);
+
+  if (store.connection.value === 'locked') return <Locked />;
+  if (store.board.value === undefined) return <Waiting />;
+
+  const route = router.route.value;
+  const view = views.find((entry) => entry.name === route.view) ?? views[0];
+  const View = view?.component;
+  return (
+    <div class="shell">
+      <button type="button" class="skip-link" onClick={focusMain}>
+        Skip to the {view?.title.toLowerCase() ?? 'page'}
+      </button>
+      <Sidebar views={views} />
+      <div class="shell-main">
+        <Header views={views} />
+        <Banners />
+        <main id="clara-main" class="view" tabIndex={-1} aria-label={view?.title}>
+          {View === undefined ? null : <View />}
+        </main>
+      </div>
+      {Panel === undefined || route.ticket === undefined ? null : <Panel id={route.ticket} />}
+      <Palette views={views} />
+      <PickerHost />
+      <Shortcuts />
+      <NewTicketDialog />
+      <NavSheet views={views} />
+      <Toasts />
+      <Announcer />
+    </div>
+  );
+}
+
+function Theme({ root, storage }: Pick<AppProps, 'root' | 'storage'>) {
+  const { ui } = useClara();
+  useSignalEffect(() => {
+    const theme = ui.theme.value;
+    if (root !== undefined) applyTheme(theme, root, storage);
+  });
+  return null;
+}
+
+export function App({ clara, views, panel, storage, root }: AppProps) {
+  return (
+    <ClaraContext.Provider value={clara}>
+      <Theme root={root} storage={storage} />
+      <Shell views={views} panel={panel} />
+    </ClaraContext.Provider>
+  );
+}

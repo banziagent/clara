@@ -1,6 +1,7 @@
 /**
  * A modal on the native `<dialog>`, so the browser keeps the keyboard inside it, closes it on
- * Escape and gives focus back where it was.
+ * Escape and gives focus back where it was. Its contents exist only while it is open, so a
+ * closed dialog keeps no stale form behind.
  */
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
@@ -54,7 +55,7 @@ export function Dialog({
     };
   }, [onClose]);
 
-  if (!open) return null;
+  // The element stays while closed, so `close()` hands focus back to where it came from.
   return (
     <dialog
       ref={ref}
@@ -62,20 +63,22 @@ export function Dialog({
       aria-labelledby={title === undefined ? undefined : titleId.current}
       aria-label={title === undefined ? label : undefined}
     >
-      <div class="dialog-box">
-        {title === undefined ? null : (
-          <header class="dialog-header">
-            <h2 class="dialog-title" id={titleId.current}>
-              {title}
-            </h2>
-            <button type="button" class="dialog-close" aria-label="Close" onClick={onClose}>
-              <CloseIcon />
-            </button>
-          </header>
-        )}
-        <div class="dialog-body">{children}</div>
-        {footer === undefined ? null : <footer class="dialog-footer">{footer}</footer>}
-      </div>
+      {open ? (
+        <div class="dialog-box">
+          {title === undefined ? null : (
+            <header class="dialog-header">
+              <h2 class="dialog-title" id={titleId.current}>
+                {title}
+              </h2>
+              <button type="button" class="dialog-close" aria-label="Close" onClick={onClose}>
+                <CloseIcon />
+              </button>
+            </header>
+          )}
+          <div class="dialog-body">{children}</div>
+          {footer === undefined ? null : <footer class="dialog-footer">{footer}</footer>}
+        </div>
+      ) : null}
     </dialog>
   );
 }
