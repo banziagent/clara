@@ -118,6 +118,12 @@ set in capitals.
   `-2` 8, `-3` 12, `-4` 16, `-5` 20, `-6` 24, `-8` 32, `-10` 40, `-12` 48, `-16` 64.
 - **Controls.** 28 pixels tall (24 when small, 32 for the main input of a view). Touch targets
   on a phone are at least 40 by 40, with the extra as padding, not as visual size.
+- **Sizes of parts.** Chips 20 tall (`--clara-chip`); marks 16, 20 and 28
+  (`--clara-mark-sm/md/lg`); the agent bar, the drop line and the focus ring 2 (`--clara-bar`,
+  `--clara-ring`); the live dot 8 (`--clara-dot`); the filter at most 480 wide; dialogs 400,
+  560 and 720; toasts 380; a board column 288, or 85% of the screen on a phone
+  (`--clara-column-narrow`). Lines (borders, the bar, the ring) and the 6-pixel radius are the
+  only sizes off the 4-pixel grid.
 - **Radii.** `--clara-radius-sm` 4 (controls, chips), `--clara-radius-md` 6 (cards, panels),
   `--clara-radius-lg` 8 (dialogs, the palette), `--clara-radius-full` (avatars).
 - **Borders.** One pixel, `--clara-border`. Cards sit on a sunken column well with a border,

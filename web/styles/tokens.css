@@ -77,7 +77,21 @@
   --clara-header: 52px;
   --clara-panel: 560px;
   --clara-column: 288px;
+  --clara-column-narrow: 85vw;
   --clara-measure: 72ch;
+
+  --clara-chip: 20px;
+  --clara-mark-sm: 16px;
+  --clara-mark-md: 20px;
+  --clara-mark-lg: 28px;
+  --clara-bar: 2px;
+  --clara-ring: 2px;
+  --clara-dot: 8px;
+  --clara-filter: 480px;
+  --clara-dialog-sm: 400px;
+  --clara-dialog-md: 560px;
+  --clara-dialog-lg: 720px;
+  --clara-toast: 380px;
 
   --clara-motion-fast: 100ms;
   --clara-motion-base: 180ms;
