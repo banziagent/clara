@@ -368,6 +368,57 @@ describe('createStore', () => {
     expect(store.toasts.value).toHaveLength(2);
   });
 
+  it('makes several steps as one change: in order, stopped at a refusal, undone together', async () => {
+    let refuseRank = true;
+    const fake = fakeClient({
+      'ticket.assign': () => answer({}, 'v2'),
+      'ticket.move': () => answer({}, 'v3'),
+      'ticket.rank': () => {
+        if (refuseRank) throw new CallError('STALE', 'The board moved on.', 'Try again.', 409);
+        return answer({}, 'v4', false);
+      },
+      'activity.undo': () => answer({}, 'v5'),
+    });
+    const store = createStore(fake.client, {
+      setTimeout: clock().setTimeout,
+      clearTimeout: () => {},
+    });
+    store.start();
+    fake.follower().board(board('v1', [card('CLA-1', 'a')]));
+    const steps = [
+      { name: 'ticket.assign', input: { id: 'CLA-1', assignee: 'ada' } },
+      { name: 'ticket.move', input: { id: 'CLA-1', to: 'in_progress' } },
+      { name: 'ticket.rank', input: { id: 'CLA-1', before: 'CLA-2' } },
+    ];
+    const optimistic = [
+      { id: 'CLA-1', change: { assignee: 'ada', status: 'in_progress' as const } },
+    ];
+
+    // Refused at the third step: the picture goes back to the board, which shows the two done.
+    const refused = await store.actAll(steps, { optimistic, done: 'Moved.', undo: true });
+    expect(refused).toMatchObject({ code: 'STALE' });
+    expect(fake.calls.map((c) => c.name).slice(-3)).toEqual([
+      'ticket.assign',
+      'ticket.move',
+      'ticket.rank',
+    ]);
+    expect(store.byId.value.get('CLA-1')?.status).toBe('todo');
+    expect(store.toasts.value.map((t) => t.message)).toEqual(['The board moved on.']);
+
+    // Accepted: one toast, and its undo takes back each step that changed something.
+    refuseRank = false;
+    store.dismiss(store.toasts.value[0]?.id ?? 0);
+    const answers = await store.actAll(steps, { optimistic, done: 'Moved.', undo: true });
+    expect(Array.isArray(answers) && answers.map((a) => a.version)).toEqual(['v2', 'v3', 'v4']);
+    expect(store.byId.value.get('CLA-1')?.status).toBe('in_progress');
+    expect(store.toasts.value.map((t) => t.message)).toEqual(['Moved.']);
+    const before = fake.calls.length;
+    store.toasts.value[0]?.action?.run();
+    await flush();
+    expect(fake.calls.slice(before).map((c) => c.name)).toEqual(['activity.undo', 'activity.undo']);
+    expect(store.toasts.value.at(-1)?.message).toBe('Undone.');
+  });
+
   it('keeps at most five toasts', () => {
     const store = createStore(fakeClient().client);
     for (let i = 0; i < 8; i++) store.notify({ tone: 'info', message: `m${i}` });

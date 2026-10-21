@@ -41,6 +41,12 @@ export interface Toast {
   action?: { label: string; run(): void };
 }
 
+/** One operation to call, as part of a change made in several. */
+export interface Step {
+  name: string;
+  input: Record<string, unknown>;
+}
+
 /** A change to one card, shown before the board has it. */
 export interface CardChange {
   id: string;
@@ -367,41 +373,57 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     input: Record<string, unknown> = {},
     opts: ActOptions = {},
   ): Promise<Answer<T> | CallError> {
+    const result = await actAll([{ name, input }], opts);
+    return isRefusal(result) ? result : (result[0] as Answer<T>);
+  }
+
+  /**
+   * Several changes made as one, such as a card dropped into another lane, column and place:
+   * shown at once, sent in order, and stopped at the first refusal, which takes the picture
+   * back to what the board says (the steps before it stay done, and the board shows them).
+   * The toast's undo takes back every step that changed something.
+   */
+  async function actAll(
+    steps: readonly Step[],
+    opts: ActOptions = {},
+  ): Promise<Answer<unknown>[] | CallError> {
     const token = nextToken++;
     if (opts.optimistic !== undefined && opts.optimistic.length > 0) lay(opts.optimistic, token);
-    let answer: Answer<T>;
-    try {
-      answer = await client.call<T>(name, input);
-    } catch (error) {
-      lift(token);
-      const refusal = asRefusal(error);
-      if (refusal.code === 'NO_KEY' || refusal.code === 'WRONG_KEY') connection.value = 'locked';
-      if (opts.quiet !== true) {
-        notify({ tone: 'error', message: refusal.message, hint: refusal.hint });
+    const answers: Answer<unknown>[] = [];
+    for (const step of steps) {
+      try {
+        answers.push(await client.call(step.name, step.input));
+      } catch (error) {
+        lift(token);
+        const refusal = asRefusal(error);
+        if (refusal.code === 'NO_KEY' || refusal.code === 'WRONG_KEY') connection.value = 'locked';
+        if (opts.quiet !== true) {
+          notify({ tone: 'error', message: refusal.message, hint: refusal.hint });
+        }
+        return refusal;
       }
-      return refusal;
     }
-    if (!answer.changed || recentVersions.includes(answer.version)) lift(token);
+    const changed = answers.filter((answer) => answer.changed);
+    const latest = changed.at(-1);
+    if (latest === undefined || recentVersions.includes(latest.version)) lift(token);
     else {
       const timer = later(() => lift(token), settleMs);
-      waiting.push({ token, version: answer.version, timer });
+      waiting.push({ token, version: latest.version, timer });
     }
-    for (const warning of answer.warnings) notify({ tone: 'info', message: warning });
-    if (opts.done !== undefined && answer.changed) {
+    for (const answer of answers) {
+      for (const warning of answer.warnings) notify({ tone: 'info', message: warning });
+    }
+    if (opts.done !== undefined && changed.length > 0) {
+      const undo: Step[] = changed.map(() => ({ name: 'activity.undo', input: {} }));
       notify({
         tone: 'info',
         message: opts.done,
         ...(opts.undo === true
-          ? {
-              action: {
-                label: 'Undo',
-                run: () => void act('activity.undo', {}, { done: 'Undone.' }),
-              },
-            }
+          ? { action: { label: 'Undo', run: () => void actAll(undo, { done: 'Undone.' }) } }
           : {}),
       });
     }
-    return answer;
+    return answers;
   }
 
   return {
@@ -423,6 +445,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     stop,
     read,
     act,
+    actAll,
     notify,
     dismiss,
     /** For the live region of changes made on this page, such as a card moved by keyboard. */

@@ -44,6 +44,11 @@ export interface Ui {
   filterFocus: Signal<number>;
   /** Light, dark, or as the system says; kept on this browser. */
   theme: Signal<Theme>;
+  /**
+   * Text being typed into a card, by ticket, so it outlives the card moving to another
+   * column or lane while the person writes.
+   */
+  drafts: Map<string, string>;
 }
 
 export function createUi(theme: Theme = 'system'): Ui {
@@ -56,5 +61,6 @@ export function createUi(theme: Theme = 'system'): Ui {
     nav: signal(false),
     filterFocus: signal(0),
     theme: signal(theme),
+    drafts: new Map(),
   };
 }

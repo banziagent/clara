@@ -18,11 +18,13 @@ import {
 import type { Clara } from './context.js';
 import type { Choice } from './ui.js';
 
-/** Moves a ticket, showing it in its new column at once, with an undo in the toast. */
-export function moveTicket(clara: Clara, card: Card, to: Status) {
+/**
+ * What a move does to a card as the board will record it: a person who moves an unheld
+ * ticket into work holds it.
+ */
+export function moveChange(clara: Clara, card: Card, to: Status): Partial<Card> {
   const change: Partial<Card> = { status: to };
   const me = clara.store.me.value;
-  // A person who moves an unheld ticket into work holds it, as the board will record.
   if (
     HELD_STATUSES.includes(to) &&
     card.assignee === undefined &&
@@ -31,6 +33,12 @@ export function moveTicket(clara: Clara, card: Card, to: Status) {
   ) {
     change.assignee = me;
   }
+  return change;
+}
+
+/** Moves a ticket, showing it in its new column at once, with an undo in the toast. */
+export function moveTicket(clara: Clara, card: Card, to: Status) {
+  const change = moveChange(clara, card, to);
   return clara.store.act(
     'ticket.move',
     { id: card.id, to },
