@@ -5,9 +5,10 @@
  * The server acts for the person who starts it, so its page may do what only a person may,
  * such as planning a sprint (D2). An agent therefore cannot start one. Nothing it serves can
  * grant trust to a board's commands: that is `clara trust`, at a terminal (D8).
- * It prints a link that carries a fresh key; the browser that opens it keeps the key in a
- * cookie, and every other request to the board, from another user or program on this machine,
- * is refused (docs/SECURITY-MODEL.md).
+ * It prints a link that carries a fresh key; the page that opens it keeps the key and sends
+ * it with every request, and every other request to the board, from another user or program
+ * on this machine, is refused (docs/SECURITY-MODEL.md). The browser `--open` starts gets a
+ * single-use link instead, since a program's arguments can be listed by other users.
  */
 import { spawn } from 'node:child_process';
 import { fail } from '../library/errors.js';
@@ -94,7 +95,7 @@ export async function runServe(context: Context, input: Record<string, unknown>)
     }
     if (input.open === true) {
       const browse = context.io.browse ?? openInBrowser;
-      await browse(running.link).catch((error: Error) =>
+      await browse(running.openLink()).catch((error: Error) =>
         context.warn(`No browser opened (${error.message}). Open the link above yourself.`),
       );
     }

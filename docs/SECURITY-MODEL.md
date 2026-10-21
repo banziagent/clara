@@ -297,12 +297,23 @@ board, in this order:
   whatever length it claims and whether or not it arrives in chunks.
 - **The key.** Other programs and other users on this machine can reach 127.0.0.1 as well,
   and they can send any `Host` and `Origin` they like. So each start makes a new 256-bit key.
-  The link `clara serve` prints carries it, and opening the link gives that browser the key as
-  a cookie: `HttpOnly`, so no script can read it, and `SameSite=Strict`, so no other site's
-  request carries it. The cookie is named for the port, because cookies ignore ports. Every
-  call to the API and the live updates needs the key; it is compared in constant time. The
-  page itself (its HTML, scripts and styles) needs none, since it holds no data. A link left in
-  a terminal's scrollback or the browser's history opens nothing once the server stops.
+  The link `clara serve` prints carries it after `#` (`http://127.0.0.1:25272/#key=…`), and a
+  browser never sends that part of a link to any server. The page reads it, keeps it in its
+  own storage, takes it out of the address bar, and sends it in an `X-Clara-Key` header with
+  every call. Every call to the API and the live updates needs that header, compared in
+  constant time; the key in a cookie, a query or an `Authorization` header counts for nothing.
+  The page itself (its HTML, scripts and styles) needs no key, since it holds no data.
+- **Why not a cookie.** Browsers send a cookie for 127.0.0.1 to every port on it, so any other
+  server the person runs there, such as a development server, would receive the key. A page's
+  storage belongs to its origin, port included, and a header is sent only to the server the
+  page's own script calls. Another site cannot add the header without a preflight, which is
+  never granted. The cost is that a script running in the page could read the key, so the page
+  runs only its own scripts (the content security policy below) and sanitises all Markdown.
+- **`--open`.** A program's arguments can be listed by other users of the machine, so the link
+  `clara serve --open` hands the system's browser carries no key. It carries a single-use token
+  (`#once=…`) instead, which the page trades for the key at `POST /api/key`, once, within a
+  minute. That call has every other check: this machine's name, the page's own origin, JSON.
+  A token is used up when traded, and is worth nothing after a minute or when the server stops.
 - **What it sends.** Every response, refusals included, carries a strict content security
   policy: nothing loads from anywhere but the server, no inline script or style runs, and no
   site may frame the page. They also carry `nosniff`, `no-referrer`, `X-Frame-Options: DENY`,
@@ -327,7 +338,11 @@ board, in this order:
 - Each form content type, and a preflight, which gets no CORS header.
 - A body over the limit that says so, one that lies about its length, and one sent in chunks
   over a real socket.
-- No cookie, a wrong key, the right key under another port's name, and a wrong link.
+- No key, a wrong one, one a character too long, and the right key sent as a cookie, in the
+  query or as `Authorization`.
+- A single-use token traded twice, a stale one, made-up ones, and one sent from another site,
+  with another content type or to another host name. A refusal never uses the token up. On a
+  real socket, the printed link keeps the key after `#`, and `openLink` never contains it.
 - The headers on every kind of response: page, script, 404, refusal, API answer, error and
   event stream.
 - Seven spellings of a path that tries to climb out.
@@ -339,9 +354,10 @@ runs the command on a real port, from the printed link to Ctrl-C.
 
 **Known limits.**
 
-- `clara serve --open` hands the link to the system's browser as a program argument, so
-  another user on the machine who lists processes at that moment could see it. Without
-  `--open`, the link appears only in the terminal.
+- The printed link stays in the terminal's scrollback, and may stay in the browser's history
+  though the page removes it from the address bar. Either opens nothing once the server stops,
+  since each start makes a new key.
+- A browser extension that may read every page can read the key, as it can read the page.
 - An app that embeds Clara's server (C4.9) leaves out these local checks and brings its own;
   `createApp` then acts as whoever that app's `caller` says.
 - Markdown in the page is sanitised by the web app, which comes later in M4. See

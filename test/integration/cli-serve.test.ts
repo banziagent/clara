@@ -1,9 +1,9 @@
 /**
- * `clara serve` on a real socket: it prints a link with a key, a browser that opens the link
+ * `clara serve` on a real socket: it prints a link with a key, a page that sends the key
  * reads and changes the board as the person who started it, and Ctrl-C closes the port.
  */
 import { describe, expect, it } from 'vitest';
-import { keyCookie } from '../../server/app.js';
+import { KEY_HEADER } from '../../server/http.js';
 import { cliSession } from '../helpers/cli.js';
 
 interface Started {
@@ -27,18 +27,17 @@ describe('clara serve', () => {
     const result = await s.clara(['serve', '--port', '0', '--json'], {
       until: async (printed) => {
         started = JSON.parse(printed()) as Started;
-        const opened = await fetch(started.link, { redirect: 'manual' });
-        expect(opened.status).toBe(303);
-        const cookie = (opened.headers.get('set-cookie') ?? '').split(';')[0] as string;
-        expect(cookie).toBe(
-          `${keyCookie(started.port)}=${new URL(started.link).pathname.slice(3)}`,
-        );
+        const key = new URL(started.link).hash.slice('#key='.length);
         const host = new URL(started.url).host;
         const call = (name: string, input: unknown) =>
           fetch(`${started?.url}api/ops/${name}`, {
             method: 'POST',
             body: JSON.stringify(input),
-            headers: { origin: `http://${host}`, 'content-type': 'application/json', cookie },
+            headers: {
+              origin: `http://${host}`,
+              'content-type': 'application/json',
+              [KEY_HEADER]: key,
+            },
           }).then((response) => response.json());
         const read = await call('board.get', {});
         expect(read.value.tickets.map((card: { title: string }) => card.title)).toEqual([
@@ -51,7 +50,7 @@ describe('clara serve', () => {
     expect(result.code, result.err).toBe(0);
     if (started === undefined) throw new Error('clara serve never said where it was.');
     expect(started.url).toBe(`http://127.0.0.1:${started.port}/`);
-    expect(started.link).toMatch(new RegExp(`^${started.url}k/[\\w-]{43}$`));
+    expect(started.link).toMatch(new RegExp(`^${started.url}#key=[\\w-]{43}$`));
     expect(started.actor).toMatch(/^[a-z]/);
     // The change made through the page is on disk, made as the person.
     const listed = JSON.parse(await s.ok(['list', '--json']));
@@ -66,22 +65,37 @@ describe('clara serve', () => {
     await expect(fetch(started.url)).rejects.toThrow();
   });
 
-  it('says where it is and how to stop it, and opens a browser when asked', async () => {
+  it('says where it is and how to stop it, and opens a browser when asked, without the key', async () => {
     const s = await board();
     const browsed: string[] = [];
     let printed = '';
+    let traded: unknown[] = [];
     const result = await s.clara(['serve', '--port', '0', '--open'], {
       browsed,
       until: async (out) => {
         printed = out();
+        // The browser's link is in the system's process list for a moment, so it carries a
+        // token the page trades for the key once, not the key itself.
+        const opened = new URL(browsed[0] as string);
+        const trade = () =>
+          fetch(new URL('api/key', opened), {
+            method: 'POST',
+            body: JSON.stringify({ once: opened.hash.slice('#once='.length) }),
+            headers: { origin: opened.origin, 'content-type': 'application/json' },
+          }).then((response) => response.json());
+        traded = [await trade(), await trade()];
       },
     });
     expect(result.code, result.err).toBe(0);
-    const link = /(http:\/\/127\.0\.0\.1:\d+\/k\/[\w-]+)/.exec(printed)?.[1];
-    expect(link).toBeDefined();
+    const link = /(http:\/\/127\.0\.0\.1:\d+\/#key=([\w-]+))/.exec(printed);
+    expect(link).not.toBeNull();
     expect(printed).toContain('Keep it to yourself');
     expect(printed).toContain('Ctrl-C');
-    expect(browsed).toEqual([link]);
+    expect(browsed).toHaveLength(1);
+    expect(browsed[0]).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/#once=[\w-]{43}$/);
+    expect(browsed[0]).not.toContain(link?.[2]);
+    expect(traded[0]).toEqual({ ok: true, value: { key: link?.[2] } });
+    expect(traded[1]).toMatchObject({ ok: false, error: { code: 'LINK_USED' } });
   });
 
   it('uses a fresh key each time it starts', async () => {

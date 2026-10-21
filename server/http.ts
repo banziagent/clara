@@ -1,13 +1,23 @@
 /**
  * The rules every request to Clara's local server passes before it reaches the board (D15):
  * it must name this machine as its host, a write must come from Clara's own page as JSON of a
- * bounded size, and the board's data is only for a browser holding the key `clara serve`
+ * bounded size, and the board's data is only for a page holding the key `clara serve`
  * printed. They are plain functions of the request, so each is tested on its own.
  */
 import type { ClaraError } from '../library/errors.js';
 
 /** The largest request body the server reads: a ticket's text is far smaller. */
 export const BODY_LIMIT = 1024 * 1024;
+
+/**
+ * The header that carries the key. A browser sends it only when the page's own script adds
+ * it, and a page on another site cannot add it without a preflight, which is never granted.
+ * Unlike a cookie, it is not sent to every server on 127.0.0.1 whatever its port.
+ */
+export const KEY_HEADER = 'x-clara-key';
+
+/** How long a link made for `clara serve --open` can be used, and only once. */
+export const ONCE_TTL_MS = 60_000;
 
 /** The names a browser on this machine uses for it. Nothing else may be the Host. */
 export const LOCAL_NAMES = ['127.0.0.1', 'localhost', '[::1]'] as const;
@@ -53,13 +63,18 @@ export const REFUSALS = {
   },
   NO_KEY: {
     status: 401,
-    message: 'This browser does not have the key to the board.',
+    message: 'This page does not have the key to the board.',
     hint: 'Open the link `clara serve` printed in the terminal; it carries the key.',
   },
   WRONG_KEY: {
     status: 403,
     message: 'That is not the key `clara serve` printed for this board.',
     hint: 'Open the link from the terminal where `clara serve` runs. A key lasts until the server stops.',
+  },
+  LINK_USED: {
+    status: 403,
+    message: 'That link opened the board once already, or is more than a minute old.',
+    hint: 'Open the link `clara serve` printed in the terminal instead.',
   },
   NOT_JSON: {
     status: 415,
@@ -153,13 +168,44 @@ export function sameSecret(given: string, expected: string): boolean {
   return diff === 0;
 }
 
-/** The value of one cookie in a Cookie header. */
-export function cookie(header: string | null | undefined, name: string): string | undefined {
-  if (header === null || header === undefined) return undefined;
-  for (const part of header.split(';')) {
-    const at = part.indexOf('=');
-    if (at === -1) continue;
-    if (part.slice(0, at).trim() === name) return part.slice(at + 1).trim();
-  }
-  return undefined;
+/**
+ * Single-use secrets for the link `clara serve --open` hands the system's browser. That link
+ * passes through a program's arguments, which other users of the machine can list, so it
+ * carries one of these instead of the key: the page trades it for the key once, within
+ * a minute, and it is worth nothing after.
+ */
+export interface OnceTokens {
+  /** A new token, good for one use within the time allowed. */
+  mint(): string;
+  /** Whether `token` is good; it is used up either way. */
+  take(token: string): boolean;
+}
+
+export function onceTokens(
+  random: () => string,
+  now: () => number = Date.now,
+  ttlMs: number = ONCE_TTL_MS,
+): OnceTokens {
+  const live = new Map<string, number>();
+  const sweep = (): void => {
+    for (const [token, expires] of live) if (expires <= now()) live.delete(token);
+  };
+  return {
+    mint() {
+      sweep();
+      const token = random();
+      live.set(token, now() + ttlMs);
+      return token;
+    },
+    take(token) {
+      sweep();
+      for (const [held] of live) {
+        if (sameSecret(token, held)) {
+          live.delete(held);
+          return true;
+        }
+      }
+      return false;
+    },
+  };
 }

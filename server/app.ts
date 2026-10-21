@@ -5,7 +5,9 @@
  * an app that embeds Clara can mount it under a path of its own (C4.9).
  *
  * The local server adds its guards (`local`): the Host must be this machine, a write must come
- * from Clara's own page, and the API answers only a browser holding the key it printed.
+ * from Clara's own page, and the API answers only a page that sends the key it printed. The
+ * link carries the key after `#`, which a browser never sends to a server; the page keeps it
+ * and sends it in a header of its own (`KEY_HEADER`).
  */
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -17,11 +19,12 @@ import { VERSION } from '../library/version.js';
 import type { Assets } from './assets.js';
 import {
   BODY_LIMIT,
-  cookie,
   isJson,
   isLocalHost,
   isSameOrigin,
   isWrite,
+  KEY_HEADER,
+  type OnceTokens,
   REFUSALS,
   type Refusal,
   SECURITY_HEADERS,
@@ -38,10 +41,12 @@ export interface Caller {
 }
 
 export interface LocalGuard {
-  /** The secret a browser must hold, from the link `clara serve` printed. */
+  /** The secret a page must send, from the link `clara serve` printed. */
   key: string;
   /** The port the server listens on, which the Host header must name. */
   port(): number;
+  /** Single-use tokens a page may trade for the key, from the link `--open` hands a browser. */
+  once?: OnceTokens;
 }
 
 export interface AppOptions {
@@ -55,11 +60,6 @@ export interface AppOptions {
   local?: LocalGuard;
   /** Told of anything that escaped an operation and was not a ClaraError: a bug. */
   onBug?(error: unknown): void;
-}
-
-/** The name of the cookie that holds the key, one per port, since cookies ignore ports. */
-export function keyCookie(port: number): string {
-  return `clara-key-${port}`;
 }
 
 function refuse(c: Context, refusal: Refusal): Response {
@@ -86,24 +86,14 @@ export function createApp(options: AppOptions): Hono {
       if (isWrite(c.req.method) && !isSameOrigin(c.req.raw.headers, host as string)) {
         return refuse(c, 'CROSS_SITE');
       }
-      if (c.req.path.startsWith('/api/')) {
-        const held = cookie(c.req.header('cookie'), keyCookie(local.port()));
+      // Trading a single-use token for the key is the one call made before the page has it.
+      const trading = c.req.method === 'POST' && c.req.path === '/api/key';
+      if (c.req.path.startsWith('/api/') && !trading) {
+        const held = c.req.header(KEY_HEADER);
         if (held === undefined) return refuse(c, 'NO_KEY');
         if (!sameSecret(held, local.key)) return refuse(c, 'WRONG_KEY');
       }
       return next();
-    });
-
-    // The link `clara serve` prints: it gives this browser the key, then opens the board.
-    app.get('/k/:key', (c) => {
-      if (!sameSecret(c.req.param('key'), local.key)) return refuse(c, 'WRONG_KEY');
-      c.header(
-        'Set-Cookie',
-        `${keyCookie(local.port())}=${local.key}; Path=/; HttpOnly; SameSite=Strict`,
-      );
-      c.header('Cache-Control', 'no-store');
-      // Relative, so the board opens wherever the app is mounted.
-      return c.redirect('../', 303);
     });
   }
 
@@ -135,6 +125,26 @@ export function createApp(options: AppOptions): Hono {
     await next();
     c.res.headers.set('Cache-Control', 'no-store');
   });
+
+  if (local !== undefined) {
+    api.post(
+      '/key',
+      bodyLimit({ maxSize: 1024, onError: (c) => refuse(c, 'TOO_LARGE') }),
+      async (c) => {
+        if (!isJson(c.req.header('content-type'))) return refuse(c, 'NOT_JSON');
+        let once: unknown;
+        try {
+          once = (JSON.parse(await c.req.text()) as { once?: unknown }).once;
+        } catch {
+          return refuse(c, 'BAD_JSON');
+        }
+        if (typeof once !== 'string' || local.once === undefined || !local.once.take(once)) {
+          return refuse(c, 'LINK_USED');
+        }
+        return c.json({ ok: true, value: { key: local.key } });
+      },
+    );
+  }
 
   api.get('/session', async (c) => {
     const caller = await options.caller(c.req.raw);

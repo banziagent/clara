@@ -1,6 +1,6 @@
 /**
  * Starts Clara's local server: the board in a browser on this machine, for the person who
- * runs `clara serve`. It listens on 127.0.0.1 only, and answers only a browser holding the key
+ * runs `clara serve`. It listens on 127.0.0.1 only, and answers only a page holding the key
  * it was started with, which the link it prints carries (D15).
  */
 import { randomBytes } from 'node:crypto';
@@ -9,10 +9,12 @@ import { createAdaptorServer } from '@hono/node-server';
 import type { Session } from '../library/ops/engine.js';
 import { createApp } from './app.js';
 import type { Assets } from './assets.js';
+import { onceTokens } from './http.js';
 import { type LiveBoard, liveBoard } from './live.js';
 
-export { createApp, keyCookie } from './app.js';
+export { type AppOptions, type Caller, createApp, type LocalGuard } from './app.js';
 export { findWebBuild, loadAssets } from './assets.js';
+export { KEY_HEADER } from './http.js';
 export { liveBoard } from './live.js';
 
 /** "CLARA" on a phone's keypad. */
@@ -37,8 +39,13 @@ export interface StartOptions {
 export interface RunningServer {
   /** Where the board is, such as http://127.0.0.1:25272/. */
   url: string;
-  /** The link that gives a browser the key, then opens the board. */
+  /** The board, with the key after `#`, where a browser keeps it from every server. */
   link: string;
+  /**
+   * A link for handing to another program, such as the system's browser: in place of the key
+   * it carries a token the page can trade for the key once, within a minute.
+   */
+  openLink(): string;
   port: number;
   live: LiveBoard;
   /** Ends every connection and stops listening. */
@@ -46,16 +53,18 @@ export interface RunningServer {
 }
 
 const HOST = '127.0.0.1';
+const secret = (): string => randomBytes(32).toString('base64url');
 
 export async function startServer(options: StartOptions): Promise<RunningServer> {
-  const key = options.key ?? randomBytes(32).toString('base64url');
+  const key = options.key ?? secret();
+  const once = onceTokens(secret);
   const caller = { session: options.session, actor: options.actor };
   const live = liveBoard({ ...caller, onBug: options.onBug });
   let port = 0;
   const app = createApp({
     caller: () => caller,
     live: () => live,
-    local: { key, port: () => port },
+    local: { key, port: () => port, once },
     ...(options.assets === undefined ? {} : { assets: options.assets }),
     ...(options.onBug === undefined ? {} : { onBug: options.onBug }),
   });
@@ -81,7 +90,8 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
   const url = `http://${HOST}:${port}/`;
   return {
     url,
-    link: `${url}k/${key}`,
+    link: `${url}#key=${key}`,
+    openLink: () => `${url}#once=${once.mint()}`,
     port,
     live,
     close() {

@@ -411,7 +411,12 @@ export const COMMANDS: readonly CommandSpec[] = [
         description:
           'The port to listen on, or 0 for any free one. Default: 25272, or the next free.',
       },
-      { key: 'open', kind: 'switch', description: 'Open the link in your browser as well.' },
+      {
+        key: 'open',
+        kind: 'switch',
+        description:
+          'Open the board in your browser as well, with a link that works once, within a minute.',
+      },
     ],
     examples: ['clara serve', 'clara serve --open', 'clara serve --port 8080 --json'],
   },

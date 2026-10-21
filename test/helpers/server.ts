@@ -4,8 +4,9 @@
  * page would send and see the server refuse.
  */
 import type { Hono } from 'hono';
-import { createApp, keyCookie } from '../../server/app.js';
+import { createApp } from '../../server/app.js';
 import type { Assets } from '../../server/assets.js';
+import { KEY_HEADER, type OnceTokens, onceTokens } from '../../server/http.js';
 import { type LiveBoard, liveBoard } from '../../server/live.js';
 import { PERSON, type TestBoard } from './board.js';
 
@@ -18,6 +19,10 @@ export interface TestServer {
   app: Hono;
   live: LiveBoard;
   bugs: unknown[];
+  /** The single-use tokens `/api/key` trades for the key, on a clock the test moves. */
+  once: OnceTokens;
+  /** Moves the clock the single-use tokens are timed by. */
+  wait(ms: number): void;
   /** A request as the page sends it. `headers` replace its own; `null` drops one. */
   request(path: string, init?: PageRequest): Promise<Response>;
   /** Calls an operation as the page does and returns the parsed answer. */
@@ -46,10 +51,16 @@ export function testServer(
   const bugs: unknown[] = [];
   const caller = { session: board.session, actor: options.actor ?? PERSON };
   const live = liveBoard({ ...caller, heartbeatMs: 60_000 });
+  let now = 1_000_000;
+  let minted = 0;
+  const once = onceTokens(
+    () => `once-${++minted}-0123456789`,
+    () => now,
+  );
   const app = createApp({
     caller: () => caller,
     live: () => live,
-    local: { key: KEY, port: () => PORT },
+    local: { key: KEY, port: () => PORT, once },
     onBug: (error) => bugs.push(error),
     ...(options.assets === undefined ? {} : { assets: options.assets }),
   });
@@ -57,7 +68,7 @@ export function testServer(
     const method = init.method ?? 'GET';
     const own: Record<string, string> = {
       host: HOST,
-      cookie: `${keyCookie(PORT)}=${KEY}`,
+      [KEY_HEADER]: KEY,
       ...(method === 'GET' || method === 'HEAD'
         ? {}
         : { origin: ORIGIN, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' }),
@@ -76,6 +87,10 @@ export function testServer(
     app,
     live,
     bugs,
+    once,
+    wait(ms) {
+      now += ms;
+    },
     request,
     async op(name, input = {}) {
       const response = await request(`/api/ops/${name}`, {

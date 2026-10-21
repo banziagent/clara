@@ -1,14 +1,13 @@
 /**
  * D15, the local server. It binds to this machine only, answers only to this machine's names,
- * takes writes only from its own page as bounded JSON, gives the board only to a browser
- * holding its key, and sends a strict content security policy with every response.
+ * takes writes only from its own page as bounded JSON, gives the board only to a page that
+ * sends its key, and sends a strict content security policy with every response.
  */
 import { createConnection } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { describe, expect, it } from 'vitest';
-import { keyCookie } from '../../server/app.js';
 import type { Assets } from '../../server/assets.js';
-import { BODY_LIMIT, CONTENT_SECURITY_POLICY } from '../../server/http.js';
+import { BODY_LIMIT, CONTENT_SECURITY_POLICY, KEY_HEADER, ONCE_TTL_MS } from '../../server/http.js';
 import { startServer } from '../../server/index.js';
 import { PERSON, testBoard } from '../helpers/board.js';
 import { KEY, PORT, testServer } from '../helpers/server.js';
@@ -49,7 +48,7 @@ describe('the local server’s host check', () => {
         ['/api/session', {}],
         ['/api/ops/board.get', { method: 'POST', body: '{}' }],
         ['/api/ops/ticket.create', create('Rebound')],
-        [`/k/${KEY}`, {}],
+        ['/api/key', { method: 'POST', body: JSON.stringify({ once: server.once.mint() }) }],
       ] as const) {
         const response = await server.request(path, { ...init, headers: { host } });
         expect(response.status, `${host} ${path}`).toBe(403);
@@ -125,8 +124,8 @@ describe('the local server’s write checks', () => {
       headers: {
         origin: 'http://evil.example',
         'access-control-request-method': 'POST',
-        'access-control-request-headers': 'content-type',
-        cookie: null,
+        'access-control-request-headers': `content-type, ${KEY_HEADER}`,
+        [KEY_HEADER]: null,
       },
     });
     expect(response.ok).toBe(false);
@@ -142,51 +141,98 @@ describe('the local server’s write checks', () => {
 });
 
 describe('the local server’s key', () => {
-  it('gives the board only to a browser that holds the key', async () => {
+  it('gives the board only to a page that sends the key, in its own header', async () => {
     const board = testBoard();
     await board.create('Private plans');
     const server = testServer(board);
     const none = await server.request('/api/ops/board.get', {
       method: 'POST',
       body: '{}',
-      headers: { cookie: null },
+      headers: { [KEY_HEADER]: null },
     });
     expect(none.status).toBe(401);
     expect((await none.json()).error.code).toBe('NO_KEY');
-    for (const [cookie, status] of [
-      [`${keyCookie(PORT)}=guess`, 403],
-      [`${keyCookie(PORT + 1)}=${KEY}`, 401],
-      [`x=${KEY}`, 401],
+    for (const [path, headers, status] of [
+      ['/api/session', { [KEY_HEADER]: 'guess' }, 403],
+      ['/api/session', { [KEY_HEADER]: `${KEY}0` }, 403],
+      ['/api/session', { [KEY_HEADER]: KEY.toUpperCase() }, 403],
+      // The key anywhere but its header is no key: a cookie goes to every port on 127.0.0.1,
+      // and a URL is written to histories and logs.
+      ['/api/session', { [KEY_HEADER]: null, cookie: `clara-key-${PORT}=${KEY}` }, 401],
+      [`/api/session?key=${KEY}`, { [KEY_HEADER]: null }, 401],
+      ['/api/session', { [KEY_HEADER]: null, authorization: `Bearer ${KEY}` }, 401],
     ] as const) {
-      const response = await server.request('/api/session', { headers: { cookie } });
-      expect(response.status, cookie).toBe(status);
+      const response = await server.request(path, { headers });
+      expect(response.status, `${path} ${JSON.stringify(headers)}`).toBe(status);
       expect(await response.text()).not.toContain('Private plans');
     }
-    const events = await server.request('/api/events', { headers: { cookie: null } });
+    const events = await server.request('/api/events', { headers: { [KEY_HEADER]: null } });
     expect(events.status).toBe(401);
   });
 
-  it('hands the key over once the link is opened, as a cookie no script can read', async () => {
+  it('trades a single-use token for the key once, and never a second time', async () => {
     const server = testServer(testBoard());
-    const wrong = await server.request('/k/not-the-key', { headers: { cookie: null } });
-    expect(wrong.status).toBe(403);
-    expect(wrong.headers.get('set-cookie')).toBeNull();
-    const right = await server.request(`/k/${KEY}`, { headers: { cookie: null } });
-    expect(right.status).toBe(303);
-    expect(new URL(right.headers.get('location') ?? '', `http://127.0.0.1/k/${KEY}`).pathname).toBe(
-      '/',
-    );
-    expect(right.headers.get('cache-control')).toBe('no-store');
-    const set = right.headers.get('set-cookie') ?? '';
-    expect(set).toContain(`${keyCookie(PORT)}=${KEY}`);
-    expect(set).toContain('HttpOnly');
-    expect(set).toContain('SameSite=Strict');
-    expect(set).toContain('Path=/');
+    const once = server.once.mint();
+    const trade = (body: string, headers: Record<string, string | null> = {}) =>
+      server.request('/api/key', {
+        method: 'POST',
+        body,
+        headers: { [KEY_HEADER]: null, ...headers },
+      });
+    const traded = await trade(JSON.stringify({ once }));
+    expect(traded.status).toBe(200);
+    expect(traded.headers.get('cache-control')).toBe('no-store');
+    expect((await traded.json()).value).toEqual({ key: KEY });
+    const again = await trade(JSON.stringify({ once }));
+    expect(again.status).toBe(403);
+    expect((await again.json()).error.code).toBe('LINK_USED');
+    for (const body of [
+      '{}',
+      '{"once":""}',
+      '{"once":"once-1"}',
+      `{"once":"${KEY}"}`,
+      '{"once":7}',
+    ]) {
+      const response = await trade(body);
+      expect(response.status, body).toBe(403);
+      expect(await response.text()).not.toContain(KEY);
+    }
+  });
+
+  it('lets a token go stale after a minute, and only its own page trade it', async () => {
+    const server = testServer(testBoard());
+    const stale = server.once.mint();
+    server.wait(ONCE_TTL_MS);
+    const late = await server.request('/api/key', {
+      method: 'POST',
+      body: JSON.stringify({ once: stale }),
+    });
+    expect((await late.json()).error.code).toBe('LINK_USED');
+    const once = server.once.mint();
+    for (const [headers, code] of [
+      [{ origin: 'http://evil.example' }, 'CROSS_SITE'],
+      [{ origin: null }, 'CROSS_SITE'],
+      [{ 'content-type': 'text/plain' }, 'NOT_JSON'],
+      [{ host: 'evil.example' }, 'HOST_NOT_LOCAL'],
+    ] as const) {
+      const response = await server.request('/api/key', {
+        method: 'POST',
+        body: JSON.stringify({ once }),
+        headers,
+      });
+      expect((await response.json()).error.code, JSON.stringify(headers)).toBe(code);
+    }
+    // Each refusal came before the token was looked at, so the page itself can still use it.
+    const own = await server.request('/api/key', {
+      method: 'POST',
+      body: JSON.stringify({ once }),
+    });
+    expect(own.status).toBe(200);
   });
 
   it('serves the page itself without the key, since it holds no data', async () => {
     const server = testServer(testBoard(), { assets: ASSETS });
-    const page = await server.request('/', { headers: { cookie: null } });
+    const page = await server.request('/', { headers: { [KEY_HEADER]: null } });
     expect(page.status).toBe(200);
   });
 });
@@ -204,7 +250,7 @@ describe('the local server’s headers', () => {
       await server.request('/api/ops/ticket.get', { method: 'POST', body: '{"id":"GEN-404"}' }),
       await server.request('/api/ops/board.get', { method: 'POST', body: '{', headers: {} }),
       await server.request('/', { headers: { host: 'evil.example' } }),
-      await server.request(`/k/${KEY}`),
+      await server.request('/api/key', { method: 'POST', body: '{"once":"x"}' }),
       await server.request('/api/events'),
     ];
     for (const response of responses) {
@@ -298,7 +344,7 @@ describe('the local server on a socket', () => {
         headers: {
           origin: `http://${host}`,
           'content-type': 'application/json',
-          cookie: `${keyCookie(running.port)}=${KEY}`,
+          [KEY_HEADER]: KEY,
         },
       } as RequestInit);
       expect(response.status).toBe(413);
@@ -308,20 +354,53 @@ describe('the local server on a socket', () => {
     }
   });
 
-  it('acts on the board through the page’s own requests', async () => {
+  it('keeps the key after the link’s #, which a browser never sends, and acts on the board with it', async () => {
     const board = testBoard();
-    const running = await startServer({ session: board.session, actor: PERSON, port: 0, key: KEY });
+    const running = await startServer({ session: board.session, actor: PERSON, port: 0 });
     try {
+      const link = new URL(running.link);
+      expect(`${link.origin}${link.pathname}`).toBe(running.url);
+      expect(link.search).toBe('');
+      const key = new URLSearchParams(link.hash.slice(1)).get('key') ?? '';
+      expect(key).toMatch(/^[\w-]{43}$/);
       const host = `127.0.0.1:${running.port}`;
-      const opened = await fetch(running.link, { redirect: 'manual' });
-      const cookie = (opened.headers.get('set-cookie') ?? '').split(';')[0] as string;
       const response = await fetch(`${running.url}api/ops/ticket.create`, {
         method: 'POST',
         body: JSON.stringify({ title: 'From the page' }),
-        headers: { origin: `http://${host}`, 'content-type': 'application/json', cookie },
+        headers: {
+          origin: `http://${host}`,
+          'content-type': 'application/json',
+          [KEY_HEADER]: key,
+        },
       });
       expect(response.status).toBe(200);
       expect(await ticketCount(board)).toBe(1);
+    } finally {
+      await running.close();
+    }
+  });
+
+  it('hands another program a link without the key, good once', async () => {
+    const board = testBoard();
+    const running = await startServer({ session: board.session, actor: PERSON, port: 0, key: KEY });
+    try {
+      const first = running.openLink();
+      const second = running.openLink();
+      expect(first).not.toBe(second);
+      for (const link of [first, second]) {
+        expect(link).not.toContain(KEY);
+        expect(link).toMatch(new RegExp(`^${running.url}#once=[\\w-]{43}$`));
+      }
+      const host = `127.0.0.1:${running.port}`;
+      const trade = (link: string) =>
+        fetch(`${running.url}api/key`, {
+          method: 'POST',
+          body: JSON.stringify({ once: new URL(link).hash.slice('#once='.length) }),
+          headers: { origin: `http://${host}`, 'content-type': 'application/json' },
+        });
+      const traded = await trade(first);
+      expect((await traded.json()).value).toEqual({ key: KEY });
+      expect((await trade(first)).status).toBe(403);
     } finally {
       await running.close();
     }
