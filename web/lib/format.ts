@@ -1,0 +1,92 @@
+/**
+ * Words and numbers as the web app writes them (docs/DESIGN.md, "Words"): statuses named the
+ * way the CLI names them, agents by their profile name, recent times relative.
+ */
+import { PRIORITIES, STATUSES, type Status } from '../../library/model/types.js';
+
+export type { Status };
+export { PRIORITIES, STATUSES };
+
+const STATUS_LABELS: Record<Status, string> = {
+  backlog: 'Backlog',
+  todo: 'Todo',
+  in_progress: 'In progress',
+  blocked: 'Blocked',
+  in_review: 'In review',
+  done: 'Done',
+};
+
+export function statusLabel(status: string): string {
+  return STATUS_LABELS[status as Status] ?? status;
+}
+
+const PRIORITY_LABELS: Record<string, string> = {
+  p0: 'Urgent',
+  p1: 'High',
+  p2: 'Medium',
+  p3: 'Low',
+};
+
+export function priorityLabel(priority: string): string {
+  const word = PRIORITY_LABELS[priority];
+  return word === undefined ? priority : `${word} (${priority.toUpperCase()})`;
+}
+
+export function isAgent(actor: string | undefined): boolean {
+  return actor?.startsWith('agent:') === true;
+}
+
+/** `agent:claude` reads "claude"; a person reads as their name. */
+export function actorName(actor: string): string {
+  return isAgent(actor) ? actor.slice('agent:'.length) : actor;
+}
+
+/** Up to two letters for a person's mark, one for an agent's. */
+export function initials(actor: string): string {
+  const name = actorName(actor);
+  if (isAgent(actor)) return (name[0] ?? '?').toUpperCase();
+  const parts = name.split(/[\s._-]+/).filter(Boolean);
+  const letters = parts.length > 1 ? `${parts[0]?.[0]}${parts[1]?.[0]}` : name.slice(0, 2);
+  return letters.toUpperCase();
+}
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** "just now", "4 min ago", "3 h ago", "2 d ago", then the date. */
+export function relativeTime(iso: string, now: number = Date.now()): string {
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return iso;
+  const ago = Math.max(0, now - then);
+  if (ago < MINUTE) return 'just now';
+  if (ago < HOUR) return `${Math.floor(ago / MINUTE)} min ago`;
+  if (ago < DAY) return `${Math.floor(ago / HOUR)} h ago`;
+  if (ago < 14 * DAY) return `${Math.floor(ago / DAY)} d ago`;
+  return shortDate(iso);
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** `2026-11-17` or a timestamp reads "17 Nov 2026". */
+export function shortDate(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (match === null) return iso;
+  return `${Number(match[3])} ${MONTHS[Number(match[2]) - 1]} ${match[1]}`;
+}
+
+/** The full time for a title attribute, in the reader's own zone. */
+export function fullTime(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
+}
+
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** A field name as a sentence-case label: `blocked_reason` reads "Blocked reason". */
+export function fieldLabel(name: string): string {
+  const words = name.replaceAll('_', ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

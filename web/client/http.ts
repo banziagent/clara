@@ -1,0 +1,191 @@
+/**
+ * The client over HTTP, for a page `clara serve` (or an app that embeds Clara) serves: every
+ * operation at `POST <base>api/ops/<name>`, and the board's changes from `GET <base>api/events`
+ * (docs/REST.md). The key goes in its own header on every request, never in a URL.
+ */
+import { KEY_HEADER } from './key.js';
+import { sseParser } from './sse.js';
+import {
+  type Answer,
+  type BoardProblem,
+  type BoardValue,
+  CallError,
+  type ClaraClient,
+  type Follower,
+  type Following,
+  type Patch,
+  type Session,
+} from './types.js';
+
+export interface HttpOptions {
+  /** Where the API lives, ending in `/`: the page's own folder for `clara serve`. */
+  base: string;
+  key: string | undefined;
+  fetch?: typeof fetch;
+  /** Waits between tries to reconnect, in milliseconds; the last repeats. */
+  backoff?: readonly number[];
+  setTimeout?: (run: () => void, ms: number) => unknown;
+  clearTimeout?: (handle: unknown) => void;
+}
+
+const BACKOFF = [250, 1000, 2000, 5000, 10000] as const;
+
+const OFFLINE = () =>
+  new CallError(
+    'OFFLINE',
+    'Clara’s server is not answering.',
+    'Check that `clara serve` is still running in the terminal, then try again.',
+    0,
+  );
+
+interface Body {
+  ok?: boolean;
+  value?: unknown;
+  version?: string;
+  changed?: boolean;
+  warnings?: string[];
+  error?: { code?: string; message?: string; hint?: string };
+}
+
+function refusal(status: number, body: Body | undefined): CallError {
+  const error = body?.error;
+  return new CallError(
+    error?.code ?? 'INTERNAL',
+    error?.message ?? `Clara’s server answered ${status}.`,
+    error?.hint ?? 'Try again. If it keeps happening, the terminal running `clara serve` says why.',
+    status,
+  );
+}
+
+export function httpClient(options: HttpOptions): ClaraClient {
+  const doFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
+  const later = options.setTimeout ?? ((run, ms) => globalThis.setTimeout(run, ms));
+  const cancel =
+    options.clearTimeout ??
+    ((handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>));
+  const backoff = options.backoff ?? BACKOFF;
+  const headers = (extra: Record<string, string> = {}): Record<string, string> =>
+    options.key === undefined ? extra : { ...extra, [KEY_HEADER]: options.key };
+
+  async function request(path: string, init: RequestInit): Promise<Body> {
+    let response: Response;
+    try {
+      response = await doFetch(`${options.base}${path}`, init);
+    } catch {
+      throw OFFLINE();
+    }
+    let body: Body | undefined;
+    try {
+      body = (await response.json()) as Body;
+    } catch {
+      body = undefined;
+    }
+    if (!response.ok || body?.ok !== true) throw refusal(response.status, body);
+    return body;
+  }
+
+  return {
+    async session() {
+      const body = await request('api/session', { headers: headers(), cache: 'no-store' });
+      return body.value as Session;
+    },
+
+    async call<T>(name: string, input: Record<string, unknown> = {}): Promise<Answer<T>> {
+      const body = await request(`api/ops/${encodeURIComponent(name)}`, {
+        method: 'POST',
+        headers: headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(input),
+        cache: 'no-store',
+      });
+      return {
+        value: body.value as T,
+        version: body.version ?? '',
+        changed: body.changed ?? false,
+        warnings: body.warnings ?? [],
+      };
+    },
+
+    follow(follower: Follower): Following {
+      let closed = false;
+      let tries = 0;
+      let timer: unknown;
+      let controller: AbortController | undefined;
+
+      const retry = () => {
+        if (closed) return;
+        follower.connection('offline');
+        const wait = backoff[Math.min(tries, backoff.length - 1)] ?? 1000;
+        tries++;
+        timer = later(open, wait);
+      };
+
+      async function open(): Promise<void> {
+        if (closed) return;
+        controller = new AbortController();
+        const mine = controller;
+        let response: Response;
+        try {
+          response = await doFetch(`${options.base}api/events`, {
+            headers: headers({ Accept: 'text/event-stream' }),
+            signal: mine.signal,
+            cache: 'no-store',
+          });
+        } catch {
+          if (!mine.signal.aborted) retry();
+          return;
+        }
+        if (response.status === 401 || response.status === 403) {
+          // Trying again cannot help: the key is not this server's.
+          follower.connection('locked');
+          return;
+        }
+        if (!response.ok || response.body === null) {
+          retry();
+          return;
+        }
+        const parser = sseParser((event, data) => {
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(data);
+          } catch {
+            return;
+          }
+          if (event === 'board') {
+            tries = 0;
+            follower.board(parsed as BoardValue);
+            follower.connection('live');
+          } else if (event === 'patch') follower.patch(parsed as Patch);
+          else if (event === 'problem') follower.problem(parsed as BoardProblem);
+        });
+        const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+        try {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            parser.push(value);
+          }
+        } catch {
+          // The stream broke; the reconnect below starts again from a whole board.
+        }
+        if (!mine.signal.aborted) retry();
+      }
+
+      follower.connection('connecting');
+      void open();
+      return {
+        reconnect() {
+          if (closed) return;
+          controller?.abort();
+          cancel(timer);
+          follower.connection('connecting');
+          void open();
+        },
+        close() {
+          closed = true;
+          cancel(timer);
+          controller?.abort();
+        },
+      };
+    },
+  };
+}

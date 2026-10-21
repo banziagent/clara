@@ -1,0 +1,495 @@
+/**
+ * The page's store against a client that answers as the server does: the board arriving whole
+ * then as patches, changes shown at once and taken back on a refusal, and the live region.
+ */
+import { describe, expect, it } from 'vitest';
+import type { Event } from '../../../library/model/types.js';
+import {
+  type Answer,
+  type BoardValue,
+  CallError,
+  type Card,
+  type ClaraClient,
+  type Follower,
+  type Patch,
+} from '../../../web/client/types.js';
+import { createStore } from '../../../web/state/store.js';
+
+function card(id: string, rank: string, extra: Partial<Card> = {}): Card {
+  return {
+    id,
+    title: `Ticket ${id}`,
+    type: 'task',
+    status: 'todo',
+    priority: 'p2',
+    labels: [],
+    depends_on: [],
+    links: {},
+    rank,
+    created: '2026-11-17T10:00:00.000Z',
+    updated: '2026-11-17T10:00:00.000Z',
+    criteria: { done: 0, total: 0 },
+    waiting_for: [],
+    ...extra,
+  } as Card;
+}
+
+function board(version: string, tickets: Card[]): BoardValue {
+  return {
+    version,
+    tickets,
+    config: {} as BoardValue['config'],
+    sprints: [],
+    releases: [],
+    agents: [],
+    views: [],
+    problems: [],
+  };
+}
+
+let eventCount = 0;
+function event(
+  kind: string,
+  actor: string,
+  ticket: string,
+  data: Record<string, unknown> = {},
+): Event {
+  eventCount++;
+  return {
+    v: 1,
+    id: `01JCLARA${String(eventCount).padStart(18, '0')}`,
+    ts: '2026-11-17T12:00:00.000Z',
+    actor,
+    kind,
+    ticket,
+    data,
+  };
+}
+
+function patch(from: string, to: string, tickets: Card[], events: Event[] = []): Patch {
+  return { from, to, tickets, removed: [], events };
+}
+
+/** Timers run by hand, in the order they are due. */
+function clock() {
+  let now = 0;
+  let queue: { at: number; run: () => void }[] = [];
+  return {
+    now: () => now,
+    setTimeout: (run: () => void, ms: number) => {
+      const handle = { at: now + ms, run };
+      queue.push(handle);
+      return handle;
+    },
+    clearTimeout: (handle: unknown) => {
+      queue = queue.filter((item) => item !== handle);
+    },
+    advance(ms: number) {
+      const until = now + ms;
+      for (;;) {
+        queue.sort((a, b) => a.at - b.at);
+        const due = queue[0];
+        if (due === undefined || due.at > until) break;
+        queue.shift();
+        now = due.at;
+        due.run();
+      }
+      now = until;
+    },
+  };
+}
+
+type Handler = (input: Record<string, unknown>) => Answer<unknown> | Promise<Answer<unknown>>;
+
+function fakeClient(handlers: Record<string, Handler> = {}) {
+  const calls: { name: string; input: Record<string, unknown> }[] = [];
+  let follower: Follower | undefined;
+  let reconnects = 0;
+  let closed = false;
+  const client: ClaraClient = {
+    session: async () => ({ actor: 'ada', version: '0.1.0' }),
+    async call<T>(name: string, input: Record<string, unknown> = {}) {
+      calls.push({ name, input });
+      const handler = handlers[name];
+      if (handler === undefined) {
+        if (name === 'activity.list')
+          return {
+            value: { events: [] },
+            version: 'v1',
+            changed: false,
+            warnings: [],
+          } as unknown as Answer<T>;
+        if (name === 'activity.inbox')
+          return {
+            value: { blocked: [], review: [], mentions: [] },
+            version: 'v1',
+            changed: false,
+            warnings: [],
+          } as unknown as Answer<T>;
+        throw new Error(`no handler for ${name}`);
+      }
+      return (await handler(input)) as Answer<T>;
+    },
+    follow(next) {
+      follower = next;
+      next.connection('connecting');
+      return {
+        reconnect: () => {
+          reconnects++;
+        },
+        close: () => {
+          closed = true;
+        },
+      };
+    },
+  };
+  return {
+    client,
+    calls,
+    follower: () => follower as Follower,
+    reconnects: () => reconnects,
+    closed: () => closed,
+  };
+}
+
+const answer = <T>(
+  value: T,
+  version: string,
+  changed = true,
+  warnings: string[] = [],
+): Answer<T> => ({ value, version, changed, warnings });
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe('createStore', () => {
+  it('takes the board whole, then patches, and asks for a whole board when one was missed', async () => {
+    const fake = fakeClient();
+    const store = createStore(fake.client, {
+      setTimeout: clock().setTimeout,
+      clearTimeout: () => {},
+    });
+    store.start();
+    expect(store.connection.value).toBe('connecting');
+    fake.follower().connection('live');
+    fake.follower().board(board('v1', [card('CLA-1', 'a'), card('CLA-2', 'b')]));
+    await flush();
+    expect(store.me.value).toBe('ada');
+    expect(store.cards.value.map((c) => c.id)).toEqual(['CLA-1', 'CLA-2']);
+    expect(store.byId.value.get('CLA-2')?.rank).toBe('b');
+    fake.follower().patch(patch('v1', 'v2', [card('CLA-2', '0', { status: 'done' })]));
+    expect(store.cards.value.map((c) => c.id)).toEqual(['CLA-2', 'CLA-1']);
+    expect(store.board.value?.version).toBe('v2');
+    expect(store.byId.value.get('CLA-2')?.status).toBe('done');
+    fake.follower().patch(patch('v9', 'v10', []));
+    expect(fake.reconnects()).toBe(1);
+    expect(store.board.value?.version).toBe('v2');
+    fake.follower().problem({ code: 'BROKEN', message: 'm', hint: 'h' });
+    expect(store.problem.value?.code).toBe('BROKEN');
+    store.stop();
+    expect(fake.closed()).toBe(true);
+  });
+
+  it('seeds the feed once, newest first, and adds each patch’s events on top', async () => {
+    const old = event('created', 'ada', 'CLA-1');
+    const fake = fakeClient({ 'activity.list': () => answer({ events: [old] }, 'v1', false) });
+    const store = createStore(fake.client, {
+      setTimeout: clock().setTimeout,
+      clearTimeout: () => {},
+    });
+    store.start();
+    fake.follower().board(board('v1', [card('CLA-1', 'a')]));
+    await flush();
+    const a = event('claimed', 'agent:claude', 'CLA-1');
+    const b = event('checkpointed', 'agent:claude', 'CLA-1');
+    fake.follower().patch(patch('v1', 'v2', [], [a, b]));
+    expect(store.events.value.map((e) => e.kind)).toEqual(['checkpointed', 'claimed', 'created']);
+    expect(store.agentLines.value.get('CLA-1')?.kind).toBe('checkpointed');
+    fake.follower().board(board('v2', [card('CLA-1', 'a')]));
+    await flush();
+    expect(fake.calls.filter((c) => c.name === 'activity.list')).toHaveLength(1);
+  });
+
+  it('shows a change at once and keeps it until the board has caught up', async () => {
+    const fake = fakeClient({ 'ticket.move': () => answer({}, 'v2') });
+    const time = clock();
+    const store = createStore(fake.client, {
+      setTimeout: time.setTimeout,
+      clearTimeout: time.clearTimeout,
+    });
+    store.start();
+    fake.follower().board(board('v1', [card('CLA-1', 'a')]));
+    const done = store.act(
+      'ticket.move',
+      { id: 'CLA-1', to: 'in_progress' },
+      { optimistic: [{ id: 'CLA-1', change: { status: 'in_progress' } }] },
+    );
+    expect(store.byId.value.get('CLA-1')?.status).toBe('in_progress');
+    await done;
+    // The answer came before the patch: the change stays on show.
+    expect(store.byId.value.get('CLA-1')?.status).toBe('in_progress');
+    fake.follower().patch(patch('v1', 'v2', [card('CLA-1', 'a', { status: 'in_progress' })]));
+    expect(store.byId.value.get('CLA-1')?.status).toBe('in_progress');
+    // The patch moved the card back, as another person's later change would.
+    fake.follower().patch(patch('v2', 'v3', [card('CLA-1', 'a', { status: 'todo' })]));
+    expect(store.byId.value.get('CLA-1')?.status).toBe('todo');
+  });
+
+  it('lifts a change at once when the patch came before the answer', async () => {
+    let release: () => void = () => {};
+    const fake = fakeClient({
+      'ticket.move': () => new Promise((resolve) => (release = () => resolve(answer({}, 'v2')))),
+    });
+    const store = createStore(fake.client, {
+      setTimeout: clock().setTimeout,
+      clearTimeout: () => {},
+    });
+    store.start();
+    fake.follower().board(board('v1', [card('CLA-1', 'a')]));
+    const done = store.act(
+      'ticket.move',
+      { id: 'CLA-1', to: 'done' },
+      { optimistic: [{ id: 'CLA-1', change: { status: 'done' } }] },
+    );
+    fake.follower().patch(patch('v1', 'v2', [card('CLA-1', 'a', { status: 'done' })]));
+    release();
+    await done;
+    fake.follower().patch(patch('v2', 'v3', [card('CLA-1', 'a', { status: 'todo' })]));
+    expect(store.byId.value.get('CLA-1')?.status).toBe('todo');
+  });
+
+  it('lifts a change after a while when the board never shows its version', async () => {
+    const fake = fakeClient({ 'ticket.update': () => answer({}, 'v7') });
+    const time = clock();
+    const store = createStore(fake.client, {
+      setTimeout: time.setTimeout,
+      clearTimeout: time.clearTimeout,
+      settleMs: 3000,
+    });
+    store.start();
+    fake.follower().board(board('v1', [card('CLA-1', 'a')]));
+    await store.act(
+      'ticket.update',
+      { id: 'CLA-1', priority: 'p0' },
+      { optimistic: [{ id: 'CLA-1', change: { priority: 'p0' } }] },
+    );
+    time.advance(2999);
+    expect(store.byId.value.get('CLA-1')?.priority).toBe('p0');
+    time.advance(1);
+    expect(store.byId.value.get('CLA-1')?.priority).toBe('p2');
+  });
+
+  it('takes a change back when the board says no, with Clara’s message and hint', async () => {
+    const fake = fakeClient({
+      'ticket.move': () => {
+        throw new CallError('WIP_LIMIT', 'In progress is full.', 'Finish something first.', 409);
+      },
+    });
+    const store = createStore(fake.client, {
+      setTimeout: clock().setTimeout,
+      clearTimeout: () => {},
+    });
+    store.start();
+    // The server sends the board in rank order, as `board.get` does.
+    fake.follower().board(board('v1', [card('CLA-2', 'a'), card('CLA-1', 'b')]));
+    const result = store.act(
+      'ticket.move',
+      { id: 'CLA-1', to: 'in_progress' },
+      {
+        optimistic: [{ id: 'CLA-1', change: { status: 'in_progress', rank: '0' } }],
+      },
+    );
+    // Shown at once, in its new place.
+    expect(store.cards.value.map((c) => c.id)).toEqual(['CLA-1', 'CLA-2']);
+    await result;
+    expect(await result).toBeInstanceOf(CallError);
+    expect(store.byId.value.get('CLA-1')?.status).toBe('todo');
+    expect(store.cards.value.map((c) => c.id)).toEqual(['CLA-2', 'CLA-1']);
+    expect(store.toasts.value).toMatchObject([
+      { tone: 'error', message: 'In progress is full.', hint: 'Finish something first.' },
+    ]);
+    await store.act('ticket.move', { id: 'CLA-1', to: 'in_progress' }, { quiet: true });
+    expect(store.toasts.value).toHaveLength(1);
+  });
+
+  it('turns anything else thrown into a refusal, and a missing key into a locked page', async () => {
+    const fake = fakeClient({
+      'ticket.move': () => {
+        throw new Error('bug');
+      },
+      'ticket.claim': () => {
+        throw new CallError('WRONG_KEY', 'Not this server’s key.', 'Open the link again.', 403);
+      },
+    });
+    const store = createStore(fake.client, {
+      setTimeout: clock().setTimeout,
+      clearTimeout: () => {},
+    });
+    store.start();
+    const result = await store.act('ticket.move', {});
+    expect(result).toMatchObject({ code: 'INTERNAL' });
+    await store.act('ticket.claim', {}, { quiet: true });
+    expect(store.connection.value).toBe('locked');
+  });
+
+  it('lifts a change that changed nothing, says warnings, and offers to undo', async () => {
+    const fake = fakeClient({
+      'ticket.assign': () => answer({}, 'v1', false),
+      'ticket.complete': () => answer({}, 'v2', true, ['1 of 2 criteria are not ticked.']),
+      'activity.undo': () => answer({}, 'v3'),
+    });
+    const store = createStore(fake.client, {
+      setTimeout: clock().setTimeout,
+      clearTimeout: () => {},
+    });
+    store.start();
+    fake.follower().board(board('v1', [card('CLA-1', 'a')]));
+    await store.act(
+      'ticket.assign',
+      { id: 'CLA-1', assignee: 'ada' },
+      { optimistic: [{ id: 'CLA-1', change: { assignee: 'ada' } }], done: 'Assigned.' },
+    );
+    expect(store.byId.value.get('CLA-1')?.assignee).toBeUndefined();
+    expect(store.toasts.value).toEqual([]);
+    await store.act(
+      'ticket.complete',
+      { id: 'CLA-1' },
+      { done: 'Sent CLA-1 to review.', undo: true },
+    );
+    expect(store.toasts.value.map((t) => t.message)).toEqual([
+      '1 of 2 criteria are not ticked.',
+      'Sent CLA-1 to review.',
+    ]);
+    const undo = store.toasts.value[1]?.action;
+    expect(undo?.label).toBe('Undo');
+    undo?.run();
+    await flush();
+    expect(fake.calls.map((c) => c.name)).toContain('activity.undo');
+    expect(store.toasts.value.at(-1)?.message).toBe('Undone.');
+    store.dismiss(store.toasts.value[0]?.id ?? 0);
+    expect(store.toasts.value).toHaveLength(2);
+  });
+
+  it('keeps at most five toasts', () => {
+    const store = createStore(fakeClient().client);
+    for (let i = 0; i < 8; i++) store.notify({ tone: 'info', message: `m${i}` });
+    expect(store.toasts.value.map((t) => t.message)).toEqual(['m3', 'm4', 'm5', 'm6', 'm7']);
+  });
+
+  it('announces others’ changes politely, one every two seconds, summing up a burst', async () => {
+    const fake = fakeClient();
+    const time = clock();
+    const store = createStore(fake.client, {
+      now: time.now,
+      setTimeout: time.setTimeout,
+      clearTimeout: time.clearTimeout,
+      announceMs: 2000,
+    });
+    store.start();
+    await flush();
+    fake.follower().board(board('v1', [card('CLA-1', 'a'), card('CLA-2', 'b')]));
+    fake
+      .follower()
+      .patch(
+        patch(
+          'v1',
+          'v2',
+          [],
+          [event('moved', 'agent:claude', 'CLA-1', { from: 'todo', to: 'in_review' })],
+        ),
+      );
+    time.advance(0);
+    expect(store.announcement.value).toBe('claude moved CLA-1 to In review');
+    fake
+      .follower()
+      .patch(
+        patch(
+          'v2',
+          'v3',
+          [],
+          [
+            event('moved', 'agent:codex', 'CLA-2', { to: 'done' }),
+            event('moved', 'agent:codex', 'CLA-1', { to: 'done' }),
+            event('moved', 'agent:codex', 'CLA-3', { to: 'done' }),
+          ],
+        ),
+      );
+    time.advance(1999);
+    expect(store.announcement.value).toBe('claude moved CLA-1 to In review');
+    time.advance(1);
+    expect(store.announcement.value).toBe('3 tickets moved');
+    fake
+      .follower()
+      .patch(
+        patch(
+          'v3',
+          'v4',
+          [],
+          [
+            event('moved', 'ada', 'CLA-1', { to: 'todo' }),
+            event('checkpointed', 'agent:claude', 'CLA-1'),
+          ],
+        ),
+      );
+    time.advance(5000);
+    // Ada is the person at this page, and checkpoints are not announced.
+    expect(store.announcement.value).toBe('3 tickets moved');
+    fake
+      .follower()
+      .patch(
+        patch(
+          'v4',
+          'v5',
+          [],
+          [
+            event('moved', 'agent:claude', 'CLA-1', { to: 'done' }),
+            event('commented', 'bharat', 'CLA-2', { text: 'hi' }),
+          ],
+        ),
+      );
+    time.advance(0);
+    expect(store.announcement.value).toBe('2 changes on the board');
+  });
+
+  it('asks what needs you after the board settles, and counts each ticket once', async () => {
+    const blocked = { id: 'CLA-1' };
+    const fake = fakeClient({
+      'activity.inbox': () =>
+        answer(
+          {
+            blocked: [blocked],
+            review: [{ id: 'CLA-2' }],
+            mentions: [{ ticket: blocked, event: event('commented', 'bharat', 'CLA-1') }],
+          },
+          'v1',
+          false,
+        ),
+    });
+    const time = clock();
+    const store = createStore(fake.client, {
+      setTimeout: time.setTimeout,
+      clearTimeout: time.clearTimeout,
+      inboxMs: 300,
+    });
+    store.start();
+    expect(store.needsCount.value).toBe(0);
+    fake.follower().board(board('v1', []));
+    fake.follower().patch(patch('v1', 'v2', []));
+    time.advance(300);
+    await flush();
+    expect(fake.calls.filter((c) => c.name === 'activity.inbox')).toHaveLength(1);
+    expect(store.needsCount.value).toBe(2);
+  });
+
+  it('shows a locked page when the session is refused', async () => {
+    const fake = fakeClient();
+    fake.client.session = async () => {
+      throw new CallError('NO_KEY', 'No key.', 'Open the link.', 401);
+    };
+    const store = createStore(fake.client, {
+      setTimeout: clock().setTimeout,
+      clearTimeout: () => {},
+    });
+    store.start();
+    await flush();
+    expect(store.connection.value).toBe('locked');
+  });
+});

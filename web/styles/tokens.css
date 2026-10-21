@@ -1,0 +1,158 @@
+/*
+ * The design tokens of docs/DESIGN.md. Every colour and size the app uses is one of these, so
+ * an app that embeds Clara re-themes it by setting variables (C4.9). The dark theme applies
+ * when the system asks for it, unless the page was set to light by hand, and when it was set
+ * to dark by hand. test/unit/web/tokens.test.ts holds every pair to its contrast rule.
+ */
+
+:root {
+  color-scheme: light;
+
+  --clara-canvas: #f7f7f8;
+  --clara-surface: #ffffff;
+  --clara-sunken: #f1f1f3;
+  --clara-border: #e4e4e7;
+  --clara-border-strong: #d4d4d8;
+  --clara-control: #8a8a93;
+  --clara-text: #18181b;
+  --clara-text-2: #52525b;
+  --clara-text-3: #6b6b74;
+  --clara-ink: #18181b;
+  --clara-on-ink: #ffffff;
+  --clara-focus: #18181b;
+
+  --clara-warm: #c2410c;
+  --clara-warm-tint: #fff4e5;
+  --clara-warm-line: #fdba74;
+  --clara-danger: #b91c1c;
+  --clara-danger-tint: #fef2f2;
+  --clara-success: #166534;
+
+  --clara-agent-1: #0f766e;
+  --clara-agent-2: #0369a1;
+  --clara-agent-3: #1d4ed8;
+  --clara-agent-4: #6d28d9;
+  --clara-agent-5: #a21caf;
+  --clara-agent-6: #be185d;
+
+  --clara-shadow-float: 0 1px 2px rgb(0 0 0 / 6%), 0 8px 24px rgb(0 0 0 / 10%);
+  --clara-scrim: rgb(24 24 27 / 24%);
+
+  --clara-font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --clara-font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+
+  --clara-text-xs: 500 11px / 16px var(--clara-font-sans);
+  --clara-text-sm: 400 12px / 16px var(--clara-font-sans);
+  --clara-text-md: 400 13px / 20px var(--clara-font-sans);
+  --clara-text-lg: 500 15px / 20px var(--clara-font-sans);
+  --clara-text-xl: 600 20px / 28px var(--clara-font-sans);
+  --clara-text-2xl: 600 24px / 32px var(--clara-font-sans);
+
+  --clara-space-1: 4px;
+  --clara-space-2: 8px;
+  --clara-space-3: 12px;
+  --clara-space-4: 16px;
+  --clara-space-5: 20px;
+  --clara-space-6: 24px;
+  --clara-space-8: 32px;
+  --clara-space-10: 40px;
+  --clara-space-12: 48px;
+  --clara-space-16: 64px;
+
+  --clara-control-sm: 24px;
+  --clara-control-md: 28px;
+  --clara-control-lg: 32px;
+  --clara-touch: 40px;
+  --clara-row: 36px;
+
+  --clara-radius-sm: 4px;
+  --clara-radius-md: 6px;
+  --clara-radius-lg: 8px;
+  --clara-radius-full: 999px;
+
+  --clara-sidebar: 224px;
+  --clara-rail: 56px;
+  --clara-header: 52px;
+  --clara-panel: 560px;
+  --clara-column: 288px;
+  --clara-measure: 72ch;
+
+  --clara-motion-fast: 100ms;
+  --clara-motion-base: 180ms;
+  --clara-motion-travel: 360ms;
+  --clara-ease-fast: ease-out;
+  --clara-ease-base: cubic-bezier(0.2, 0, 0, 1);
+  --clara-ease-travel: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --clara-canvas: #0e0e10;
+    --clara-surface: #161618;
+    --clara-sunken: #1e1e21;
+    --clara-border: #2a2a2e;
+    --clara-border-strong: #3a3a40;
+    --clara-control: #6e6e77;
+    --clara-text: #ededef;
+    --clara-text-2: #b4b4bb;
+    --clara-text-3: #8f8f98;
+    --clara-ink: #ededef;
+    --clara-on-ink: #161618;
+    --clara-focus: #ededef;
+
+    --clara-warm: #fb923c;
+    --clara-warm-tint: #2a1a0e;
+    --clara-warm-line: #7c3a12;
+    --clara-danger: #f87171;
+    --clara-danger-tint: #2a1215;
+    --clara-success: #4ade80;
+
+    --clara-agent-1: #2dd4bf;
+    --clara-agent-2: #38bdf8;
+    --clara-agent-3: #60a5fa;
+    --clara-agent-4: #a78bfa;
+    --clara-agent-5: #e879f9;
+    --clara-agent-6: #f472b6;
+
+    --clara-shadow-float: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 50%);
+    --clara-scrim: rgb(0 0 0 / 50%);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --clara-canvas: #0e0e10;
+  --clara-surface: #161618;
+  --clara-sunken: #1e1e21;
+  --clara-border: #2a2a2e;
+  --clara-border-strong: #3a3a40;
+  --clara-control: #6e6e77;
+  --clara-text: #ededef;
+  --clara-text-2: #b4b4bb;
+  --clara-text-3: #8f8f98;
+  --clara-ink: #ededef;
+  --clara-on-ink: #161618;
+  --clara-focus: #ededef;
+
+  --clara-warm: #fb923c;
+  --clara-warm-tint: #2a1a0e;
+  --clara-warm-line: #7c3a12;
+  --clara-danger: #f87171;
+  --clara-danger-tint: #2a1215;
+  --clara-success: #4ade80;
+
+  --clara-agent-1: #2dd4bf;
+  --clara-agent-2: #38bdf8;
+  --clara-agent-3: #60a5fa;
+  --clara-agent-4: #a78bfa;
+  --clara-agent-5: #e879f9;
+  --clara-agent-6: #f472b6;
+
+  --clara-shadow-float: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 50%);
+  --clara-scrim: rgb(0 0 0 / 50%);
+}

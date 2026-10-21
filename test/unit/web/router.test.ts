@@ -1,0 +1,130 @@
+/** Where the page is, in the address after `#`. */
+import { describe, expect, it } from 'vitest';
+import { createRouter, formatRoute, parseRoute } from '../../../web/state/router.js';
+
+describe('parseRoute and formatRoute', () => {
+  it('reads every view and its settings', () => {
+    expect(parseRoute('#/board?q=status%3Atodo&group=assignee')).toEqual({
+      view: 'board',
+      params: { q: 'status:todo', group: 'assignee' },
+    });
+    expect(parseRoute('#/backlog')).toEqual({ view: 'backlog', params: {} });
+    expect(parseRoute('#/sprint/s3')).toEqual({ view: 'sprint', sprint: 'S3', params: {} });
+    expect(parseRoute('#/activity?actor=agent%3Aclaude')).toEqual({
+      view: 'activity',
+      params: { actor: 'agent:claude' },
+    });
+  });
+
+  it('falls back to the board for anything it does not know', () => {
+    expect(parseRoute('')).toEqual({ view: 'board', params: {} });
+    expect(parseRoute('#/nowhere/at/all')).toEqual({ view: 'board', params: {} });
+    expect(parseRoute('#/sprint/../../etc')).toEqual({ view: 'sprint', params: {} });
+    expect(parseRoute('#/ticket/not a ticket')).toEqual({ view: 'board', params: {} });
+  });
+
+  it('opens a ticket over the view behind it, or the board', () => {
+    expect(parseRoute('#/ticket/cla-12')).toEqual({ view: 'board', params: {}, ticket: 'CLA-12' });
+    expect(parseRoute('#/ticket/CLA-12', { view: 'backlog', params: { q: 'x' } })).toEqual({
+      view: 'backlog',
+      params: { q: 'x' },
+      ticket: 'CLA-12',
+    });
+  });
+
+  it('writes what it reads', () => {
+    for (const hash of [
+      '#/board',
+      '#/board?q=status%3Atodo',
+      '#/sprint/S3',
+      '#/ticket/CLA-12',
+      '#/needs',
+    ]) {
+      expect(formatRoute(parseRoute(hash))).toBe(hash);
+    }
+    expect(formatRoute({ view: 'board', params: { q: '' } })).toBe('#/board');
+  });
+});
+
+function fakePlace(start: string) {
+  const place = {
+    hash: start,
+    history: [start] as string[],
+    listeners: [] as (() => void)[],
+    assign(hash: string) {
+      place.hash = hash;
+      place.history.push(hash);
+      for (const on of place.listeners) on();
+    },
+    replace(hash: string) {
+      place.hash = hash;
+      place.history[place.history.length - 1] = hash;
+    },
+  };
+  return place;
+}
+
+describe('createRouter', () => {
+  it('opens a ticket over the current view and closes back to it', () => {
+    const place = fakePlace('#/backlog?q=bug');
+    const router = createRouter(place, (on) => {
+      place.listeners.push(on);
+      return () => {};
+    });
+    router.openTicket('CLA-3');
+    expect(place.hash).toBe('#/ticket/CLA-3');
+    expect(router.route.value).toEqual({ view: 'backlog', params: { q: 'bug' }, ticket: 'CLA-3' });
+    router.closeTicket();
+    expect(place.hash).toBe('#/backlog?q=bug');
+    expect(router.route.value.ticket).toBeUndefined();
+  });
+
+  it('changes a view’s settings without a new history entry', () => {
+    const place = fakePlace('#/board');
+    const router = createRouter(place, (on) => {
+      place.listeners.push(on);
+      return () => {};
+    });
+    router.setParams({ q: 'priority:p0' });
+    expect(place.history).toEqual(['#/board?q=priority%3Ap0']);
+    expect(router.route.value.params).toEqual({ q: 'priority:p0' });
+    router.setParams({ q: '' });
+    expect(router.route.value.params).toEqual({});
+  });
+
+  it('keeps a ticket open while the view behind it changes its settings', () => {
+    const place = fakePlace('#/board');
+    const router = createRouter(place, (on) => {
+      place.listeners.push(on);
+      return () => {};
+    });
+    router.openTicket('CLA-1');
+    router.setParams({ group: 'epic' });
+    expect(place.hash).toBe('#/ticket/CLA-1');
+    expect(router.route.value).toEqual({
+      view: 'board',
+      params: { group: 'epic' },
+      ticket: 'CLA-1',
+    });
+    router.closeTicket();
+    expect(place.hash).toBe('#/board?group=epic');
+  });
+
+  it('goes to views, and a ticket loaded alone closes to the board', () => {
+    const place = fakePlace('#/ticket/CLA-9');
+    let stopped = false;
+    const router = createRouter(place, (on) => {
+      place.listeners.push(on);
+      return () => {
+        stopped = true;
+      };
+    });
+    expect(router.route.value.ticket).toBe('CLA-9');
+    router.closeTicket();
+    expect(place.hash).toBe('#/board');
+    router.go({ view: 'sprint', sprint: 'S2', params: {} });
+    expect(router.route.value).toEqual({ view: 'sprint', sprint: 'S2', params: {} });
+    router.stop();
+    expect(stopped).toBe(true);
+  });
+});

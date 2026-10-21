@@ -1,0 +1,433 @@
+/**
+ * The board as the page holds it, and every change the page makes to it.
+ *
+ * The board arrives whole when the page connects, then as patches applied with the same code
+ * that made them (`library/model/patch.ts`). A patch that does not follow from the version
+ * held means one was missed, and the page reconnects for a whole board.
+ *
+ * A change shows at once (docs/DESIGN.md, "Nothing waits"): `act` lays an override over the
+ * cards it touches, keeps it until the board the server sends has caught up, and takes it
+ * away with a toast saying why when the board says no. Nothing here is a singleton, so two
+ * boards can live on one page (C4.9).
+ */
+import { batch, computed, type ReadonlySignal, type Signal, signal } from '@preact/signals';
+import { applyPatch, compareCards } from '../../library/model/patch.js';
+import type { Ticket } from '../../library/model/types.js';
+import {
+  type Answer,
+  type BoardProblem,
+  type BoardValue,
+  CallError,
+  type Card,
+  type ClaraClient,
+  type Connection,
+  type Event,
+  type Following,
+} from '../client/types.js';
+import { eventSentence } from '../lib/events.js';
+
+/** What needs the person at this page, as `activity.inbox` answers. */
+export interface Inbox {
+  blocked: Ticket[];
+  review: Ticket[];
+  mentions: { ticket: Ticket; event: Event }[];
+}
+
+export interface Toast {
+  id: number;
+  tone: 'info' | 'error';
+  message: string;
+  hint?: string;
+  action?: { label: string; run(): void };
+}
+
+/** A change to one card, shown before the board has it. */
+export interface CardChange {
+  id: string;
+  change: Partial<Card>;
+}
+
+export interface ActOptions {
+  /** Shown at once, kept until the board catches up, and taken back on a refusal. */
+  optimistic?: CardChange[];
+  /** Said in a toast when it worked. */
+  done?: string;
+  /** Offers to undo it from that toast. */
+  undo?: boolean;
+  /** Leaves a refusal to the caller instead of a toast. */
+  quiet?: boolean;
+}
+
+export interface StoreOptions {
+  now?: () => number;
+  setTimeout?: (run: () => void, ms: number) => unknown;
+  clearTimeout?: (handle: unknown) => void;
+  /** How long an override outlives the answer when the board never shows its version. */
+  settleMs?: number;
+  /** The least time between two announcements in the live region. */
+  announceMs?: number;
+  /** How long the board stays still before what needs you is asked again. */
+  inboxMs?: number;
+}
+
+/** What the live region says about other people's and agents' changes. */
+const ANNOUNCED = new Set([
+  'moved',
+  'claimed',
+  'blocked',
+  'answered',
+  'completed',
+  'approved',
+  'rejected',
+  'changes_requested',
+  'created',
+  'commented',
+]);
+
+const RECENT_EVENTS = 300;
+const RECENT_VERSIONS = 64;
+
+export function isRefusal(value: unknown): value is CallError {
+  return value instanceof CallError;
+}
+
+function asRefusal(error: unknown): CallError {
+  if (error instanceof CallError) return error;
+  return new CallError(
+    'INTERNAL',
+    'Something went wrong in the page.',
+    'Reload the page. If it keeps happening, please report it.',
+    0,
+  );
+}
+
+export function createStore(client: ClaraClient, options: StoreOptions = {}) {
+  const now = options.now ?? Date.now;
+  const later = options.setTimeout ?? ((run, ms) => globalThis.setTimeout(run, ms));
+  const cancel =
+    options.clearTimeout ??
+    ((handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>));
+  const settleMs = options.settleMs ?? 3000;
+  const announceMs = options.announceMs ?? 2000;
+  const inboxMs = options.inboxMs ?? 300;
+
+  const board: Signal<BoardValue | undefined> = signal(undefined);
+  const connection: Signal<Connection> = signal('connecting');
+  const problem: Signal<BoardProblem | undefined> = signal(undefined);
+  const me: Signal<string | undefined> = signal(undefined);
+  const serverVersion: Signal<string | undefined> = signal(undefined);
+  const events: Signal<readonly Event[]> = signal([]);
+  const toasts: Signal<readonly Toast[]> = signal([]);
+  const announcement: Signal<string> = signal('');
+  const inbox: Signal<Inbox | undefined> = signal(undefined);
+  /** The time, a little behind, so relative times like "4 min ago" stay true. */
+  const clock: Signal<number> = signal(now());
+  const overrides: Signal<ReadonlyMap<string, { change: Partial<Card>; token: number }>> = signal(
+    new Map(),
+  );
+
+  const cards: ReadonlySignal<readonly Card[]> = computed(() => {
+    const tickets = board.value?.tickets ?? [];
+    const laid = overrides.value;
+    if (laid.size === 0) return tickets;
+    return tickets
+      .map((card) => {
+        const over = laid.get(card.id);
+        return over === undefined ? card : { ...card, ...over.change };
+      })
+      .sort(compareCards);
+  });
+
+  const byId: ReadonlySignal<ReadonlyMap<string, Card>> = computed(
+    () => new Map(cards.value.map((card) => [card.id, card])),
+  );
+
+  /** The newest thing an agent did on each ticket, for the live line on its card. */
+  const agentLines: ReadonlySignal<ReadonlyMap<string, Event>> = computed(() => {
+    const lines = new Map<string, Event>();
+    for (const event of events.value) {
+      if (event.ticket === undefined || !event.actor.startsWith('agent:')) continue;
+      if (!lines.has(event.ticket)) lines.set(event.ticket, event);
+    }
+    return lines;
+  });
+
+  // --- toasts ------------------------------------------------------------------------------
+
+  let nextToast = 1;
+  function notify(toast: Omit<Toast, 'id'>): number {
+    const id = nextToast++;
+    toasts.value = [...toasts.value.slice(-4), { ...toast, id }];
+    return id;
+  }
+  function dismiss(id: number): void {
+    toasts.value = toasts.value.filter((toast) => toast.id !== id);
+  }
+
+  // --- the live region ----------------------------------------------------------------------
+
+  let queue: { text: string; move: boolean }[] = [];
+  let lastSaid = Number.NEGATIVE_INFINITY;
+  let sayTimer: unknown;
+  function flush(): void {
+    sayTimer = undefined;
+    if (queue.length === 0) return;
+    const moves = queue.filter((item) => item.move).length;
+    announcement.value =
+      queue.length === 1
+        ? (queue[0]?.text ?? '')
+        : moves === queue.length
+          ? `${queue.length} tickets moved`
+          : `${queue.length} changes on the board`;
+    queue = [];
+    lastSaid = now();
+  }
+  function say(text: string, move = false): void {
+    queue.push({ text, move });
+    if (sayTimer !== undefined) return;
+    sayTimer = later(flush, Math.max(0, lastSaid + announceMs - now()));
+  }
+
+  // --- optimistic changes -------------------------------------------------------------------
+
+  let nextToken = 1;
+  const waiting: { token: number; version: string; timer: unknown }[] = [];
+  const recentVersions: string[] = [];
+
+  function lay(changes: readonly CardChange[], token: number): void {
+    const next = new Map(overrides.value);
+    for (const { id, change } of changes) {
+      next.set(id, { change: { ...next.get(id)?.change, ...change }, token });
+    }
+    overrides.value = next;
+  }
+  function lift(token: number): void {
+    const index = waiting.findIndex((wait) => wait.token === token);
+    if (index !== -1) {
+      cancel(waiting[index]?.timer);
+      waiting.splice(index, 1);
+    }
+    if (![...overrides.value.values()].some((over) => over.token === token)) return;
+    const next = new Map(overrides.value);
+    for (const [id, over] of next) if (over.token === token) next.delete(id);
+    overrides.value = next;
+  }
+  function settleWaiting(): void {
+    const version = board.value?.version;
+    if (version === undefined) return;
+    for (const wait of [...waiting]) if (wait.version === version) lift(wait.token);
+  }
+  function remember(version: string): void {
+    recentVersions.push(version);
+    if (recentVersions.length > RECENT_VERSIONS) recentVersions.shift();
+  }
+
+  // --- what needs you -----------------------------------------------------------------------
+
+  let inboxTimer: unknown;
+  let inboxAsked = 0;
+  function askInbox(): void {
+    if (inboxTimer !== undefined) cancel(inboxTimer);
+    inboxTimer = later(() => {
+      inboxTimer = undefined;
+      const asked = ++inboxAsked;
+      client.call<Inbox>('activity.inbox', {}).then(
+        (answer) => {
+          // A slower answer to an older question never replaces a newer one.
+          if (asked === inboxAsked) inbox.value = answer.value;
+        },
+        () => {
+          // Kept as it was: the counter is a convenience, and the board shows the same facts.
+        },
+      );
+    }, inboxMs);
+  }
+
+  /** How many things wait on the person at this page. */
+  const needsCount: ReadonlySignal<number> = computed(() => {
+    const found = inbox.value;
+    if (found === undefined) return 0;
+    const tickets = new Set([
+      ...found.blocked.map((ticket) => ticket.id),
+      ...found.review.map((ticket) => ticket.id),
+      ...found.mentions.map((mention) => mention.ticket.id),
+    ]);
+    return tickets.size;
+  });
+
+  // --- following the board ------------------------------------------------------------------
+
+  let following: Following | undefined;
+  let ticking: ReturnType<typeof setInterval> | undefined;
+
+  function take(next: BoardValue): void {
+    batch(() => {
+      board.value = next;
+      problem.value = undefined;
+      remember(next.version);
+      settleWaiting();
+    });
+    askInbox();
+  }
+
+  function onPatch(patch: Parameters<typeof applyPatch>[1]): void {
+    const current = board.value;
+    const next = current === undefined ? undefined : applyPatch(current, patch);
+    if (next === undefined) {
+      following?.reconnect();
+      return;
+    }
+    batch(() => {
+      take(next);
+      if (patch.events.length > 0) {
+        events.value = [...[...patch.events].reverse(), ...events.value].slice(0, RECENT_EVENTS);
+      }
+    });
+    for (const event of patch.events) {
+      if (event.actor === me.value || !ANNOUNCED.has(event.kind)) continue;
+      say(eventSentence(event), event.kind === 'moved');
+    }
+  }
+
+  async function seedEvents(): Promise<void> {
+    try {
+      const answer = await client.call<{ events: Event[] }>('activity.list', { limit: 100 });
+      const known = new Set(events.value.map((event) => event.id));
+      events.value = [
+        ...events.value,
+        ...answer.value.events.filter((event) => !known.has(event.id)),
+      ].slice(0, RECENT_EVENTS);
+    } catch {
+      // The feed fills from the live stream instead.
+    }
+  }
+
+  function start(): void {
+    if (following !== undefined) return;
+    ticking = setInterval(() => {
+      clock.value = now();
+    }, 30_000);
+    let seeded = false;
+    following = client.follow({
+      board(next) {
+        take(next);
+        if (!seeded) {
+          seeded = true;
+          void seedEvents();
+        }
+      },
+      patch: onPatch,
+      problem(found) {
+        problem.value = found;
+      },
+      connection(state) {
+        connection.value = state;
+      },
+    });
+    client.session().then(
+      (session) => {
+        me.value = session.actor;
+        serverVersion.value = session.version;
+      },
+      (error: unknown) => {
+        if (asRefusal(error).status === 401 || asRefusal(error).status === 403) {
+          connection.value = 'locked';
+        }
+      },
+    );
+  }
+
+  function stop(): void {
+    following?.close();
+    following = undefined;
+    if (ticking !== undefined) clearInterval(ticking);
+    ticking = undefined;
+    if (sayTimer !== undefined) cancel(sayTimer);
+    if (inboxTimer !== undefined) cancel(inboxTimer);
+    for (const wait of waiting.splice(0)) cancel(wait.timer);
+  }
+
+  // --- calls --------------------------------------------------------------------------------
+
+  /** Reads without changing anything: a refusal is returned for the view to show. */
+  async function read<T>(
+    name: string,
+    input: Record<string, unknown> = {},
+  ): Promise<T | CallError> {
+    try {
+      return (await client.call<T>(name, input)).value;
+    } catch (error) {
+      return asRefusal(error);
+    }
+  }
+
+  /** Changes the board. A refusal shows as a toast with Clara's hint, unless `quiet`. */
+  async function act<T>(
+    name: string,
+    input: Record<string, unknown> = {},
+    opts: ActOptions = {},
+  ): Promise<Answer<T> | CallError> {
+    const token = nextToken++;
+    if (opts.optimistic !== undefined && opts.optimistic.length > 0) lay(opts.optimistic, token);
+    let answer: Answer<T>;
+    try {
+      answer = await client.call<T>(name, input);
+    } catch (error) {
+      lift(token);
+      const refusal = asRefusal(error);
+      if (refusal.code === 'NO_KEY' || refusal.code === 'WRONG_KEY') connection.value = 'locked';
+      if (opts.quiet !== true) {
+        notify({ tone: 'error', message: refusal.message, hint: refusal.hint });
+      }
+      return refusal;
+    }
+    if (!answer.changed || recentVersions.includes(answer.version)) lift(token);
+    else {
+      const timer = later(() => lift(token), settleMs);
+      waiting.push({ token, version: answer.version, timer });
+    }
+    for (const warning of answer.warnings) notify({ tone: 'info', message: warning });
+    if (opts.done !== undefined && answer.changed) {
+      notify({
+        tone: 'info',
+        message: opts.done,
+        ...(opts.undo === true
+          ? {
+              action: {
+                label: 'Undo',
+                run: () => void act('activity.undo', {}, { done: 'Undone.' }),
+              },
+            }
+          : {}),
+      });
+    }
+    return answer;
+  }
+
+  return {
+    board,
+    connection,
+    problem,
+    me,
+    serverVersion,
+    events,
+    toasts,
+    announcement,
+    clock,
+    inbox,
+    needsCount,
+    cards,
+    byId,
+    agentLines,
+    start,
+    stop,
+    read,
+    act,
+    notify,
+    dismiss,
+    /** For the live region of changes made on this page, such as a card moved by keyboard. */
+    say,
+  };
+}
+
+export type Store = ReturnType<typeof createStore>;

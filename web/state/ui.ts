@@ -1,0 +1,56 @@
+/**
+ * What the page holds about itself rather than the board: which ticket has the keyboard's
+ * attention, and which overlay is open. One per page, given through context like the store.
+ */
+import { type Signal, signal } from '@preact/signals';
+import type { ComponentChildren } from 'preact';
+
+/** One thing to choose in a picker or the palette. */
+export interface Choice {
+  id: string;
+  label: string;
+  /** What the choice is found by besides its label, such as a ticket's id. */
+  keywords?: string;
+  group?: string;
+  icon?: ComponentChildren;
+  hint?: string;
+  /** Marked as the current value. */
+  current?: boolean;
+  run(): void;
+}
+
+export interface PickerRequest {
+  title: string;
+  placeholder: string;
+  choices: Choice[];
+}
+
+export interface NewTicket {
+  status?: 'backlog' | 'todo';
+  sprint?: string;
+}
+
+export interface Ui {
+  /** The ticket the keyboard is on, for `s`, `a`, `p` and Enter. */
+  focused: Signal<string | undefined>;
+  palette: Signal<boolean>;
+  shortcuts: Signal<boolean>;
+  picker: Signal<PickerRequest | undefined>;
+  creating: Signal<NewTicket | undefined>;
+  /** The views as a sheet, on a phone. */
+  nav: Signal<boolean>;
+  /** Asks the current view's filter for the keyboard, for `/`. */
+  filterFocus: Signal<number>;
+}
+
+export function createUi(): Ui {
+  return {
+    focused: signal(undefined),
+    palette: signal(false),
+    shortcuts: signal(false),
+    picker: signal(undefined),
+    creating: signal(undefined),
+    nav: signal(false),
+    filterFocus: signal(0),
+  };
+}

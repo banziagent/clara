@@ -1,0 +1,123 @@
+/** Words and numbers as the web app writes them (docs/DESIGN.md, "Words"). */
+import { describe, expect, it } from 'vitest';
+import { filterChoices } from '../../../web/lib/choices.js';
+import {
+  actorName,
+  fieldLabel,
+  initials,
+  isAgent,
+  plural,
+  priorityLabel,
+  relativeTime,
+  STATUSES,
+  shortDate,
+  statusLabel,
+} from '../../../web/lib/format.js';
+import { HUES, hueOf } from '../../../web/lib/hue.js';
+import type { Choice } from '../../../web/state/ui.js';
+
+const NOW = Date.parse('2026-11-17T12:00:00Z');
+
+describe('format', () => {
+  it('names every status in sentence case', () => {
+    expect(STATUSES.map(statusLabel)).toEqual([
+      'Backlog',
+      'Todo',
+      'In progress',
+      'Blocked',
+      'In review',
+      'Done',
+    ]);
+    expect(statusLabel('someday')).toBe('someday');
+  });
+
+  it('names priorities with their code', () => {
+    expect(priorityLabel('p0')).toBe('Urgent (P0)');
+    expect(priorityLabel('p3')).toBe('Low (P3)');
+    expect(priorityLabel('p9')).toBe('p9');
+  });
+
+  it('names agents by their profile and gives marks their letters', () => {
+    expect(isAgent('agent:claude')).toBe(true);
+    expect(isAgent('ada')).toBe(false);
+    expect(isAgent(undefined)).toBe(false);
+    expect(actorName('agent:claude')).toBe('claude');
+    expect(actorName('Ada Lovelace')).toBe('Ada Lovelace');
+    expect(initials('agent:claude')).toBe('C');
+    expect(initials('Ada Lovelace')).toBe('AL');
+    expect(initials('grace.hopper')).toBe('GH');
+    expect(initials('bharat')).toBe('BH');
+  });
+
+  it('writes recent times relative and old ones as dates', () => {
+    const ago = (ms: number) => new Date(NOW - ms).toISOString();
+    expect(relativeTime(ago(10_000), NOW)).toBe('just now');
+    expect(relativeTime(ago(4 * 60_000), NOW)).toBe('4 min ago');
+    expect(relativeTime(ago(3 * 3_600_000), NOW)).toBe('3 h ago');
+    expect(relativeTime(ago(2 * 86_400_000), NOW)).toBe('2 d ago');
+    expect(relativeTime('2026-01-05T09:00:00Z', NOW)).toBe('5 Jan 2026');
+    expect(relativeTime(new Date(NOW + 60_000).toISOString(), NOW)).toBe('just now');
+    expect(relativeTime('not a time', NOW)).toBe('not a time');
+    expect(shortDate('2026-11-17')).toBe('17 Nov 2026');
+    expect(shortDate('soon')).toBe('soon');
+  });
+
+  it('counts and labels', () => {
+    expect(plural(1, 'ticket')).toBe('1 ticket');
+    expect(plural(3, 'ticket')).toBe('3 tickets');
+    expect(plural(2, 'query', 'queries')).toBe('2 queries');
+    expect(fieldLabel('blocked_reason')).toBe('Blocked reason');
+  });
+});
+
+describe('hueOf', () => {
+  it('gives every name one of the six hues, the same every time, whatever its case', () => {
+    for (const name of ['claude', 'codex', 'gemini', 'aider', 'cursor', 'x', '']) {
+      const hue = hueOf(name);
+      expect(hue).toBeGreaterThanOrEqual(1);
+      expect(hue).toBeLessThanOrEqual(HUES);
+      expect(hueOf(name.toUpperCase())).toBe(hue);
+    }
+  });
+
+  it('spreads common agent names over more than one hue', () => {
+    const hues = new Set(['claude', 'codex', 'gemini', 'aider', 'cursor', 'copilot'].map(hueOf));
+    expect(hues.size).toBeGreaterThan(2);
+  });
+});
+
+describe('filterChoices', () => {
+  const choice = (label: string, keywords?: string, group?: string): Choice => ({
+    id: label,
+    label,
+    ...(keywords === undefined ? {} : { keywords }),
+    ...(group === undefined ? {} : { group }),
+    run() {},
+  });
+  const all = [
+    choice('Go to board', 'g b', 'Views'),
+    choice('Add ticket', 'new create c', 'Actions'),
+    choice('Fix the login board', 'CLA-12', 'Tickets'),
+    choice('Board settings', undefined, 'Views'),
+  ];
+
+  it('keeps everything, in order, when nothing is typed', () => {
+    expect(filterChoices(all, '  ').map((c) => c.label)).toEqual(all.map((c) => c.label));
+  });
+
+  it('needs every word typed, and puts labels that start with it first', () => {
+    expect(filterChoices(all, 'board').map((c) => c.label)).toEqual([
+      'Board settings',
+      'Go to board',
+      'Fix the login board',
+    ]);
+    expect(filterChoices(all, 'board login').map((c) => c.label)).toEqual(['Fix the login board']);
+  });
+
+  it('finds a choice by its keywords and group', () => {
+    expect(filterChoices(all, 'cla-12').map((c) => c.label)).toEqual(['Fix the login board']);
+    expect(filterChoices(all, 'new').map((c) => c.label)).toEqual(['Add ticket']);
+    expect(filterChoices(all, 'actions').map((c) => c.label)).toEqual(['Add ticket']);
+    expect(filterChoices(all, 'nothing like it')).toEqual([]);
+  });
+});
