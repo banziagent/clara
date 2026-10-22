@@ -6,6 +6,7 @@ import {
   HANDOFF_TITLE,
   parseCriteria,
   preamble,
+  sectionRange,
   sections,
   setCriteria,
   setSection,
@@ -92,6 +93,24 @@ describe('reading the parts of a body', () => {
 
   it('treats a fence that never closes as code to the end', () => {
     expect(sections('Intro\n\n```\n## Not a heading')).toEqual([]);
+  });
+});
+
+describe('sectionRange', () => {
+  it('spans a section from its heading to the next heading of its level', () => {
+    const body = 'Intro\n\n## Handoff\n\nDone A.\n\n### Detail\n\nMore.\n\n## Notes\n\nLast.';
+    const range = sectionRange(body, HANDOFF_TITLE);
+    expect(range).toBeDefined();
+    const { start, end } = range as { start: number; end: number };
+    expect(body.slice(start, end)).toBe('## Handoff\n\nDone A.\n\n### Detail\n\nMore.\n\n');
+    expect(body.slice(0, start) + body.slice(end)).toBe('Intro\n\n## Notes\n\nLast.');
+  });
+
+  it('runs to the end of the body for the last section, and finds nothing that is not there', () => {
+    const body = 'Intro\n\n## Handoff\nAll done.';
+    expect(sectionRange(body, 'handoff')).toEqual({ start: 7, end: body.length });
+    expect(sectionRange(body, 'Missing')).toBeUndefined();
+    expect(sectionRange('```\n## Handoff\n```', HANDOFF_TITLE)).toBeUndefined();
   });
 });
 

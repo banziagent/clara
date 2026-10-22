@@ -148,6 +148,24 @@ export function getSection(body: string, title: string): string | undefined {
 }
 
 /**
+ * Where a section sits in the body, as character offsets: from the start of its heading line
+ * to the start of the next heading of the same or a higher level (or the end of the body).
+ * The web app uses it to show the handoff note on its own while the rest of the text keeps
+ * its places, so a task box ticked there still ticks the right line.
+ */
+export function sectionRange(
+  body: string,
+  title: string,
+): { start: number; end: number } | undefined {
+  const doc = outline(body);
+  const span = findSpan(doc, [title]);
+  if (!span) return undefined;
+  const offsetOf = (line: number) =>
+    doc.lines.slice(0, line).reduce((total, text) => total + text.length + 1, 0);
+  return { start: offsetOf(span.heading.line), end: Math.min(body.length, offsetOf(span.end)) };
+}
+
+/**
  * Replaces the text under a heading, adding the section when the body has none. An empty
  * `content` removes the section. A new section goes at the end, or just above the section
  * named by `before` when that exists. A code block left open, in the new text or at the end
