@@ -16,6 +16,7 @@ import {
   statusLabel,
 } from '../lib/format.js';
 import type { Clara } from './context.js';
+import { isRefusal } from './store.js';
 import type { Choice } from './ui.js';
 
 /**
@@ -75,6 +76,63 @@ export function setPriority(clara: Clara, card: Card, priority: Card['priority']
       undo: true,
     },
   );
+}
+
+/**
+ * Answers the question a ticket is blocked on, which sends it back to work. True when the
+ * board took the answer, so the box it was typed in can close.
+ */
+export async function answerTicket(clara: Clara, card: Card, answer: string): Promise<boolean> {
+  const result = await clara.store.act(
+    'ticket.answer',
+    { id: card.id, answer },
+    {
+      optimistic: [
+        {
+          id: card.id,
+          change: { status: 'in_progress', blocked_question: undefined, blocked_reason: undefined },
+        },
+      ],
+      done: `Answered ${card.id}; it is back in progress.`,
+    },
+  );
+  return !isRefusal(result);
+}
+
+/** Accepts work in review, which makes it done. An author never approves its own (D2). */
+export async function approveTicket(clara: Clara, card: Card): Promise<boolean> {
+  const result = await clara.store.act(
+    'ticket.approve',
+    { id: card.id },
+    {
+      optimistic: [{ id: card.id, change: { status: 'done' } }],
+      done: `Approved ${card.id}; it is done.`,
+    },
+  );
+  return !isRefusal(result);
+}
+
+/** Sends work in review back to its holder with a note on what to change. */
+export async function requestChanges(clara: Clara, card: Card, note: string): Promise<boolean> {
+  const result = await clara.store.act(
+    'ticket.request_changes',
+    { id: card.id, note },
+    {
+      optimistic: [{ id: card.id, change: { status: 'in_progress' } }],
+      done: `Sent ${card.id} back for changes.`,
+    },
+  );
+  return !isRefusal(result);
+}
+
+/** Comments on a ticket, as a reply to whoever mentioned the person there. */
+export async function commentOn(clara: Clara, card: Card, text: string): Promise<boolean> {
+  const result = await clara.store.act(
+    'ticket.comment',
+    { id: card.id, text },
+    { done: `Commented on ${card.id}.` },
+  );
+  return !isRefusal(result);
 }
 
 export function statusChoices(clara: Clara, card: Card): Choice[] {

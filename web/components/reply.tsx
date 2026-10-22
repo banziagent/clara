@@ -1,0 +1,131 @@
+/**
+ * One button that opens one text box: how a person answers a blocker, sends work back with a
+ * note, or replies to a mention (SPEC D7, "answering takes one click and one text box"). What
+ * is typed is kept by key in `ui.drafts`, so it outlives the card moving, the view changing or
+ * the box closing by accident; the board and the "needs you" view share a ticket's answer.
+ */
+import type { ComponentChildren } from 'preact';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useClara } from '../state/context.js';
+import { Button } from './ui.js';
+
+export interface ReplyProps {
+  /** Where the draft is kept, as `answer:CLA-1`. */
+  draft: string;
+  /** The button that opens the box, as "Answer". */
+  open: string;
+  /** The box's name for assistive technology, as "Answer CLA-1". */
+  label: string;
+  placeholder: string;
+  /** The button that sends, as "Send". */
+  send?: string;
+  /** Sends the text; true when it was taken, which empties and closes the box. */
+  onSend: (text: string) => Promise<boolean>;
+  /** Shown beside the opening button while the box is closed, as an Approve button. */
+  beside?: ComponentChildren;
+  class?: string;
+}
+
+export function Reply(props: ReplyProps) {
+  const { ui } = useClara();
+  const kept = ui.drafts.get(props.draft);
+  const [open, setOpen] = useState(kept !== undefined);
+  const [text, setText] = useState(kept ?? '');
+  const [sending, setSending] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  // Which to focus once the box opens or closes: the box, or the button that opened it.
+  const focusNext = useRef<'box' | 'opener' | undefined>(undefined);
+  const id = `reply-${props.draft.replace(/[^\w-]/g, '-')}`;
+
+  // Focus moves in the same commit as the box appears, before the browser hands over the next
+  // key, so nothing typed straight after the click is lost to the page.
+  useLayoutEffect(() => {
+    const next = focusNext.current;
+    focusNext.current = undefined;
+    if (open && next === 'box') box.current?.focus();
+    if (!open && next === 'opener') opener.current?.focus();
+  }, [open]);
+
+  /** Empties and closes the box; put back where it was opened from, unless it was sent. */
+  const close = (sent = false) => {
+    ui.drafts.delete(props.draft);
+    setText('');
+    if (!sent) focusNext.current = 'opener';
+    setOpen(false);
+  };
+
+  const send = async () => {
+    const value = text.trim();
+    if (value === '' || sending) return;
+    setSending(true);
+    const taken = await props.onSend(value);
+    setSending(false);
+    if (taken) close(true);
+  };
+
+  if (!open) {
+    return (
+      <div class={props.class === undefined ? 'reply-row' : `reply-row ${props.class}`}>
+        {props.beside}
+        <Button
+          ref={opener}
+          size="sm"
+          onClick={() => {
+            focusNext.current = 'box';
+            setOpen(true);
+          }}
+        >
+          {props.open}
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      class={props.class === undefined ? 'reply' : `reply ${props.class}`}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void send();
+      }}
+    >
+      <label class="visually-hidden" for={id}>
+        {props.label}
+      </label>
+      <textarea
+        ref={box}
+        id={id}
+        class="reply-box"
+        rows={3}
+        value={text}
+        placeholder={props.placeholder}
+        onInput={(event) => {
+          const value = event.currentTarget.value;
+          setText(value);
+          ui.drafts.set(props.draft, value);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+            event.preventDefault();
+            void send();
+          } else if (event.key === 'Escape' && text.trim() === '') {
+            // Escape closes an empty box; one with words in it stays, so a stray key
+            // loses nothing. Cancel closes either.
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+          }
+        }}
+      />
+      <div class="reply-actions">
+        <Button size="sm" kind="quiet" onClick={() => close()}>
+          Cancel
+        </Button>
+        <Button size="sm" kind="primary" type="submit" disabled={text.trim() === '' || sending}>
+          {props.send ?? 'Send'}
+        </Button>
+      </div>
+    </form>
+  );
+}

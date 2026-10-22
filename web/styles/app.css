@@ -151,6 +151,7 @@ code {
   font: var(--clara-text-md);
   font-weight: 500;
   white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
   user-select: none;
   transition:
@@ -992,7 +993,7 @@ code {
 .input,
 .select,
 .textarea,
-.card-answer-box {
+.reply-box {
   width: 100%;
   border: 1px solid var(--clara-control);
   border-radius: var(--clara-radius-sm);
@@ -1014,7 +1015,7 @@ code {
 }
 
 .textarea,
-.card-answer-box {
+.reply-box {
   min-height: calc(var(--clara-row) * 2);
   padding: var(--clara-space-2);
   resize: vertical;
@@ -1022,7 +1023,7 @@ code {
 
 .input::placeholder,
 .textarea::placeholder,
-.card-answer-box::placeholder {
+.reply-box::placeholder {
   color: var(--clara-text-3);
 }
 
@@ -1757,17 +1758,21 @@ code {
   line-clamp: 4;
 }
 
-.card-answer-open {
-  align-self: flex-start;
+/* One button that opens one text box (components/reply.tsx). */
+.reply-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--clara-space-2);
 }
 
-.card-answer {
+.reply {
   display: flex;
   flex-direction: column;
   gap: var(--clara-space-2);
 }
 
-.card-answer-actions {
+.reply-actions {
   display: flex;
   justify-content: flex-end;
   gap: var(--clara-space-2);
@@ -1895,4 +1900,111 @@ code {
   .column {
     transition: none;
   }
+}
+
+/* ---- Needs you ------------------------------------------------------------------------- */
+
+/* What waits on the person (views/needs/needs.tsx): a column at text width, the items
+   divided by hairlines rather than boxed, so it reads as one list. */
+.needs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-8);
+  width: 100%;
+  max-width: calc(var(--clara-measure) + var(--clara-space-8));
+  min-height: 100%;
+  margin: 0 auto;
+  padding: var(--clara-space-6) var(--clara-space-4) var(--clara-space-16);
+}
+
+.needs-heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--clara-space-2);
+  padding-bottom: var(--clara-space-2);
+  border-bottom: 1px solid var(--clara-border-strong);
+  font: var(--clara-text-lg);
+}
+
+.needs-count {
+  color: var(--clara-warm);
+  font: var(--clara-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.needs-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.need {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-2);
+  padding: var(--clara-space-4) 0;
+  border-bottom: 1px solid var(--clara-border);
+}
+
+.need-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--clara-space-1) var(--clara-space-2);
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+}
+
+.need-when {
+  color: var(--clara-text-3);
+}
+
+.need-ticket {
+  display: flex;
+  align-items: baseline;
+  gap: var(--clara-space-2);
+  font: var(--clara-text-md);
+  font-weight: 500;
+}
+
+.need-ticket > svg {
+  flex: none;
+  align-self: center;
+}
+
+.need-id {
+  flex: none;
+  color: var(--clara-text-2);
+  font-family: var(--clara-font-mono);
+  font-weight: 400;
+}
+
+.need-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.need-question {
+  padding: var(--clara-space-2) var(--clara-space-3);
+  border: 1px solid var(--clara-warm-line);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-warm-tint);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.need-text {
+  overflow-wrap: anywhere;
+}
+
+.need-comment {
+  padding-left: var(--clara-space-3);
+  border-left: var(--clara-bar) solid var(--clara-warm-line);
+  white-space: pre-wrap;
+}
+
+.need-facts,
+.need-note {
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
 }

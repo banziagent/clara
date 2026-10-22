@@ -8,15 +8,15 @@
  * reader never meets a text field inside a button.
  */
 import type { TargetedKeyboardEvent, TargetedPointerEvent } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Card } from '../../client/types.js';
-import { Button, Chip, Hidden, Mark, Time } from '../../components/ui.js';
+import { Reply } from '../../components/reply.js';
+import { Chip, Hidden, Mark, Time } from '../../components/ui.js';
 import { CheckIcon, PriorityIcon } from '../../icons.js';
 import { liveLine } from '../../lib/events.js';
 import { actorName, isAgent, priorityLabel, statusLabel } from '../../lib/format.js';
 import { hueOf } from '../../lib/hue.js';
+import { answerTicket } from '../../state/actions.js';
 import { useClara } from '../../state/context.js';
-import { isRefusal } from '../../state/store.js';
 
 const SHOWN_LABELS = 3;
 
@@ -132,55 +132,9 @@ export function BoardCard({ card, tabbable, lifted, drop, onKeyDown, onPointerDo
 
 /** A blocked card's question, and a box to answer it in. */
 function Question({ card }: { card: Card }) {
-  const { store, ui } = useClara();
-  const draft = ui.drafts.get(card.id);
-  const [open, setOpen] = useState(draft !== undefined);
-  const [text, setText] = useState(draft ?? '');
-  const [sending, setSending] = useState(false);
-  const box = useRef<HTMLTextAreaElement>(null);
-  const focusBox = useRef(false);
+  const clara = useClara();
+  const me = clara.store.me.value;
   const question = card.blocked_question ?? card.blocked_reason;
-  const canAnswer = store.me.value !== undefined && !isAgent(store.me.value);
-  const id = `${card.id}-answer`;
-
-  useEffect(() => {
-    if (open && focusBox.current) {
-      focusBox.current = false;
-      box.current?.focus();
-    }
-  }, [open]);
-
-  const close = () => {
-    ui.drafts.delete(card.id);
-    setText('');
-    setOpen(false);
-  };
-
-  const send = async () => {
-    const answer = text.trim();
-    if (answer === '' || sending) return;
-    setSending(true);
-    const result = await store.act(
-      'ticket.answer',
-      { id: card.id, answer },
-      {
-        optimistic: [
-          {
-            id: card.id,
-            change: {
-              status: 'in_progress',
-              blocked_question: undefined,
-              blocked_reason: undefined,
-            },
-          },
-        ],
-        done: `Answered ${card.id}; it is back in progress.`,
-      },
-    );
-    setSending(false);
-    if (!isRefusal(result)) close();
-  };
-
   return (
     <div class="card-question">
       {question === undefined ? (
@@ -191,59 +145,14 @@ function Question({ card }: { card: Card }) {
           {question}
         </p>
       )}
-      {!canAnswer ? null : open ? (
-        <form
-          class="card-answer"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void send();
-          }}
-        >
-          <label class="visually-hidden" for={id}>
-            Answer {card.id}
-          </label>
-          <textarea
-            ref={box}
-            id={id}
-            class="card-answer-box"
-            rows={3}
-            value={text}
-            placeholder="Your answer"
-            onInput={(event) => {
-              const value = event.currentTarget.value;
-              setText(value);
-              ui.drafts.set(card.id, value);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-                event.preventDefault();
-                void send();
-              } else if (event.key === 'Escape' && text.trim() === '') {
-                event.preventDefault();
-                close();
-              }
-            }}
-          />
-          <div class="card-answer-actions">
-            <Button size="sm" kind="quiet" onClick={close}>
-              Cancel
-            </Button>
-            <Button size="sm" kind="primary" type="submit" disabled={text.trim() === '' || sending}>
-              Send
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <Button
-          size="sm"
-          class="card-answer-open"
-          onClick={() => {
-            focusBox.current = true;
-            setOpen(true);
-          }}
-        >
-          Answer
-        </Button>
+      {me === undefined || isAgent(me) ? null : (
+        <Reply
+          draft={`answer:${card.id}`}
+          open="Answer"
+          label={`Answer ${card.id}`}
+          placeholder="Your answer"
+          onSend={(answer) => answerTicket(clara, card, answer)}
+        />
       )}
     </div>
   );

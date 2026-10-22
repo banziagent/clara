@@ -1,10 +1,15 @@
 /** A person's changes to a ticket: shown at once, sent as the operation, with words and undo. */
 import { afterEach, describe, expect, it } from 'vitest';
+import { CallError } from '../../../web/client/types.js';
 import {
+  answerTicket,
+  approveTicket,
   assigneeChoices,
   assignees,
+  commentOn,
   moveTicket,
   priorityChoices,
+  requestChanges,
   setPriority,
   statusChoices,
 } from '../../../web/state/actions.js';
@@ -110,5 +115,69 @@ describe('choices', () => {
     await setPriority(clara, one, 'p0');
     expect(calls.at(-1)).toEqual({ name: 'ticket.update', input: { id: 'CLA-1', priority: 'p0' } });
     expect(clara.store.toasts.value.at(-1)?.message).toBe('Set CLA-1 to Urgent (P0).');
+  });
+});
+
+describe('answering, reviewing and replying', () => {
+  it('answers a blocker: back in progress at once, the question gone, and true once taken', async () => {
+    const { clara, calls } = await setup([
+      card('CLA-1', { status: 'blocked', assignee: 'agent:claude', blocked_question: 'Which?' }),
+    ]);
+    const one = clara.store.byId.value.get('CLA-1');
+    if (one === undefined) throw new Error('no card');
+    const taken = answerTicket(clara, one, 'The second.');
+    expect(clara.store.byId.value.get('CLA-1')).toMatchObject({ status: 'in_progress' });
+    expect(clara.store.byId.value.get('CLA-1')?.blocked_question).toBeUndefined();
+    expect(await taken).toBe(true);
+    expect(calls.at(-1)).toEqual({
+      name: 'ticket.answer',
+      input: { id: 'CLA-1', answer: 'The second.' },
+    });
+    expect(clara.store.toasts.value.at(-1)?.message).toBe(
+      'Answered CLA-1; it is back in progress.',
+    );
+  });
+
+  it('approves and requests changes as the operations, each shown at once', async () => {
+    const { clara, calls } = await setup([
+      card('CLA-1', { status: 'in_review', assignee: 'agent:claude' }),
+      card('CLA-2', { status: 'in_review', assignee: 'agent:claude' }),
+    ]);
+    const [one, two] = ['CLA-1', 'CLA-2'].map((id) => clara.store.byId.value.get(id));
+    if (one === undefined || two === undefined) throw new Error('no card');
+    const approved = approveTicket(clara, one);
+    expect(clara.store.byId.value.get('CLA-1')?.status).toBe('done');
+    expect(await approved).toBe(true);
+    const sent = requestChanges(clara, two, 'Cover the empty case.');
+    expect(clara.store.byId.value.get('CLA-2')?.status).toBe('in_progress');
+    expect(await sent).toBe(true);
+    expect(calls.slice(-2)).toEqual([
+      { name: 'ticket.approve', input: { id: 'CLA-1' } },
+      { name: 'ticket.request_changes', input: { id: 'CLA-2', note: 'Cover the empty case.' } },
+    ]);
+  });
+
+  it('comments, and says false when the board refuses, putting the card back', async () => {
+    const page = fakePage(
+      board([card('CLA-1', { status: 'in_review', assignee: 'agent:claude' })]),
+      (name) => {
+        if (name === 'ticket.approve') {
+          throw new CallError('APPROVE_STATUS', 'CLA-1 is done, not in review.', 'Reload.', 409);
+        }
+        return {};
+      },
+    );
+    stop = page.stop;
+    await flush();
+    const { clara, calls } = page;
+    const one = clara.store.byId.value.get('CLA-1');
+    if (one === undefined) throw new Error('no card');
+    expect(await commentOn(clara, one, '@bharat over to you')).toBe(true);
+    expect(calls.at(-1)).toEqual({
+      name: 'ticket.comment',
+      input: { id: 'CLA-1', text: '@bharat over to you' },
+    });
+    expect(await approveTicket(clara, one)).toBe(false);
+    expect(clara.store.byId.value.get('CLA-1')?.status).toBe('in_review');
   });
 });
