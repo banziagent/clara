@@ -258,7 +258,7 @@ It takes an empty object, `{}`.
 
 ### ticket.update
 
-**Edit a ticket.** Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body only of a ticket it holds, and keeps its acceptance criteria and handoff note as they are.
+**Edit a ticket.** Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body only of a ticket it holds, and keeps its acceptance criteria and handoff note as they are. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost.
 
 `POST /api/ops/ticket.update`. Changes the board.
 
@@ -280,6 +280,7 @@ It takes an empty object, `{}`.
 | `branch` | string, or `null` |  | The git branch with the work. |
 | `pr` | string, or `null` |  | The pull request: a number or a URL. |
 | `body` | string, up to 100000 characters |  | The whole Markdown body of the ticket, replacing what is there. |
+| `base` | string, up to 100000 characters |  | The body the edit started from. When the body is no longer this, nothing is saved. |
 
 ### ticket.assign
 

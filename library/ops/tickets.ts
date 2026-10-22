@@ -383,7 +383,7 @@ export const ticketUpdate = defineOperation({
   name: 'ticket.update',
   title: 'Edit a ticket',
   description:
-    'Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body only of a ticket it holds, and keeps its acceptance criteria and handoff note as they are.',
+    'Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body only of a ticket it holds, and keeps its acceptance criteria and handoff note as they are. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost.',
   input: z.strictObject({
     id: idIn,
     title: titleSchema.optional(),
@@ -401,6 +401,11 @@ export const ticketUpdate = defineOperation({
     branch: branchSchema.nullable().optional(),
     pr: pullRequestSchema.nullable().optional(),
     body: descriptionIn.optional(),
+    base: descriptionIn
+      .optional()
+      .describe(
+        'The body the edit started from. When the body is no longer this, nothing is saved.',
+      ),
   }),
   output: ticketResult,
   callers: PEOPLE_AND_AGENTS,
@@ -408,6 +413,13 @@ export const ticketUpdate = defineOperation({
   readOnly: false,
   run(tx, input) {
     const ticket = tx.ticket(input.id);
+    if (input.base !== undefined && input.base !== ticket.body) {
+      throw fail(
+        'STALE_EDIT',
+        `${ticket.id}'s text has changed since you started editing it.`,
+        'Copy your text, open the ticket again, and make your change on top of the new version.',
+      );
+    }
     const next: Ticket = { ...ticket };
     const set = <K extends keyof Ticket>(key: K, value: Ticket[K] | null | undefined) => {
       if (value === undefined) return;

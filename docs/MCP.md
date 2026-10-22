@@ -153,6 +153,7 @@ Changes the board and writes over the value of each field it is given: annotated
 | `branch` | string, or `null` |  | The git branch with the work. |
 | `pr` | string, or `null` |  | The pull request: a number or a URL. |
 | `body` | string, up to 100000 characters |  | The whole Markdown body of the ticket, replacing what is there. |
+| `base` | string, up to 100000 characters |  | The body the edit started from. When the body is no longer this, nothing is saved. |
 
 Runs `ticket.update`.
 

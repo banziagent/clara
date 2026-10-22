@@ -292,7 +292,7 @@ Edit a ticket.
 clara edit <id> [flags]
 ```
 
-Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body only of a ticket it holds, and keeps its acceptance criteria and handoff note as they are.
+Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body only of a ticket it holds, and keeps its acceptance criteria and handoff note as they are. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost.
 
 | Flag | What it does |
 | --- | --- |
@@ -311,6 +311,7 @@ Changes the fields given and leaves the rest. `null` clears a field. Status, ass
 | `--branch <text>` | The git branch with the work. none clears it. |
 | `--pr <text>` | The pull request: a number or a URL. none clears it. |
 | `--body <text>` | The whole Markdown body of the ticket, replacing what is there. |
+| `--base <text>` | The body the edit started from. When the body is no longer this, nothing is saved. |
 
 ```sh
 clara edit 12 --title "Send sign-in links"

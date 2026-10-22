@@ -14,7 +14,7 @@ import {
   ticketUpdate,
 } from '../../../library/ops/tickets.js';
 import { ticketCheckpoint, ticketClaim, ticketMove } from '../../../library/ops/workflow.js';
-import { AGENT, OTHER_AGENT, PERSON, testBoard } from '../../helpers/board.js';
+import { AGENT, OTHER_AGENT, OTHER_PERSON, PERSON, testBoard } from '../../helpers/board.js';
 
 describe('ticket.create', () => {
   it('gives the next id, puts it at the end of its column and logs it', async () => {
@@ -247,6 +247,29 @@ describe('ticket.update', () => {
       points: null,
       title: 'Email sign-in',
     });
+  });
+
+  it('refuses a body edited from an older text, so a newer change is not lost', async () => {
+    const board = testBoard();
+    const id = await board.create('Sign-in', { description: 'Email links.' });
+    const started = (await board.ticket(id)).body;
+    const mine = await board.run(ticketUpdate, PERSON, {
+      id,
+      body: 'Email links, valid for fifteen minutes.',
+      base: started,
+    });
+    expect(mine.value.ticket.body).toBe('Email links, valid for fifteen minutes.');
+    // Someone else started from the same text and saves after.
+    const stale = await board.refuse(ticketUpdate, OTHER_PERSON, {
+      id,
+      body: 'Magic links.',
+      base: started,
+    });
+    expect(stale.code).toBe('STALE_EDIT');
+    expect((await board.ticket(id)).body).toBe('Email links, valid for fifteen minutes.');
+    // Nothing else in the same edit is saved either.
+    await board.refuse(ticketUpdate, OTHER_PERSON, { id, title: 'Links', base: started });
+    expect((await board.ticket(id)).title).toBe('Sign-in');
   });
 
   it('records sprint changes so the burndown can replay them', async () => {
