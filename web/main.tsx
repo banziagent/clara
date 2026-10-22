@@ -13,6 +13,7 @@ import { windowRouter } from './state/router.js';
 import { createStore } from './state/store.js';
 import { createUi } from './state/ui.js';
 import { BUILT_VIEWS } from './views/index.js';
+import { TicketPanel } from './views/ticket/panel.js';
 
 /** This browser's storage, or nothing when it is switched off. */
 function storage(): Storage | undefined {
@@ -39,6 +40,7 @@ if (mount !== null) {
     <App
       clara={clara}
       views={BUILT_VIEWS}
+      panel={TicketPanel}
       {...(kept === undefined ? {} : { storage: kept })}
       root={document.documentElement}
     />,

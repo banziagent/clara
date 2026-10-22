@@ -1008,6 +1008,45 @@ code {
   padding: 0 var(--clara-space-2);
 }
 
+/* A field that reads as text until it is pointed at or typed in: the ticket's fields. */
+.input-sm {
+  height: var(--clara-control-sm);
+  font: var(--clara-text-sm);
+}
+
+.input-inline,
+.select-inline {
+  height: var(--clara-control-sm);
+  margin-left: calc(var(--clara-space-2) * -1);
+  border-color: transparent;
+  background-color: transparent;
+  font: var(--clara-text-sm);
+}
+
+.input-inline:hover:not(:read-only),
+.select-inline:hover:not(:disabled),
+.input-inline:focus,
+.select-inline:focus {
+  border-color: var(--clara-control);
+  background-color: var(--clara-surface);
+}
+
+.input-inline:read-only {
+  cursor: default;
+}
+
+.select-inline {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+.select-inline:disabled {
+  background-image: none;
+  color: var(--clara-text);
+  cursor: default;
+  opacity: 1;
+}
+
 .input-lg {
   height: var(--clara-control-lg);
   font: var(--clara-text-lg);
@@ -1868,6 +1907,13 @@ code {
   }
 }
 
+@keyframes clara-enter {
+  from {
+    translate: var(--clara-space-8) 0;
+    opacity: 0;
+  }
+}
+
 @keyframes clara-pulse {
   50% {
     opacity: 0.35;
@@ -1889,6 +1935,7 @@ code {
 @media (prefers-reduced-motion: reduce) {
   .dialog-box,
   .toast,
+  .panel,
   .card-live-dot,
   .connection-connecting .connection-dot {
     animation: none;
@@ -2159,4 +2206,471 @@ code {
 
 .prose del {
   color: var(--clara-text-3);
+}
+
+/* ---- The ticket panel ------------------------------------------------------------------ */
+
+/* On the right, over the view it was opened from, so the board stays in sight
+   (docs/DESIGN.md, "The ticket"); the whole screen below 1024 pixels. */
+.panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  width: var(--clara-panel);
+  max-width: 100%;
+  border-left: 1px solid var(--clara-border-strong);
+  background: var(--clara-surface);
+  box-shadow: var(--clara-shadow-float);
+  animation: clara-enter var(--clara-motion-base) var(--clara-ease-base);
+}
+
+.panel-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--clara-space-3);
+  height: var(--clara-header);
+  padding: 0 var(--clara-space-2) 0 var(--clara-space-5);
+  border-bottom: 1px solid var(--clara-border);
+}
+
+.panel-id {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--clara-space-2);
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+  font-family: var(--clara-font-mono);
+}
+
+.panel-dates {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--clara-space-6);
+  min-height: 0;
+  padding: var(--clara-space-5) var(--clara-space-5) var(--clara-space-12);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.panel-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--clara-space-2);
+}
+
+.panel-title {
+  flex: 1;
+  min-width: 0;
+  font: var(--clara-text-xl);
+  overflow-wrap: anywhere;
+}
+
+/* The heading takes the focus when a ticket opens, as a place to start reading, not a control. */
+.panel-title:focus {
+  outline: none;
+}
+
+.panel-title-edit {
+  flex: none;
+  margin-top: var(--clara-space-1);
+}
+
+.panel-title-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-2);
+}
+
+.panel-title-input {
+  font: var(--clara-text-xl);
+}
+
+.panel-title-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--clara-space-2);
+}
+
+.panel-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--clara-space-3);
+  padding: var(--clara-space-3) var(--clara-space-4);
+  border: 1px solid var(--clara-border-strong);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-sunken);
+}
+
+/* What the ticket waits on someone for: a question, or review. */
+.panel-callout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-3);
+  padding: var(--clara-space-3) var(--clara-space-4);
+  border: 1px solid var(--clara-warm-line);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-warm-tint);
+}
+
+.panel-callout-review {
+  border-color: var(--clara-border-strong);
+  background: var(--clara-sunken);
+}
+
+.panel-callout-title {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-2);
+  font: var(--clara-text-md);
+  font-weight: 600;
+}
+
+.panel-callout-text {
+  overflow-wrap: anywhere;
+}
+
+.panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-3);
+}
+
+.panel-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--clara-space-2);
+  min-height: var(--clara-control-sm);
+}
+
+.panel-section-title {
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+  font-weight: 600;
+}
+
+/* The note the last holder left for the next: read first, so set apart. */
+.panel-handoff {
+  padding: var(--clara-space-3) var(--clara-space-4);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-sunken);
+}
+
+.panel-none {
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+.panel-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--clara-space-4);
+  border-top: 1px solid var(--clara-border);
+}
+
+/* The fields: names in a narrow column, values beside them. */
+.props {
+  display: grid;
+  grid-template-columns: calc(var(--clara-space-16) + var(--clara-space-8)) minmax(0, 1fr);
+  gap: var(--clara-space-1) var(--clara-space-3);
+}
+
+.prop {
+  display: contents;
+}
+
+.prop-label {
+  display: flex;
+  align-items: center;
+  min-height: var(--clara-control-sm);
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+}
+
+.prop-value {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--clara-control-sm);
+}
+
+.prop-button,
+.prop-static {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--clara-space-2);
+  min-width: 0;
+  height: var(--clara-control-sm);
+  font: var(--clara-text-sm);
+}
+
+.prop-button {
+  margin-left: calc(var(--clara-space-2) * -1);
+  padding: 0 var(--clara-space-2);
+  border: 0;
+  border-radius: var(--clara-radius-sm);
+  background: transparent;
+  color: var(--clara-text);
+  cursor: pointer;
+}
+
+.prop-button:hover {
+  background: var(--clara-sunken);
+}
+
+.prop-labels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--clara-space-1);
+  width: 100%;
+}
+
+.prop-label-chip {
+  display: inline-flex;
+  align-items: center;
+}
+
+.prop-chip-remove {
+  display: inline-grid;
+  place-items: center;
+  width: var(--clara-control-sm);
+  height: var(--clara-control-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--clara-radius-full);
+  background: transparent;
+  color: var(--clara-text-3);
+  cursor: pointer;
+}
+
+.prop-chip-remove:hover {
+  background: var(--clara-sunken);
+  color: var(--clara-text);
+}
+
+.prop-label-add {
+  flex: 1;
+  min-width: calc(var(--clara-space-16) + var(--clara-space-8));
+  margin-left: 0;
+}
+
+.prop-none {
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+/* Dependencies and links. */
+.link-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-1);
+}
+
+.link-group-title {
+  color: var(--clara-text-3);
+  font: var(--clara-text-xs);
+}
+
+.link-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.link-row {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-2);
+  min-height: var(--clara-control-md);
+}
+
+.link-ticket {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--clara-space-2);
+  min-width: 0;
+  margin-left: calc(var(--clara-space-2) * -1);
+  padding: var(--clara-space-1) var(--clara-space-2);
+  border-radius: var(--clara-radius-sm);
+  text-decoration: none;
+}
+
+.link-ticket:hover {
+  background: var(--clara-sunken);
+}
+
+.link-ticket > svg {
+  flex: none;
+}
+
+.link-id {
+  flex: none;
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+  font-family: var(--clara-font-mono);
+}
+
+.link-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-waiting {
+  flex: none;
+  color: var(--clara-warm);
+  font: var(--clara-text-xs);
+}
+
+.link-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--clara-space-2);
+}
+
+.link-target {
+  flex: 1;
+  width: auto;
+  min-width: calc(var(--clara-space-16) * 2);
+}
+
+/* The description's editor. */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-2);
+}
+
+.editor-box {
+  min-height: calc(var(--clara-row) * 8);
+  font: var(--clara-text-sm);
+  font-family: var(--clara-font-mono);
+}
+
+.editor-actions,
+.comment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--clara-space-2);
+}
+
+.comment-hint {
+  margin-right: auto;
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+/* The timeline: one line for each change, a message for what someone wrote. */
+.timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.timeline-item {
+  padding: var(--clara-space-1) 0;
+}
+
+.timeline-item-spoken {
+  padding: var(--clara-space-2) 0;
+}
+
+.timeline-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--clara-space-1) var(--clara-space-2);
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+}
+
+.timeline-who {
+  color: var(--clara-text);
+  font-weight: 500;
+}
+
+.timeline-what {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.timeline-when {
+  margin-left: auto;
+  color: var(--clara-text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.timeline-note {
+  margin: var(--clara-space-1) 0 0 calc(var(--clara-mark-sm) + var(--clara-space-2));
+  padding: var(--clara-space-2) var(--clara-space-3);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+}
+
+.comment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-2);
+  margin-top: var(--clara-space-2);
+}
+
+.comment-box {
+  min-height: calc(var(--clara-row) * 2);
+}
+
+@media (max-width: 1023px) {
+  .panel {
+    width: 100%;
+    border-left: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .panel-body {
+    padding: var(--clara-space-4) var(--clara-space-4) var(--clara-space-12);
+  }
+
+  .panel-dates {
+    display: none;
+  }
+
+  .panel-bar {
+    justify-content: space-between;
+  }
+}
+
+@media (pointer: coarse) {
+  .prop-chip-remove {
+    width: var(--clara-touch);
+    height: var(--clara-touch);
+  }
+
+  .prose input[type="checkbox"] {
+    width: var(--clara-space-5);
+    height: var(--clara-space-5);
+  }
 }

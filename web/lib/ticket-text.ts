@@ -1,0 +1,39 @@
+/**
+ * A ticket's text as the panel shows it: the handoff note, which the last holder left for the
+ * next, apart and first; the rest in place, its task boxes still ticking the right line of the
+ * whole text.
+ */
+import {
+  getSection,
+  HANDOFF_TITLE,
+  parseCriteria,
+  sectionRange,
+} from '../../library/format/body.js';
+
+export interface SplitText {
+  /** The text without its handoff section. */
+  rest: string;
+  /** What the handoff section says, without its heading; none when it has no words. */
+  handoff: string | undefined;
+  /** Where a place in `rest` is in the whole text. */
+  whole(offset: number): number;
+}
+
+export function splitHandoff(body: string): SplitText {
+  const range = sectionRange(body, HANDOFF_TITLE);
+  if (range === undefined) return { rest: body, handoff: undefined, whole: (offset) => offset };
+  // Read as the board reads it for the card, so the panel and the card say the same.
+  const handoff = getSection(body, HANDOFF_TITLE)?.trim() ?? '';
+  const cut = range.end - range.start;
+  return {
+    rest: body.slice(0, range.start) + body.slice(range.end),
+    handoff: handoff === '' ? undefined : handoff,
+    whole: (offset) => (offset >= range.start ? offset + cut : offset),
+  };
+}
+
+/** The criteria count a card shows for this text, counted as the board counts it. */
+export function criteriaOf(body: string): { done: number; total: number } {
+  const criteria = parseCriteria(body);
+  return { done: criteria.filter((item) => item.done).length, total: criteria.length };
+}
