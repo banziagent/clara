@@ -4,7 +4,7 @@
  * and rolls back the same way whichever door it came through.
  */
 import { HELD_STATUSES } from '../../library/rules/claims.js';
-import type { Card } from '../client/types.js';
+import type { CallError, Card } from '../client/types.js';
 import { PriorityIcon, StatusIcon } from '../icons.js';
 import {
   actorName,
@@ -131,6 +131,95 @@ export async function commentOn(clara: Clara, card: Card, text: string): Promise
     'ticket.comment',
     { id: card.id, text },
     { done: `Commented on ${card.id}.` },
+  );
+  return !isRefusal(result);
+}
+
+/**
+ * Changes some of a ticket's fields, shown on its card at once. `input` is what
+ * `ticket.update` takes, where `null` clears a field; `shown` is how the card looks after.
+ * True when the board took it.
+ */
+export async function updateTicket(
+  clara: Clara,
+  id: string,
+  input: Record<string, unknown>,
+  shown: Partial<Card>,
+  done: string,
+): Promise<boolean> {
+  const result = await clara.store.act(
+    'ticket.update',
+    { id, ...input },
+    { optimistic: [{ id, change: shown }], done, undo: true },
+  );
+  return !isRefusal(result);
+}
+
+/**
+ * Saves a ticket's text, edited from `base`. When someone else changed the text since, the
+ * board refuses (STALE_EDIT) and the refusal comes back, so the editor keeps what was typed.
+ */
+export async function saveBody(
+  clara: Clara,
+  id: string,
+  body: string,
+  base: string,
+  shown: Partial<Card> = {},
+): Promise<true | CallError> {
+  const result = await clara.store.act(
+    'ticket.update',
+    { id, body, base },
+    { optimistic: [{ id, change: shown }], quiet: true },
+  );
+  return isRefusal(result) ? result : true;
+}
+
+export type LinkKind = 'depends_on' | 'relates' | 'duplicates';
+
+/** Links two tickets, or takes a link away. A dependency loop is refused by the board. */
+export async function linkTickets(
+  clara: Clara,
+  id: string,
+  kind: LinkKind,
+  target: string,
+  on: boolean,
+): Promise<boolean> {
+  const result = await clara.store.act(
+    on ? 'ticket.link' : 'ticket.unlink',
+    { id, kind, target },
+    {
+      done: on
+        ? kind === 'depends_on'
+          ? `${id} now depends on ${target}.`
+          : `Linked ${id} to ${target}.`
+        : kind === 'depends_on'
+          ? `${id} no longer depends on ${target}.`
+          : `Unlinked ${id} from ${target}.`,
+      undo: true,
+    },
+  );
+  return !isRefusal(result);
+}
+
+/** Turns down work in review: back to todo with nobody on it, and the note says why. */
+export async function rejectTicket(clara: Clara, card: Card, note: string): Promise<boolean> {
+  const result = await clara.store.act(
+    'ticket.reject',
+    { id: card.id, note },
+    {
+      optimistic: [{ id: card.id, change: { status: 'todo', assignee: undefined } }],
+      done: `Rejected ${card.id}; it is back in todo.`,
+    },
+  );
+  return !isRefusal(result);
+}
+
+/** Takes a ticket off the board, keeping its history; restoring brings it back. */
+export async function archiveTicket(clara: Clara, id: string, on: boolean): Promise<boolean> {
+  const result = await clara.store.act(
+    on ? 'ticket.archive' : 'ticket.restore',
+    { id },
+    { done: on ? `Archived ${id}.` : `Restored ${id} to the board.`, undo: on },
   );
   return !isRefusal(result);
 }

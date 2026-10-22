@@ -3,11 +3,15 @@
  * (`http.ts`), and later the library itself in a page that has the board in hand (C4.10).
  * Views never fetch; they go through a client, so they run the same under either.
  */
+import type { z } from 'zod';
 import type { BoardValue, Patch } from '../../library/model/patch.js';
 import type { Event } from '../../library/model/types.js';
+import type { ticketGet } from '../../library/ops/tickets.js';
 
 export type { BoardValue, Event, Patch };
 export type Card = BoardValue['tickets'][number];
+/** One ticket as `ticket.get` gives it: the whole ticket, its text, and what it waits on. */
+export type TicketDetail = z.output<typeof ticketGet.output>;
 export type Sprint = BoardValue['sprints'][number];
 export type Config = BoardValue['config'];
 
