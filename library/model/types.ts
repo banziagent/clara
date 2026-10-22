@@ -66,7 +66,7 @@ export interface Ticket {
   links: TicketLinks;
   /** `YYYY-MM-DD`. */
   due?: string;
-  /** Order within a column. Sorts as a plain string; see `rules/rank.ts`. */
+  /** The ticket's place in the board's one order. Sorts as a plain string; see `rules/rank.ts`. */
   rank: string;
   branch?: string;
   pr?: string;

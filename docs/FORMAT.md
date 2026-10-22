@@ -447,7 +447,7 @@ In the order Clara writes them:
 | `depends_on` | list of ticket ids | `[]` | Tickets that must be done first. Repeats are dropped when read. |
 | `links` | map with `relates` and `duplicates`, each a list of ticket ids | both empty | Other tickets this one relates to or duplicates. |
 | `due` | date | none | |
-| `rank` | rank | `""` | The order within a column. See [Rank](#rank). |
+| `rank` | rank | `""` | The ticket's place in the board's order. See [Rank](#rank). |
 | `branch` | branch name | none | The git branch for the work. |
 | `pr` | pull request | none | A pull request number or its address. |
 | `blocked_reason` | note | none | Why the ticket is blocked. |
@@ -523,18 +523,22 @@ When people type an id, Clara accepts `12`, `#12`, `gen-12` and `GEN-12` for a t
 
 ### Rank
 
-`rank` orders the tickets in a column. It is a string of the digits `0-9a-z` that sorts as
-plain text. Moving a card between two others writes only that card's file, so two people
-reordering different cards never conflict.
+`rank` puts every ticket on a board in one order. A column of the board, a sprint in the
+backlog and a list sorted by rank each show their part of it, so a ticket put just before
+another stays just before it wherever both appear. It is a string of the digits `0-9a-z` that
+sorts as plain text. Moving a card between two others writes only that card's file, so two
+people reordering different cards never conflict.
 
 - An empty rank sorts first. Tickets with the same rank sort by ticket number.
 - The first rank on a board is `i001`. A new ticket goes after the highest rank on the board,
   and `ticket.rank` with `position: "top"` goes before the lowest in its column. Both step a
   four-character counter by 8, so ranks stay four characters long.
-- A ticket dropped between two others gets a rank halfway between them. That rank can grow
-  longer.
+- `ticket.rank` with `before` or `after` puts a ticket just before or after another, whatever
+  the status of either. It gets a rank halfway between its new neighbours in the board's
+  order. That rank can grow longer.
 - A usable rank never ends in `0` and is at most 64 characters long. When there is no room
-  between two ranks, Clara gives the whole column evenly spaced ranks again, in the same order.
+  between two ranks, Clara gives every live ticket evenly spaced ranks again, in the same
+  order, writing only the files whose rank changed.
 - `doctor.check` reports unusable ranks, and `doctor.fix` respaces every live ticket in its
   current order.
 

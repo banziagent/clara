@@ -525,7 +525,7 @@ Reorder a ticket.
 clara rank <id> [flags]
 ```
 
-Moves a ticket within its column: before or after another ticket, or to the top or bottom. Rank decides what is picked first among equal priorities.
+Moves a ticket in the one order every list shares: just before or after another ticket of any status, or to the top or bottom of its own column. The board shows each column in this order and the backlog each sprint. Rank decides what is picked first among equal priorities.
 
 | Flag | What it does |
 | --- | --- |

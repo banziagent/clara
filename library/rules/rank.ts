@@ -1,12 +1,13 @@
 /**
- * The order of tickets within a column. A rank is a string of `0-9a-z` that sorts as plain
- * text, so a card can be dropped between two others by writing one file: no other ticket is
- * renumbered, and two people reordering different cards never conflict.
+ * The order of tickets: one order for the whole board, of which a column, a sprint or a list
+ * shows its part. A rank is a string of `0-9a-z` that sorts as plain text, so a card can be
+ * dropped between two others by writing one file: no other ticket is renumbered, and two
+ * people reordering different cards never conflict.
  *
  * New tickets go to the end and "move to top" goes to the start; both step a four-character
  * counter, so ranks stay short however many there are. Only a drop between two neighbours
  * takes the midpoint, which grows by a character about every five drops into the same gap.
- * When a gap has no room left the caller spaces the column out again with `spacedRanks`.
+ * When a gap has no room left the caller spaces the board out again with `spacedRanks`.
  *
  * Usable ranks never end in `0`: nothing sorts between `a` and `a0`.
  */
@@ -78,7 +79,7 @@ export function rankBefore(rank: string): string | undefined {
 /**
  * A rank between two neighbours. Leave out `before` to go to the start and `after` to go to
  * the end. Returns nothing when the neighbours leave no room: they are equal, out of order,
- * end in a zero, or the gap is used up. The caller then spaces the column out again.
+ * end in a zero, or the gap is used up. The caller then spaces the board out again.
  */
 export function rankBetween(before?: string, after?: string): string | undefined {
   if (after === undefined) return rankAfter(before);
@@ -87,7 +88,7 @@ export function rankBetween(before?: string, after?: string): string | undefined
   return fits(midpoint(before, after));
 }
 
-/** Evenly spaced ranks for a whole column, in order. */
+/** Evenly spaced ranks for tickets in order. */
 export function spacedRanks(count: number): string[] {
   const ranks: string[] = [];
   // Centre the run on the middle of the space so there is room at both ends.

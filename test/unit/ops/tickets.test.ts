@@ -469,6 +469,25 @@ describe('ticket.rank', () => {
     expect(await order()).toEqual([a, c, b]);
   });
 
+  it('puts a ticket next to one of another status, in the order every list shares', async () => {
+    const board = testBoard();
+    const [a, b, c] = [await board.create('A'), await board.create('B'), await board.create('C')];
+    await board.run(ticketMove, PERSON, { id: b, to: 'in_progress' });
+    const order = async () =>
+      (await board.run(ticketList, PERSON, { query: 'sort:rank' })).value.tickets.map(
+        (ticket) => ticket.id,
+      );
+    // C goes between A and B, though B is in another column: a backlog shows all three.
+    await board.run(ticketRank, PERSON, { id: c, after: a });
+    expect(await order()).toEqual([a, c, b]);
+    await board.run(ticketRank, PERSON, { id: a, before: b });
+    expect(await order()).toEqual([c, a, b]);
+    // Top and bottom are of the ticket's own column: B is alone in it, so nothing moves.
+    expect((await board.run(ticketRank, PERSON, { id: b, position: 'top' })).changed).toBe(false);
+    await board.run(ticketRank, PERSON, { id: c, position: 'bottom' });
+    expect(await order()).toEqual([a, c, b]);
+  });
+
   it('wants exactly one place to go', async () => {
     const board = testBoard();
     const a = await board.create('A');
@@ -484,7 +503,7 @@ describe('ticket.rank', () => {
     expect((await board.run(ticketRank, PERSON, { id: a, before: a })).changed).toBe(false);
   });
 
-  it('respaces the column when two ranks have no room between them', async () => {
+  it('respaces the board when two ranks have no room between them', async () => {
     const board = testBoard();
     const a = await board.create('A');
     const b = await board.create('B');

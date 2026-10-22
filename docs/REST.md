@@ -445,7 +445,7 @@ It takes an empty object, `{}`.
 
 ### ticket.rank
 
-**Reorder a ticket.** Moves a ticket within its column: before or after another ticket, or to the top or bottom. Rank decides what is picked first among equal priorities.
+**Reorder a ticket.** Moves a ticket in the one order every list shares: just before or after another ticket of any status, or to the top or bottom of its own column. The board shows each column in this order and the backlog each sprint. Rank decides what is picked first among equal priorities.
 
 `POST /api/ops/ticket.rank`. Changes the board.
 

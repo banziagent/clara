@@ -139,10 +139,16 @@ function dependenciesFor(tx: Transaction, id: string, inputs: readonly string[])
   return ids;
 }
 
-/** Spreads a column out again when two neighbours leave no room between them. */
-function respace(tx: Transaction, column: readonly Ticket[]): Ticket[] {
-  const ranks = spacedRanks(column.length);
-  return column.map((ticket, index) => tx.saveTicket({ ...ticket, rank: ranks[index] as string }));
+/**
+ * Spreads tickets out again, in the order given, when two neighbours leave no room between
+ * them. Only the files whose rank changes are written.
+ */
+function respace(tx: Transaction, ordered: readonly Ticket[]): Ticket[] {
+  const ranks = spacedRanks(ordered.length);
+  return ordered.map((ticket, index) => {
+    const rank = ranks[index] as string;
+    return ticket.rank === rank ? ticket : tx.saveTicket({ ...ticket, rank });
+  });
 }
 
 function rankAtEnd(tx: Transaction): string {
@@ -604,7 +610,7 @@ export const ticketRank = defineOperation({
   name: 'ticket.rank',
   title: 'Reorder a ticket',
   description:
-    'Moves a ticket within its column: before or after another ticket, or to the top or bottom. Rank decides what is picked first among equal priorities.',
+    'Moves a ticket in the one order every list shares: just before or after another ticket of any status, or to the top or bottom of its own column. The board shows each column in this order and the backlog each sprint. Rank decides what is picked first among equal priorities.',
   input: z
     .strictObject({
       id: idIn,
@@ -631,17 +637,25 @@ export const ticketRank = defineOperation({
           ? tx.ticket(input.after)
           : undefined;
     if (anchor?.id === ticket.id) return { ticket };
-    const status = anchor?.status ?? ticket.status;
-    const column = [...tx.liveTickets().values()]
-      .filter((other) => other.status === status && other.id !== ticket.id)
+    // One order for the whole board: a column, a sprint or a list shows its part of it, so a
+    // ticket put next to another stays next to it wherever both are shown.
+    const order = [...tx.liveTickets().values()]
+      .filter((other) => other.id !== ticket.id)
       .sort(compareRank);
     let index: number;
-    if (anchor === undefined) index = input.position === 'top' ? 0 : column.length;
-    else index = column.findIndex((other) => other.id === anchor.id) + (input.after ? 1 : 0);
+    if (anchor !== undefined) {
+      index = order.findIndex((other) => other.id === anchor.id) + (input.after ? 1 : 0);
+    } else {
+      const column = order.filter((other) => other.status === ticket.status);
+      const edge = input.position === 'top' ? column[0] : column.at(-1);
+      // Alone in its column, it is already at both ends.
+      if (edge === undefined) return { ticket };
+      index = order.indexOf(edge) + (input.position === 'top' ? 0 : 1);
+    }
 
-    let rank = rankBetween(column[index - 1]?.rank, column[index]?.rank);
+    let rank = rankBetween(order[index - 1]?.rank, order[index]?.rank);
     if (rank === undefined) {
-      const spaced = respace(tx, [...column.slice(0, index), ticket, ...column.slice(index)]);
+      const spaced = respace(tx, [...order.slice(0, index), ticket, ...order.slice(index)]);
       rank = (spaced[index] as Ticket).rank;
     }
     if (rank === ticket.rank) return { ticket };
