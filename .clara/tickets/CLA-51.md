@@ -9,7 +9,7 @@ labels: [m4, web]
 epic: CLA-23
 rank: i0b5
 created: 2026-11-18T05:30:22Z
-updated: 2026-11-18T08:40:47Z
+updated: 2026-11-18T08:58:12Z
 started: 2026-11-18T06:17:41Z
 ---
 
@@ -17,10 +17,10 @@ The frame every view lives in: the design tokens from docs/DESIGN.md, the header
 
 ## Acceptance criteria
 
-- [ ] Tokens match docs/DESIGN.md and text meets AA contrast in both themes
-- [ ] The palette finds tickets and commands, and every action has a key listed on ?
-- [ ] The needs-you counter collects blockers, reviews and mentions, and a blocker is answered with one click and one text box
+- [x] Tokens match docs/DESIGN.md and text meets AA contrast in both themes
+- [x] The palette finds tickets and commands, and every action has a key listed on ?
+- [x] The needs-you counter collects blockers, reviews and mentions, and a blocker is answered with one click and one text box
 
 ## Handoff
 
-Shell, header, palette, keys, themes and the HTTP client are built and the board view ships on them. Still to do: the filter's autocomplete list in the header, and the needs view that turns on the header's counter.
+Shell, header, palette, keys, themes and the HTTP client are built, with the filter's autocomplete and the needs-you view: questions, reviews and mentions answered in place through one shared reply box (components/reply.tsx). The count follows the live board (lib/needs.ts). Choosing a ticket sets its address; the panel that shows it is CLA-53.

@@ -256,3 +256,4 @@
 {"v":1,"id":"01M7PKZP4AQ2VBC2SK1A6ND3ZS","ts":"2026-11-18T06:02:26Z","actor":"system","kind":"approved","ticket":"CLA-49","data":{"from":"in_review","to":"done","via":"gates"}}
 {"v":1,"id":"01M7PMVKHS54DRQA36GWN3EQCP","ts":"2026-11-18T06:17:41Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-51","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
 {"v":1,"id":"01M7PX1KTGXTHGXW0TY50PZDQM","ts":"2026-11-18T08:40:47Z","actor":"agent:claude","kind":"checkpointed","ticket":"CLA-51","data":{"handoff":true}}
+{"v":1,"id":"01M7PY1GWD7E2YJHMYTXCADW5F","ts":"2026-11-18T08:58:12Z","actor":"agent:claude","kind":"checkpointed","ticket":"CLA-51","data":{"handoff":true,"ticked":[1,2,3]}}
