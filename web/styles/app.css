@@ -2008,3 +2008,155 @@ code {
   color: var(--clara-text-2);
   font: var(--clara-text-sm);
 }
+
+/* ---- Ticket text ----------------------------------------------------------------------- */
+
+/* Markdown written by people and agents, made safe (web/lib/markdown.ts) and set at reading
+   width. Headings start at the third level so a description never outranks the panel. */
+.prose {
+  max-width: var(--clara-measure);
+  color: var(--clara-text);
+  font: var(--clara-text-md);
+  overflow-wrap: anywhere;
+}
+
+/* Before the renderer arrives the text shows as written, line breaks and all. */
+.prose-plain {
+  white-space: pre-wrap;
+}
+
+.prose > :first-child {
+  margin-top: 0;
+}
+
+.prose > :last-child {
+  margin-bottom: 0;
+}
+
+.prose p,
+.prose ul,
+.prose ol,
+.prose pre,
+.prose blockquote,
+.prose table {
+  margin: 0 0 var(--clara-space-3);
+}
+
+.prose h3,
+.prose h4,
+.prose h5,
+.prose h6 {
+  margin: var(--clara-space-5) 0 var(--clara-space-2);
+  font: var(--clara-text-md);
+  font-weight: 600;
+}
+
+.prose h3 {
+  font: var(--clara-text-lg);
+  font-weight: 600;
+}
+
+.prose ul {
+  padding-left: var(--clara-space-5);
+  list-style: disc;
+}
+
+.prose ol {
+  padding-left: var(--clara-space-5);
+  list-style: decimal;
+}
+
+.prose li + li {
+  margin-top: var(--clara-space-1);
+}
+
+.prose li > ul,
+.prose li > ol {
+  margin: var(--clara-space-1) 0 0;
+}
+
+/* A task item hangs its box where the bullet would be. */
+.prose .task {
+  margin-left: calc(var(--clara-space-5) * -1);
+  list-style: none;
+}
+
+.prose input[type="checkbox"] {
+  width: var(--clara-space-4);
+  height: var(--clara-space-4);
+  margin: 0 var(--clara-space-1) 0 0;
+  vertical-align: -0.2em;
+  accent-color: var(--clara-focus);
+  cursor: pointer;
+}
+
+.prose input[type="checkbox"]:disabled {
+  cursor: default;
+}
+
+.prose input[type="checkbox"][aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.prose a {
+  text-decoration: underline;
+  text-decoration-color: var(--clara-text-3);
+  text-underline-offset: 0.2em;
+}
+
+.prose a:hover {
+  text-decoration-color: currentColor;
+}
+
+.prose pre {
+  padding: var(--clara-space-3);
+  overflow-x: auto;
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-sunken);
+  font: var(--clara-text-sm);
+  font-family: var(--clara-font-mono);
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.prose pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.prose blockquote {
+  padding-left: var(--clara-space-3);
+  border-left: var(--clara-bar) solid var(--clara-border-strong);
+  color: var(--clara-text-2);
+}
+
+.prose hr {
+  margin: var(--clara-space-4) 0;
+  border: 0;
+  border-top: 1px solid var(--clara-border);
+}
+
+.prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.prose th,
+.prose td {
+  padding: var(--clara-space-1) var(--clara-space-2);
+  border: 1px solid var(--clara-border);
+  text-align: left;
+}
+
+.prose th {
+  background: var(--clara-sunken);
+  font-weight: 600;
+}
+
+.prose del {
+  color: var(--clara-text-3);
+}
