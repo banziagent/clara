@@ -10,11 +10,14 @@ function firstLine(text: string, max: number): string {
   return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
 }
 
-/** `claimed`, `moved to In review`, `commented: "…"` */
-export function eventText(event: Event, max = 80): string {
+/**
+ * `claimed`, `moved to In review`, `commented: "…"`. With `quote` false the words an event
+ * carries are left out, for a timeline that shows them in full below.
+ */
+export function eventText(event: Event, max = 80, quote = true): string {
   const data = (event.data ?? {}) as Record<string, unknown>;
   const text = (key: string) => (typeof data[key] === 'string' ? (data[key] as string) : '');
-  const quoted = (value: string) => (value === '' ? '' : `: “${firstLine(value, max)}”`);
+  const quoted = (value: string) => (value === '' || !quote ? '' : `: “${firstLine(value, max)}”`);
   switch (event.kind) {
     case 'created':
       return `created${quoted(text('title'))}`;
@@ -28,8 +31,19 @@ export function eventText(event: Event, max = 80): string {
       return `answered${quoted(text('answer'))}`;
     case 'completed':
       return `finished${quoted(text('summary'))}`;
-    case 'checkpointed':
-      return 'saved a checkpoint';
+    case 'checkpointed': {
+      const numbers = (key: string) =>
+        Array.isArray(data[key]) ? (data[key] as unknown[]).filter(Number.isInteger) : [];
+      const criteria = (list: unknown[]) =>
+        `${list.length === 1 ? 'criterion' : 'criteria'} ${list.join(', ')}`;
+      const parts: string[] = [];
+      if (data.handoff === true) parts.push('wrote a handoff');
+      const ticked = numbers('ticked');
+      const unticked = numbers('unticked');
+      if (ticked.length > 0) parts.push(`ticked ${criteria(ticked)}`);
+      if (unticked.length > 0) parts.push(`cleared ${criteria(unticked)}`);
+      return parts.length === 0 ? 'saved a checkpoint' : parts.join(' and ');
+    }
     case 'claimed':
       return 'claimed';
     case 'released':
@@ -48,6 +62,26 @@ export function eventText(event: Event, max = 80): string {
       const fields = Array.isArray(data.fields) ? (data.fields as string[]) : [];
       return fields.length === 0 ? 'edited' : `edited ${fields.join(', ').replaceAll('_', ' ')}`;
     }
+    case 'linked':
+    case 'unlinked': {
+      const target = text('target');
+      const on = event.kind === 'linked';
+      if (text('kind') === 'depends_on') {
+        return `${on ? 'made it depend on' : 'took away its dependency on'} ${target}`.trimEnd();
+      }
+      if (text('kind') === 'duplicates') {
+        return `${on ? 'marked it a duplicate of' : 'unmarked it as a duplicate of'} ${target}`.trimEnd();
+      }
+      return `${on ? 'linked it to' : 'unlinked it from'} ${target}`.trimEnd();
+    }
+    case 'verified':
+      return data.passed === true ? 'passed its checks' : 'failed its checks';
+    case 'ranked':
+      return 'reordered it';
+    case 'archived':
+      return 'archived it';
+    case 'restored':
+      return 'restored it';
     case 'renumbered':
       return text('old_id') === '' ? 'renumbered' : `renumbered from ${text('old_id')}`;
     case 'sprint_created':
@@ -67,6 +101,31 @@ export function eventText(event: Event, max = 80): string {
       return 'changed the settings';
     default:
       return event.kind.replaceAll('_', ' ');
+  }
+}
+
+/** The words an event carries in full, such as a comment or an answer, when it has any. */
+export function eventNote(event: Event): string | undefined {
+  const data = (event.data ?? {}) as Record<string, unknown>;
+  const text = (key: string) =>
+    typeof data[key] === 'string' && (data[key] as string).trim() !== ''
+      ? (data[key] as string)
+      : undefined;
+  switch (event.kind) {
+    case 'commented':
+      return text('text');
+    case 'blocked':
+      return text('question') ?? text('reason');
+    case 'answered':
+      return text('answer');
+    case 'completed':
+      return text('summary');
+    case 'approved':
+    case 'rejected':
+    case 'changes_requested':
+      return text('note');
+    default:
+      return undefined;
   }
 }
 
@@ -96,7 +155,11 @@ export function eventSentence(event: Event): string {
   if (event.kind === 'answered') return `${who} answered the question on ${event.ticket}`;
   if (event.kind === 'commented') return `${who} commented on ${event.ticket}`;
   if (event.kind === 'changes_requested') return `${who} asked for changes on ${event.ticket}`;
-  return `${who} ${eventText(event, 60)} on ${event.ticket}`;
+  if (event.kind === 'verified') return `${event.ticket} ${eventText(event)} (${who})`;
+  const text = eventText(event, 60);
+  // "made it depend on CLA-3" names the ticket where it says "it".
+  if (/\bit\b/.test(text)) return `${who} ${text.replace(/\bit\b/, event.ticket)}`;
+  return `${who} ${text} on ${event.ticket}`;
 }
 
 /**

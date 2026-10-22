@@ -11,6 +11,7 @@ import {
   relativeTime,
   STATUSES,
   shortDate,
+  stampTime,
   statusLabel,
 } from '../../../web/lib/format.js';
 import { HUES, hueOf } from '../../../web/lib/hue.js';
@@ -60,6 +61,10 @@ describe('format', () => {
     expect(relativeTime('not a time', NOW)).toBe('not a time');
     expect(shortDate('2026-11-17')).toBe('17 Nov 2026');
     expect(shortDate('soon')).toBe('soon');
+    // In the reader's zone: built from local parts, so the test reads the same anywhere.
+    const local = new Date(2026, 10, 17, 9, 5).toISOString();
+    expect(stampTime(local)).toBe('17 Nov 2026, 09:05');
+    expect(stampTime('soon')).toBe('soon');
   });
 
   it('counts and labels', () => {

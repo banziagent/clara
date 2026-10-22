@@ -1,7 +1,7 @@
 /** What events say in the feed, on a card and in the live region. */
 import { describe, expect, it } from 'vitest';
 import { EVENT_KINDS, type Event } from '../../../library/model/types.js';
-import { eventSentence, eventText, liveLine } from '../../../web/lib/events.js';
+import { eventNote, eventSentence, eventText, liveLine } from '../../../web/lib/events.js';
 import { card } from './fakes.js';
 
 const event = (
@@ -51,6 +51,28 @@ describe('eventText', () => {
     expect(eventText(event('something_new'))).toBe('something new');
   });
 
+  it('says what a checkpoint, a link, a check and an archive did', () => {
+    expect(eventText(event('checkpointed', { handoff: true, ticked: [1, 2] }))).toBe(
+      'wrote a handoff and ticked criteria 1, 2',
+    );
+    expect(eventText(event('checkpointed', { unticked: [3] }))).toBe('cleared criterion 3');
+    expect(eventText(event('linked', { kind: 'depends_on', target: 'CLA-3' }))).toBe(
+      'made it depend on CLA-3',
+    );
+    expect(eventText(event('unlinked', { kind: 'depends_on', target: 'CLA-3' }))).toBe(
+      'took away its dependency on CLA-3',
+    );
+    expect(eventText(event('linked', { kind: 'relates', target: 'CLA-4' }))).toBe(
+      'linked it to CLA-4',
+    );
+    expect(eventText(event('linked', { kind: 'duplicates', target: 'CLA-5' }))).toBe(
+      'marked it a duplicate of CLA-5',
+    );
+    expect(eventText(event('verified', { passed: true }))).toBe('passed its checks');
+    expect(eventText(event('verified', { passed: false }))).toBe('failed its checks');
+    expect(eventText(event('archived', { status: 'done' }))).toBe('archived it');
+  });
+
   it('quotes only the first line, cut to length', () => {
     const long = `${'word '.repeat(40)}\nsecond line`;
     const text = eventText(event('commented', { text: long }), 30);
@@ -58,6 +80,12 @@ describe('eventText', () => {
     expect(text).not.toContain('second');
     expect(text.endsWith('…”')).toBe(true);
     expect(text.length).toBeLessThanOrEqual('commented: “”'.length + 30);
+  });
+
+  it('leaves the words out when asked, for a timeline that shows them below', () => {
+    expect(eventText(event('commented', { text: 'Hi' }), 80, false)).toBe('commented');
+    expect(eventText(event('blocked', { question: 'Which?' }), 80, false)).toBe('asked');
+    expect(eventText(event('approved', { note: 'Nice' }), 80, false)).toBe('approved');
   });
 
   it('ignores data of the wrong shape instead of failing', () => {
@@ -69,6 +97,22 @@ describe('eventText', () => {
     for (const kind of EVENT_KINDS) {
       expect(eventText(event(kind, {})), kind).not.toBe('');
     }
+  });
+});
+
+describe('eventNote', () => {
+  it('gives the whole text an event carries, and nothing for one that carries none', () => {
+    expect(eventNote(event('commented', { text: 'Line one\nline two' }))).toBe(
+      'Line one\nline two',
+    );
+    expect(eventNote(event('blocked', { reason: 'r', question: 'Which API?' }))).toBe('Which API?');
+    expect(eventNote(event('blocked', { reason: 'No access' }))).toBe('No access');
+    expect(eventNote(event('answered', { answer: 'v2' }))).toBe('v2');
+    expect(eventNote(event('completed', { summary: 'Done' }))).toBe('Done');
+    expect(eventNote(event('rejected', { note: 'Out of scope' }))).toBe('Out of scope');
+    expect(eventNote(event('approved', {}))).toBeUndefined();
+    expect(eventNote(event('commented', { text: '  ' }))).toBeUndefined();
+    expect(eventNote(event('moved', { to: 'done' }))).toBeUndefined();
   });
 });
 
@@ -92,7 +136,10 @@ describe('eventSentence', () => {
       'ada asked for changes on CLA-12',
     );
     expect(eventSentence(event('linked', { kind: 'depends_on', target: 'CLA-3' }, 'ada'))).toBe(
-      'ada linked on CLA-12',
+      'ada made CLA-12 depend on CLA-3',
+    );
+    expect(eventSentence(event('verified', { passed: true }, 'ada'))).toBe(
+      'CLA-12 passed its checks (ada)',
     );
     expect(eventSentence(event('config_changed', {}, 'ada', null))).toBe(
       'ada changed the settings',
