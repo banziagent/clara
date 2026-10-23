@@ -91,6 +91,51 @@ function strings(value: unknown): string[] {
     : [];
 }
 
+/** Applies one event to the tickets, by the conventions at the top of this file. */
+function apply(tickets: Map<string, ReplayedTicket>, event: Event, replaced: ReadonlySet<string>) {
+  const data = event.data ?? {};
+
+  if (event.kind === 'sprint_closed') {
+    const into = typeof data.into === 'string' && data.into !== '' ? data.into : undefined;
+    for (const id of strings(data.returned)) {
+      const ticket = tickets.get(id);
+      if (ticket === undefined || ticket.sprint !== data.sprint) continue;
+      if (into === undefined) delete ticket.sprint;
+      else ticket.sprint = into;
+      ticket.updated = event.ts;
+    }
+    return;
+  }
+
+  const id = event.ticket;
+  if (id === undefined) return;
+
+  if (event.kind === 'created' || event.kind === 'renumbered') {
+    if (!replaced.has(event.id)) tickets.set(id, start(event, id));
+    return;
+  }
+
+  if (event.kind === 'repaired') {
+    if (data.removed === true) {
+      tickets.delete(id);
+      return;
+    }
+    if (!tickets.has(id)) tickets.set(id, start(event, id));
+    if (typeof data.archived === 'boolean')
+      (tickets.get(id) as ReplayedTicket).archived = data.archived;
+  }
+
+  const ticket = tickets.get(id);
+  if (ticket === undefined) return;
+  if (isStatus(data.to)) ticket.status = data.to;
+  setText(ticket, 'assignee', data);
+  setText(ticket, 'sprint', data);
+  setPoints(ticket, data);
+  if (event.kind === 'archived') ticket.archived = true;
+  else if (event.kind === 'restored') ticket.archived = false;
+  ticket.updated = event.ts;
+}
+
 /**
  * The state of every ticket after the given events, which must be oldest first. Events an
  * undo cancelled are left out. Pass a prefix of the log to see the board at a past moment.
@@ -99,50 +144,40 @@ export function replay(events: readonly Event[]): Map<string, ReplayedTicket> {
   const tickets = new Map<string, ReplayedTicket>();
   const effective = effectiveEvents(events);
   const replaced = replacedCreations(effective);
-  for (const event of effective) {
-    const data = event.data ?? {};
-
-    if (event.kind === 'sprint_closed') {
-      const into = typeof data.into === 'string' && data.into !== '' ? data.into : undefined;
-      for (const id of strings(data.returned)) {
-        const ticket = tickets.get(id);
-        if (ticket === undefined || ticket.sprint !== data.sprint) continue;
-        if (into === undefined) delete ticket.sprint;
-        else ticket.sprint = into;
-        ticket.updated = event.ts;
-      }
-      continue;
-    }
-
-    const id = event.ticket;
-    if (id === undefined) continue;
-
-    if (event.kind === 'created' || event.kind === 'renumbered') {
-      if (!replaced.has(event.id)) tickets.set(id, start(event, id));
-      continue;
-    }
-
-    if (event.kind === 'repaired') {
-      if (data.removed === true) {
-        tickets.delete(id);
-        continue;
-      }
-      if (!tickets.has(id)) tickets.set(id, start(event, id));
-      if (typeof data.archived === 'boolean')
-        (tickets.get(id) as ReplayedTicket).archived = data.archived;
-    }
-
-    const ticket = tickets.get(id);
-    if (ticket === undefined) continue;
-    if (isStatus(data.to)) ticket.status = data.to;
-    setText(ticket, 'assignee', data);
-    setText(ticket, 'sprint', data);
-    setPoints(ticket, data);
-    if (event.kind === 'archived') ticket.archived = true;
-    else if (event.kind === 'restored') ticket.archived = false;
-    ticket.updated = event.ts;
-  }
+  for (const event of effective) apply(tickets, event, replaced);
   return tickets;
+}
+
+/** Walks the board forward through time, for a series of moments such as the end of each day. */
+export interface Replayer {
+  /**
+   * The state of every ticket at a moment, in milliseconds since 1970, after every event at or
+   * before it. Moments must be asked for in order; the map is the same one each time, updated.
+   */
+  at(moment: number): ReadonlyMap<string, ReplayedTicket>;
+}
+
+/**
+ * A replay that can stop along the way: one pass over the log, however many moments are
+ * asked for. Events are taken in time order. An undo cancels its event at every moment, as
+ * the timeline shows it: what was undone is treated as never having happened.
+ */
+export function replayer(events: readonly Event[]): Replayer {
+  const tickets = new Map<string, ReplayedTicket>();
+  const effective = effectiveEvents(events)
+    .map((event, index) => ({ event, index, time: Date.parse(event.ts) }))
+    .sort((a, b) => a.time - b.time || a.index - b.index);
+  const replaced = replacedCreations(effective.map((entry) => entry.event));
+  let next = 0;
+  return {
+    at(moment) {
+      while (next < effective.length && (effective[next]?.time as number) <= moment) {
+        apply(tickets, (effective[next] as (typeof effective)[number]).event, replaced);
+        next += 1;
+      }
+      return tickets;
+    },
+  };
 }
 
 /** The events up to and including a moment, for `replay` to show the board as it was then. */

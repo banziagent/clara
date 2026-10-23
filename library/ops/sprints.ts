@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import { fail } from '../errors.js';
 import { setSection } from '../format/body.js';
+import { sprintDays } from '../insights/burndown.js';
 import { activeSprintOf } from '../model/board.js';
 import { sprintNumber } from '../model/ids.js';
 import { dateSchema, noteSchema, slugSchema, titleSchema } from '../model/schemas.js';
@@ -282,6 +283,30 @@ export const sprintShow = defineOperation({
       points: sum(tickets),
       points_done: sum(done),
     };
+  },
+});
+
+const sprintDayOut = z.object({
+  date: z.string(),
+  tickets: z.number(),
+  points: z.number(),
+  tickets_done: z.number(),
+  points_done: z.number(),
+});
+
+export const sprintBurndown = defineOperation({
+  name: 'sprint.burndown',
+  title: 'Chart a sprint day by day',
+  description:
+    'A sprint day by day, read from the log: the tickets and points in it at the end of each day, and how many of them were done, for its burndown and burnup. Days are UTC dates, from the start to today or to the day it closed; a planned sprint has none. Without an id, the active sprint.',
+  input: z.strictObject({ id: sprintIn.optional() }),
+  output: z.object({ sprint: sprintOut, days: z.array(sprintDayOut) }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: ['rest', 'sdk'],
+  readOnly: true,
+  async run(tx, input) {
+    const sprint = sprintOrActive(tx, input.id);
+    return { sprint, days: sprintDays(sprint, await tx.allEvents(), tx.now) };
   },
 });
 

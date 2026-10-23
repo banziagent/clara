@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`. |
-| `POST /api/ops/<name>` | Runs one of the 47 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 48 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 
 Anything else under `/api/` is 404, and any other path is a file of the web app or 404.
@@ -113,6 +113,7 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`sprint.close`](#sprintclose) | Close the active sprint |  |
 | [`sprint.list`](#sprintlist) | List sprints | yes |
 | [`sprint.show`](#sprintshow) | Show a sprint | yes |
+| [`sprint.burndown`](#sprintburndown) | Chart a sprint day by day | yes |
 | [`release.create`](#releasecreate) | Plan a release |  |
 | [`release.ship`](#releaseship) | Ship a release |  |
 | [`release.list`](#releaselist) | List releases | yes |
@@ -542,6 +543,16 @@ It takes an empty object, `{}`.
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
 | `id` | string, up to 12 characters |  | The sprint: 3 or S3. Default: the active sprint. |
+
+### sprint.burndown
+
+**Chart a sprint day by day.** A sprint day by day, read from the log: the tickets and points in it at the end of each day, and how many of them were done, for its burndown and burnup. Days are UTC dates, from the start to today or to the day it closed; a planned sprint has none. Without an id, the active sprint.
+
+`POST /api/ops/sprint.burndown`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string, up to 12 characters |  | The ticket: 12, gen-12 or GEN-12. |
 
 ### release.create
 

@@ -207,6 +207,7 @@ export {
   releaseCreate,
   releaseList,
   releaseShip,
+  sprintBurndown,
   sprintClose,
   sprintCreate,
   sprintList,

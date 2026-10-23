@@ -138,6 +138,7 @@ slugify
 sortEvents
 sortTickets
 splitTicketId
+sprintBurndown
 sprintClose
 sprintCreate
 sprintList
