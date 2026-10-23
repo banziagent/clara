@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { filterChoices } from '../../../web/lib/choices.js';
 import {
   actorName,
+  dateSpan,
   fieldLabel,
   initials,
   isAgent,
@@ -61,6 +62,14 @@ describe('format', () => {
     expect(relativeTime('not a time', NOW)).toBe('not a time');
     expect(shortDate('2026-11-17')).toBe('17 Nov 2026');
     expect(shortDate('soon')).toBe('soon');
+    expect(dateSpan('2026-11-16', '2026-11-20')).toBe('16–20 Nov 2026');
+    expect(dateSpan('2026-11-28', '2026-12-04')).toBe('28 Nov – 4 Dec 2026');
+    expect(dateSpan('2026-12-29', '2027-01-09')).toBe('29 Dec 2026 – 9 Jan 2027');
+    expect(dateSpan('2026-11-16', '2026-11-16')).toBe('16 Nov 2026');
+    expect(dateSpan('2026-11-16', undefined)).toBe('From 16 Nov 2026');
+    expect(dateSpan(undefined, '2026-11-20')).toBe('Until 20 Nov 2026');
+    expect(dateSpan(undefined, undefined)).toBeUndefined();
+    expect(dateSpan('soon', '2026-11-20')).toBe('soon – 20 Nov 2026');
     // In the reader's zone: built from local parts, so the test reads the same anywhere.
     const local = new Date(2026, 10, 17, 9, 5).toISOString();
     expect(stampTime(local)).toBe('17 Nov 2026, 09:05');

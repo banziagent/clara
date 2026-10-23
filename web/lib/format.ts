@@ -75,6 +75,21 @@ export function shortDate(iso: string): string {
   return `${Number(match[3])} ${MONTHS[Number(match[2]) - 1]} ${match[1]}`;
 }
 
+/**
+ * Two dates as a span, saying the month and year once where they are shared: "16–20 Nov 2026",
+ * "28 Nov – 4 Dec 2026", "29 Dec 2026 – 9 Jan 2027". One date alone reads "from" or "until" it.
+ */
+export function dateSpan(start: string | undefined, end: string | undefined): string | undefined {
+  if (start === undefined) return end === undefined ? undefined : `Until ${shortDate(end)}`;
+  if (end === undefined) return `From ${shortDate(start)}`;
+  const [from, to] = [shortDate(start).split(' '), shortDate(end).split(' ')];
+  if (from.length !== 3 || to.length !== 3) return `${shortDate(start)} – ${shortDate(end)}`;
+  if (from[2] !== to[2]) return `${from.join(' ')} – ${to.join(' ')}`;
+  if (from[1] !== to[1]) return `${from[0]} ${from[1]} – ${to.join(' ')}`;
+  if (from[0] === to[0]) return to.join(' ');
+  return `${from[0]}–${to.join(' ')}`;
+}
+
 /** The full time for a title attribute, in the reader's own zone. */
 export function fullTime(iso: string): string {
   const date = new Date(iso);

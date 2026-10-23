@@ -6,7 +6,7 @@
  */
 import type { TargetedKeyboardEvent, TargetedPointerEvent } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { CallError, Card, Config } from '../../client/types.js';
+import type { Card, Config } from '../../client/types.js';
 import { Button, EmptyState } from '../../components/ui.js';
 import { PlusIcon, StatusIcon } from '../../icons.js';
 import {
@@ -20,7 +20,7 @@ import {
 import { isTyping } from '../../shell/keys.js';
 import { moveChange } from '../../state/actions.js';
 import { type Clara, useClara } from '../../state/context.js';
-import { isRefusal } from '../../state/store.js';
+import { useFilter } from '../filter.js';
 import { BoardCard } from './card.js';
 import { type DragTarget, pressCard } from './drag.js';
 import { type Spot as FlipSpot, measure, play, reducedMotion } from './flip.js';
@@ -64,41 +64,6 @@ interface Carried {
   id: string;
   from: Spot;
   spot: Spot;
-}
-
-interface Filtered {
-  query: string;
-  ids?: ReadonlySet<string>;
-  refusal?: CallError;
-}
-
-/**
- * The tickets the header's query matches, asked again whenever the board changes. While a new
- * answer is on its way the last one stays, so the board never blanks.
- */
-function useFilter(clara: Clara, query: string, version: string | undefined): Filtered {
-  const [found, setFound] = useState<Filtered>({ query: '' });
-  useEffect(() => {
-    if (query === '') {
-      setFound({ query: '' });
-      return;
-    }
-    let current = true;
-    void clara.store
-      .read<{ tickets: { id: string }[] }>('ticket.list', { query })
-      .then((answer) => {
-        if (!current) return;
-        setFound(
-          isRefusal(answer)
-            ? { query, refusal: answer }
-            : { query, ids: new Set(answer.tickets.map((ticket) => ticket.id)) },
-        );
-      });
-    return () => {
-      current = false;
-    };
-  }, [clara, query, version]);
-  return query === '' ? { query } : found;
 }
 
 /** The lanes with each column cut to its first hundred cards, unless it was opened. */

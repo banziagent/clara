@@ -21,13 +21,13 @@ export interface DragTarget {
   index: number;
 }
 
-export interface DragCallbacks {
+export interface DragCallbacks<T = DragTarget> {
   /** The card lifted. */
   start(id: string): void;
   /** Where it would land now, or nowhere. */
-  over(target: DragTarget | undefined): void;
+  over(target: T | undefined): void;
   /** Let go over a target. */
-  drop(id: string, target: DragTarget): void;
+  drop(id: string, target: T): void;
   /** Let go anywhere else, or Escape. */
   cancel(): void;
 }
@@ -72,14 +72,18 @@ function scroller(from: Element | null, axis: 'x' | 'y', root: Element): HTMLEle
 
 /**
  * Starts watching a press on a card. Returns at once; the drag, if there is one, runs on the
- * window's pointer events until the pointer is let go.
+ * window's pointer events until the pointer is let go. Where it would land is read from the
+ * board's columns, unless `find` says otherwise (a long list finds it from where its rows are
+ * drawn, since most of them are not on the page).
  */
-export function pressCard(
+export function pressCard<T = DragTarget>(
   event: PointerEvent,
   id: string,
   face: HTMLElement,
   root: HTMLElement,
-  callbacks: DragCallbacks,
+  callbacks: DragCallbacks<T>,
+  find: (x: number, y: number) => T | undefined = (x, y) =>
+    targetAt(x, y, id, root) as T | undefined,
 ): void {
   if (event.button !== 0 || event.isPrimary === false) return;
   const touch = event.pointerType === 'touch';
@@ -92,7 +96,7 @@ export function pressCard(
   let ghost: HTMLElement | undefined;
   let offsetX = 0;
   let offsetY = 0;
-  let target: DragTarget | undefined;
+  let target: T | undefined;
   let frame = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -102,12 +106,8 @@ export function pressCard(
   };
 
   const aim = () => {
-    const next = targetAt(x, y, id, root);
-    if (
-      next?.status !== target?.status ||
-      next?.lane !== target?.lane ||
-      next?.index !== target?.index
-    ) {
+    const next = find(x, y);
+    if (JSON.stringify(next) !== JSON.stringify(target)) {
       target = next;
       callbacks.over(target);
     }
