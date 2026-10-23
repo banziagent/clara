@@ -188,8 +188,9 @@ and error state. Hover is `--clara-sunken`; selected is `--clara-sunken` with
 - **Toast.** Bottom right (bottom centre on a phone), one line saying what happened and an
   action ("Undo", "Retry"). Errors stay until dismissed; everything else leaves after five
   seconds and pauses while hovered or focused.
-- **Dialog.** For the few things that cannot be undone. The title says what will happen; the
-  confirm button repeats the verb ("Reject ticket").
+- **Dialog.** For the few things that cannot be undone, or that need a choice before they
+  happen (closing a sprint asks where its unfinished work goes). The title says what will
+  happen; the confirm button repeats the verb ("Reject ticket", "Close sprint").
 - **Empty state.** One sentence on what this view is for and one action to take next, never
   an illustration.
 - **Kbd.** A key in a hint: 11-pixel text on `--clara-sunken`, radius 4.

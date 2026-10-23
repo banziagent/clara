@@ -2,11 +2,12 @@
  * The views this build has (web/views/registry.ts says what an entry holds). A view joins this
  * list once it is built and tested; until then the sidebar, the palette and `g` do not offer it.
  */
-import { BacklogIcon, BoardIcon, NeedsIcon } from '../icons.js';
+import { BacklogIcon, BoardIcon, NeedsIcon, SprintIcon } from '../icons.js';
 import { BacklogView } from './backlog/backlog.js';
 import { BoardView } from './board/board.js';
 import { NeedsView } from './needs/needs.js';
 import type { ViewEntry } from './registry.js';
+import { SprintView } from './sprint/sprint.js';
 
 export const BUILT_VIEWS: readonly ViewEntry[] = [
   {
@@ -23,6 +24,14 @@ export const BUILT_VIEWS: readonly ViewEntry[] = [
     icon: BacklogIcon,
     component: BacklogView,
     filter: true,
+    listed: true,
+  },
+  {
+    name: 'sprint',
+    title: 'Sprint',
+    icon: SprintIcon,
+    component: SprintView,
+    filter: false,
     listed: true,
   },
   {
