@@ -85,6 +85,17 @@ written in its own hue. Each has a tint for the agent's mark: the hue at 12% ove
 
 People are neutral: initials on `--clara-sunken`, in `--clara-text-2`.
 
+### Charts
+
+The sprint's burndown and burnup draw the work in one blue and read it against a quiet dashed
+line in `--clara-text-3`: the ideal on the burndown, the scope on the burnup. A chart never
+uses the warm, red or green colours, which keep their meanings, nor an agent's hue. The values
+are written in text colours beside a short key of the line, never in the line's colour.
+
+| Token | Light | Dark | Meaning |
+|---|---|---|---|
+| `--clara-chart` | `#2563EB` | `#3B82F6` | The line of a chart: work left or done |
+
 ### Contrast
 
 Body text is at least 7:1 on its surface; secondary text at least 4.5:1 on every surface it

@@ -83,6 +83,7 @@ function rules(): [string, string, number][] {
     pairs.push(['--clara-warm', surface, 4.5]);
     pairs.push(['--clara-danger', surface, 4.5]);
     pairs.push(['--clara-success', surface, 4.5]);
+    pairs.push(['--clara-chart', surface, 3]);
     for (const agent of AGENTS) pairs.push([agent, surface, 4.5]);
   }
   pairs.push(['--clara-on-ink', '--clara-ink', 7]);
