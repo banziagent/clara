@@ -9,7 +9,7 @@ labels: [m4, web]
 epic: CLA-23
 rank: i0bl
 created: 2026-11-18T05:30:22Z
-updated: 2026-11-18T09:34:10Z
+updated: 2026-11-18T10:18:14Z
 started: 2026-11-18T09:34:10Z
 ---
 
@@ -17,6 +17,10 @@ The ticket panel with every field editable in place, sanitised Markdown with liv
 
 ## Acceptance criteria
 
-- [ ] Every ticket field edits in place and Markdown is sanitised
-- [ ] The backlog reorders and moves between sprints by drag and keyboard, with quick add and bulk edit
-- [ ] The sprint view draws burndown and burnup in SVG and starts and closes sprints
+- [x] Every ticket field edits in place and Markdown is sanitised
+- [x] The backlog reorders and moves between sprints by drag and keyboard, with quick add and bulk edit
+- [x] The sprint view draws burndown and burnup in SVG and starts and closes sprints
+
+## Handoff
+
+The ticket panel, the backlog and the sprint view are built and checked in the browser at 1440, 1024 and 390 in both themes, with axe clean on each. The sprint view's charts are pure functions in web/views/sprint/chart.ts, tested alone; its words and counts are in facts.ts. Decisions D-091 and D-092 record the backlog and the sprint view. Left for CLA-55: these journeys as Playwright tests, and the screenshots kept in docs/screenshots.
