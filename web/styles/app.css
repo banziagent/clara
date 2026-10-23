@@ -2018,6 +2018,18 @@ code {
   white-space: nowrap;
 }
 
+.backlog-open {
+  display: inline-flex;
+  align-items: center;
+  height: var(--clara-control-md);
+  color: var(--clara-text-2);
+  white-space: nowrap;
+}
+
+.backlog-open:hover {
+  color: var(--clara-text);
+}
+
 .backlog-state,
 .backlog-dates,
 .backlog-tally {

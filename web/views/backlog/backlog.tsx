@@ -28,6 +28,7 @@ import {
 import { isTyping } from '../../shell/keys.js';
 import { assignees, moveChange } from '../../state/actions.js';
 import { type Clara, useClara } from '../../state/context.js';
+import { formatRoute } from '../../state/router.js';
 import { isRefusal } from '../../state/store.js';
 import type { Choice } from '../../state/ui.js';
 import { pressCard } from '../board/drag.js';
@@ -495,6 +496,10 @@ export function BacklogView() {
     store.notify({
       tone: 'info',
       message: `Added ${sprint.id}, ${sprint.name}.`,
+      action: {
+        label: 'Open',
+        run: () => router.go({ view: 'sprint', sprint: sprint.id, params: {} }),
+      },
     });
   };
 
@@ -718,6 +723,16 @@ function GroupHead({ group, folded, onFold }: { group: Group; folded: boolean; o
         {points > 0 ? `, ${plural(points, 'point')}` : ''}
         {group.done > 0 ? `, ${group.done} done` : ''}
       </span>
+      {sprint === undefined ? null : (
+        <a
+          class="backlog-open"
+          href={formatRoute({ view: 'sprint', sprint: sprint.id, params: {} })}
+          // The name starts with the words shown, so speaking them finds it.
+          aria-label={`Open sprint ${sprint.id}, ${sprint.name}`}
+        >
+          Open sprint
+        </a>
+      )}
     </>
   );
 }
