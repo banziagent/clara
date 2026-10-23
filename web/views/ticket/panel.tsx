@@ -10,7 +10,7 @@
  * save over someone else's newer text is refused rather than taking it away.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { CallError, Card, Event, TicketDetail } from '../../client/types.js';
+import type { Card, Event, TicketDetail } from '../../client/types.js';
 import { Dialog } from '../../components/dialog.js';
 import { loadMarkdown, Markdown, setTask } from '../../components/markdown.js';
 import { Reply } from '../../components/reply.js';
@@ -27,40 +27,15 @@ import {
   saveBody,
   updateTicket,
 } from '../../state/actions.js';
-import { type Clara, useClara } from '../../state/context.js';
+import { useClara } from '../../state/context.js';
 import { isRefusal } from '../../state/store.js';
+import { useReading } from '../reading.js';
 import { Fields } from './fields.js';
 import { Links } from './links.js';
 import { CommentBox, TIMELINE_LIMIT, Timeline } from './timeline.js';
 
 /** A ticket's fields, from its card on the board or, archived, from the ticket itself. */
 export type Front = Card | TicketDetail['ticket'];
-
-/**
- * Reads something for the open ticket, again whenever `key` changes. While a new reading is on
- * its way the last one stays, so nothing on the panel blinks; a reading for another ticket is
- * never shown for this one.
- */
-function useReading<T>(
-  clara: Clara,
-  id: string,
-  name: string,
-  input: Record<string, unknown>,
-  key: string,
-): T | CallError | undefined {
-  const [reading, setReading] = useState<{ id: string; value: T | CallError } | undefined>();
-  useEffect(() => {
-    let current = true;
-    void clara.store.read<T>(name, input).then((value) => {
-      if (current) setReading({ id, value });
-    });
-    return () => {
-      current = false;
-    };
-    // `input` is made from `id`, which `key` carries.
-  }, [clara, id, name, key]);
-  return reading?.id === id ? reading.value : undefined;
-}
 
 /** The newest event this page has seen on a ticket: a comment changes no field, but this. */
 function newestOn(events: readonly Event[], id: string): string {
