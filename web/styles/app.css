@@ -1892,6 +1892,375 @@ code {
   }
 }
 
+/* ---- Backlog --------------------------------------------------------------------------- */
+
+/* The work to do as one ranked list, grouped by sprint (views/backlog/backlog.tsx). Only the
+   lines on screen are drawn, each placed absolutely; the view reads its line heights from the
+   four sizes below, so they are single tokens rather than sums. */
+.backlog {
+  --clara-backlog-head: var(--clara-space-12);
+  --clara-backlog-row: var(--clara-row);
+  --clara-backlog-foot: var(--clara-row);
+  --clara-backlog-gap: var(--clara-space-4);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.backlog-empty {
+  display: grid;
+  place-items: center;
+}
+
+.backlog-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--clara-space-2) var(--clara-space-3);
+  min-height: calc(var(--clara-control-md) + var(--clara-space-4));
+  padding: var(--clara-space-2) var(--clara-space-4);
+}
+
+.backlog-new {
+  margin-left: auto;
+}
+
+.backlog-bulk {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--clara-space-2);
+  margin: 0 var(--clara-space-4) var(--clara-space-2);
+  padding: var(--clara-space-2) var(--clara-space-3);
+  border: 1px solid var(--clara-border-strong);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-surface);
+  box-shadow: var(--clara-shadow-float);
+}
+
+.backlog-bulk-count {
+  margin-right: var(--clara-space-2);
+  font: var(--clara-text-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.backlog-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--clara-space-4) var(--clara-space-8);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--clara-border-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.backlog-rows {
+  position: relative;
+}
+
+.backlog-line {
+  position: absolute;
+  right: 0;
+  left: 0;
+  margin: 0;
+}
+
+.backlog-head {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--clara-space-3);
+  padding-bottom: var(--clara-space-2);
+  border-bottom: 1px solid var(--clara-border);
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+.backlog-title {
+  min-width: 0;
+  font: var(--clara-text-md);
+  font-weight: 600;
+  color: var(--clara-text);
+}
+
+.backlog-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--clara-space-2);
+  max-width: 100%;
+  height: var(--clara-control-md);
+  padding: 0 var(--clara-space-2) 0 var(--clara-space-1);
+  border: 0;
+  border-radius: var(--clara-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.backlog-fold:hover {
+  background: var(--clara-sunken);
+}
+
+.backlog-sprint-id {
+  color: var(--clara-text-3);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.backlog-sprint-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backlog-state,
+.backlog-dates,
+.backlog-tally {
+  display: inline-flex;
+  align-items: center;
+  height: var(--clara-control-md);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.backlog-state-active {
+  color: var(--clara-success);
+  font-weight: 500;
+}
+
+.backlog-open {
+  display: inline-flex;
+  align-items: center;
+  height: var(--clara-control-md);
+  margin-left: auto;
+  padding: 0 var(--clara-space-2);
+  border-radius: var(--clara-radius-sm);
+  color: var(--clara-text-2);
+  white-space: nowrap;
+}
+
+.backlog-open:hover {
+  background: var(--clara-sunken);
+  color: var(--clara-text);
+}
+
+.backlog-none {
+  display: flex;
+  align-items: center;
+  padding-left: calc(var(--clara-space-8) + var(--clara-space-1));
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+.backlog-target {
+  border-radius: var(--clara-radius-sm);
+  background: var(--clara-sunken);
+}
+
+.backlog-foot {
+  display: flex;
+  align-items: center;
+  padding-left: var(--clara-space-6);
+}
+
+.backlog-add {
+  color: var(--clara-text-3);
+}
+
+.backlog-adding {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--clara-space-2);
+  max-width: var(--clara-measure);
+}
+
+.backlog-add-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.backlog-row {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-1);
+  border-bottom: 1px solid var(--clara-border);
+}
+
+.backlog-check {
+  flex: none;
+  width: var(--clara-space-4);
+  height: var(--clara-space-4);
+  margin: 0 var(--clara-space-1);
+  accent-color: var(--clara-focus);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.backlog-row-chosen .backlog-check,
+.backlog-choosing .backlog-check {
+  opacity: 1;
+}
+
+.backlog-row:hover .backlog-check,
+.backlog-row:focus-within .backlog-check {
+  opacity: 1;
+}
+
+.backlog-face {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--clara-space-3);
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--clara-space-2);
+  border-radius: var(--clara-radius-sm);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+.backlog-face:hover {
+  background: var(--clara-sunken);
+}
+
+.backlog-row-chosen {
+  background: var(--clara-sunken);
+}
+
+.backlog-id {
+  flex: none;
+  min-width: calc(var(--clara-space-12) + var(--clara-space-2));
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.backlog-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backlog-meta {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--clara-space-2);
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+.backlog-priority,
+.backlog-holder {
+  display: inline-grid;
+  place-items: center;
+  width: var(--clara-space-4);
+}
+
+.backlog-points {
+  min-width: var(--clara-space-4);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.backlog-dragging,
+.backlog-dragging .backlog-face {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* Dragged by a pointer: the row stays, dimmed, while its copy follows the pointer. */
+.backlog-dragging .backlog-row-lifted {
+  opacity: 0.4;
+}
+
+/* Carried by the keyboard: the row itself moves, raised. */
+.backlog:not(.backlog-dragging) .backlog-row-lifted .backlog-face {
+  background: var(--clara-surface);
+  box-shadow: var(--clara-shadow-float);
+}
+
+/* A row is too wide to tilt like a card: it would drop off to one side. */
+.card-ghost.backlog-face {
+  height: var(--clara-row);
+  rotate: none;
+  border: 1px solid var(--clara-border-strong);
+  background: var(--clara-surface);
+}
+
+.backlog-drop-before::before,
+.backlog-drop-after::after {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: var(--clara-bar);
+  border-radius: var(--clara-radius-full);
+  background: var(--clara-focus);
+  content: "";
+}
+
+.backlog-drop-before::before {
+  top: calc(var(--clara-bar) / -2);
+}
+
+.backlog-drop-after::after {
+  bottom: calc(var(--clara-bar) / -2);
+}
+
+@media (max-width: 1023px) {
+  .backlog-dates {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .backlog {
+    --clara-backlog-row: var(--clara-touch);
+    --clara-backlog-foot: var(--clara-touch);
+  }
+
+  .backlog-bar,
+  .backlog-scroll {
+    padding-right: var(--clara-space-3);
+    padding-left: var(--clara-space-3);
+  }
+
+  .backlog-bulk {
+    margin: 0 var(--clara-space-3) var(--clara-space-2);
+  }
+
+  .backlog-tally,
+  .backlog-state,
+  .backlog-meta .chip,
+  .backlog-points {
+    display: none;
+  }
+
+  .backlog-foot {
+    padding-left: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .backlog-check {
+    width: var(--clara-space-5);
+    height: var(--clara-space-5);
+    opacity: 1;
+  }
+}
+
 /* ---- Motion ---------------------------------------------------------------------------- */
 
 @keyframes clara-rise {

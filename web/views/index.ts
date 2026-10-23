@@ -2,7 +2,8 @@
  * The views this build has (web/views/registry.ts says what an entry holds). A view joins this
  * list once it is built and tested; until then the sidebar, the palette and `g` do not offer it.
  */
-import { BoardIcon, NeedsIcon } from '../icons.js';
+import { BacklogIcon, BoardIcon, NeedsIcon } from '../icons.js';
+import { BacklogView } from './backlog/backlog.js';
 import { BoardView } from './board/board.js';
 import { NeedsView } from './needs/needs.js';
 import type { ViewEntry } from './registry.js';
@@ -13,6 +14,14 @@ export const BUILT_VIEWS: readonly ViewEntry[] = [
     title: 'Board',
     icon: BoardIcon,
     component: BoardView,
+    filter: true,
+    listed: true,
+  },
+  {
+    name: 'backlog',
+    title: 'Backlog',
+    icon: BacklogIcon,
+    component: BacklogView,
     filter: true,
     listed: true,
   },
