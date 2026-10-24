@@ -25,6 +25,13 @@ import {
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { closest, fail } from '../library/errors.js';
+import {
+  DOCUMENTATION_READ,
+  SETUP_AGENT_INFO,
+  SETUP_AGENTS,
+  type SetupAgent,
+  type SetupAgentInfo,
+} from '../library/setup.js';
 import { PACKAGE_NAME } from '../library/version.js';
 import {
   agentsBlock,
@@ -53,17 +60,7 @@ import { table } from './print.js';
 import type { Context } from './run.js';
 import { noBoard } from './where.js';
 
-/** The agents `clara setup` knows, by the name it is given. */
-export const SETUP_AGENTS = [
-  'claude',
-  'codex',
-  'cursor',
-  'gemini',
-  'antigravity',
-  'opencode',
-  'copilot',
-] as const;
-export type SetupAgent = (typeof SETUP_AGENTS)[number];
+export { SETUP_AGENTS, type SetupAgent };
 
 /** Other names people use for an agent, or its command. */
 const ALIASES: Readonly<Record<string, SetupAgent>> = {
@@ -73,9 +70,6 @@ const ALIASES: Readonly<Record<string, SetupAgent>> = {
 
 /** Where Claude Code finds the Clara plugin: this repository, as a marketplace. */
 export const MARKETPLACE = 'sherwinvishesh/Clara';
-
-/** The day each agent's documentation was read for the paths below (docs/VERIFIED.md). */
-const DOCUMENTATION_READ = '2026-11-16';
 
 export type SetupScope = 'project' | 'user';
 
@@ -103,11 +97,8 @@ interface Place {
   read: (path: string) => string | undefined;
 }
 
-interface AgentSpec {
+interface AgentSpec extends SetupAgentInfo {
   id: SetupAgent;
-  name: string;
-  /** Tried against the real CLI. Every other agent's files follow only its documentation. */
-  tried: boolean;
   files: (place: Place) => Target[];
   /** Said after the files, for each scope. */
   notes?: (place: Place) => string[];
@@ -283,9 +274,7 @@ const AGENT_SKILLS = '.agents/skills';
 const AGENTS: readonly AgentSpec[] = [
   {
     id: 'claude',
-    name: 'Claude Code',
-    // Claude Code 2.1.327 started the server this writes to .mcp.json: docs/EVIDENCE/M3.md.
-    tried: true,
+    ...SETUP_AGENT_INFO.claude,
     files: (place) => {
       const root = place.root;
       // A CLAUDE.md that imports AGENTS.md gets the block from there, so it is written once.
@@ -317,8 +306,7 @@ const AGENTS: readonly AgentSpec[] = [
   },
   {
     id: 'codex',
-    name: 'Codex',
-    tried: false,
+    ...SETUP_AGENT_INFO.codex,
     files: (place) => {
       const home =
         place.scope === 'project'
@@ -383,8 +371,7 @@ const AGENTS: readonly AgentSpec[] = [
   },
   {
     id: 'cursor',
-    name: 'Cursor',
-    tried: false,
+    ...SETUP_AGENT_INFO.cursor,
     files: (place) => {
       const [command, ...args] = serverCommand(place, 'agent:cursor');
       const targets = [
@@ -410,8 +397,7 @@ const AGENTS: readonly AgentSpec[] = [
   },
   {
     id: 'gemini',
-    name: 'Gemini CLI',
-    tried: false,
+    ...SETUP_AGENT_INFO.gemini,
     files: (place) => {
       const [command, ...args] = serverCommand(place, 'agent:gemini');
       return [
@@ -432,8 +418,7 @@ const AGENTS: readonly AgentSpec[] = [
   },
   {
     id: 'antigravity',
-    name: 'Antigravity',
-    tried: false,
+    ...SETUP_AGENT_INFO.antigravity,
     files: (place) => {
       const [command, ...args] = serverCommand(place, 'agent:antigravity');
       const project = place.scope === 'project';
@@ -456,8 +441,7 @@ const AGENTS: readonly AgentSpec[] = [
   },
   {
     id: 'opencode',
-    name: 'OpenCode',
-    tried: false,
+    ...SETUP_AGENT_INFO.opencode,
     files: (place) => {
       const project = place.scope === 'project';
       const folder = project ? place.root : join(place.root, '.config/opencode');
@@ -487,8 +471,7 @@ const AGENTS: readonly AgentSpec[] = [
   },
   {
     id: 'copilot',
-    name: 'Copilot CLI',
-    tried: false,
+    ...SETUP_AGENT_INFO.copilot,
     files: (place) => {
       const project = place.scope === 'project';
       const home = project ? place.root : homeOf(place, 'COPILOT_HOME', '.copilot');
