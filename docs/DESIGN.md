@@ -255,6 +255,7 @@ new place with a short fade of its outline, and panels open without sliding.
 | `p` | Change its priority |
 | `n` | What needs you |
 | `g` then `b`, `l`, `s`, `a`, `i`, `,` | Go to board, backlog, sprint, activity, idea, settings |
+| `Ctrl S` or `⌘ S` | Save the idea, on the idea view |
 
 **Moving a card by keyboard:** focus the card, `Space` to pick it up, left and right to change
 column, up and down to change place, `Space` to drop, `Escape` to put it back. Each step is

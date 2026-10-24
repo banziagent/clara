@@ -165,6 +165,13 @@ export const SHORTCUTS: readonly { keys: string[][]; does: string }[] = [
   { keys: [['g', 'a']], does: 'Go to activity' },
   { keys: [['g', 'i']], does: 'Go to the idea' },
   { keys: [['g', ',']], does: 'Go to settings' },
+  {
+    keys: [
+      ['Ctrl', 'S'],
+      ['⌘', 'S'],
+    ],
+    does: 'Save the idea, on the idea view',
+  },
   { keys: [['Space']], does: 'Pick up the focused card, then drop it' },
   { keys: [['←'], ['→']], does: 'Carry a picked-up card to another column' },
   { keys: [['?']], does: 'Show these shortcuts' },

@@ -3650,3 +3650,146 @@ code {
     padding-inline: var(--clara-space-4);
   }
 }
+
+/* ---------------------------------------------------------------------------------------
+ * Idea
+ * ------------------------------------------------------------------------------------- */
+
+.idea {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-3);
+  height: 100%;
+  min-height: calc(var(--clara-row) * 16);
+  padding: var(--clara-space-4) var(--clara-space-6);
+}
+
+.idea-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--clara-space-3);
+}
+
+/* Both sides show when there is room for them; the switch is for a narrow screen. */
+.idea-switch {
+  display: none;
+}
+
+.idea-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clara-space-3);
+  margin-right: auto;
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+}
+
+.idea-words {
+  color: var(--clara-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.idea-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--clara-space-3);
+  padding: var(--clara-space-3) var(--clara-space-4);
+  border: 1px solid var(--clara-border-strong);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-sunken);
+  font: var(--clara-text-sm);
+}
+
+.idea-notice > p {
+  flex: 1 1 calc(var(--clara-measure) * 0.6);
+}
+
+.idea-notice-actions {
+  display: flex;
+  gap: var(--clara-space-2);
+}
+
+.idea-panes {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--clara-space-6);
+  min-height: 0;
+}
+
+.idea-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-2);
+  min-height: 0;
+}
+
+.idea-caption {
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+  font-weight: 600;
+}
+
+.idea-text {
+  flex: 1;
+  min-height: calc(var(--clara-row) * 10);
+  font: var(--clara-text-sm);
+  font-family: var(--clara-font-mono);
+  line-height: 1.6;
+  resize: none;
+}
+
+.idea-help {
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+.idea-preview {
+  flex: 1;
+  min-height: 0;
+  padding: var(--clara-space-3) var(--clara-space-4);
+  overflow: auto;
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-surface);
+}
+
+.idea-preview > .prose {
+  max-width: var(--clara-measure);
+}
+
+.idea-empty {
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+@media (max-width: 767px) {
+  .idea {
+    padding: var(--clara-space-3) var(--clara-space-4);
+  }
+
+  .idea-switch {
+    display: inline-flex;
+  }
+
+  .idea-panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One side at a time: the caption is the switch's word, so it stays only for screen readers. */
+  .idea-pane-off {
+    display: none;
+  }
+
+  .idea-caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
