@@ -12,6 +12,7 @@ import {
   relativeTime,
   STATUSES,
   shortDate,
+  spans,
   stampTime,
   statusLabel,
 } from '../../../web/lib/format.js';
@@ -21,6 +22,18 @@ import type { Choice } from '../../../web/state/ui.js';
 const NOW = Date.parse('2026-11-17T12:00:00Z');
 
 describe('format', () => {
+  it('shows the commands a message quotes as code, and stray backticks as written', () => {
+    expect(spans('Fix those settings. `clara config` shows them.')).toEqual([
+      { text: 'Fix those settings. ', code: false, at: 0 },
+      { text: 'clara config', code: true, at: 21 },
+      { text: ' shows them.', code: false, at: 34 },
+    ]);
+    expect(spans('`clara trust`')).toEqual([{ text: 'clara trust', code: true, at: 1 }]);
+    expect(spans('a stray ` mark')).toEqual([{ text: 'a stray ` mark', code: false, at: 0 }]);
+    expect(spans('`one` and ` two')).toEqual([{ text: '`one` and ` two', code: false, at: 0 }]);
+    expect(spans('')).toEqual([{ text: '', code: false, at: 0 }]);
+  });
+
   it('names every status in sentence case', () => {
     expect(STATUSES.map(statusLabel)).toEqual([
       'Backlog',

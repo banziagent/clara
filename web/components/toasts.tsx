@@ -5,10 +5,20 @@
  */
 import { useEffect, useRef } from 'preact/hooks';
 import { AlertIcon, CloseIcon } from '../icons.js';
+import { spans } from '../lib/format.js';
 import { useClara } from '../state/context.js';
 import type { Toast } from '../state/store.js';
 
 const STAY_MS = 5000;
+
+/** A message as the board words it, with the commands it quotes shown as code. */
+function Said({ text }: { text: string }) {
+  return (
+    <>
+      {spans(text).map((span) => (span.code ? <code key={span.at}>{span.text}</code> : span.text))}
+    </>
+  );
+}
 
 function ToastItem({ toast }: { toast: Toast }) {
   const { store } = useClara();
@@ -53,9 +63,13 @@ function ToastItem({ toast }: { toast: Toast }) {
     <li id={`toast-${toast.id}`} class={`toast toast-${toast.tone}`}>
       {toast.tone === 'error' ? <AlertIcon class="toast-icon" /> : null}
       <div class="toast-text">
-        <p class="toast-message">{toast.message}</p>
+        <p class="toast-message">
+          <Said text={toast.message} />
+        </p>
         {toast.hint === undefined || toast.hint === '' ? null : (
-          <p class="toast-hint">{toast.hint}</p>
+          <p class="toast-hint">
+            <Said text={toast.hint} />
+          </p>
         )}
       </div>
       {toast.action === undefined ? null : (

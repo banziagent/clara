@@ -113,3 +113,27 @@ export function fieldLabel(name: string): string {
   const words = name.replaceAll('_', ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
+
+/** A piece of a message: plain words, or a command it quotes. `at` is where it starts. */
+export interface Span {
+  text: string;
+  code: boolean;
+  at: number;
+}
+
+/**
+ * A message as the board words it, for a terminal as much as a page: what it puts between
+ * backticks, such as `clara config`, is a command, to be shown as code. When the backticks do
+ * not pair up, the message is all words, as written.
+ */
+export function spans(text: string): Span[] {
+  const parts = text.split('`');
+  if (parts.length < 3 || parts.length % 2 === 0) return [{ text, code: false, at: 0 }];
+  const out: Span[] = [];
+  let at = 0;
+  parts.forEach((part, index) => {
+    if (part !== '') out.push({ text: part, code: index % 2 === 1, at });
+    at += part.length + 1;
+  });
+  return out;
+}
