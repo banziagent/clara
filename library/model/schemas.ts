@@ -248,7 +248,12 @@ export const eventSchema = z.object(eventShape);
 const checkShape = {
   name: slugSchema,
   run: z.string().min(1, 'must not be empty').max(2000),
-  timeout_s: z.number().int().min(1).max(86_400).default(600),
+  timeout_s: z
+    .number('must be a number of seconds')
+    .int('must be a whole number of seconds')
+    .min(1, 'must be 1 to 86400 seconds')
+    .max(86_400, 'must be 1 to 86400 seconds')
+    .default(600),
 };
 
 /** A command that must pass before work is reviewed: `{ name: 'test', run: 'npm test' }`. */
@@ -323,8 +328,20 @@ const configShape = {
   checks: z.array(z.looseObject(checkShape)).default([]),
   conductor: z.looseObject(conductorShape).prefault({}),
   routing: z.array(z.looseObject(routeShape)).default([]),
-  wip_limits: z.partialRecord(z.enum(STATUSES), z.number().int().min(1)).default({}),
-  stale_after_minutes: z.number().positive().max(525_600).default(120),
+  wip_limits: z
+    .partialRecord(
+      z.enum(STATUSES),
+      z
+        .number('must be a number of tickets')
+        .int('must be a whole number of tickets')
+        .min(1, 'must be at least 1 ticket'),
+    )
+    .default({}),
+  stale_after_minutes: z
+    .number('must be a number of minutes')
+    .positive('must be more than 0 minutes')
+    .max(525_600, 'must be at most 525600 minutes, a year')
+    .default(120),
   git: z.looseObject({ auto_commit: z.boolean().default(false) }).prefault({}),
   notify: z.array(z.looseObject(notifyShape)).default([]),
   automations: z.looseObject(automationsShape).prefault({}),
