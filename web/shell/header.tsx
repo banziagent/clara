@@ -8,6 +8,7 @@ import { useSignalEffect } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Button, Kbd } from '../components/ui.js';
 import { MenuIcon, NeedsIcon, PlusIcon, SearchIcon } from '../icons.js';
+import { MAC } from '../lib/platform.js';
 import {
   applySuggestion,
   awaitsValue,
@@ -22,8 +23,6 @@ import type { ViewEntry } from '../views/registry.js';
 
 /** How long the filter waits after the last key before it asks the board. */
 const SETTLE_MS = 200;
-
-const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 function Filter() {
   const { router, store, ui } = useClara();
