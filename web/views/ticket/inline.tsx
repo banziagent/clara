@@ -14,6 +14,8 @@ export interface InlineInputProps {
   class?: string;
   /** The field's name for assistive technology, when no `<label>` points at it. */
   label?: string;
+  /** The id of the text that says more about the field. */
+  describedBy?: string;
   min?: number;
   max?: number;
   step?: number | 'any';
@@ -22,6 +24,8 @@ export interface InlineInputProps {
   list?: string;
   /** Empties the field once its value is saved, for a field that adds, such as a label. */
   clearOnSave?: boolean;
+  /** Drawn as a field at all times, for a form such as the settings, not as text to point at. */
+  framed?: boolean;
   /** Saves what was typed, trimmed; false when the board said no, which puts the field back. */
   onSave(value: string): Promise<boolean>;
 }
@@ -44,18 +48,25 @@ export function InlineInput(props: InlineInputProps) {
     const saved = await props.onSave(value);
     saving.current = undefined;
     if (typing.current) return;
-    if (!saved) setText(props.value);
-    else if (props.clearOnSave === true) setText('');
+    // A field that adds keeps a refused entry, to be put right rather than typed again.
+    if (props.clearOnSave === true) {
+      if (saved) setText('');
+    } else if (!saved) setText(props.value);
   };
 
   return (
     <input
       id={props.id}
-      class={props.class === undefined ? 'input input-inline' : `input input-inline ${props.class}`}
+      class={[
+        'input',
+        props.framed === true ? 'input-sm' : 'input-inline',
+        ...(props.class === undefined ? [] : [props.class]),
+      ].join(' ')}
       type={props.type ?? 'text'}
       value={text}
       placeholder={props.placeholder}
       aria-label={props.label}
+      aria-describedby={props.describedBy}
       min={props.min}
       max={props.max}
       step={props.step}

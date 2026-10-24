@@ -3793,3 +3793,359 @@ code {
     white-space: nowrap;
   }
 }
+
+/* -------------------------------------------------------------------------------------
+ * Settings
+ * ------------------------------------------------------------------------------------- */
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-8);
+  width: 100%;
+  max-width: calc(var(--clara-measure) * 1.25);
+  margin: 0 auto;
+  padding: var(--clara-space-6) var(--clara-space-6) var(--clara-space-16);
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-4);
+  padding-top: var(--clara-space-6);
+  border-top: 1px solid var(--clara-border);
+}
+
+.settings-section:first-child,
+.settings-trust + .settings-section {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.settings-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-1);
+}
+
+.settings-heading {
+  font: var(--clara-text-lg);
+}
+
+.settings-intro,
+.settings-help {
+  max-width: var(--clara-measure);
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+}
+
+.settings-help {
+  color: var(--clara-text-3);
+}
+
+/* A command reads as one piece: it moves to the next line whole. */
+.settings .settings-intro code,
+.settings .settings-help code,
+.settings .settings-trust code {
+  white-space: nowrap;
+}
+
+/* A setting: what it is on one side, its field on the other. */
+.settings-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: var(--clara-space-2) var(--clara-space-6);
+  align-items: start;
+}
+
+.settings-row-text,
+.settings-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-1);
+}
+
+.settings-block {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-block > legend {
+  margin-bottom: var(--clara-space-1);
+  padding: 0;
+}
+
+.settings-label {
+  font: var(--clara-text-md);
+  font-weight: 500;
+}
+
+.settings-row-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-1);
+}
+
+.settings-mono {
+  font-family: var(--clara-font-mono);
+}
+
+.settings-grow {
+  flex: 1 1 calc(var(--clara-column) * 1.5);
+  min-width: 0;
+}
+
+.settings-trust {
+  display: flex;
+  gap: var(--clara-space-2);
+  align-items: flex-start;
+  padding: var(--clara-space-3) var(--clara-space-4);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-sunken);
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+}
+
+.settings .settings-trust code {
+  background: var(--clara-surface);
+}
+
+.settings-trust > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--clara-text-3);
+}
+
+.settings-empty,
+.settings-note {
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+.settings-note {
+  color: var(--clara-text-2);
+}
+
+/* People and agent profiles. */
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-surface);
+}
+
+.settings-item {
+  display: flex;
+  gap: var(--clara-space-2);
+  align-items: center;
+  min-height: var(--clara-row);
+  padding: var(--clara-space-1) var(--clara-space-2) var(--clara-space-1) var(--clara-space-3);
+}
+
+.settings-item + .settings-item {
+  border-top: 1px solid var(--clara-border);
+}
+
+.settings-item-name {
+  font: var(--clara-text-md);
+}
+
+.settings-item-note {
+  margin-right: auto;
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+.settings-item-name:has(+ .button) {
+  margin-right: auto;
+}
+
+.settings-add {
+  max-width: calc(var(--clara-column) * 1.5);
+}
+
+/* Review. */
+.settings-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-choice {
+  display: flex;
+  gap: var(--clara-space-3);
+  align-items: flex-start;
+  padding: var(--clara-space-2) var(--clara-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--clara-radius-md);
+  cursor: pointer;
+}
+
+.settings-choice:hover {
+  background: var(--clara-sunken);
+}
+
+.settings-choice:has(input[type="radio"]:checked) {
+  border-color: var(--clara-border-strong);
+  background: var(--clara-surface);
+}
+
+.settings-choice:has(input:disabled) {
+  cursor: default;
+}
+
+.settings-choice > input {
+  flex: none;
+  width: var(--clara-space-4);
+  height: var(--clara-space-4);
+  margin: calc(var(--clara-space-1) / 2) 0 0;
+  accent-color: var(--clara-focus);
+  cursor: inherit;
+}
+
+.settings-choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.settings-choice-title {
+  font: var(--clara-text-md);
+  font-weight: 500;
+}
+
+.settings-choice-help {
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+}
+
+/* Checks. */
+.settings-checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-3);
+}
+
+.settings-check {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-2);
+  padding: var(--clara-space-3) var(--clara-space-4) var(--clara-space-4);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-surface);
+}
+
+.settings-check-head {
+  display: flex;
+  gap: var(--clara-space-2);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--clara-control-sm);
+}
+
+.settings-check-name {
+  font: var(--clara-text-md);
+  font-family: var(--clara-font-mono);
+  font-weight: 600;
+}
+
+.settings-check-fields,
+.settings-new-check {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clara-space-3);
+  align-items: flex-end;
+}
+
+.settings-check-time {
+  flex: 0 1 calc(var(--clara-column) * 0.75);
+}
+
+.settings-new-check > .field:first-child {
+  flex: 0 1 calc(var(--clara-column) * 0.75);
+}
+
+.settings-new-check-taken {
+  flex-basis: 100%;
+}
+
+/* Limits. */
+.settings-limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--clara-column) * 0.5), 1fr));
+  gap: var(--clara-space-3);
+  margin-top: var(--clara-space-2);
+}
+
+/* Setting up an agent. */
+.settings-setups {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-surface);
+}
+
+.settings-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  gap: var(--clara-space-2) var(--clara-space-4);
+  align-items: center;
+  padding: var(--clara-space-2) var(--clara-space-2) var(--clara-space-2) var(--clara-space-4);
+}
+
+.settings-setup + .settings-setup {
+  border-top: 1px solid var(--clara-border);
+}
+
+.settings-setup-name {
+  display: flex;
+  flex-direction: column;
+  font: var(--clara-text-md);
+  font-weight: 500;
+}
+
+.settings-setup-note {
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+.settings-command {
+  overflow-x: auto;
+  padding: var(--clara-space-1) var(--clara-space-2);
+  border-radius: var(--clara-radius-sm);
+  background: var(--clara-sunken);
+  font: var(--clara-text-sm);
+  font-family: var(--clara-font-mono);
+  white-space: nowrap;
+  user-select: all;
+}
+
+@media (max-width: 767px) {
+  .settings {
+    gap: var(--clara-space-6);
+    padding: var(--clara-space-4) var(--clara-space-4) var(--clara-space-12);
+  }
+
+  .settings-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-setup {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .settings-command {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

@@ -14,6 +14,7 @@ import { build } from 'vite';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'dist', 'web');
 const check = process.argv.includes('--check');
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const started = Date.now();
 
 export const FIRST_LOAD_KB = 100;
@@ -41,6 +42,8 @@ await build({
   publicDir: false,
   logLevel: 'warn',
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
+  // The setup commands the settings show name the package as npm knows it (library/version.ts).
+  define: { __CLARA_PACKAGE__: JSON.stringify(pkg.name) },
   plugins: [licences],
   build: {
     outDir,
