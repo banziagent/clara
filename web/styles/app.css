@@ -794,9 +794,19 @@ code {
 }
 
 @media (max-width: 1023px) {
-  .palette-hint-text,
   .palette-hint-keys {
     display: none;
+  }
+
+  /* The words stay for screen readers: they are the button's only name. */
+  .palette-hint-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .palette-hint {
@@ -816,8 +826,15 @@ code {
     display: inline-flex;
   }
 
+  /* Out of sight, but still the page's heading for screen readers. */
   .header-title {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .filter .kbd {
