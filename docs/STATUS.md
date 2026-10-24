@@ -70,12 +70,12 @@ and `clara` answers it as an unknown command or flag.
 | Area | Commands and features | Milestone |
 |---|---|---|
 | The web board | The page `clara serve` serves: board, backlog, ticket, sprint, activity, idea and settings views, the palette, needs-you | M4 |
-| The conductor | Running agents: `agents`, `start`, `work`, `stop`, `runs`, `logs`, `review`; agent adapters; the approval bridge and its `clara_permission` tool; worktrees per run; `clara demo`; setup commands proposed by `init` | M5 |
-| The brain | Planning (`idea`, `plan`, `plan apply`, and the `clara_plan_propose` and `clara_knowledge_propose` tools), playbooks, insights (`stats`, `forecast`, `scorecard`), replay (`board --at`) | M6 |
+| The conductor | Running agents: `agents`, `start`, `work`, `stop`, `runs`, `logs`, `review`; agent adapters; the approval bridge and its `clara_permission` tool; worktrees per run; `clara demo`; setup commands proposed by `init`; the runs and review views, and routing and the conductor in the settings view | M5 |
+| The brain | Planning (`idea`, `plan`, `plan apply`, and the `clara_plan_propose` and `clara_knowledge_propose` tools), playbooks, insights (`stats`, `forecast`, `scorecard`), replay (`board --at`); the replay scrubber in the activity view and the proposed plan as a tree beside the idea | M6 |
 | GitHub native | Linking commits and branches, merge means done, `sync`, `hooks install`, the GitHub Action, `github setup`, `export --static`, `badge` | M7 |
 | Hosted | GitHub storage, sign-in, hosted MCP, the Vercel deploy | M8 |
 | Many projects | Workspaces (`init --workspace`) and the home view | M9 |
-| Reach | Notifications, routines, templates, importers (`import`, and `init` offering to import issues and TODOs), export to JSON, CSV and Markdown, attachments, `ask`, `do`, `scan`, `split`, `estimate`, live terminal views (`board --watch`, `top`) | M10 |
+| Reach | Notifications and routines, and their settings in the settings view, templates, importers (`import`, and `init` offering to import issues and TODOs), export to JSON, CSV and Markdown, attachments, `ask`, `do`, `scan`, `split`, `estimate`, live terminal views (`board --watch`, `top`) | M10 |
 | Launch kit | The full README, the docs site, release-please on pushes to main | M11 |
 
 The settings for these features (`conductor`, `routing`, `git`, `notify`, `routines`,
