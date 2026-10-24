@@ -3529,3 +3529,124 @@ code {
     height: var(--clara-touch);
   }
 }
+
+/* --- Activity: every event, newest first, under its day ----------------------------------- */
+
+.activity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-6);
+  width: 100%;
+  max-width: calc(var(--clara-measure) * 1.5);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: var(--clara-space-4) var(--clara-space-6) var(--clara-space-16);
+}
+
+.activity-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--clara-space-2) var(--clara-space-3);
+}
+
+.activity-filter {
+  display: inline-flex;
+  align-items: center;
+}
+
+.activity-filter-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--clara-space-1);
+}
+
+.activity-filter-label {
+  color: var(--clara-text-2);
+}
+
+.activity-filter-on > .button:first-child {
+  border-color: var(--clara-border-strong);
+}
+
+.activity-subject {
+  min-width: 0;
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.activity-day {
+  /* A long feed lays out only the days on screen. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto calc(var(--clara-control-md) * 8);
+}
+
+.activity-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--clara-space-2) 0;
+  border-bottom: 1px solid var(--clara-border-strong);
+  background: var(--clara-canvas);
+  font: var(--clara-text-md);
+  font-weight: 600;
+}
+
+.activity-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--clara-space-3);
+  padding: var(--clara-space-2) 0;
+  border-bottom: 1px solid var(--clara-border);
+}
+
+.activity-line {
+  min-width: 0;
+  font: var(--clara-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.activity-who {
+  font-weight: 600;
+}
+
+.activity-ticket {
+  font-family: var(--clara-font-mono);
+  white-space: nowrap;
+}
+
+.activity-title {
+  color: var(--clara-text-2);
+}
+
+.activity-when {
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--clara-space-3);
+}
+
+.activity-count {
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+}
+
+@media (max-width: 767px) {
+  .activity {
+    padding-inline: var(--clara-space-4);
+  }
+}
