@@ -96,9 +96,19 @@ export function eventText(event: Event, max = 80, quote = true): string {
     case 'view_deleted':
       return `${event.kind === 'view_saved' ? 'saved' : 'deleted'} view ${text('view')}`.trimEnd();
     case 'doc_saved':
-      return `saved ${text('path') || 'a document'}`;
+      return text('path') === 'idea.md'
+        ? 'edited the idea'
+        : `saved ${text('path') || 'a document'}`;
     case 'config_changed':
-      return 'changed the settings';
+      return text('setting') === ''
+        ? 'changed the settings'
+        : `changed the setting ${text('setting')}`;
+    case 'undone': {
+      const tickets = Array.isArray(data.tickets)
+        ? (data.tickets as unknown[]).filter((id): id is string => typeof id === 'string')
+        : [];
+      return tickets.length === 0 ? 'undid a change' : `undid a change to ${tickets.join(', ')}`;
+    }
     default:
       return event.kind.replaceAll('_', ' ');
   }
@@ -160,6 +170,66 @@ export function eventSentence(event: Event): string {
   // "made it depend on CLA-3" names the ticket where it says "it".
   if (/\bit\b/.test(text)) return `${who} ${text.replace(/\bit\b/, event.ticket)}`;
   return `${who} ${text} on ${event.ticket}`;
+}
+
+/** "title", "title and points", "title, points and sprint". */
+function listed(words: readonly string[]): string {
+  if (words.length <= 1) return words.join('');
+  return `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+}
+
+/**
+ * An event as a line of the activity feed, split around its ticket so the ticket can be a
+ * link where it falls in the sentence: "moved" CLA-12 "to In review", "commented on" CLA-12
+ * ": “…”". An event with no ticket is all `before`.
+ */
+export function eventParts(event: Event, max = 80): { before: string; after: string } {
+  const text = eventText(event, max);
+  if (event.ticket === undefined) return { before: text, after: '' };
+  const data = (event.data ?? {}) as Record<string, unknown>;
+  // The words after the verb, such as `: “Which API?”`, follow the ticket.
+  const rest = (verb: string) => (text.startsWith(verb) ? text.slice(verb.length) : '');
+  switch (event.kind) {
+    case 'moved':
+      return { before: 'moved', after: ` ${rest('moved ')}` };
+    case 'blocked':
+      return { before: 'asked about', after: rest('asked') };
+    case 'answered':
+      return { before: 'answered the question on', after: rest('answered') };
+    case 'commented':
+      return { before: 'commented on', after: rest('commented') };
+    case 'changes_requested':
+      return { before: 'asked for changes on', after: rest('asked for changes') };
+    case 'verified':
+      return { before: 'ran the checks on', after: data.passed === true ? ': passed' : ': failed' };
+    case 'assigned':
+      return typeof data.assignee === 'string'
+        ? { before: 'assigned', after: ` to ${actorName(data.assignee)}` }
+        : { before: 'unassigned', after: '' };
+    case 'updated': {
+      const fields = Array.isArray(data.fields)
+        ? (data.fields as unknown[]).filter((field): field is string => typeof field === 'string')
+        : [];
+      return fields.length === 0
+        ? { before: 'edited', after: '' }
+        : { before: `edited the ${listed(fields).replaceAll('_', ' ')} of`, after: '' };
+    }
+    case 'renumbered':
+      return { before: 'renumbered', after: rest('renumbered') };
+    default: {
+      const verb = TAKES_TICKET[event.kind];
+      if (verb !== undefined) return { before: verb, after: rest(eventText(event, max, false)) };
+      // "made it depend on CLA-3" puts the ticket where it says "it", and "took away its
+      // dependency" where it says "its".
+      const it = /\b(it|its)\b/.exec(text);
+      if (it !== null) {
+        const tail = text.slice(it.index + (it[1] as string).length).trimStart();
+        const after = it[1] === 'its' ? `’s ${tail}` : ` ${tail}`;
+        return { before: text.slice(0, it.index).trimEnd(), after: after.trimEnd() };
+      }
+      return { before: `${text} on`, after: '' };
+    }
+  }
 }
 
 /**

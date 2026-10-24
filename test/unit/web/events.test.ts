@@ -1,7 +1,13 @@
 /** What events say in the feed, on a card and in the live region. */
 import { describe, expect, it } from 'vitest';
 import { EVENT_KINDS, type Event } from '../../../library/model/types.js';
-import { eventNote, eventSentence, eventText, liveLine } from '../../../web/lib/events.js';
+import {
+  eventNote,
+  eventParts,
+  eventSentence,
+  eventText,
+  liveLine,
+} from '../../../web/lib/events.js';
 import { card } from './fakes.js';
 
 const event = (
@@ -164,5 +170,73 @@ describe('liveLine', () => {
     );
     expect(liveLine(card('CLA-12'), event('checkpointed'))).toBe('saved a checkpoint');
     expect(liveLine(card('CLA-12'), undefined)).toBeUndefined();
+  });
+});
+
+describe('eventParts', () => {
+  const line = (e: Event) => {
+    const { before, after } = eventParts(e);
+    return `${before} [${e.ticket ?? ''}]${after}`;
+  };
+
+  it('puts the ticket where it falls in the sentence', () => {
+    expect(line(event('moved', { to: 'in_review' }))).toBe('moved [CLA-12] to In review');
+    expect(line(event('claimed'))).toBe('claimed [CLA-12]');
+    expect(line(event('released'))).toBe('let go of [CLA-12]');
+    expect(line(event('created', { title: 'Fix login' }))).toBe('created [CLA-12]: “Fix login”');
+    expect(line(event('completed', { summary: 'Done it' }))).toBe('finished [CLA-12]: “Done it”');
+    expect(line(event('approved', { note: 'Nice' }))).toBe('approved [CLA-12]: “Nice”');
+    expect(line(event('approved'))).toBe('approved [CLA-12]');
+    expect(line(event('archived', { status: 'done' }))).toBe('archived [CLA-12]');
+    expect(line(event('blocked', { question: 'Which API?' }))).toBe(
+      'asked about [CLA-12]: “Which API?”',
+    );
+    expect(line(event('answered', { answer: 'v2' }))).toBe(
+      'answered the question on [CLA-12]: “v2”',
+    );
+    expect(line(event('commented', { text: 'Hi' }))).toBe('commented on [CLA-12]: “Hi”');
+    expect(line(event('changes_requested', { note: 'Tests' }))).toBe(
+      'asked for changes on [CLA-12]: “Tests”',
+    );
+    expect(line(event('verified', { passed: true }))).toBe('ran the checks on [CLA-12]: passed');
+    expect(line(event('verified', { passed: false }))).toBe('ran the checks on [CLA-12]: failed');
+    expect(line(event('assigned', { assignee: 'agent:codex' }))).toBe('assigned [CLA-12] to codex');
+    expect(line(event('assigned', {}))).toBe('unassigned [CLA-12]');
+    expect(line(event('renumbered', { old_id: 'CLA-9' }))).toBe('renumbered [CLA-12] from CLA-9');
+  });
+
+  it('names the fields edited, and where a sentence says it or its', () => {
+    expect(line(event('updated', { fields: ['title'] }))).toBe('edited the title of [CLA-12]');
+    expect(line(event('updated', { fields: ['title', 'points', 'blocked_reason'] }))).toBe(
+      'edited the title, points and blocked reason of [CLA-12]',
+    );
+    expect(line(event('updated', { fields: 'title' }))).toBe('edited [CLA-12]');
+    expect(line(event('ranked'))).toBe('reordered [CLA-12]');
+    expect(line(event('linked', { kind: 'depends_on', target: 'CLA-3' }))).toBe(
+      'made [CLA-12] depend on CLA-3',
+    );
+    expect(line(event('unlinked', { kind: 'depends_on', target: 'CLA-3' }))).toBe(
+      'took away [CLA-12]’s dependency on CLA-3',
+    );
+    expect(line(event('checkpointed', { handoff: true }))).toBe('wrote a handoff on [CLA-12]');
+  });
+
+  it('leaves an event with no ticket whole', () => {
+    expect(eventParts(event('sprint_started', { sprint: 'S3' }, 'ada', null))).toEqual({
+      before: 'started sprint S3',
+      after: '',
+    });
+  });
+
+  it('says what an undo, a setting and the idea changed', () => {
+    expect(
+      eventText(event('undone', { op: 'ticket.create', tickets: ['CLA-4'] }, 'ada', null)),
+    ).toBe('undid a change to CLA-4');
+    expect(eventText(event('undone', { op: 'config.set' }, 'ada', null))).toBe('undid a change');
+    expect(eventText(event('config_changed', { setting: 'review.mode' }, 'ada', null))).toBe(
+      'changed the setting review.mode',
+    );
+    expect(eventText(event('doc_saved', { path: 'idea.md' }, 'ada', null))).toBe('edited the idea');
+    expect(eventText(event('doc_saved', { path: 'notes.md' }, 'ada', null))).toBe('saved notes.md');
   });
 });
