@@ -53,6 +53,27 @@ test('work in review is sent back with a note, and its holder keeps it', async (
   });
 });
 
+test('work in review is rejected from its ticket, with a reason for the next person', async ({
+  page,
+  board,
+}) => {
+  await board.open(page, 'ticket/PAY-8');
+  await page
+    .getByRole('complementary', { name: /PAY-8/ })
+    .getByRole('button', { name: 'Reject' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Reject PAY-8' });
+  const why = dialog.getByRole('textbox', { name: 'Why' });
+  await expect(why).toBeFocused();
+  await page.keyboard.type('The property test rounds the expected value the same wrong way.');
+  await dialog.getByRole('button', { name: 'Reject ticket' }).click();
+
+  await expect(toasts(page)).toContainText('Rejected PAY-8; it is back in todo.');
+  const rejected = ticketOnDisk(board, 'PAY-8');
+  expect(rejected.status).toBe('todo');
+  expect(rejected.assignee).toBeUndefined();
+});
+
 test('a sprint is closed with its unfinished work carried over, and the next one started', async ({
   page,
   board,
@@ -62,7 +83,7 @@ test('a sprint is closed with its unfinished work carried over, and the next one
   await page.getByRole('button', { name: 'Close sprint' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Close S1, Checkout' });
-  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: 'Back to the backlog' })).toBeFocused();
   await dialog.getByRole('radio', { name: 'Into S2, Refunds' }).check();
   await dialog.getByRole('button', { name: 'Close sprint' }).click();
   await expect(dialog).toBeHidden();

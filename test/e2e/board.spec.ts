@@ -8,7 +8,7 @@ test('a ticket added from the board is on the board and on disk', async ({ page,
   await board.open(page, 'board');
   await page.keyboard.press('c');
   const dialog = page.getByRole('dialog', { name: 'New ticket' });
-  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Title' })).toBeFocused();
   await dialog.getByLabel('Title').fill('Send a receipt by email');
   await dialog.getByRole('button', { name: 'Add ticket' }).click();
   await expect(dialog).toBeHidden();
