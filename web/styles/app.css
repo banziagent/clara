@@ -2338,23 +2338,6 @@ code {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .dialog-box,
-  .toast,
-  .panel,
-  .card-live-dot,
-  .connection-connecting .connection-dot {
-    animation: none;
-  }
-
-  .nav-item,
-  .button,
-  .card,
-  .column {
-    transition: none;
-  }
-}
-
 /* ---- Needs you ------------------------------------------------------------------------- */
 
 /* What waits on the person (views/needs/needs.tsx): a column at text width, the items
@@ -4155,5 +4138,28 @@ code {
   .settings-command {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+}
+
+/* ---- Reduced motion -------------------------------------------------------------------- */
+
+/*
+ * Nothing slides, rises or pulses. Last in the file, so it wins over every rule that sets
+ * motion; a rule placed after it would move again (test/unit/web/styles.test.ts holds this).
+ */
+@media (prefers-reduced-motion: reduce) {
+  .dialog-box,
+  .toast,
+  .panel,
+  .card-live-dot,
+  .connection-connecting .connection-dot {
+    animation: none;
+  }
+
+  .nav-item,
+  .button,
+  .card,
+  .column {
+    transition: none;
   }
 }

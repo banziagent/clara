@@ -1,9 +1,10 @@
 /**
  * Every view, the ticket panel and every dialog, checked with axe in the light theme and the
  * dark one. A serious or critical violation fails the journey and names the rule and where.
+ * With reduced motion asked for, nothing on the page moves.
  */
 import type { Page } from '@playwright/test';
-import { expect, seriousViolations, test } from './clara.js';
+import { expect, seriousViolations, test, toasts } from './clara.js';
 
 const VIEWS = [
   ['board', 'Board'],
@@ -61,6 +62,29 @@ const OVERLAYS: readonly [string, (page: Page) => Promise<void>][] = [
     },
   ],
 ];
+
+test('with reduced motion, the panel, a dialog and a toast do not move', async ({
+  page,
+  board,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await board.open(page, 'ticket/PAY-6');
+  await expect(page.getByRole('complementary', { name: /PAY-6/ })).toBeVisible();
+  await page.keyboard.press('c');
+  await expect(page.getByRole('dialog', { name: 'New ticket' })).toBeVisible();
+  await page.keyboard.type('Refund in the original currency');
+  await page.keyboard.press('Enter');
+  await expect(toasts(page)).toContainText('Added PAY-13.');
+  const running = await page.evaluate(() =>
+    document
+      .getAnimations()
+      .map((animation) =>
+        animation instanceof CSSAnimation ? animation.animationName : 'a scripted animation',
+      ),
+  );
+  // A card that changed column still fades an outline, which does not move (flip.ts).
+  expect(running.filter((name) => name !== 'clara-arrived')).toEqual([]);
+});
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`in the ${scheme} theme`, () => {

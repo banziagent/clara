@@ -114,6 +114,14 @@ describe('app.css', () => {
     expect(missing).toEqual([]);
   });
 
+  it('sets no motion after the reduced-motion block, which would override it', () => {
+    const at = css.indexOf('@media (prefers-reduced-motion: reduce)');
+    expect(at).toBeGreaterThan(0);
+    const after = css.slice(at);
+    const motion = [...after.matchAll(/\b(animation|transition)(?:-[a-z-]+)?\s*:\s*([^;]+);/g)];
+    expect(motion.filter((m) => m[2]?.trim() !== 'none').map((m) => m[0])).toEqual([]);
+  });
+
   it('finds the board’s classes, so the check above is looking at something', () => {
     const used = usedClasses();
     for (const name of ['card', 'card-blocked', 'card-slot-agent', 'card-ghost', 'column-target']) {
