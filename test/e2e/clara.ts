@@ -1,0 +1,269 @@
+/**
+ * What every journey stands on: a board made with the real CLI, a real `clara serve` on it,
+ * and a page that opened the link the server printed. Nothing here talks to the server
+ * behind the page's back except `board.clara`, which is the CLI a teammate or an agent runs
+ * in the same folder.
+ *
+ * The board is seeded once per worker and copied for each test, so a test may change
+ * anything without another test seeing it. Git and Clara read nothing from this machine's
+ * own settings: each copy has its own `CLARA_HOME` and an empty global git config.
+ */
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import AxeBuilder from '@axe-core/playwright';
+import { test as base, expect, type Page } from '@playwright/test';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const CLI = join(ROOT, 'dist', 'cli.js');
+
+/** The person the server acts for, as `clara serve` was started by them. */
+export const ME = 'ada';
+
+interface Folder {
+  root: string;
+  board: string;
+  home: string;
+}
+
+function environment(folder: Folder, actor: string): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    CLARA_HOME: folder.home,
+    CLARA_ACTOR: actor,
+    NO_COLOR: '1',
+    GIT_CONFIG_GLOBAL: join(folder.root, 'gitconfig'),
+    GIT_CONFIG_NOSYSTEM: '1',
+  };
+}
+
+function run(folder: Folder, actor: string, command: string, args: readonly string[]): string {
+  try {
+    return execFileSync(command, args, {
+      cwd: folder.board,
+      env: environment(folder, actor),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch (error) {
+    const failed = error as { stdout?: string; stderr?: string; message: string };
+    throw new Error(
+      `${command} ${args.join(' ')} failed as ${actor}:\n${failed.stderr ?? ''}${failed.stdout ?? ''}`,
+    );
+  }
+}
+
+const clara = (folder: Folder, actor: string, args: readonly string[]) =>
+  run(folder, actor, process.execPath, [CLI, ...args]);
+const git = (folder: Folder, args: readonly string[]) => run(folder, ME, 'git', args);
+
+function day(offset: number): string {
+  const at = new Date();
+  at.setUTCDate(at.getUTCDate() + offset);
+  return at.toISOString().slice(0, 10);
+}
+
+function makeFolder(prefix: string): Folder {
+  const root = mkdtempSync(join(tmpdir(), prefix));
+  const folder = { root, board: join(root, 'board'), home: join(root, 'home') };
+  writeFileSync(join(root, 'gitconfig'), '');
+  return folder;
+}
+
+/** A ticket to add: its title and the `clara add` options it needs. */
+type Seed = [title: string, ...options: string[]];
+
+const SPRINT_1 = ['--sprint', '1', '--status', 'todo'];
+const BACKLOG = ['--status', 'backlog'];
+
+/** PAY-1 to PAY-12, in the order they get their ids. */
+// biome-ignore format: one ticket to a line reads as the board it makes.
+const TICKETS: readonly Seed[] = [
+  ['Card payments', '-t', 'epic'],
+  ['Refunds', '-t', 'epic'],
+  ['Tokenise card numbers before they reach the API', '--epic', 'PAY-1', '-p', 'p0',
+    '--points', '5', '-l', 'security,api', ...SPRINT_1, '--criteria', 'No card number is stored',
+    '--criteria', 'Tokens expire after use', '--criteria', 'The vault is audited'],
+  ['Retry failed webhooks with backoff', '--epic', 'PAY-1', '-p', 'p1', '--points', '3',
+    '-l', 'webhooks', ...SPRINT_1],
+  ['Show a receipt after checkout', '--epic', 'PAY-1', '-p', 'p2', '--points', '2', '-l', 'ui',
+    ...SPRINT_1],
+  ['Partial refunds from the dashboard', '--epic', 'PAY-2', '-p', 'p1', '--points', '5',
+    '-l', 'ui,refunds', ...SPRINT_1, '--criteria', 'Refund any amount up to the charge',
+    '--criteria', 'The customer gets an email'],
+  ['Refund webhooks update the order', '--epic', 'PAY-2', '-p', 'p2', '--points', '3',
+    '-l', 'webhooks', ...SPRINT_1],
+  ['Flaky currency rounding test', '-t', 'bug', '-p', 'p1', '--points', '1', '-l', 'tests,ci',
+    ...SPRINT_1, '--criteria', 'Rounding happens in one place'],
+  ['Spike: compare 3DS providers', '-t', 'spike', '-p', 'p3', '--points', '1', '--sprint', '2',
+    '--status', 'todo'],
+  ['Document the payments API', '-t', 'chore', '-p', 'p3', '-l', 'docs', ...BACKLOG],
+  ['Support Apple Pay', '--epic', 'PAY-1', '-p', 'p2', '--points', '8', ...BACKLOG],
+  ['Rate-limit the refund endpoint', '--epic', 'PAY-2', '-p', 'p1', '-l', 'security', ...BACKLOG],
+];
+
+const IDEA = `# Payments
+
+Take card payments and refunds without a person in the loop for the common case.
+
+## Who it is for
+
+Shops with one developer and no finance team.
+`;
+
+/**
+ * A payments team's board on the first day of a sprint: an agent at work, an agent blocked
+ * on a question for a person, work waiting for review, work done, and a backlog to plan.
+ * The next ticket added is PAY-13.
+ */
+// biome-ignore format: each command kept to the lines a person would type it on.
+function seed(): Folder {
+  const folder = makeFolder('clara-e2e-seed-');
+  run({ ...folder, board: folder.root }, ME, 'git', ['init', '-q', folder.board]);
+  git(folder, ['config', 'user.name', 'Ada Lovelace']);
+  git(folder, ['config', 'user.email', 'ada@example.invalid']);
+  git(folder, ['config', 'commit.gpgsign', 'false']);
+  const as = (actor: string, ...args: string[]) => clara(folder, actor, [...args, '--quiet']);
+  const commit = (message: string) => {
+    git(folder, ['add', '-A']);
+    git(folder, ['commit', '-q', '-m', message]);
+  };
+
+  as(ME, 'init', '--yes', '--key', 'PAY', '--name', 'Payments');
+  as(ME, 'config', 'people', '["ada","bharat"]');
+  as(ME, 'sprint', 'create', 'Checkout', '--goal', 'People can pay by card',
+    '--start', day(0), '--end', day(13));
+  as(ME, 'sprint', 'create', 'Refunds', '--goal', 'Refunds without a support ticket',
+    '--start', day(14), '--end', day(27));
+  for (const [title, ...options] of TICKETS) as(ME, 'add', title, ...options);
+  as(ME, 'sprint', 'start', 'S1');
+  writeFileSync(join(folder.board, '.clara', 'idea.md'), IDEA);
+  commit('Plan the checkout sprint');
+
+  as('agent:claude', 'claim', 'PAY-3');
+  as('agent:claude', 'checkpoint', 'PAY-3',
+    'Vault client written; wiring the token exchange into checkout', '--done', '1');
+  as(ME, 'claim', 'PAY-4');
+  as(ME, 'move', 'PAY-5', 'done');
+  as('agent:codex', 'claim', 'PAY-6');
+  as('agent:codex', 'block', 'PAY-6', 'The refund limit is not decided', '--question',
+    'Can a refund be larger than the original charge, for example to cover shipping?');
+  as('agent:claude', 'claim', 'PAY-8');
+  as('agent:claude', 'checkpoint', 'PAY-8', 'Rounding now uses banker’s rounding in one place',
+    '--done', '1');
+  commit('Round in one place');
+  as('agent:claude', 'complete', 'PAY-8',
+    'Currency rounding happens in one function, with a property test');
+  commit('Send the rounding fix for review');
+  return folder;
+}
+
+export interface Board {
+  /** The folder the board is in. */
+  dir: string;
+  /** The link `clara serve` printed, with its key. */
+  link: string;
+  /** Runs the CLI in the board's folder, as a person or an agent; returns what it printed. */
+  clara(args: readonly string[], as?: string): string;
+  /** Opens the page from the printed link, then goes to a view (`board`, `ticket/PAY-3`…). */
+  open(page: Page, route?: string): Promise<void>;
+}
+
+async function serve(folder: Folder): Promise<{ child: ChildProcess; link: string }> {
+  const child = spawn(process.execPath, [CLI, 'serve', '--port', '0', '--json'], {
+    cwd: folder.board,
+    env: environment(folder, ME),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let out = '';
+  let err = '';
+  child.stderr?.on('data', (chunk: Buffer) => {
+    err += chunk.toString('utf8');
+  });
+  const link = await new Promise<string>((done, fail) => {
+    child.stdout?.on('data', (chunk: Buffer) => {
+      out += chunk.toString('utf8');
+      try {
+        done((JSON.parse(out) as { link: string }).link);
+      } catch {
+        // Not all of it yet.
+      }
+    });
+    child.on('exit', (code) => fail(new Error(`clara serve stopped (${code}):\n${err}${out}`)));
+  });
+  return { child, link };
+}
+
+function stop(child: ChildProcess): Promise<void> {
+  if (child.exitCode !== null) return Promise.resolve();
+  return new Promise((done) => {
+    child.on('exit', () => done());
+    child.kill('SIGINT');
+  });
+}
+
+export const test = base.extend<{ board: Board }, { seeded: Folder }>({
+  seeded: [
+    // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the fixtures a fixture needs from this.
+    async ({}, use) => {
+      const folder = seed();
+      await use(folder);
+      rmSync(folder.root, { recursive: true, force: true });
+    },
+    { scope: 'worker' },
+  ],
+  board: async ({ seeded }, use) => {
+    const folder = makeFolder('clara-e2e-');
+    cpSync(seeded.board, folder.board, { recursive: true });
+    const { child, link } = await serve(folder);
+    await use({
+      dir: folder.board,
+      link,
+      clara: (args, as = ME) => clara(folder, as, args),
+      async open(page, route) {
+        await page.goto(link);
+        // Live means the page has the board and its listeners: Preact attaches them after a
+        // paint, so a key pressed the moment the board shows could land before them.
+        await expect(page.getByRole('status').filter({ hasText: /^Live$/ })).toBeVisible();
+        if (route !== undefined) {
+          await page.evaluate((hash) => {
+            location.hash = hash;
+          }, `#/${route}`);
+          await expect(page).toHaveURL(new RegExp(`#/${route.replace(/[?]/g, '\\?')}$`));
+        }
+      },
+    });
+    await stop(child);
+    rmSync(folder.root, { recursive: true, force: true });
+  },
+});
+
+export { expect };
+
+/** Where the page says what it did, with Undo when it can be undone. */
+export const toasts = (page: Page) => page.getByRole('region', { name: 'Notifications' });
+
+/** A card's face on the board, which takes the keyboard and the pointer. */
+export const card = (page: Page, id: string) => page.locator(`[data-card-face="${id}"]`);
+
+/** A column of the board, by status. */
+export const column = (page: Page, status: string) => page.locator(`ul[data-column="${status}"]`);
+
+/** A ticket as the CLI shows it, read from disk. */
+export function ticketOnDisk(board: Board, id: string): Record<string, unknown> {
+  return (JSON.parse(board.clara(['show', id, '--json'])) as { ticket: Record<string, unknown> })
+    .ticket;
+}
+
+/** The serious and critical axe violations on the page as it is, as lines to read. */
+export async function seriousViolations(page: Page): Promise<string[]> {
+  const result = await new AxeBuilder({ page }).analyze();
+  return result.violations
+    .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
+    .map(
+      (violation) =>
+        `${violation.id}: ${violation.help} (${violation.nodes.map((node) => node.target.join(' ')).join(', ')})`,
+    );
+}
