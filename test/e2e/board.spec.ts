@@ -1,0 +1,89 @@
+/**
+ * The board: adding a ticket, moving one by pointer and by keyboard, and a change made in a
+ * terminal arriving on the open page without a reload, without losing words being typed.
+ */
+import { card, column, expect, test, ticketOnDisk, toasts } from './clara.js';
+
+test('a ticket added from the board is on the board and on disk', async ({ page, board }) => {
+  await board.open(page, 'board');
+  await page.keyboard.press('c');
+  const dialog = page.getByRole('dialog', { name: 'New ticket' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Title').fill('Send a receipt by email');
+  await dialog.getByRole('button', { name: 'Add ticket' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(toasts(page)).toContainText('Added PAY-13.');
+  await expect(column(page, 'todo').locator('[data-card-face="PAY-13"]')).toContainText(
+    'Send a receipt by email',
+  );
+  expect(ticketOnDisk(board, 'PAY-13')).toMatchObject({
+    title: 'Send a receipt by email',
+    status: 'todo',
+  });
+});
+
+test('a card dragged to another column moves there, and on disk', async ({ page, board }) => {
+  await board.open(page, 'board');
+  const from = card(page, 'PAY-7');
+  const to = column(page, 'in_progress');
+  const start = await from.boundingBox();
+  const end = await to.boundingBox();
+  if (start === null || end === null) throw new Error('The card or the column is not on screen.');
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  // A few steps, as a hand would, so the board sees a drag and not a click.
+  await page.mouse.move(start.x + start.width / 2 + 20, start.y + start.height / 2, { steps: 4 });
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height - 40, { steps: 12 });
+  await page.mouse.up();
+
+  await expect(to.locator('[data-card-face="PAY-7"]')).toBeVisible();
+  await expect.poll(() => ticketOnDisk(board, 'PAY-7').status).toBe('in_progress');
+});
+
+test('a card carried by keyboard moves, and Escape puts one back', async ({ page, board }) => {
+  await board.open(page, 'board');
+  const face = card(page, 'PAY-9');
+  await face.focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Space');
+  await expect(column(page, 'in_progress').locator('[data-card-face="PAY-9"]')).toBeFocused();
+  await expect.poll(() => ticketOnDisk(board, 'PAY-9').status).toBe('in_progress');
+
+  // Picked up, carried, then put back: nothing moves.
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Escape');
+  await expect(column(page, 'in_progress').locator('[data-card-face="PAY-9"]')).toBeVisible();
+  expect(ticketOnDisk(board, 'PAY-9').status).toBe('in_progress');
+});
+
+test('a change made in a terminal reaches the open page within a second', async ({
+  page,
+  board,
+}) => {
+  await board.open(page, 'board');
+  await expect(column(page, 'todo').locator('[data-card-face="PAY-7"]')).toBeVisible();
+  board.clara(['move', 'PAY-7', 'done', '--quiet']);
+  await expect(column(page, 'done').locator('[data-card-face="PAY-7"]')).toBeVisible({
+    timeout: 1_000,
+  });
+
+  board.clara(['add', 'Accept bank transfers', '--status', 'backlog', '--quiet']);
+  await expect(column(page, 'backlog').locator('[data-card-face="PAY-13"]')).toContainText(
+    'Accept bank transfers',
+    { timeout: 1_000 },
+  );
+});
+
+test('words being typed on a ticket survive a change to it from elsewhere', async ({
+  page,
+  board,
+}) => {
+  await board.open(page, 'ticket/PAY-4');
+  const comment = page.getByLabel('Comment on PAY-4');
+  await comment.fill('Backoff doubles up to five minutes');
+  board.clara(['edit', 'PAY-4', '--add-labels', 'reliability', '--quiet']);
+  await expect(page.getByRole('complementary', { name: /PAY-4/ })).toContainText('reliability');
+  await expect(comment).toHaveValue('Backoff doubles up to five minutes');
+});
