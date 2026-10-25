@@ -278,6 +278,7 @@ function Review({ card }: { card: Card }) {
             id={noteId}
             class="textarea"
             rows={3}
+            autoFocus
             value={note}
             placeholder="What was wrong with it; the next person to pick it up reads this"
             onInput={(event) => setNote(event.currentTarget.value)}

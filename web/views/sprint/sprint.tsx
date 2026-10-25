@@ -654,7 +654,13 @@ function CloseSprint({
           <Button kind="quiet" onClick={onClose}>
             Cancel
           </Button>
-          <Button kind="primary" type="submit" form="sprint-close-form" disabled={sending}>
+          <Button
+            kind="primary"
+            type="submit"
+            form="sprint-close-form"
+            disabled={sending}
+            autoFocus={unfinished === 0}
+          >
             Close sprint
           </Button>
         </>
@@ -682,6 +688,8 @@ function CloseSprint({
                 name="sprint-into"
                 value=""
                 checked={into === ''}
+                // The dialog opens on the choice it asks for, not on its close button.
+                autoFocus={into === ''}
                 onChange={() => setInto('')}
               />
               <span>Back to the backlog</span>
@@ -693,6 +701,7 @@ function CloseSprint({
                   name="sprint-into"
                   value={other.id}
                   checked={into === other.id}
+                  autoFocus={into === other.id}
                   onChange={() => setInto(other.id)}
                 />
                 <span>

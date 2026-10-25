@@ -85,6 +85,8 @@ function Form({ start, onDone }: { start: NewTicket; onDone(): void }) {
           id="new-title"
           class="input input-lg"
           type="text"
+          // biome-ignore lint/a11y/noAutofocus: this form is the body of a modal dialog, which opens on its first field (WAI-ARIA dialog pattern), so `c` and then typing writes a ticket.
+          autoFocus
           value={title}
           maxLength={200}
           autoComplete="off"
