@@ -349,6 +349,14 @@ code {
   user-select: none;
 }
 
+/*
+ * The initials are drawn, not written: they stand beside a name that is already there, so
+ * they stay out of the text that names a control (WCAG 2.5.3) and out of copied text.
+ */
+.mark::before {
+  content: attr(data-initials);
+}
+
 .mark-sm {
   width: var(--clara-mark-sm);
   height: var(--clara-mark-sm);

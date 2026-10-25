@@ -62,10 +62,9 @@ export function Mark({ actor, size = 'md' }: { actor: string; size?: 'sm' | 'md'
     <span
       class={`mark mark-${size} ${agent ? `mark-agent hue-${hueOf(name)}` : 'mark-person'}`}
       title={agent ? `${name} (agent)` : name}
+      data-initials={initials(actor)}
       aria-hidden="true"
-    >
-      {initials(actor)}
-    </span>
+    />
   );
 }
 
