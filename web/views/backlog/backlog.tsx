@@ -757,14 +757,16 @@ function Row({
   if (drop !== undefined) classes.push(`backlog-drop-${drop}`);
   return (
     <div class={classes.join(' ')} style={style} data-row={card.id}>
-      <input
-        type="checkbox"
-        class="backlog-check"
-        checked={chosen}
-        tabIndex={tabbable ? 0 : -1}
-        aria-label={`Choose ${card.id}`}
-        onClick={(event) => onChoose(card.id, event.shiftKey)}
-      />
+      <label class="backlog-pick">
+        <input
+          type="checkbox"
+          class="backlog-check"
+          checked={chosen}
+          tabIndex={tabbable ? 0 : -1}
+          aria-label={`Choose ${card.id}`}
+          onClick={(event) => onChoose(card.id, event.shiftKey)}
+        />
+      </label>
       {/* biome-ignore lint/a11y/useSemanticElements: a row holds a title, chips and a mark, and is dragged; a button cannot hold all of it. */}
       <div
         class="backlog-face"

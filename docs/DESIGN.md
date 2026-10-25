@@ -117,6 +117,7 @@ System fonts, so nothing is downloaded and every platform looks native:
 | `--clara-text-lg` | 15 / 20 | 500 | Section titles |
 | `--clara-text-xl` | 20 / 28 | 600 | A ticket's title, a view's title |
 | `--clara-text-2xl` | 24 / 32 | 600 | Empty-state headlines |
+| `--clara-text-touch` | 16 / 24 | 400 | Fields on a phone, which zooms in on smaller text |
 
 Weights are 400, 500 and 600, never bold-on-bold. Ticket ids, counts, points and dates use
 tabular figures (`font-variant-numeric: tabular-nums`) so columns of numbers line up. Ids are
@@ -128,7 +129,8 @@ set in capitals.
 - **Grid.** Every size is a multiple of 4 pixels. Spacing tokens: `--clara-space-1` 4,
   `-2` 8, `-3` 12, `-4` 16, `-5` 20, `-6` 24, `-8` 32, `-10` 40, `-12` 48, `-16` 64.
 - **Controls.** 28 pixels tall (24 when small, 32 for the main input of a view). Touch targets
-  on a phone are at least 40 by 40, with the extra as padding, not as visual size.
+  on a phone are at least 40 by 40, with the extra as padding, not as visual size; a field,
+  which cannot carry an invisible hit area, is 40 tall there instead.
 - **Sizes of parts.** Chips 20 tall (`--clara-chip`); marks 16, 20 and 28
   (`--clara-mark-sm/md/lg`); the agent bar, the drop line and the focus ring 2 (`--clara-bar`,
   `--clara-ring`); the live dot 8 (`--clara-dot`); the filter at most 480 wide; dialogs 400,

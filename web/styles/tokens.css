@@ -51,6 +51,7 @@
   --clara-text-lg: 500 15px / 20px var(--clara-font-sans);
   --clara-text-xl: 600 20px / 28px var(--clara-font-sans);
   --clara-text-2xl: 600 24px / 32px var(--clara-font-sans);
+  --clara-text-touch: 400 16px / 24px var(--clara-font-sans);
 
   --clara-space-1: 4px;
   --clara-space-2: 8px;
