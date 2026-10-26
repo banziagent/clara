@@ -1,0 +1,85 @@
+/**
+ * The views, each with something to wait for, so a check or a screenshot sees the view at
+ * rest rather than on its way in. Shared by the screenshot comparison and `npm run screenshots`.
+ */
+import type { Page } from '@playwright/test';
+import { expect } from './clara.js';
+
+export interface View {
+  /** The address after `#/`. */
+  route: string;
+  /** A name for a file. */
+  name: string;
+  ready(page: Page): Promise<void>;
+}
+
+export const VIEWS: readonly View[] = [
+  {
+    route: 'board',
+    name: 'board',
+    ready: (page) => expect(page.locator('[data-card-face="PAY-3"]')).toBeVisible(),
+  },
+  {
+    route: 'ticket/PAY-3',
+    name: 'ticket',
+    ready: (page) =>
+      expect(page.getByRole('checkbox', { name: 'No card number is stored' })).toBeVisible(),
+  },
+  {
+    route: 'needs',
+    name: 'needs',
+    ready: (page) => expect(page.locator('li.need').first()).toBeVisible(),
+  },
+  {
+    route: 'backlog',
+    name: 'backlog',
+    ready: (page) => expect(page.getByText('9 tickets to do')).toBeVisible(),
+  },
+  {
+    route: 'sprint',
+    name: 'sprint',
+    ready: (page) => expect(page.getByRole('img', { name: /Burndown/ })).toBeVisible(),
+  },
+  {
+    route: 'activity',
+    name: 'activity',
+    ready: (page) => expect(page.locator('.activity-day').first()).toBeVisible(),
+  },
+  {
+    route: 'idea',
+    name: 'idea',
+    // A phone shows the text being written and keeps the preview behind a switch.
+    ready: async (page) => {
+      await expect(page.locator('#idea-text')).toHaveValue(/Who it is for/);
+      if (await page.locator('[aria-labelledby="idea-read"]').isVisible()) {
+        await expect(page.getByRole('heading', { name: 'Who it is for' })).toBeVisible();
+      }
+    },
+  },
+  {
+    route: 'settings',
+    name: 'settings',
+    ready: (page) => expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible(),
+  },
+];
+
+/** A view by its name. */
+export function view(name: string): View {
+  const found = VIEWS.find((each) => each.name === name);
+  if (found === undefined) throw new Error(`There is no view called ${name}.`);
+  return found;
+}
+
+/**
+ * Goes to a view on the open page, without loading it again, and waits for it at rest: its own
+ * content, and the header's count of what needs the person (the sample board has two), which
+ * is asked for once the board has been still a moment.
+ */
+export async function goTo(page: Page, view: View): Promise<void> {
+  await page.evaluate((hash) => {
+    location.hash = hash;
+  }, `#/${view.route}`);
+  await view.ready(page);
+  await expect(page.locator('#clara-main [aria-busy="true"]')).toHaveCount(0);
+  await expect(page.locator('a.counter')).toHaveAccessibleName('2 tickets need you');
+}

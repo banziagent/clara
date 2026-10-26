@@ -59,10 +59,15 @@ const clara = (folder: Folder, actor: string, args: readonly string[]) =>
   run(folder, actor, process.execPath, [CLI, ...args]);
 const git = (folder: Folder, args: readonly string[]) => run(folder, ME, 'git', args);
 
+/**
+ * A date some days from today, as the page counts days: in this machine's time zone, which the
+ * browser shares. A UTC date would be tomorrow's for part of the day, west of Greenwich.
+ */
 function day(offset: number): string {
   const at = new Date();
-  at.setUTCDate(at.getUTCDate() + offset);
-  return at.toISOString().slice(0, 10);
+  at.setDate(at.getDate() + offset);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
 }
 
 function makeFolder(prefix: string): Folder {

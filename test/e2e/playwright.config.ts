@@ -19,7 +19,17 @@ export default defineConfig({
   timeout: 30_000,
   expect: {
     timeout: 5_000,
-    toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide' },
+    // Measured, not guessed (docs/EVIDENCE/M4.md). Run to run, a few card corners differ by
+    // up to 5 levels of 255; a threshold of 0.02 passes them. Playwright's default of 0.2 also
+    // passes a pale fill gone (the board's columns against a white page) and counts a changed
+    // sentence as 87 pixels, which the 100 pixels of slack this had let through. At 0.02 the
+    // sentence is 154 pixels and the columns 837,453; 10 pixels of slack is for another machine.
+    toHaveScreenshot: {
+      threshold: 0.02,
+      maxDiffPixels: 10,
+      animations: 'disabled',
+      caret: 'hide',
+    },
   },
   reporter: ci
     ? [['list'], ['html', { open: 'never', outputFolder: '../../playwright-report' }]]

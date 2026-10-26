@@ -1,0 +1,64 @@
+/**
+ * Every view as it looks, compared with a baseline, in the light theme and the dark one, on a
+ * desktop and on a phone (SPEC E1). A change to how a view looks fails here until the new look
+ * is accepted with `npm run e2e -- --update-snapshots` and the new baselines are committed.
+ *
+ * Baselines are per system, as fonts are drawn differently on each (`screenshots/<system>/`).
+ * What reads differently from one day to the next is hidden before comparing, keeping its
+ * place, so a baseline taken today holds tomorrow; nothing else is.
+ */
+import type { Page } from '@playwright/test';
+import { expect, test } from './clara.js';
+import { goTo, VIEWS } from './views.js';
+
+/**
+ * Dates and times. Hidden through the element's own style: a style sheet put on the page
+ * (Playwright's `stylePath`) is refused by the page's content security policy.
+ */
+const DATES = [
+  'time',
+  'input[type="date"]',
+  '.panel-dates',
+  '.backlog-dates',
+  '.chart-day',
+  // The chart's date ticks; its value ticks, on the left, are set on the middle line.
+  '.chart-tick:not([dominant-baseline])',
+].join(', ');
+
+async function shoot(page: Page, name: string): Promise<void> {
+  await page.evaluate((dates) => {
+    for (const element of document.querySelectorAll<HTMLElement | SVGElement>(dates)) {
+      element.style.setProperty('visibility', 'hidden', 'important');
+    }
+  }, DATES);
+  await expect(page).toHaveScreenshot(`${name}.png`);
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`in the ${scheme} theme`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    });
+
+    test('every view looks as it did', async ({ page, board }) => {
+      await board.open(page);
+      for (const view of VIEWS) {
+        await goTo(page, view);
+        await shoot(page, `desktop-${view.name}-${scheme}`);
+      }
+    });
+
+    test.describe('on a phone', () => {
+      test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+      test('the board, what needs you and a ticket look as they did', async ({ page, board }) => {
+        await board.open(page);
+        for (const view of VIEWS) {
+          if (!['board', 'needs', 'ticket'].includes(view.name)) continue;
+          await goTo(page, view);
+          await shoot(page, `phone-${view.name}-${scheme}`);
+        }
+      });
+    });
+  });
+}
