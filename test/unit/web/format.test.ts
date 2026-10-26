@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { filterChoices } from '../../../web/lib/choices.js';
 import {
   actorName,
+  criteriaMet,
   dateSpan,
   fieldLabel,
   initials,
@@ -94,6 +95,14 @@ describe('format', () => {
     expect(plural(3, 'ticket')).toBe('3 tickets');
     expect(plural(2, 'query', 'queries')).toBe('2 queries');
     expect(fieldLabel('blocked_reason')).toBe('Blocked reason');
+  });
+
+  it('says how many acceptance criteria are met, one criterion in the singular', () => {
+    expect(criteriaMet(0, 0)).toBe('No acceptance criteria.');
+    expect(criteriaMet(1, 1)).toBe('Its one acceptance criterion is met.');
+    expect(criteriaMet(0, 1)).toBe('Its one acceptance criterion is not met yet.');
+    expect(criteriaMet(3, 3)).toBe('All 3 acceptance criteria met.');
+    expect(criteriaMet(1, 3)).toBe('1 of 3 acceptance criteria met.');
   });
 });
 

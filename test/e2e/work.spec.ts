@@ -26,7 +26,7 @@ test('work in review is approved, and it is done', async ({ page, board }) => {
   await board.open(page, 'needs');
   const need = page.locator('li.need').filter({ hasText: 'PAY-8' });
   await expect(need).toContainText('Currency rounding happens in one function');
-  await expect(need).toContainText('All 1 acceptance criteria met.');
+  await expect(need).toContainText('Its one acceptance criterion is met.');
   await need.getByRole('button', { name: 'Approve' }).click();
 
   await expect(toasts(page)).toContainText('Approved PAY-8; it is done.');

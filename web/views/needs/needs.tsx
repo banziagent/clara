@@ -13,7 +13,7 @@ import type { Card, Event } from '../../client/types.js';
 import { Reply } from '../../components/reply.js';
 import { Actor, Button, EmptyState, Hidden, Time } from '../../components/ui.js';
 import { CheckIcon, StatusIcon } from '../../icons.js';
-import { actorName, isAgent } from '../../lib/format.js';
+import { actorName, criteriaMet, isAgent } from '../../lib/format.js';
 import { answerTicket, approveTicket, commentOn, requestChanges } from '../../state/actions.js';
 import { useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
@@ -115,11 +115,7 @@ function Review({ card }: { card: Card }) {
     <Need card={card} who={author} says="sent this for review" when={completed?.ts ?? card.updated}>
       {summary === undefined ? null : <p class="need-text">{summary}</p>}
       <p class="need-facts">
-        {total === 0
-          ? 'No acceptance criteria.'
-          : done === total
-            ? `All ${total} acceptance criteria met.`
-            : `${done} of ${total} acceptance criteria met.`}
+        {criteriaMet(done, total)}
         {own ? ' This is your own work: approving it is recorded as a self-approval.' : null}
       </p>
       <Reply

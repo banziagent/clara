@@ -16,7 +16,7 @@ import { loadMarkdown, Markdown, setTask } from '../../components/markdown.js';
 import { Reply } from '../../components/reply.js';
 import { Button, EmptyState, Hidden, Time } from '../../components/ui.js';
 import { AlertIcon, CheckIcon, CloseIcon, StatusIcon } from '../../icons.js';
-import { actorName, isAgent, shortDate, statusLabel } from '../../lib/format.js';
+import { actorName, criteriaMet, isAgent, shortDate, statusLabel } from '../../lib/format.js';
 import { criteriaOf, splitHandoff } from '../../lib/ticket-text.js';
 import {
   answerTicket,
@@ -200,11 +200,7 @@ function Review({ card }: { card: Card }) {
         Waiting for review
       </h3>
       <p class="panel-callout-text">
-        {total === 0
-          ? 'No acceptance criteria.'
-          : done === total
-            ? `All ${total} acceptance criteria met.`
-            : `${done} of ${total} acceptance criteria met.`}
+        {criteriaMet(done, total)}
         {own ? ' This is your own work: approving it is recorded as a self-approval.' : null}
       </p>
       <Reply

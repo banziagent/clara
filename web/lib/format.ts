@@ -108,6 +108,19 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+/** How many of a ticket's acceptance criteria are ticked, as a sentence for a reviewer. */
+export function criteriaMet(done: number, total: number): string {
+  if (total === 0) return 'No acceptance criteria.';
+  if (total === 1) {
+    return done === 1
+      ? 'Its one acceptance criterion is met.'
+      : 'Its one acceptance criterion is not met yet.';
+  }
+  return done === total
+    ? `All ${total} acceptance criteria met.`
+    : `${done} of ${total} acceptance criteria met.`;
+}
+
 /** A field name as a sentence-case label: `blocked_reason` reads "Blocked reason". */
 export function fieldLabel(name: string): string {
   const words = name.replaceAll('_', ' ');
