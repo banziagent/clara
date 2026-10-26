@@ -721,7 +721,8 @@ function GroupHead({ group, folded, onFold }: { group: Group; folded: boolean; o
       <span class="backlog-tally">
         {plural(group.cards.length, 'ticket')}
         {points > 0 ? `, ${plural(points, 'point')}` : ''}
-        {group.done > 0 ? `, ${group.done} done` : ''}
+        {/* The list is what is left to do; the done ones are counted, not listed. */}
+        {group.done > 0 ? `; ${group.done} more done` : ''}
       </span>
       {sprint === undefined ? null : (
         <a

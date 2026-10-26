@@ -2847,6 +2847,8 @@ code {
 
 .prop-label {
   display: flex;
+  /* Beside a value's first line, when the value wraps onto more (labels on a phone). */
+  align-self: start;
   align-items: center;
   min-height: var(--clara-control-sm);
   color: var(--clara-text-2);
@@ -3229,6 +3231,8 @@ code {
 }
 
 .sprint-date-label {
+  /* One width for both, so the dates line up when they wrap onto two lines. */
+  min-width: var(--clara-space-12);
   color: var(--clara-text-2);
   font: var(--clara-text-sm);
 }
