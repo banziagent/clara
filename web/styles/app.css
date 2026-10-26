@@ -2469,8 +2469,8 @@ code {
 .need-id {
   flex: none;
   color: var(--clara-text-2);
-  font-family: var(--clara-font-mono);
   font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 .need-title {
@@ -2690,7 +2690,7 @@ code {
   gap: var(--clara-space-2);
   color: var(--clara-text-2);
   font: var(--clara-text-sm);
-  font-family: var(--clara-font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .panel-dates {
@@ -3157,7 +3157,7 @@ code {
 }
 
 .sprint-switch {
-  font-family: var(--clara-font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .sprint-switch > span {
@@ -3521,7 +3521,7 @@ code {
 .sprint-ticket-id {
   flex: none;
   color: var(--clara-text-2);
-  font-family: var(--clara-font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .sprint-ticket-title {
@@ -3691,7 +3691,7 @@ code {
 }
 
 .activity-ticket {
-  font-family: var(--clara-font-mono);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
