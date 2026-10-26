@@ -73,7 +73,9 @@
     "budgets": "node scripts/budgets.mjs",
     "docs": "node scripts/docs.mjs",
     "ci": "node scripts/ci.mjs",
-    "package": "node scripts/pack-smoke.mjs"
+    "package": "node scripts/pack-smoke.mjs",
+    "e2e": "node scripts/e2e.mjs",
+    "screenshots": "node scripts/e2e.mjs --screenshots"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
