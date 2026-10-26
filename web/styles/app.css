@@ -1542,6 +1542,45 @@ code {
   scrollbar-width: thin;
 }
 
+/*
+ * Columns past an edge: that edge fades out (edges.ts says which). A scroll bar may not show
+ * until the board is scrolled, and six columns rarely fit. The mask is on the board's own box,
+ * so it stays at the edge as the columns move under it. Its last two layers leave the ring
+ * outside the padding box, where the scroll bars are, whole.
+ */
+.board-scroll[data-more] {
+  mask-clip: padding-box, padding-box, border-box;
+  mask-composite: add, exclude;
+  mask-origin: padding-box, padding-box, border-box;
+}
+
+.board-scroll[data-more="end"] {
+  mask-image:
+    linear-gradient(to left, transparent, var(--clara-ink) var(--clara-space-8)),
+    linear-gradient(var(--clara-ink), var(--clara-ink)),
+    linear-gradient(var(--clara-ink), var(--clara-ink));
+}
+
+.board-scroll[data-more="start"] {
+  mask-image:
+    linear-gradient(to right, transparent, var(--clara-ink) var(--clara-space-8)),
+    linear-gradient(var(--clara-ink), var(--clara-ink)),
+    linear-gradient(var(--clara-ink), var(--clara-ink));
+}
+
+.board-scroll[data-more="start end"] {
+  mask-image:
+    linear-gradient(
+      to right,
+      transparent,
+      var(--clara-ink) var(--clara-space-8),
+      var(--clara-ink) calc(100% - var(--clara-space-8)),
+      transparent
+    ),
+    linear-gradient(var(--clara-ink), var(--clara-ink)),
+    linear-gradient(var(--clara-ink), var(--clara-ink));
+}
+
 .board-heads,
 .lane-columns {
   display: grid;

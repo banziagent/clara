@@ -1,6 +1,7 @@
 /**
- * The board: adding a ticket, moving one by pointer and by keyboard, and a change made in a
- * terminal arriving on the open page without a reload, without losing words being typed.
+ * The board: adding a ticket, moving one by pointer and by keyboard, the fade at an edge with
+ * columns past it, and a change made in a terminal arriving on the open page without a
+ * reload, without losing words being typed.
  */
 import { card, column, expect, test, ticketOnDisk, toasts } from './clara.js';
 
@@ -86,4 +87,27 @@ test('words being typed on a ticket survive a change to it from elsewhere', asyn
   board.clara(['edit', 'PAY-4', '--add-labels', 'reliability', '--quiet']);
   await expect(page.getByRole('complementary', { name: /PAY-4/ })).toContainText('reliability');
   await expect(comment).toHaveValue('Backoff doubles up to five minutes');
+});
+
+test('an edge with columns past it fades, and the fade follows a scroll', async ({
+  page,
+  board,
+}) => {
+  await board.open(page, 'board');
+  const scroller = page.locator('.board-scroll');
+  // At 1440 wide four of the six columns show: In review and Done are past the end.
+  await expect(scroller).toHaveAttribute('data-more', 'end');
+  const masked = () => scroller.evaluate((element) => getComputedStyle(element).maskImage);
+  expect(await masked()).toContain('linear-gradient');
+
+  await scroller.evaluate((element) => element.scrollBy({ left: 200 }));
+  await expect(scroller).toHaveAttribute('data-more', 'start end');
+  await scroller.evaluate((element) => element.scrollTo({ left: element.scrollWidth }));
+  await expect(scroller).toHaveAttribute('data-more', 'start');
+  await expect(page.locator('.column-head').filter({ hasText: 'Done' })).toBeInViewport();
+
+  // Room for every column: nothing past either edge, and nothing fades.
+  await page.setViewportSize({ width: 2200, height: 900 });
+  await expect(scroller).not.toHaveAttribute('data-more');
+  expect(await masked()).toBe('none');
 });

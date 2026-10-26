@@ -5,7 +5,7 @@
  * agent moves a card, it travels there on screen.
  */
 import type { TargetedKeyboardEvent, TargetedPointerEvent } from 'preact';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Card, Config } from '../../client/types.js';
 import { Button, EmptyState } from '../../components/ui.js';
 import { PlusIcon, StatusIcon } from '../../icons.js';
@@ -23,6 +23,7 @@ import { type Clara, useClara } from '../../state/context.js';
 import { useFilter } from '../filter.js';
 import { BoardCard } from './card.js';
 import { type DragTarget, pressCard } from './drag.js';
+import { followEdges } from './edges.js';
 import { type Spot as FlipSpot, measure, play, reducedMotion } from './flip.js';
 import {
   carry,
@@ -147,6 +148,12 @@ export function BoardView() {
   const [heard, setHeard] = useState('');
   const root = useRef<HTMLDivElement>(null);
   const refocus = useRef<string | undefined>(undefined);
+  // The scroller is drawn once the board has loaded, so it is followed from its own ref.
+  const unfollow = useRef<(() => void) | undefined>(undefined);
+  const scroller = useCallback((element: HTMLDivElement | null) => {
+    unfollow.current?.();
+    unfollow.current = element === null ? undefined : followEdges(element);
+  }, []);
 
   const shown = useMemo(
     () => (filter.ids === undefined ? all : all.filter((card) => filter.ids?.has(card.id))),
@@ -394,7 +401,7 @@ export function BoardView() {
           </select>
         </label>
       </div>
-      <div class="board-scroll">
+      <div class="board-scroll" ref={scroller}>
         <div class="board-heads">
           {STATUSES.map((status) => (
             <ColumnHead
