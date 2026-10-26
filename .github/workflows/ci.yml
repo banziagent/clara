@@ -61,8 +61,48 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: All gates
-        run: node scripts/ci.mjs
+      - name: All gates but the browser journeys, which have a job of their own
+        run: node scripts/ci.mjs --skip e2e
+
+  e2e:
+    name: Browser journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Build the CLI and the web app the journeys run against
+        run: node scripts/build.mjs --no-types && node scripts/build-web.mjs
+      - name: Fetch Chromium and the libraries it needs
+        run: node scripts/e2e.mjs --install --with-deps
+      - name: Browser journeys
+        run: node scripts/e2e.mjs
+      # The first run on a system writes its screenshot baselines instead of comparing them;
+      # they come back as an artifact to look at and commit (DECISIONS D-097).
+      - name: Look for new screenshot baselines
+        id: baselines
+        if: always()
+        run: echo "written=$(git status --porcelain -- test/e2e/screenshots | wc -l | tr -d ' ')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.baselines.outputs.written != '0'
+        with:
+          name: e2e-baselines
+          path: test/e2e/screenshots/
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-traces
+          path: |
+            test-results/e2e/
+            playwright-report/
+          retention-days: 7
 
   bun:
     name: Bun runs the CLI
@@ -89,7 +129,7 @@ jobs:
     # The one check to require in branch protection: green only when every job above is.
     name: CI passed
     if: always()
-    needs: [plan, test, bun]
+    needs: [plan, test, e2e, bun]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
