@@ -225,8 +225,9 @@ export const test = base.extend<{ board: Board }, { seeded: Folder }>({
       async open(page, route) {
         await page.goto(link);
         // Live means the page has the board and its listeners: Preact attaches them after a
-        // paint, so a key pressed the moment the board shows could land before them.
-        await expect(page.getByRole('status').filter({ hasText: /^Live$/ })).toBeVisible();
+        // paint, so a key pressed the moment the board shows could land before them. On a
+        // phone the word sits in the menu, so this waits for it there too.
+        await expect(page.locator('.connection-live')).toBeAttached();
         if (route !== undefined) {
           await page.evaluate((hash) => {
             location.hash = hash;
