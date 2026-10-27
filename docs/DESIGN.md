@@ -265,6 +265,9 @@ announced ("CLA-12, In progress, position 2 of 5").
 
 ## Screenshots
 
-Each major view is captured at 1440, 1024 and 390 pixels wide, in light and dark, against a
-sample board of realistic tickets made through the operations, by `npm run screenshots`. The captures were reviewed in two rounds; what each round
-changed is in `docs/EVIDENCE/M4.md`, and the final set is in `docs/screenshots/`.
+Every view, a ticket open and the palette are captured at 1440, 1024 and 390 pixels wide, in
+light and dark, by `npm run screenshots`: 54 pictures named `<view>-<width>-<theme>.png`. They
+are taken against the same sample board as the browser journeys, made with the CLI as people
+and agents would make it: an agent working, one blocked on a question, work in review, a
+sprint and a backlog. The captures were reviewed in two rounds; what each round changed is in
+`docs/EVIDENCE/M4.md`, and the final set is in `docs/screenshots/`.
