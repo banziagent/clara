@@ -3,7 +3,7 @@
 What exists, what is tested, and what is not built. This file is the source of truth for
 every claim in the README: a feature is "done" only when it has a test that runs in CI.
 
-Last updated at the end of milestone **M3** (2026-11-18).
+Last updated at the end of milestone **M4** (2026-11-18).
 
 ## Built
 
@@ -28,7 +28,7 @@ Last updated at the end of milestone **M3** (2026-11-18).
 | Doctor: `doctor.check` finds and `doctor.fix` repairs what a merge or a hand edit broke | done | `test/unit/doctor/`, `test/unit/ops/doctor.test.ts` |
 | Library public API: `clara` (runs anywhere) and `clara/node` (adds disk storage) | done | `test/unit/core/public-api.test.ts`, `test/unit/core/boundaries.test.ts`, `scripts/pack-smoke-extra.mjs` |
 | Budget: board data for 10,000 tickets, warm, under 500 ms (74 ms) | done | `scripts/budgets-library.mjs`; `docs/BENCHMARKS.md` |
-| CLI: 54 commands for setting up, tickets, flow, sprints, releases, saved views and agents (`context`, `mcp`, `resume`, `setup`); D4 without the conductor and planning commands | done | `test/integration/cli-lifecycle.test.ts`, `test/unit/cli/` |
+| CLI: 55 commands for setting up, tickets, flow, sprints, releases, saved views, agents (`context`, `mcp`, `resume`, `setup`) and the board in a browser (`serve`); D4 without the conductor and planning commands | done | `test/integration/cli-lifecycle.test.ts`, `test/unit/cli/` |
 | CLI conventions: `--json` everywhere, `--as`, `--quiet`, colour rules, exit codes 0 to 3, ids as `12`, `gen-12` or `GEN-12`, near-miss suggestions | done | `test/unit/cli/run.test.ts`, `test/unit/cli/args.test.ts`, `test/unit/cli/colour.test.ts` |
 | Output for people and for scripts, pinned by golden files | done | `test/integration/cli-golden.test.ts`, `test/fixtures/cli/` |
 | `clara` on its own: what needs you, what is in progress, what is ready | done | `test/fixtures/cli/home.txt` |
@@ -55,7 +55,13 @@ Last updated at the end of milestone **M3** (2026-11-18).
 | Guards for agents: over MCP, the name set outside the model wins and a connection keeps its name (D-083); an agent rewrites only the description of a ticket it holds and not in review (D-084); context packs send agents to `clara verify` and fence the config's checks (D-085) | done | `test/integration/mcp.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/context/render.test.ts` |
 | The plugin and `--global` settings start `npx -y --prefix <their own folder> clara`, so the open repository cannot choose what runs as Clara (D-086) | done; the plugin connected this way in Claude Code 2.1.327 | `test/security/launcher.test.ts` (the real npx, offline); `docs/EVIDENCE/M3.md` |
 | `board.get`: the whole board as cards, with the sprints, views, agents, settings and unreadable files; `idea.update` writes an idea, refusing an edit made over a newer one | done | `test/unit/ops/board.test.ts`, `test/unit/ops/context.test.ts` |
-| Local server (D15, D-088): `clara serve` on 127.0.0.1, every REST operation at `POST /api/ops/<name>`, live updates as patches over Server-Sent Events; local names only, writes from its own page only, JSON only, 1 MiB bodies, a key per start sent in a header, never a cookie, and `--open` through a file only you can read; a strict content security policy; mountable under a path (`clara/server`) | done; the web app it serves is not built yet | `test/security/server.test.ts`, `test/integration/server.test.ts`, `test/integration/cli-serve.test.ts`, `test/unit/server/`, `test/unit/model/patch.test.ts`; `docs/SECURITY-MODEL.md` |
+| Local server (D15, D-088): `clara serve` on 127.0.0.1, every REST operation at `POST /api/ops/<name>`, live updates as patches over Server-Sent Events; local names only, writes from its own page only, JSON only, 1 MiB bodies, a key per start sent in a header, never a cookie, and `--open` through a file only you can read; a strict content security policy; mountable under a path (`clara/server`) | done | `test/security/server.test.ts`, `test/integration/server.test.ts`, `test/integration/cli-serve.test.ts`, `test/unit/server/`, `test/unit/model/patch.test.ts`; `docs/SECURITY-MODEL.md` |
+| The web board (D7): the board, the backlog, a ticket, the sprint with its burndown and burnup, the activity, the idea, settings, what needs you and the command palette, in Preact with no component library; changes shown at once and taken back when the board says no, undo, live updates from the CLI and agents, a draft kept through an update, the backlog drawn as it scrolls (ten thousand rows included) | done, in Chromium | `test/unit/web/` (the store, the plans behind each view, the keyboard map, the filter); the browser journeys in `test/e2e/`; `docs/EVIDENCE/M4.md` |
+| Keyboard first, a phone, accessibility: a morning's work done by keyboard alone, the focus always visible, 40 by 40 reach for every control on a phone, no serious axe violation on any view or dialog in either theme, and with reduced motion nothing moves (a moved card's outline still fades) | done, in Chromium | `test/e2e/keyboard.spec.ts`, `test/e2e/phone.spec.ts`, `test/e2e/axe.spec.ts`, `test/unit/web/styles.test.ts` |
+| Ticket text in the browser (D15): raw HTML shown as text, links to the web or mail only, images as links, DOMPurify after the renderer, and a content security policy that runs only the page's own scripts | done | `test/unit/web/markdown.test.ts`, `test/e2e/markdown.spec.ts`; `docs/SECURITY-MODEL.md` |
+| Design: `docs/DESIGN.md`, every colour and size a token (`styles.test.ts`), light and dark, and 54 screenshots from two review rounds in `docs/screenshots/` | done | `test/unit/web/styles.test.ts`, `test/unit/web/tokens.test.ts`, `test/e2e/visual.spec.ts`; `docs/EVIDENCE/M4.md` |
+| Budgets: the page's first load under 100 KB gzipped (69.4 KB), each lazy chunk under 60 KB (Markdown, 26.7 KB) | done | the web gate (`scripts/build-web.mjs`) |
+| Browser journeys (E1): 37, in Chromium, against a board made with the CLI and a real `clara serve`, with screenshots compared in both themes; `npm run e2e`, a gate of `npm run ci`, and a job of its own in CI | done | `test/e2e/`; `scripts/e2e.mjs`; D-097 |
 
 The operations run through the library and the command line. Each declares the doors it
 will be reachable through (CLI, MCP, REST, SDK); the CLI, MCP and REST doors exist, the
@@ -69,7 +75,6 @@ and `clara` answers it as an unknown command or flag.
 
 | Area | Commands and features | Milestone |
 |---|---|---|
-| The web board | The page `clara serve` serves: board, backlog, ticket, sprint, activity, idea and settings views, the palette, needs-you | M4 |
 | The conductor | Running agents: `agents`, `start`, `work`, `stop`, `runs`, `logs`, `review`; agent adapters; the approval bridge and its `clara_permission` tool; worktrees per run; `clara demo`; setup commands proposed by `init`; the runs and review views, and routing and the conductor in the settings view | M5 |
 | The brain | Planning (`idea`, `plan`, `plan apply`, and the `clara_plan_propose` and `clara_knowledge_propose` tools), playbooks, insights (`stats`, `forecast`, `scorecard`), replay (`board --at`); the replay scrubber in the activity view and the proposed plan as a tree beside the idea | M6 |
 | GitHub native | Linking commits and branches, merge means done, `sync`, `hooks install`, the GitHub Action, `github setup`, `export --static`, `badge` | M7 |
@@ -89,6 +94,10 @@ claims are reported by `clara doctor` and released by `clara doctor --fix` (rule
 
 ## Not verified on this machine
 
+- Browsers other than Chromium: the journeys run in Chromium only. Firefox and Safari have
+  not been tried.
+- Screenshot comparison on Linux and Windows: baselines are per system, and only macOS has
+  them. The first CI run writes Linux baselines for a person to look at and commit.
 - Bun: checked in CI only.
 - Disk storage on Linux and Windows: the platform differences are tested here through a
   stubbed platform; the real file systems are covered when hosted CI runs on Linux, macOS
