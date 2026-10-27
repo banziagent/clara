@@ -90,6 +90,19 @@ const ANNOUNCED = new Set([
 ]);
 
 const RECENT_EVENTS = 300;
+
+/**
+ * Two lists of events as one, newest first by id, each once, and no more than the page keeps.
+ * An event pulled from another machine can be older than ones already shown, so it goes in
+ * its place rather than at the top.
+ */
+export function newestFirst(added: readonly Event[], kept: readonly Event[]): Event[] {
+  const byId = new Map<string, Event>();
+  for (const event of [...kept, ...added]) byId.set(event.id, event);
+  return [...byId.values()]
+    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+    .slice(0, RECENT_EVENTS);
+}
 const RECENT_VERSIONS = 64;
 
 export function isRefusal(value: unknown): value is CallError {
@@ -279,9 +292,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     }
     batch(() => {
       take(next);
-      if (patch.events.length > 0) {
-        events.value = [...[...patch.events].reverse(), ...events.value].slice(0, RECENT_EVENTS);
-      }
+      if (patch.events.length > 0) events.value = newestFirst(patch.events, events.value);
     });
     for (const event of patch.events) {
       if (event.actor === me.value || !ANNOUNCED.has(event.kind)) continue;
@@ -292,11 +303,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
   async function seedEvents(): Promise<void> {
     try {
       const answer = await client.call<{ events: Event[] }>('activity.list', { limit: 100 });
-      const known = new Set(events.value.map((event) => event.id));
-      events.value = [
-        ...events.value,
-        ...answer.value.events.filter((event) => !known.has(event.id)),
-      ].slice(0, RECENT_EVENTS);
+      events.value = newestFirst(answer.value.events, events.value);
     } catch {
       // The feed fills from the live stream instead.
     }

@@ -5,8 +5,11 @@
  * comment that keeps an idle connection open.
  */
 import { describe, expect, it } from 'vitest';
+import { serializeEvent } from '../../../library/format/events.js';
+import { activityUndo } from '../../../library/ops/activity.js';
 import type { Session } from '../../../library/ops/engine.js';
 import { ticketCreate } from '../../../library/ops/tickets.js';
+import { ticketMove } from '../../../library/ops/workflow.js';
 import type { Storage } from '../../../library/storage/types.js';
 import { type LiveBoard, liveBoard } from '../../../server/live.js';
 import { AGENT, PERSON, type TestBoard, testBoard } from '../../helpers/board.js';
@@ -124,6 +127,65 @@ describe('the live board', () => {
     const patch = await events.next();
     expect(patch.event).toBe('patch');
     expect(patch.data).toMatchObject({ tickets: [{ id: made.value.ticket.id }] });
+    live.close();
+  });
+
+  it('sends an event pulled from another machine, though one made here is newer', async () => {
+    // Regression: only events newer than the newest one sent were sent, so a comment made
+    // earlier somewhere else and pulled in later never reached the page.
+    const board = testBoard();
+    const first = await board.create('Store sign-in tokens');
+    const live = liveBoard({ session: unwatched(board), actor: PERSON, pollMs: 10 });
+    const events = eventReader(open(live));
+    expect((await events.next()).event).toBe('board');
+    const second = await board.run(ticketCreate, AGENT, { title: 'Send sign-in links' });
+    expect((await events.next()).data).toMatchObject({ events: [{ kind: 'created' }] });
+
+    const made = (await board.events()).at(-1);
+    const [log] = (await board.storage.list('activity')).map((entry) => entry.path);
+    const text = (await board.storage.read(log as string))?.content as string;
+    // A ULID older than the newest event: the same time, the smallest randomness.
+    const pulled = {
+      v: 1 as const,
+      id: `${made?.id.slice(0, 10)}${'0'.repeat(16)}`,
+      ts: made?.ts as string,
+      actor: 'bharat',
+      kind: 'commented' as const,
+      ticket: first,
+      data: { text: 'Written on the train.' },
+    };
+    expect(pulled.id < (made?.id as string)).toBe(true);
+    await board.storage.commit(
+      [{ type: 'write', path: log as string, content: `${text}${serializeEvent(pulled)}\n` }],
+      'pull',
+    );
+    const patch = await events.next();
+    expect(patch.data).toMatchObject({ events: [{ id: pulled.id, kind: 'commented' }] });
+    expect(second.value.ticket.id).not.toBe(first);
+    live.close();
+  });
+
+  it('never sends an older event again when an undo brings it back into view', async () => {
+    const board = testBoard();
+    const epic = await board.create('Sign-in', { type: 'epic' });
+    const links = await board.create('Email links', { epic });
+    const live = liveBoard({
+      session: unwatched(board),
+      actor: PERSON,
+      pollMs: 10,
+      eventWindow: 2,
+    });
+    const events = eventReader(open(live));
+    expect((await events.next()).event).toBe('board');
+    // Finishing the epic's last ticket is one change with two events: the ticket and the epic.
+    const done = await board.run(ticketMove, PERSON, { id: links, to: 'done' });
+    expect(done.events).toHaveLength(2);
+    expect((await events.next()).data).toMatchObject({ events: [{}, {}] });
+    await board.run(activityUndo, PERSON, { change: done.events[0]?.id as string });
+    // The undo hides two events and adds one, so what is read reaches back to a creation
+    // that was there before the page connected.
+    const patch = (await events.next()).data as { events: { kind: string }[] };
+    expect(patch.events.map((event) => event.kind)).toEqual(['undone']);
     live.close();
   });
 

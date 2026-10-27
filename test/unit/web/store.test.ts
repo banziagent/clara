@@ -210,6 +210,22 @@ describe('createStore', () => {
     expect(fake.calls.filter((c) => c.name === 'activity.list')).toHaveLength(1);
   });
 
+  it('puts an event pulled from another machine in its place, not on top, and each once', () => {
+    const older = event('commented', 'bharat', 'CLA-1');
+    const newer = event('claimed', 'agent:claude', 'CLA-1');
+    const fake = fakeClient();
+    const store = createStore(fake.client, {
+      setTimeout: clock().setTimeout,
+      clearTimeout: () => {},
+    });
+    store.start();
+    fake.follower().board(board('v1', [card('CLA-1', 'a')]));
+    fake.follower().patch(patch('v1', 'v2', [], [newer]));
+    fake.follower().patch(patch('v2', 'v3', [], [older, newer]));
+    expect(store.events.value.map((e) => e.kind)).toEqual(['claimed', 'commented']);
+    expect(store.agentLines.value.get('CLA-1')?.kind).toBe('claimed');
+  });
+
   it('shows a change at once and keeps it until the board has caught up', async () => {
     const fake = fakeClient({ 'ticket.move': () => answer({}, 'v2') });
     const time = clock();

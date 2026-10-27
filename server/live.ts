@@ -29,6 +29,8 @@ export interface LiveOptions {
   heartbeatMs?: number;
   /** How often the board's version is looked at when its storage cannot be watched. */
   pollMs?: number;
+  /** How many of the newest events each look reads; a page keeps no more than this. */
+  eventWindow?: number;
   /** Told of anything that escaped a read and was not a ClaraError: a bug. */
   onBug?(error: unknown): void;
 }
@@ -57,7 +59,9 @@ export function liveBoard(options: LiveOptions): LiveBoard {
   let current: BoardValue | undefined;
   /** Why the board could not be read the last time, until it can be again. */
   let problem: { code: string; message: string; hint: string } | undefined;
-  let newest: string | undefined;
+  /** The events the last look read, and the oldest id it could vouch for having seen. */
+  let seen: Set<string> | undefined;
+  let floor = '';
   let running: Promise<void> | undefined;
   let again = false;
   let stopWatching: (() => void) | undefined;
@@ -67,15 +71,23 @@ export function liveBoard(options: LiveOptions): LiveBoard {
     for (const follower of followers) follower.send(text);
   };
 
-  /** Events newer than any seen before, oldest first. None on the first look. */
+  /**
+   * Events the last look did not see, oldest first; none on the first look. An event is new
+   * by not having been seen, not by its id: one made earlier on another machine and pulled
+   * in later sorts before events already sent. Only events within what the last look read
+   * count, so an older one an undo brings back into view is not sent again.
+   */
   async function newEvents(): Promise<Event[]> {
-    const { events } = (await execute(activityList, session, actor, { limit: 200 })).value;
-    const first = newest === undefined;
-    const fresh = events.filter((event) => newest === undefined || event.id > newest);
-    if (events[0] !== undefined && (newest === undefined || events[0].id > newest)) {
-      newest = events[0].id;
-    }
-    return first ? [] : fresh.reverse();
+    const limit = options.eventWindow ?? 200;
+    const { events, more } = (await execute(activityList, session, actor, { limit })).value;
+    const before = seen;
+    const fresh =
+      before === undefined
+        ? []
+        : events.filter((event) => !before.has(event.id) && event.id > floor).reverse();
+    seen = new Set(events.map((event) => event.id));
+    floor = more ? (events.at(-1)?.id ?? '') : '';
+    return fresh;
   }
 
   async function look(): Promise<void> {
