@@ -72,3 +72,22 @@ is written by release-please from the commit history.
     handoff; a context pack sends the agent to `clara verify` and shows the config's checks
     as information; and the plugin and user-wide settings start Clara from a folder of their
     own, so the repository that is open cannot choose what runs as Clara.
+- The board in a browser, `clara serve`:
+  - a server on this machine only: it answers its own name alone, takes writes only from
+    its own page and only as JSON, stops a body at 1 MiB, and asks every call for a key made
+    when it starts, which never travels in a cookie, a query or a program's arguments; every
+    operation people use, at `POST /api/ops/<name>` (`docs/REST.md`);
+  - the board, the backlog, a ticket, the sprint with its burndown and burnup, the activity,
+    the idea, settings, what needs you, and a command palette, in light and dark;
+  - live: what the CLI or an agent changes is on the page within a second, a change made on
+    the page shows at once and is taken back if the board says no, undo works as in the
+    terminal, and words being typed survive a change from elsewhere;
+  - keyboard first: shortcuts listed under `?`, cards carried between columns by keyboard,
+    and a visible focus; on a phone, every control within a finger's reach; no serious
+    accessibility violation on any view;
+  - ticket text treated as hostile: raw HTML is shown as text, links go to the web or mail
+    only, images become links, everything is checked again by DOMPurify, and the page runs
+    only its own scripts;
+  - a first load of 69.4 KB gzipped, with Markdown loaded only when ticket text is shown.
+- `npm run e2e`: 37 browser journeys in Chromium against boards made with the CLI and a
+  real `clara serve`, and `npm run screenshots` for the pictures in `docs/screenshots/`.
