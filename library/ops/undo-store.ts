@@ -59,6 +59,29 @@ export async function recordUndo(local: LocalStore, record: UndoRecord): Promise
   }
 }
 
+/** The record under `key`, or nothing when it is gone or cannot be read. */
+async function readRecord(local: LocalStore, key: string): Promise<UndoRecord | undefined> {
+  const text = await local.get(key);
+  if (text === null) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return isRecord(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The record `actor` made for the change whose first event is `first`, with its key. */
+export async function undoOf(
+  local: LocalStore,
+  first: string,
+  actor: string,
+): Promise<{ key: string; record: UndoRecord } | undefined> {
+  const key = `${UNDO_PREFIX}/${first}.json`;
+  const record = await readRecord(local, key);
+  return record?.actor === actor ? { key, record } : undefined;
+}
+
 /** The newest record made by `actor`, with its key. Unreadable records are skipped. */
 export async function latestUndo(
   local: LocalStore,
@@ -67,15 +90,8 @@ export async function latestUndo(
   const keys = await local.keys(UNDO_PREFIX);
   for (let i = keys.length - 1; i >= 0; i--) {
     const key = keys[i] as string;
-    const text = await local.get(key);
-    if (text === null) continue;
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      continue;
-    }
-    if (isRecord(parsed) && parsed.actor === actor) return { key, record: parsed };
+    const record = await readRecord(local, key);
+    if (record?.actor === actor) return { key, record };
   }
   return undefined;
 }

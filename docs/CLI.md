@@ -577,10 +577,14 @@ Runs `ticket.restore`.
 Undo your last change.
 
 ```
-clara undo
+clara undo [flags]
 ```
 
-Puts back the files your last change on this machine wrote, when nothing has changed them since, and records an `undone` event. Up to 50 changes back.
+Puts back the files your last change on this machine wrote, when nothing has changed them since, and records an `undone` event. Up to 50 changes back. With `change`, it takes back that change instead of the last one.
+
+| Flag | What it does |
+| --- | --- |
+| `--change <text>` | The change to take back, by the id of its first event; `clara log --json` shows the ids. Without it, your last change. |
 
 ```sh
 clara undo

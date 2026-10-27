@@ -36,10 +36,10 @@ Anything else under `/api/` is 404, and any other path is a file of the web app 
 An operation answers `200` with what it did:
 
 ```json
-{ "ok": true, "value": {}, "version": "…", "changed": true, "warnings": [] }
+{ "ok": true, "value": {}, "version": "…", "changed": true, "events": ["01K…"], "warnings": [] }
 ```
 
-`value` is the operation's answer, the same as `clara <command> --json` prints. `version` names the board after the call, and `changed` says whether the call changed it. When a rule of the board says no, the answer is
+`value` is the operation's answer, the same as `clara <command> --json` prints. `version` names the board after the call, `changed` says whether the call changed it, and `events` are the ids of the events it recorded, in order: the first one names the change, for `activity.undo` to take back. When a rule of the board says no, the answer is
 
 ```json
 { "ok": false, "error": { "code": "CLAIM_DEPENDENCY", "message": "…", "hint": "…" } }
@@ -629,11 +629,13 @@ It takes an empty object, `{}`.
 
 ### activity.undo
 
-**Undo your last change.** Puts back the files your last change on this machine wrote, when nothing has changed them since, and records an `undone` event. Up to 50 changes back.
+**Undo your last change.** Puts back the files your last change on this machine wrote, when nothing has changed them since, and records an `undone` event. Up to 50 changes back. With `change`, it takes back that change instead of the last one.
 
 `POST /api/ops/activity.undo`. Changes the board. Only a person may call it, as the local server does.
 
-It takes an empty object, `{}`.
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `change` | string |  | The change to take back, by the id of its first event; `clara log --json` shows the ids. Without it, your last change. |
 
 ### activity.inbox
 

@@ -158,7 +158,8 @@ describe('synopsis', () => {
     expect(synopsis(spec('move'))).toBe('clara move <id> <to>');
     expect(synopsis(spec('checkpoint'))).toBe('clara checkpoint <id> [handoff...] [flags]');
     expect(synopsis(spec('sprint close'))).toBe('clara sprint close [id] [flags]');
-    expect(synopsis(spec('undo'))).toBe('clara undo');
+    expect(synopsis(spec('inbox'))).toBe('clara inbox');
+    expect(synopsis(spec('undo'))).toBe('clara undo [flags]');
     expect(synopsis(spec('init'))).toBe('clara init [flags]');
   });
 
@@ -234,10 +235,10 @@ describe('commandHelp', () => {
   });
 
   it('has no Flags section for a command without flags', () => {
-    const lines = commandHelp(off, spec('undo'));
-    expect(lines.slice(0, 3)).toEqual(['Undo your last change', '', '  clara undo']);
+    const lines = commandHelp(off, spec('inbox'));
+    expect(lines.slice(0, 3)).toEqual(['Show what needs you', '', '  clara inbox']);
     expect(lines).not.toContain('Flags');
-    expect(section(lines, 'Examples')).toEqual(['  clara undo']);
+    expect(section(lines, 'Examples')).toEqual(['  clara inbox']);
   });
 
   it('shows the help of a subcommand', () => {

@@ -69,6 +69,7 @@ describe('httpClient.call', () => {
           value: { ticket: { id: 'CLA-1' } },
           version: 'v2',
           changed: true,
+          events: ['01KAAAAAAAAAAAAAAAAAAAAAAA'],
           warnings: ['heads up'],
         });
       },
@@ -78,6 +79,7 @@ describe('httpClient.call', () => {
       value: { ticket: { id: 'CLA-1' } },
       version: 'v2',
       changed: true,
+      events: ['01KAAAAAAAAAAAAAAAAAAAAAAA'],
       warnings: ['heads up'],
     });
     expect(seen[0]?.url).toBe('http://127.0.0.1:7777/api/ops/ticket.create');
@@ -155,6 +157,7 @@ describe('httpClient.call', () => {
       value: '{}',
       version: '',
       changed: false,
+      events: [],
       warnings: [],
     });
   });

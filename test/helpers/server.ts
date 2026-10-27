@@ -36,6 +36,7 @@ export interface ApiAnswer {
   value?: unknown;
   version?: string;
   changed?: boolean;
+  events?: string[];
   warnings?: string[];
   error?: { code: string; message: string; hint: string; details?: unknown };
 }

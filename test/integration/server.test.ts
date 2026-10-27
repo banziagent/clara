@@ -34,6 +34,29 @@ describe('the HTTP API', () => {
     expect(session).toEqual({ ok: true, value: { actor: PERSON, version: VERSION } });
   });
 
+  it('names the events a change recorded, and undoes that change by name', async () => {
+    // Regression: a page's undo button took back the person's newest change, not its own.
+    const board = testBoard();
+    const server = testServer(board);
+    const made = await server.op('ticket.create', { title: 'Send sign-in links' });
+    const id = (made.body.value as { ticket: { id: string } }).ticket.id;
+    const other = await board.create('Store sign-in tokens');
+    const moved = await server.op('ticket.move', { id, to: 'in_progress' });
+    const commented = await server.op('ticket.comment', { id: other, text: 'Started.' });
+    expect(commented.body.ok).toBe(true);
+    const [created] = await board.events();
+    expect(made.body.events).toEqual([created?.id]);
+    const change = moved.body.events?.[0];
+    expect(change).toMatch(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
+
+    const undone = await server.op('activity.undo', { change });
+    expect(undone.body).toMatchObject({ ok: true, value: { op: 'ticket.move', tickets: [id] } });
+    expect((await board.ticket(id)).status).toBe('todo');
+    const read = await server.op('activity.list', {});
+    const kinds = (read.body.value as { events: { kind: string }[] }).events.map((e) => e.kind);
+    expect(kinds).toEqual(['undone', 'commented', 'created', 'created']);
+  });
+
   it('carries a refusal’s code, message and hint, with a status to match', async () => {
     const board = testBoard();
     const server = testServer(board);

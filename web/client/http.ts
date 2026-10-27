@@ -43,6 +43,7 @@ interface Body {
   value?: unknown;
   version?: string;
   changed?: boolean;
+  events?: string[];
   warnings?: string[];
   error?: { code?: string; message?: string; hint?: string };
 }
@@ -101,6 +102,7 @@ export function httpClient(options: HttpOptions): ClaraClient {
         value: body.value as T,
         version: body.version ?? '',
         changed: body.changed ?? false,
+        events: body.events ?? [],
         warnings: body.warnings ?? [],
       };
     },

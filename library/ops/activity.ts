@@ -3,6 +3,7 @@
  * list (rule 13).
  */
 import { z } from 'zod';
+import { ULID } from '../env.js';
 import { fail } from '../errors.js';
 import { concerns, effectiveEvents, movedCreations } from '../log/log.js';
 import { isAgentActor } from '../model/ids.js';
@@ -10,7 +11,7 @@ import type { Event, Ticket } from '../model/types.js';
 import { compareRank } from '../rules/rank.js';
 import { authorOf, eventOut, idIn, ticketOut } from './common.js';
 import { defineOperation } from './define.js';
-import { latestUndo } from './undo-store.js';
+import { latestUndo, undoOf } from './undo-store.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
 const PEOPLE = ['person'] as const;
@@ -49,14 +50,22 @@ export const activityUndo = defineOperation({
   name: 'activity.undo',
   title: 'Undo your last change',
   description:
-    'Puts back the files your last change on this machine wrote, when nothing has changed them since, and records an `undone` event. Up to 50 changes back.',
-  input: z.strictObject({}),
+    'Puts back the files your last change on this machine wrote, when nothing has changed them since, and records an `undone` event. Up to 50 changes back. With `change`, it takes back that change instead of the last one.',
+  input: z.strictObject({
+    change: z
+      .string()
+      .regex(ULID, 'must be the id of the first event a change recorded')
+      .optional()
+      .describe(
+        'The change to take back, by the id of its first event; `clara log --json` shows the ids. Without it, your last change.',
+      ),
+  }),
   output: z.object({ op: z.string(), events: z.number(), tickets: z.array(z.string()) }),
   callers: PEOPLE,
   doors: NO_MCP,
   readOnly: false,
   undoable: false,
-  async run(tx) {
+  async run(tx, input) {
     const local = tx.local;
     if (local === undefined) {
       throw fail(
@@ -65,13 +74,22 @@ export const activityUndo = defineOperation({
         'Undo history is kept on the machine that made the change. On GitHub, revert the commit instead.',
       );
     }
-    const found = await latestUndo(local, tx.actor);
+    const found =
+      input.change === undefined
+        ? await latestUndo(local, tx.actor)
+        : await undoOf(local, input.change, tx.actor);
     if (found === undefined) {
-      throw fail(
-        'UNDO_EMPTY',
-        `There is nothing for ${tx.actor} to undo.`,
-        'Only changes made on this machine can be undone.',
-      );
+      throw input.change === undefined
+        ? fail(
+            'UNDO_EMPTY',
+            `There is nothing for ${tx.actor} to undo.`,
+            'Only changes made on this machine can be undone.',
+          )
+        : fail(
+            'UNDO_EMPTY',
+            'That change cannot be undone: it was undone already, or it is not yours.',
+            'Only your own last 50 changes on this machine can be undone. `clara log` shows what happened.',
+          );
     }
     const { key, record } = found;
     for (const file of record.files) {

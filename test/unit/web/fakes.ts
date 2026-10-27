@@ -55,6 +55,7 @@ export function fakePage(
           value: { blocked: [], review: [], mentions: [] },
           version: 'v1',
           changed: false,
+          events: [],
           warnings: [],
         } as unknown as Answer<T>;
       }
@@ -63,6 +64,7 @@ export function fakePage(
           value: { events: [] },
           version: 'v1',
           changed: false,
+          events: [],
           warnings: [],
         } as unknown as Answer<T>;
       }
@@ -70,6 +72,7 @@ export function fakePage(
         value: answer(name, input),
         version: 'v2',
         changed: true,
+        events: [`EV${calls.length}`],
         warnings: [],
       } as Answer<T>;
     },

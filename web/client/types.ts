@@ -20,6 +20,8 @@ export interface Answer<T> {
   value: T;
   version: string;
   changed: boolean;
+  /** The ids of the events the call recorded, in order. The first names the change for undo. */
+  events: string[];
   warnings: string[];
 }
 

@@ -26,12 +26,18 @@ import {
 import { eventSentence } from '../lib/events.js';
 import { countNeeds, type Inbox, type Needs, needsOf } from '../lib/needs.js';
 
+/** A button on a toast, such as Undo. */
+export interface ToastAction {
+  label: string;
+  run(): void;
+}
+
 export interface Toast {
   id: number;
   tone: 'info' | 'error';
   message: string;
   hint?: string;
-  action?: { label: string; run(): void };
+  action?: ToastAction;
 }
 
 /** One operation to call, as part of a change made in several. */
@@ -369,7 +375,9 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
    * Several changes made as one, such as a card dropped into another lane, column and place:
    * shown at once, sent in order, and stopped at the first refusal, which takes the picture
    * back to what the board says (the steps before it stay done, and the board shows them).
-   * The toast's undo takes back every step that changed something.
+   * The toast's undo takes back every step that changed something, by name, newest first, so
+   * a change made since is never the one taken back; after a refusal, it is offered for the
+   * steps that were done.
    */
   async function actAll(
     steps: readonly Step[],
@@ -387,6 +395,10 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
         if (refusal.code === 'NO_KEY' || refusal.code === 'WRONG_KEY') connection.value = 'locked';
         if (opts.quiet !== true) {
           notify({ tone: 'error', message: refusal.message, hint: refusal.hint });
+          const undo = opts.undo === true ? undoOf(answers) : undefined;
+          if (undo !== undefined) {
+            notify({ tone: 'info', message: 'What was done before that is kept.', action: undo });
+          }
         }
         return refusal;
       }
@@ -402,16 +414,23 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
       for (const warning of answer.warnings) notify({ tone: 'info', message: warning });
     }
     if (opts.done !== undefined && changed.length > 0) {
-      const undo: Step[] = changed.map(() => ({ name: 'activity.undo', input: {} }));
-      notify({
-        tone: 'info',
-        message: opts.done,
-        ...(opts.undo === true
-          ? { action: { label: 'Undo', run: () => void actAll(undo, { done: 'Undone.' }) } }
-          : {}),
-      });
+      const undo = opts.undo === true ? undoOf(answers) : undefined;
+      notify({ tone: 'info', message: opts.done, ...(undo === undefined ? {} : { action: undo }) });
     }
     return answers;
+  }
+
+  /**
+   * The undo for the changes in `answers`: each named by its first event, newest first. None
+   * when nothing changed, or when the server named no change to take back.
+   */
+  function undoOf(answers: readonly Answer<unknown>[]): ToastAction | undefined {
+    const changes = answers.filter((answer) => answer.changed).map((answer) => answer.events[0]);
+    if (changes.length === 0 || changes.some((change) => change === undefined)) return undefined;
+    const steps: Step[] = changes
+      .reverse()
+      .map((change) => ({ name: 'activity.undo', input: { change } }));
+    return { label: 'Undo', run: () => void actAll(steps, { done: 'Undone.' }) };
   }
 
   return {

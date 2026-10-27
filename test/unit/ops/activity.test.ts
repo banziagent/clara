@@ -148,6 +148,60 @@ describe('activity.undo', () => {
     expect(error).toMatchObject({ code: 'UNDO_EMPTY', message: 'Undo is not available here.' });
   });
 
+  it('takes back the change it names, not a later one', async () => {
+    // Regression: the page's undo button sent a bare undo, which took back the person's
+    // newest change: a comment made after a move was undone, and the move stayed.
+    const board = testBoard();
+    const moved = await board.create('Move me');
+    const other = await board.create('Comment on me');
+    const move = await board.run(ticketMove, PERSON, { id: moved, to: 'in_progress' });
+    await board.run(ticketComment, PERSON, { id: other, text: 'Still wanted.' });
+
+    const change = move.events[0]?.id as string;
+    const { value } = await board.run(activityUndo, PERSON, { change });
+    expect(value).toEqual({ op: 'ticket.move', events: 1, tickets: [moved] });
+    expect((await board.ticket(moved)).status).toBe('todo');
+    const kept = effectiveEvents(await board.events()).filter((e) => e.ticket === other);
+    expect(kept.map((event) => event.kind)).toEqual(['created', 'commented']);
+    const undone = (await board.events()).at(-1);
+    expect(undone).toMatchObject({ kind: 'undone', data: { events: [change], op: 'ticket.move' } });
+  });
+
+  it('refuses a named change that is not yours, or was undone already', async () => {
+    const board = testBoard();
+    const id = await board.create('Mine');
+    const made = await board.run(ticketUpdate, PERSON, { id, title: 'Still mine' });
+    const change = made.events[0]?.id as string;
+
+    const theirs = await board.refuse(activityUndo, OTHER_PERSON, { change });
+    expect(theirs.code).toBe('UNDO_EMPTY');
+    expect(theirs.message).toBe(
+      'That change cannot be undone: it was undone already, or it is not yours.',
+    );
+    await board.run(activityUndo, PERSON, { change });
+    expect((await board.refuse(activityUndo, PERSON, { change })).code).toBe('UNDO_EMPTY');
+    expect((await board.ticket(id)).title).toBe('Mine');
+  });
+
+  it('refuses a named change whose files changed since', async () => {
+    const board = testBoard();
+    const id = await board.create('Email sign-in');
+    const first = await board.run(ticketUpdate, PERSON, { id, title: 'Magic links' });
+    await board.run(ticketUpdate, PERSON, { id, points: 3 });
+    const error = await board.refuse(activityUndo, PERSON, {
+      change: first.events[0]?.id as string,
+    });
+    expect(error.code).toBe('UNDO_CHANGED');
+    expect((await board.ticket(id)).points).toBe(3);
+  });
+
+  it('takes only an event id as the change', async () => {
+    const board = testBoard();
+    await board.create('One');
+    const error = await board.refuse(activityUndo, PERSON, { change: '../../secrets' });
+    expect(error.code).toBe('INVALID_INPUT');
+  });
+
   it('cannot be undone itself', async () => {
     const board = testBoard();
     await board.create('One');

@@ -151,6 +151,7 @@ export function createApp(options: AppOptions): Hono {
         value: result.value,
         version: result.version,
         changed: result.changed,
+        events: result.events.map((event) => event.id),
         warnings: result.warnings,
       });
     },
