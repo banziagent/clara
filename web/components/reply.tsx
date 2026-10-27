@@ -6,6 +6,7 @@
  */
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { afterSend } from '../lib/sent.js';
 import { useClara } from '../state/context.js';
 import { Button } from './ui.js';
 
@@ -32,6 +33,8 @@ export function Reply(props: ReplyProps) {
   const [open, setOpen] = useState(kept !== undefined);
   const [text, setText] = useState(kept ?? '');
   const [sending, setSending] = useState(false);
+  // What the box holds now, for a send that finishes after more was typed.
+  const latest = useRef(text);
   const box = useRef<HTMLTextAreaElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   // Which to focus once the box opens or closes: the box, or the button that opened it.
@@ -50,18 +53,28 @@ export function Reply(props: ReplyProps) {
   /** Empties and closes the box; put back where it was opened from, unless it was sent. */
   const close = (sent = false) => {
     ui.drafts.delete(props.draft);
+    latest.current = '';
     setText('');
     if (!sent) focusNext.current = 'opener';
     setOpen(false);
   };
 
   const send = async () => {
-    const value = text.trim();
+    const typed = text;
+    const value = typed.trim();
     if (value === '' || sending) return;
     setSending(true);
     const taken = await props.onSend(value);
     setSending(false);
-    if (taken) close(true);
+    if (!taken) return;
+    // Words typed while it sent stay in the box, which stays open for them.
+    const rest = afterSend(latest.current, typed);
+    if (rest === '') close(true);
+    else {
+      latest.current = rest;
+      setText(rest);
+      ui.drafts.set(props.draft, rest);
+    }
   };
 
   if (!open) {
@@ -102,6 +115,7 @@ export function Reply(props: ReplyProps) {
         placeholder={props.placeholder}
         onInput={(event) => {
           const value = event.currentTarget.value;
+          latest.current = value;
           setText(value);
           ui.drafts.set(props.draft, value);
         }}

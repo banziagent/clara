@@ -3,12 +3,13 @@
  * "absolute on hover and in the timeline"), and a box to comment at the end. Comments,
  * questions, answers and review notes show in full, as Markdown made safe.
  */
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import type { Card, Event } from '../../client/types.js';
 import { Markdown } from '../../components/markdown.js';
 import { Button, Kbd, Mark } from '../../components/ui.js';
 import { eventNote, eventText } from '../../lib/events.js';
 import { actorName, fullTime, stampTime } from '../../lib/format.js';
+import { afterSend } from '../../lib/sent.js';
 import { commentOn } from '../../state/actions.js';
 import { useClara } from '../../state/context.js';
 
@@ -71,18 +72,25 @@ export function CommentBox({ card }: { card: Card }) {
   const draft = `comment:${card.id}`;
   const [text, setText] = useState(clara.ui.drafts.get(draft) ?? '');
   const [sending, setSending] = useState(false);
+  // What the box holds now, for a send that finishes after more was typed.
+  const latest = useRef(text);
   const id = `${card.id}-comment`;
 
+  const keep = (value: string) => {
+    latest.current = value;
+    setText(value);
+    if (value === '') clara.ui.drafts.delete(draft);
+    else clara.ui.drafts.set(draft, value);
+  };
+
   const send = async () => {
-    const value = text.trim();
+    const typed = text;
+    const value = typed.trim();
     if (value === '' || sending) return;
     setSending(true);
     const sent = await commentOn(clara, card, value);
     setSending(false);
-    if (sent) {
-      clara.ui.drafts.delete(draft);
-      setText('');
-    }
+    if (sent) keep(afterSend(latest.current, typed));
   };
 
   return (
@@ -102,12 +110,7 @@ export function CommentBox({ card }: { card: Card }) {
         rows={3}
         value={text}
         placeholder="Comment; @name brings someone in"
-        onInput={(event) => {
-          const value = event.currentTarget.value;
-          setText(value);
-          if (value === '') clara.ui.drafts.delete(draft);
-          else clara.ui.drafts.set(draft, value);
-        }}
+        onInput={(event) => keep(event.currentTarget.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
             event.preventDefault();

@@ -89,6 +89,39 @@ test('words being typed on a ticket survive a change to it from elsewhere', asyn
   await expect(comment).toHaveValue('Backoff doubles up to five minutes');
 });
 
+test('words typed while a comment sends stay in the box, and only they', async ({
+  page,
+  board,
+}) => {
+  // Regression: a sent comment emptied the box when its answer came, taking with it
+  // whatever had been typed while it was on its way.
+  await board.open(page, 'ticket/PAY-4');
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let asked: () => void = () => {};
+  const sending = new Promise<void>((resolve) => {
+    asked = resolve;
+  });
+  await page.route('**/api/ops/ticket.comment', async (route) => {
+    asked();
+    await held;
+    await route.continue();
+  });
+  const comment = page.getByLabel('Comment on PAY-4');
+  await comment.fill('Backoff doubles up to five minutes.');
+  await comment.press('ControlOrMeta+Enter');
+  await sending;
+  await comment.pressSequentially(' Jitter too?');
+  release();
+  await expect(toasts(page)).toContainText('Commented on PAY-4.');
+  await expect(comment).toHaveValue('Jitter too?');
+  const log = board.clara(['log', 'PAY-4']);
+  expect(log).toContain('Backoff doubles up to five minutes.');
+  expect(log).not.toContain('Jitter');
+});
+
 test('an edge with columns past it fades, and the fade follows a scroll', async ({
   page,
   board,
