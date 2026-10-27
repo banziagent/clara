@@ -41,7 +41,7 @@ accounts of its own, so there is no service to attack.
 |---|---|---|---|
 | [Paths](#paths) | Built. Attachments come with M10. | `library/storage/paths.ts`, `library/model/ids.ts`, `library/storage/fs.ts` | `test/security/paths.test.ts` |
 | [Commands](#commands) | Built. The hosted app comes with M8. | `library/conductor/trust.ts`, `cli/gates.ts` | `test/security/commands.test.ts` |
-| [Content in the terminal](#content) | Built. Markdown in the browser comes with M4. | `cli/colour.ts` | `test/security/terminal.test.ts` |
+| [Content](#content) | Built | `cli/colour.ts`, `web/lib/markdown-html.ts`, `web/lib/markdown.ts`, `server/http.ts` | `test/security/terminal.test.ts`, `test/unit/web/markdown.test.ts`, `test/e2e/markdown.spec.ts` |
 | [Secrets in what checks print](#secrets) | Built | `library/conductor/redact.ts` | `test/security/secrets.test.ts` |
 | [Agent settings](#agent-settings) | Built | `cli/setup.ts`, `cli/config-edit.ts`, `mcp/channels.ts` | `test/integration/cli-setup.test.ts`, `test/security/launcher.test.ts` |
 | [Agents](#agents) | Built: the review gate, trust, fencing, MCP identity, what an agent may edit. The conductor's guards come with M5. | `library/rules/`, `library/ops/`, `library/context/`, `mcp/server.ts`, `cli/gates.ts` | `test/property/ops.property.test.ts`, `test/unit/context/render.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts` |
@@ -157,8 +157,30 @@ get trust from the environment, and every way an agent could try to give trust.
 **Tested by** putting hostile text into every field the board holds and into the arguments,
 then running every command that prints.
 
-**Not built.** Markdown sanitising and a strict content security policy for the web board
-(M4).
+In the browser, hostile text means Markdown that would run script, load something from
+another host, or send the person somewhere other than the web.
+
+- **Raw HTML is text.** HTML written in a ticket, a comment or a title is shown as what it
+  says, never made into elements (`web/lib/markdown-html.ts`).
+- **Links go to the web or mail only.** A link opens only an `http`, `https` or `mailto`
+  address, in a new tab, with no opener and no referrer. Any other link, `javascript:`,
+  `data:` and `vbscript:` among them, however it is spelled, is shown as its words.
+- **Nothing loads from elsewhere.** An image is shown as a link to it.
+- **Checked twice.** The HTML that comes out is put through DOMPurify against a short list of
+  tags and attributes, with links held to the same schemes, before it is set
+  (`web/lib/markdown.ts`). A mistake in the first half still meets the second.
+- **A strict policy.** Every response carries a content security policy that runs only the
+  server's own scripts and styles, inline ones refused, loads nothing from another host,
+  submits no form and lets no site frame the page (`server/http.ts`). Text that got past
+  both halves still could not run.
+
+**Tested by** `test/unit/web/markdown.test.ts`, which holds the renderer to each rule, and by
+the journeys in `test/e2e/markdown.spec.ts`, in a real browser against a real server: a ticket
+holding script links in six spellings, raw `<script>`, `<img onerror>`, `<svg onload>`, an
+`<iframe>` and a tracking pixel is added with the CLI and opened. Nothing runs, no dialog
+opens, no request leaves for another host, the only links left go to the web, and its task
+boxes still tick into the file. A hostile comment arriving live runs nothing either, and
+script put into the page by hand is refused by the policy.
 
 ## Secrets
 
@@ -362,8 +384,7 @@ runs the command on a real port, from the printed link to Ctrl-C.
   open the file `--open` writes. The printed link works in any browser.
 - An app that embeds Clara's server (C4.9) leaves out these local checks and brings its own;
   `createApp` then acts as whoever that app's `caller` says.
-- Markdown in the page is sanitised by the web app, which comes later in M4. See
-  [Content](#content).
+- Markdown in the page is sanitised by the web app. See [Content](#content).
 
 ## Tokens
 
