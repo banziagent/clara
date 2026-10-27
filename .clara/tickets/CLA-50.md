@@ -17,6 +17,10 @@ A change from the CLI, an agent or a teammate reaches every open page without a 
 
 ## Acceptance criteria
 
-- [ ] A change made with the CLI appears on an open page within a second
-- [ ] A page gets only the tickets that changed, and catches up from a snapshot when it falls behind
-- [ ] A draft being typed survives an update to the ticket it is on
+- [x] A change made with the CLI appears on an open page within a second
+- [x] A page gets only the tickets that changed, and catches up from a snapshot when it falls behind
+- [x] A draft being typed survives an update to the ticket it is on
+
+## Handoff
+
+Built across M4: server/live.ts sends the whole board, then each change; the store asks for a whole board when it missed a step; the panel keeps a draft through an update. Proven by test/integration/server.test.ts (whole board, then each change as it lands), test/unit/web/store.test.ts (takes the board whole, then patches, and asks for a whole board when one was missed), and the journeys in test/e2e/board.spec.ts (a terminal change reaches the page within a second; words being typed survive a change from elsewhere).
