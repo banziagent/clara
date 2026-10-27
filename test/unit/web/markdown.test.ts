@@ -114,4 +114,20 @@ describe('task boxes', () => {
     expect(at('- [ ]\n- [ ] x')).toEqual([8]);
     expect(at('<div>\n- [ ] in html\n</div>\n\n- [ ] after')).toEqual([30]);
   });
+
+  it('are never placed in code or HTML that has the same words before them', () => {
+    // Regression: each box was looked for as the first place its line appears, so a line in
+    // a code example above it took its place, and ticking the box changed the example.
+    const at = (text: string) => renderTicketText(text, { tasks: true }).tasks;
+    const fenced = '```\n- [ ] Ship it\n```\n\n- [ ] Ship it';
+    expect(at(fenced)).toEqual([25]);
+    expect(setTask(fenced, 25, true)).toBe('```\n- [ ] Ship it\n```\n\n- [x] Ship it');
+    expect(at('    - [ ] Ship it\n\n- [ ] Ship it')).toEqual([21]);
+    expect(at('<div>\n- [ ] same\n</div>\n\n- [ ] same')).toEqual([27]);
+    // Code inside an item, with the words of the item after it.
+    const inside = '- [ ] a\n\n  ```\n  - [ ] b\n  ```\n- [ ] b';
+    expect(at(inside)).toEqual([2, 33]);
+    // Line endings written as CRLF are counted as the text the page edits has them.
+    expect(at('```\r\n- [ ] x\r\n```\r\n\r\n- [ ] x')).toEqual([19]);
+  });
 });

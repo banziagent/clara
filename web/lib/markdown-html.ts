@@ -104,22 +104,52 @@ function listItems(tokens: Token[]): Tokens.ListItem[] {
 }
 
 /**
- * Where each task box is in the text, in drawing order: each item's first line is looked for
- * after the one before it. Any box not found where its item says leaves them all unplaced.
+ * Looks for each of `items`' boxes between `from` and `end`, in order: an item's first line,
+ * after the one before it. False when one is not there, or its mark is not the item's.
  */
-function placeTasks(source: string, items: readonly Tokens.ListItem[]): number[] {
-  const places: number[] = [];
-  let from = 0;
+function search(
+  source: string,
+  from: number,
+  end: number,
+  items: readonly Tokens.ListItem[],
+  places: number[],
+): boolean {
+  let after = from;
   for (const item of items) {
     const first = item.raw.split('\n', 1)[0] ?? '';
-    const at = source.indexOf(first, from);
+    const at = source.indexOf(first, after);
     const box = first.search(/\[[ xX]\]/);
-    if (at === -1 || box === -1) return [];
+    if (at === -1 || at + first.length > end || box === -1) return false;
     const offset = at + box;
-    const mark = source[offset + 1];
-    if ((mark === ' ') === (item.checked === true)) return [];
+    if ((source[offset + 1] === ' ') === (item.checked === true)) return false;
     places.push(offset);
-    from = at + first.length;
+    after = at + first.length;
+  }
+  return true;
+}
+
+/**
+ * Where each task box is in the text, in drawing order. The text is the blocks the lexer
+ * read, one after another, and the items of a list one after another, so each box is looked
+ * for only inside its own block and its own item: never in code or HTML before it that has
+ * the same words. Any box not found where its item says leaves them all unplaced.
+ */
+function placeTasks(source: string, tokens: readonly Token[]): number[] {
+  const places: number[] = [];
+  let at = 0;
+  for (const token of tokens) {
+    if (!source.startsWith(token.raw, at)) return [];
+    const end = at + token.raw.length;
+    if (token.type === 'list') {
+      let start = at;
+      for (const item of (token as Tokens.List).items) {
+        if (!source.startsWith(item.raw, start)) return [];
+        const next = start + item.raw.length;
+        if (!search(source, start, next, listItems([item]), places)) return [];
+        start = next;
+      }
+    } else if (!search(source, at, end, listItems([token]), places)) return [];
+    at = end;
   }
   return places;
 }
@@ -136,7 +166,7 @@ function shallowest(tokens: Token[]): number {
 export function renderTicketText(source: string, options: RenderOptions = {}): Rendered {
   const text = source.replace(/\r\n?/g, '\n');
   const tokens = md.lexer(text);
-  const tasks = placeTasks(text, listItems(tokens));
+  const tasks = placeTasks(text, tokens);
   state.depth = shallowest(tokens);
   state.next = 0;
   state.label = '';
