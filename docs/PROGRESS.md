@@ -28,8 +28,8 @@ lifecycles and 21 golden files (`docs/EVIDENCE/M2.md`).
 
 **The security model (D15)** is written in `docs/SECURITY-MODEL.md` for what exists: paths,
 commands and trust, control characters in the terminal, secrets in what checks print, the
-review gate, the supply chain and privacy, each with tests under `test/security/`. The local
-server, Markdown in the browser and tokens come with the milestones that build them.
+review gate, the supply chain and privacy, each with tests under `test/security/`. M4 added
+the local server and ticket text in the browser; tokens come with M7 and M8.
 
 **Clara's own work is on Clara's board** (D-043): an epic per milestone, worked as
 `agent:claude` with `review.mode: gates`. The maintainers should switch it to `human` after
@@ -46,13 +46,23 @@ than Claude Code are experimental (`docs/EVIDENCE/M3.md`). A fresh-eyes review f
 problems, four of them in what an agent could do or make run; all seven are fixed and tested,
 and the plugin was connected again in Claude Code after the last fix.
 
+**The board in the browser (M4)** is `clara serve`: a server on 127.0.0.1 with every rule of
+D15 for a local server and a key per start, and a Preact page with the board, the backlog, a
+ticket, the sprint, the activity, the idea, settings, what needs you and the command palette.
+Changes show at once and are taken back when the board refuses them; what the CLI or an agent
+changes arrives within a second, and words being typed survive it. Ticket text is rendered
+as hostile and checked twice, under a content security policy. The first load is 69.4 KB
+gzipped. Proof: 37 browser journeys in Chromium against boards made with the CLI, axe with no
+serious violation on any view in either theme, keyboard-only and phone journeys, screenshots
+compared in both themes, and two rounds of screenshot review (`docs/EVIDENCE/M4.md`).
+
 ## Milestones
 
 - [x] M0. Foundations (`d1d6428`, CI fix `cbffdb7`)
 - [x] M1. The library (`e0ba4e6`..`844cf88`, review fixes to `95eb7d7`; `docs/EVIDENCE/M1.md`)
 - [x] M2. The CLI (`11759b6`..the commit closing CLA-12; `docs/EVIDENCE/M2.md`)
 - [x] M3. The agents' door (`3c91250`..the commit closing CLA-14; `docs/EVIDENCE/M3.md`)
-- [ ] M4. The board
+- [ ] M4. The board (built; closing: the review's fixes and hosted CI)
 - [ ] M5. The conductor
 - [ ] M6. The brain
 - [ ] M7. GitHub native
@@ -63,16 +73,23 @@ and the plugin was connected again in Claude Code after the last fix.
 
 ## In flight
 
-M4, the board: an epic on Clara's board with a ticket per piece. In order:
+Closing M4: the fresh-eyes review's findings, fixed with tests; CLA-55 and the epic CLA-23
+done on the board; the first hosted run with the browser journeys in a job of their own,
+whose Linux screenshot baselines are looked at and committed.
 
-1. `docs/DESIGN.md`: palette, type, spacing, components, motion (D7, design direction).
-2. The local server: REST from the registry, live updates, and the D15 rules for a local
-   server (localhost only, a local Host header, no cross-site writes, JSON only, a size limit).
-3. `clara serve`, which serves the web app and the API on 127.0.0.1.
-4. The web app: board, backlog, ticket, sprint, activity, idea, settings, needs-you and the
-   command palette, with Markdown sanitised before display.
-5. Playwright with axe, the screenshot rounds at three widths in light and dark, and the
-   web budgets.
+Then M5, the conductor (D8, D9, the runs and review views, Demo 1), as an epic with a ticket
+per piece. In order:
+
+1. The adapter interface and the fake agent (E1), so every run is tested without spending.
+2. Dispatch: routing, a worktree under `CLARA_HOME` on `clara/<id>-<slug>`, setup commands
+   under trust, the prompt with ticket text fenced as data, the run log under `.local`, and
+   `clara work` with `--watch`, `--once` and `--dry-run`.
+3. Permission profiles (`guarded` by default), time, turn and spend limits, a daily ceiling,
+   stop, and reconciling runs a crash left behind.
+4. Gates on the exact commit and retries; review with a second-opinion agent; approve to a
+   pull request or a local merge; request changes resumes the session.
+5. The adapters: Claude Code first, with one capped real run; the others experimental;
+   `custom` and `demo`. Then the runs and review views, and Demo 1 headless in CI.
 
 ## Known problems
 
@@ -97,6 +114,9 @@ M4, the board: an epic on Clara's board with a ticket per piece. In order:
   milestone's evidence.
 - Agent CLIs other than Claude Code are not installed on the build machine, so `clara setup`
   for them is written from each agent's documentation and labelled experimental.
+- The browser journeys run in Chromium only; Firefox and Safari have not been tried. The
+  screenshots are compared on macOS; Linux baselines come from the first hosted run, for a
+  person to look at and commit.
 - No model has called Clara's tools through Claude Code: the isolated Claude Code used for the
   M3 proof is not signed in, and the owner's own settings are not touched. Everything below
   the model was run for real; the signed-in run is in `docs/LAUNCH-CHECKLIST.md`.
