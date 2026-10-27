@@ -40,6 +40,14 @@ function usageWords(spec: CommandSpec): string {
   return [spec.name, ...argWords(spec)].join(' ');
 }
 
+/**
+ * Two columns, the names and what they do. Nothing is cut: a long line wraps in the terminal.
+ * (Help cut the name column when a description was long, so `--change` showed as `--cha…`.)
+ */
+export function helpTable(rows: string[][]): string[] {
+  return table(rows, Number.POSITIVE_INFINITY, 1);
+}
+
 export function mainHelp(p: Paint): string[] {
   const lines = [
     `${p.bold('clara')} ${VERSION}`,
@@ -53,16 +61,10 @@ export function mainHelp(p: Paint): string[] {
     if (commands.length === 0) continue;
     lines.push('', p.bold(group));
     const rows = commands.map((command) => [`  ${usageWords(command)}`, summaryOf(command)]);
-    lines.push(...table(rows, 200, 0));
+    lines.push(...helpTable(rows));
   }
   lines.push('', p.bold('Global flags'));
-  lines.push(
-    ...table(
-      GLOBAL_HELP.map(([flag, text]) => [`  ${flag}`, text]),
-      200,
-      0,
-    ),
-  );
+  lines.push(...helpTable(GLOBAL_HELP.map(([flag, text]) => [`  ${flag}`, text])));
   lines.push(
     '',
     'Ticket ids can be written 12, gen-12 or GEN-12.',
@@ -82,7 +84,7 @@ export function groupHelp(p: Paint, parent: string): string[] {
   return [
     `${p.bold(`clara ${parent}`)} <command>`,
     '',
-    ...table(rows, 200, 0),
+    ...helpTable(rows),
     '',
     `Run ${p.bold(`clara help ${parent} <command>`)} for its flags and examples.`,
   ];
@@ -138,7 +140,7 @@ export function commandHelp(p: Paint, spec: CommandSpec): string[] {
       if (flag.required) notes.push('Required.');
       return [`  ${name}`, notes.filter((note) => note !== '').join(' ')];
     });
-    lines.push(...table(rows, 200, 0));
+    lines.push(...helpTable(rows));
   }
   if (spec.examples?.length) {
     lines.push('', p.bold('Examples'), ...spec.examples.map((example) => `  ${example}`));

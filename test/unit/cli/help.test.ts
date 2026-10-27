@@ -3,7 +3,14 @@ import { type Flag, tokenize } from '../../../cli/args.js';
 import { paint, plain } from '../../../cli/colour.js';
 import { COMMANDS, type CommandSpec, findCommand, GROUPS, PARENTS } from '../../../cli/commands.js';
 import { commandFlags, GLOBAL_HELP } from '../../../cli/flags.js';
-import { commandHelp, groupHelp, mainHelp, summaryOf, synopsis } from '../../../cli/help.js';
+import {
+  commandHelp,
+  groupHelp,
+  helpTable,
+  mainHelp,
+  summaryOf,
+  synopsis,
+} from '../../../cli/help.js';
 import { VERSION } from '../../../library/version.js';
 
 const off = paint(false);
@@ -214,6 +221,18 @@ describe('commandHelp', () => {
     expect(flags).toContain('  -y, --yes          Take every default without asking.');
   });
 
+  it('never cuts a name or a description, however long', () => {
+    // Regression: the name column was the one cut to fit 200 columns, so a flag with a long
+    // description showed as `--cha…`.
+    const long = 'Takes back the change named. '.repeat(10).trim();
+    expect(
+      helpTable([
+        ['      --change <text>', long],
+        ['  -y, --yes', 'Short.'],
+      ]),
+    ).toEqual([`      --change <text>  ${long}`, '  -y, --yes            Short.']);
+  });
+
   it('has no Flags section for a command without flags', () => {
     const lines = commandHelp(off, spec('undo'));
     expect(lines.slice(0, 3)).toEqual(['Undo your last change', '', '  clara undo']);
@@ -251,6 +270,8 @@ describe('commandHelp', () => {
       flags.forEach((flag, index) => {
         const match = FLAG_ROW.exec(rows[index] ?? '');
         expect(match?.[1]).toBe(flag.short);
+        // Neither the name nor what it does is cut, however long the description.
+        expect(match?.[4] ?? '').toContain(flag.description ?? '');
         expect(match?.[3] === '').toBe(flag.kind === 'switch');
         if (flag.required) expect(match?.[4]).toMatch(/Required\.$/);
         const all = commandFlags(command);
