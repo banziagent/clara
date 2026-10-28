@@ -99,13 +99,23 @@ function ToastItem({ toast }: { toast: Toast }) {
 export function Toasts() {
   const { store } = useClara();
   const toasts = store.toasts.value;
+  // Two regions, both always there so a screen reader hears what is added to either: an
+  // error is said at once, interrupting; anything else waits its turn.
   return (
     <section class="toasts" aria-label="Notifications">
-      {/* Errors are said at once; anything else waits its turn. */}
+      <ol class="toast-list toast-errors" aria-live="assertive" aria-relevant="additions">
+        {toasts
+          .filter((toast) => toast.tone === 'error')
+          .map((toast) => (
+            <ToastItem key={toast.id} toast={toast} />
+          ))}
+      </ol>
       <ol class="toast-list" aria-live="polite" aria-relevant="additions">
-        {toasts.map((toast) => (
-          <ToastItem key={toast.id} toast={toast} />
-        ))}
+        {toasts
+          .filter((toast) => toast.tone !== 'error')
+          .map((toast) => (
+            <ToastItem key={toast.id} toast={toast} />
+          ))}
       </ol>
     </section>
   );

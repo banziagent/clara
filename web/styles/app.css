@@ -1410,6 +1410,10 @@ code {
   gap: var(--clara-space-2);
 }
 
+.toast-errors:not(:empty) + .toast-list:not(:empty) {
+  margin-top: var(--clara-space-2);
+}
+
 .toast {
   display: flex;
   align-items: flex-start;

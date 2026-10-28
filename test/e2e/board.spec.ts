@@ -122,6 +122,34 @@ test('words typed while a comment sends stay in the box, and only they', async (
   expect(log).not.toContain('Jitter');
 });
 
+test('a refusal is said at once, and a change done waits its turn', async ({ page, board }) => {
+  // Regression: every toast was in one polite region, so a screen reader finished whatever
+  // it was saying before it told of a refusal.
+  await board.open(page, 'ticket/PAY-4');
+  await page.route('**/api/ops/ticket.comment', (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ok: false,
+        error: { code: 'CONFLICT', message: 'Someone else changed PAY-4.', hint: 'Try again.' },
+      }),
+    }),
+  );
+  const comment = page.getByLabel('Comment on PAY-4');
+  await comment.fill('Backoff doubles up to five minutes.');
+  await comment.press('ControlOrMeta+Enter');
+  const assertive = toasts(page).locator('[aria-live="assertive"]');
+  await expect(assertive).toContainText('Someone else changed PAY-4.');
+  await expect(comment).toHaveValue('Backoff doubles up to five minutes.');
+
+  await page.unroute('**/api/ops/ticket.comment');
+  await comment.press('ControlOrMeta+Enter');
+  const polite = toasts(page).locator('[aria-live="polite"]');
+  await expect(polite).toContainText('Commented on PAY-4.');
+  await expect(assertive).not.toContainText('Commented');
+});
+
 test('an edge with columns past it fades, and the fade follows a scroll', async ({
   page,
   board,
