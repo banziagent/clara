@@ -30,10 +30,19 @@ export interface Route {
 const TICKET = /^[A-Za-z][A-Za-z0-9]{0,9}-\d{1,7}$/;
 const SPRINT = /^S\d{1,6}$/i;
 
+/** A part of the address as written, when it has an escape that does not decode. */
+function decodePart(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+
 export function parseRoute(hash: string, behind: Route | undefined = undefined): Route {
   const text = hash.replace(/^#\/?/, '');
   const [path = '', query = ''] = text.split('?', 2);
-  const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
+  const parts = path.split('/').filter(Boolean).map(decodePart);
   const params: Record<string, string> = {};
   for (const [key, value] of new URLSearchParams(query)) params[key] = value;
   const [first, second] = parts;

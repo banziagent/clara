@@ -23,6 +23,14 @@ describe('parseRoute and formatRoute', () => {
     expect(parseRoute('#/ticket/not a ticket')).toEqual({ view: 'board', params: {} });
   });
 
+  it('reads an address with a broken escape rather than stopping the page', () => {
+    // Regression: `%` not followed by two hex digits threw, and the page never drew.
+    expect(parseRoute('#/ticket/%E0%A4%A')).toEqual({ view: 'board', params: {} });
+    expect(parseRoute('#/backlog%')).toEqual({ view: 'board', params: {} });
+    expect(parseRoute('#/sprint/%zz?q=a%zz')).toEqual({ view: 'sprint', params: { q: 'a%zz' } });
+    expect(parseRoute('#/%62acklog')).toEqual({ view: 'backlog', params: {} });
+  });
+
   it('opens a ticket over the view behind it, or the board', () => {
     expect(parseRoute('#/ticket/cla-12')).toEqual({ view: 'board', params: {}, ticket: 'CLA-12' });
     expect(parseRoute('#/ticket/CLA-12', { view: 'backlog', params: { q: 'x' } })).toEqual({

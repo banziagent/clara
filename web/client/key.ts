@@ -28,7 +28,12 @@ export function takeKey(
 ): string | undefined {
   const match = /^#key=([^&]*)/.exec(place.hash);
   if (match !== null) {
-    const key = decodeURIComponent(match[1] ?? '');
+    let key = '';
+    try {
+      key = decodeURIComponent(match[1] ?? '');
+    } catch {
+      // An escape that does not decode is no key; the link is cleared all the same.
+    }
     replace(`${place.pathname}${place.search}#/board`);
     if (KEY_PATTERN.test(key)) {
       try {

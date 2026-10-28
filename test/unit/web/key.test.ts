@@ -41,6 +41,20 @@ describe('takeKey', () => {
     expect(store.data.size).toBe(0);
   });
 
+  it('clears a key with a broken escape rather than stopping the page', () => {
+    // Regression: `%` not followed by two hex digits threw before the page drew anything.
+    const store = memory({ [KEY_STORE]: KEY });
+    const replaced: string[] = [];
+    const key = takeKey(
+      { hash: '#key=%zz', pathname: '/', search: '' },
+      (url) => replaced.push(url),
+      store,
+    );
+    expect(key).toBeUndefined();
+    expect(replaced).toEqual(['/#/board']);
+    expect(store.data.get(KEY_STORE)).toBe(KEY);
+  });
+
   it('uses the key this browser kept when the link has none', () => {
     const replaced: string[] = [];
     const key = takeKey(
