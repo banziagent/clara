@@ -32,7 +32,8 @@ is written by release-please from the commit history.
     completion scripts for bash, zsh and fish;
   - tickets from idea to done: `add`, `show`, `list` with the query language, `edit`, `move`,
     `claim`, `block` and `answer`, `comment`, `checkpoint`, `complete`, `link`, `rank`,
-    `archive` and `restore`, `open` in your editor, and `undo`;
+    `archive` and `restore`, `open` in your editor, and `undo`, of your last change or of the
+    one `--change` names;
   - review: `approve`, `request-changes` and `reject`, and `verify`, which runs the board's
     checks on the current commit; with `review.mode: gates` the work is approved when they
     pass;
@@ -80,14 +81,15 @@ is written by release-please from the commit history.
   - the board, the backlog, a ticket, the sprint with its burndown and burnup, the activity,
     the idea, settings, what needs you, and a command palette, in light and dark;
   - live: what the CLI or an agent changes is on the page within a second, a change made on
-    the page shows at once and is taken back if the board says no, undo works as in the
-    terminal, and words being typed survive a change from elsewhere;
+    the page shows at once and is taken back if the board says no, the Undo on a change's
+    notice takes back that change and no other, events pulled from a teammate reach the
+    page too, and words being typed survive a change from elsewhere or a send;
   - keyboard first: shortcuts listed under `?`, cards carried between columns by keyboard,
-    and a visible focus; on a phone, every control within a finger's reach; no serious
-    accessibility violation on any view;
+    and a visible focus; on a phone, every control within a finger's reach; a refusal said at
+    once to a screen reader; no serious accessibility violation on any view;
   - ticket text treated as hostile: raw HTML is shown as text, links go to the web or mail
     only, images become links, everything is checked again by DOMPurify, and the page runs
     only its own scripts;
-  - a first load of 69.4 KB gzipped, with Markdown loaded only when ticket text is shown.
-- `npm run e2e`: 37 browser journeys in Chromium against boards made with the CLI and a
+  - a first load of 69.6 KB gzipped, with Markdown loaded only when ticket text is shown.
+- `npm run e2e`: 41 browser journeys in Chromium against boards made with the CLI and a
   real `clara serve`, and `npm run screenshots` for the pictures in `docs/screenshots/`.

@@ -51,8 +51,8 @@ D15 for a local server and a key per start, and a Preact page with the board, th
 ticket, the sprint, the activity, the idea, settings, what needs you and the command palette.
 Changes show at once and are taken back when the board refuses them; what the CLI or an agent
 changes arrives within a second, and words being typed survive it. Ticket text is rendered
-as hostile and checked twice, under a content security policy. The first load is 69.4 KB
-gzipped. Proof: 37 browser journeys in Chromium against boards made with the CLI, axe with no
+as hostile and checked twice, under a content security policy. The first load is 69.6 KB
+gzipped. Proof: 41 browser journeys in Chromium against boards made with the CLI, axe with no
 serious violation on any view in either theme, keyboard-only and phone journeys, screenshots
 compared in both themes, and two rounds of screenshot review (`docs/EVIDENCE/M4.md`).
 
