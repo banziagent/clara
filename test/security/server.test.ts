@@ -106,13 +106,61 @@ describe('the local server’s write checks', () => {
     const told = await server.request('/api/ops/ticket.create', { method: 'POST', body: big });
     expect(told.status).toBe(413);
     expect((await told.json()).error.code).toBe('TOO_LARGE');
+    // Regression: a stated length under the limit was believed, and the bytes not counted;
+    // only the description's own limit refused this body. A host that mounts Clara (C4.9)
+    // may not hold a request to the length it states.
     const hidden = await server.request('/api/ops/ticket.create', {
       method: 'POST',
       body: big,
       headers: { 'content-length': '20' },
     });
-    expect(hidden.status).not.toBe(200);
+    expect(hidden.status).toBe(413);
+    expect((await hidden.json()).error.code).toBe('TOO_LARGE');
+    const bytes = new TextEncoder().encode(big);
+    const untold = await server.request('/api/ops/ticket.create', {
+      method: 'POST',
+      body: new ReadableStream({
+        start(stream) {
+          for (let at = 0; at < bytes.length; at += 64 * 1024) {
+            stream.enqueue(bytes.subarray(at, at + 64 * 1024));
+          }
+          stream.close();
+        },
+      }),
+    });
+    expect(untold.status).toBe(413);
+    expect((await untold.json()).error.code).toBe('TOO_LARGE');
     expect(await ticketCount(board)).toBe(0);
+  });
+
+  it('refuses a body that says it is over the limit without waiting for it', async () => {
+    const board = testBoard();
+    const server = testServer(board);
+    // A body that never ends: only the stated length can refuse it in time.
+    const response = await server.request('/api/ops/ticket.create', {
+      method: 'POST',
+      body: new ReadableStream({}),
+      headers: { 'content-length': String(BODY_LIMIT + 1) },
+    });
+    expect(response.status).toBe(413);
+    expect((await response.json()).error.code).toBe('TOO_LARGE');
+  }, 2_000);
+
+  it('reads a body of just the limit, whatever it says its length is', async () => {
+    const board = testBoard();
+    const server = testServer(board);
+    const small = JSON.stringify({ title: 'Fits' });
+    const body = small + ' '.repeat(BODY_LIMIT - small.length);
+    const stated: Record<string, string>[] = [{}, { 'content-length': '20' }];
+    for (const headers of stated) {
+      const response = await server.request('/api/ops/ticket.create', {
+        method: 'POST',
+        body,
+        headers,
+      });
+      expect(response.status).toBe(200);
+    }
+    expect(await ticketCount(board)).toBe(2);
   });
 
   it('never answers a preflight with leave to call it from another site', async () => {

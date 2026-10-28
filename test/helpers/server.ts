@@ -27,7 +27,8 @@ export interface TestServer {
 
 export interface PageRequest {
   method?: string;
-  body?: string;
+  /** A stream is sent as it arrives, with no stated length. */
+  body?: string | ReadableStream<Uint8Array>;
   headers?: Record<string, string | null>;
 }
 
@@ -72,7 +73,8 @@ export function testServer(
       method,
       headers,
       ...(init.body === undefined ? {} : { body: init.body }),
-    });
+      ...(typeof init.body === 'object' ? { duplex: 'half' } : {}),
+    } as RequestInit);
   };
   return {
     app,

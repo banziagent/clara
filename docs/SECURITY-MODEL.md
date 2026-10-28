@@ -315,8 +315,9 @@ board, in this order:
   site can send without asking (`text/plain`, `application/x-www-form-urlencoded`,
   `multipart/form-data`) are refused. A site that asks to send JSON triggers a preflight,
   which the server never answers with a CORS header, so the browser sends nothing.
-- **A megabyte at most.** A body is counted as it arrives. One over 1 MiB is cut off with 413,
-  whatever length it claims and whether or not it arrives in chunks.
+- **A megabyte at most.** A body that says it is over 1 MiB is refused with 413 before any of
+  it is read. Any other is counted as it arrives, since the length it states is not believed,
+  and cut off with 413 at the first byte over, whether or not it arrives in chunks.
 - **The key.** Other programs and other users on this machine can reach 127.0.0.1 as well,
   and they can send any `Host` and `Origin` they like. So each start makes a new 256-bit key.
   The link `clara serve` prints carries it after `#` (`http://127.0.0.1:25272/#key=…`), and a

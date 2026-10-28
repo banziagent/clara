@@ -10,6 +10,38 @@ import type { ClaraError } from '../library/errors.js';
 export const BODY_LIMIT = 1024 * 1024;
 
 /**
+ * A request's body as text, or undefined when it is over `limit` bytes. A length the request
+ * states over the limit is refused before anything is read; one under it is not believed,
+ * and the bytes are counted as they arrive, since a host that mounts Clara may not hold a
+ * request to the length it states. Reading stops at the first byte over.
+ */
+export async function readBody(request: Request, limit = BODY_LIMIT): Promise<string | undefined> {
+  const stated = Number(request.headers.get('content-length') ?? 0);
+  if (stated > limit) return undefined;
+  if (request.body === null) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      return undefined;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+/**
  * The header that carries the key. A browser sends it only when the page's own script adds
  * it, and a page on another site cannot add it without a preflight, which is never granted.
  * Unlike a cookie, it is not sent to every server on 127.0.0.1 whatever its port.

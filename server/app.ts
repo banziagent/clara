@@ -10,7 +10,6 @@
  * and sends it in a header of its own (`KEY_HEADER`).
  */
 import { type Context, Hono } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { isClaraError } from '../library/errors.js';
 import type { Session } from '../library/ops/engine.js';
 import { execute } from '../library/ops/engine.js';
@@ -18,7 +17,6 @@ import { findOperation } from '../library/ops/registry.js';
 import { VERSION } from '../library/version.js';
 import type { Assets } from './assets.js';
 import {
-  BODY_LIMIT,
   isJson,
   isLocalHost,
   isSameOrigin,
@@ -26,6 +24,7 @@ import {
   KEY_HEADER,
   REFUSALS,
   type Refusal,
+  readBody,
   SECURITY_HEADERS,
   sameSecret,
   statusOf,
@@ -132,15 +131,16 @@ export function createApp(options: AppOptions): Hono {
       if (!isJson(c.req.header('content-type'))) return refuse(c, 'NOT_JSON');
       return next();
     },
-    bodyLimit({ maxSize: BODY_LIMIT, onError: (c) => refuse(c, 'TOO_LARGE') }),
     async (c) => {
+      const text = await readBody(c.req.raw);
+      if (text === undefined) return refuse(c, 'TOO_LARGE');
       const operation = findOperation(c.req.param('name'));
       if (operation === undefined || !operation.doors.includes('rest')) {
         return refuse(c, 'NO_OPERATION');
       }
       let input: unknown;
       try {
-        input = JSON.parse(await c.req.text());
+        input = JSON.parse(text);
       } catch {
         return refuse(c, 'BAD_JSON');
       }
