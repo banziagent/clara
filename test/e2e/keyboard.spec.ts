@@ -89,3 +89,21 @@ test('the focus is always visible', async ({ page, board }) => {
     expect(outline, 'every focused control shows a ring').toMatch(/^(ok|body)$/);
   }
 });
+
+// Regression: the comment box said `⌘ Enter` sends on every system, where most have no `⌘`.
+for (const [system, agent, key] of [
+  [
+    'Linux',
+    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36',
+    'Ctrl',
+  ],
+  ['a Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 Chrome/131.0', '⌘'],
+] as const) {
+  test.describe(`on ${system}`, () => {
+    test.use({ userAgent: agent });
+    test(`the comment box names the key ${system} has for sending`, async ({ page, board }) => {
+      await board.open(page, 'ticket/PAY-4');
+      await expect(page.locator('.comment-hint')).toHaveText(`${key} Enter sends`);
+    });
+  });
+}

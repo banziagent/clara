@@ -9,6 +9,7 @@ import { Markdown } from '../../components/markdown.js';
 import { Button, Kbd, Mark } from '../../components/ui.js';
 import { eventNote, eventText } from '../../lib/events.js';
 import { actorName, fullTime, stampTime } from '../../lib/format.js';
+import { MOD_KEY } from '../../lib/platform.js';
 import { afterSend } from '../../lib/sent.js';
 import { commentOn } from '../../state/actions.js';
 import { useClara } from '../../state/context.js';
@@ -120,7 +121,7 @@ export function CommentBox({ card }: { card: Card }) {
       />
       <div class="comment-actions">
         <span class="comment-hint">
-          <Kbd>⌘</Kbd> <Kbd>Enter</Kbd> sends
+          <Kbd>{MOD_KEY}</Kbd> <Kbd>Enter</Kbd> sends
         </span>
         <Button size="sm" kind="primary" type="submit" disabled={text.trim() === '' || sending}>
           Comment
