@@ -54,7 +54,9 @@ changes arrives within a second, and words being typed survive it. Ticket text i
 as hostile and checked twice, under a content security policy. The first load is 69.6 KB
 gzipped. Proof: 41 browser journeys in Chromium against boards made with the CLI, axe with no
 serious violation on any view in either theme, keyboard-only and phone journeys, screenshots
-compared in both themes, and two rounds of screenshot review (`docs/EVIDENCE/M4.md`).
+compared in both themes, and two rounds of screenshot review (`docs/EVIDENCE/M4.md`). A
+fresh-eyes review found nine problems, the worst an Undo that took back a later change than the
+one it named; all nine are fixed with a test each (D-098).
 
 ## Milestones
 
@@ -62,7 +64,7 @@ compared in both themes, and two rounds of screenshot review (`docs/EVIDENCE/M4.
 - [x] M1. The library (`e0ba4e6`..`844cf88`, review fixes to `95eb7d7`; `docs/EVIDENCE/M1.md`)
 - [x] M2. The CLI (`11759b6`..the commit closing CLA-12; `docs/EVIDENCE/M2.md`)
 - [x] M3. The agents' door (`3c91250`..the commit closing CLA-14; `docs/EVIDENCE/M3.md`)
-- [ ] M4. The board (built; closing: the review's fixes and hosted CI)
+- [x] M4. The board (`14d7f00`..`89c837f`, review fixes `61f3bf3`..`1225b76`; `docs/EVIDENCE/M4.md`)
 - [ ] M5. The conductor
 - [ ] M6. The brain
 - [ ] M7. GitHub native
@@ -73,9 +75,8 @@ compared in both themes, and two rounds of screenshot review (`docs/EVIDENCE/M4.
 
 ## In flight
 
-Closing M4: the fresh-eyes review's findings, fixed with tests; CLA-55 and the epic CLA-23
-done on the board; the first hosted run with the browser journeys in a job of their own,
-whose Linux screenshot baselines are looked at and committed.
+M4's hosted run, the first with the browser journeys in a job of their own: its Linux
+screenshot baselines are looked at and committed, and the run goes in `docs/EVIDENCE/M4.md`.
 
 Then M5, the conductor (D8, D9, the runs and review views, Demo 1), as an epic with a ticket
 per piece. In order:

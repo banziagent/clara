@@ -3,7 +3,7 @@
 What exists, what is tested, and what is not built. This file is the source of truth for
 every claim in the README: a feature is "done" only when it has a test that runs in CI.
 
-Last updated at the end of milestone **M4** (2026-11-18).
+Last updated at the end of milestone **M4** (2026-11-18), after its fresh-eyes review.
 
 ## Built
 
