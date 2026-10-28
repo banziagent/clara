@@ -293,3 +293,4 @@
 {"v":1,"id":"01M7Q9CEGDJXB5W5X167X85HQC","ts":"2026-11-18T12:16:25Z","actor":"agent:claude","kind":"created","ticket":"CLA-65","data":{"title":"One capped real run with Claude Code","type":"story","status":"todo","priority":"p1","epic":"CLA-24"}}
 {"v":1,"id":"01M7Q9CP4P59PETM6RNN5YEV7S","ts":"2026-11-18T12:16:32Z","actor":"agent:claude","kind":"linked","ticket":"CLA-47","data":{"kind":"depends_on","target":"CLA-59"}}
 {"v":1,"id":"01M7Q9CP7WMQQQY0D682CGS65K","ts":"2026-11-18T12:16:33Z","actor":"agent:claude","kind":"moved","ticket":"CLA-47","data":{"from":"backlog","to":"todo"}}
+{"v":1,"id":"01M7QAM29HW2QK32DWMECADKKV","ts":"2026-11-18T12:38:03Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-55","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
