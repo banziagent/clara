@@ -151,6 +151,35 @@ describe('reading Claude Code’s stream', () => {
     ]);
   });
 
+  it('shows paths relative to the folder the agent says it is in, which may be a link’s target', () => {
+    // On macOS the temporary folder is reached through a link: Clara names /var/…, and the
+    // agent, which asks the system where it is, names /private/var/….
+    const given = join('/', 'var', 'run', 'app');
+    const real = join('/', 'private', 'var', 'run', 'app');
+    const read = claudeParser({ cwd: given, mask: (text) => text });
+    const call = (path: string) =>
+      read(
+        JSON.stringify({
+          type: 'assistant',
+          message: {
+            content: [{ type: 'tool_use', id: path, name: 'Read', input: { file_path: path } }],
+          },
+          parent_tool_use_id: null,
+        }),
+      );
+    expect(call(join(real, 'a.ts'))).toEqual([
+      { type: 'tool', name: 'Read', summary: `Read ${join(real, 'a.ts')}` },
+    ]);
+    read(JSON.stringify({ type: 'system', subtype: 'init', cwd: 'relative/is/ignored' }));
+    expect(call(join(given, 'b.ts'))).toEqual([
+      { type: 'tool', name: 'Read', summary: 'Read b.ts' },
+    ]);
+    read(JSON.stringify({ type: 'system', subtype: 'init', cwd: real }));
+    expect(call(join(real, 'a.ts'))).toEqual([
+      { type: 'tool', name: 'Read', summary: 'Read a.ts' },
+    ]);
+  });
+
   it('passes over lines that say nothing it needs', () => {
     const read = claudeParser({ cwd, mask: (text) => text });
     for (const line of [

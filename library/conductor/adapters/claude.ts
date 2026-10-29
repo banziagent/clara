@@ -21,7 +21,7 @@
  * their user settings is allowed here too; Clara's refusals are deny rules, which win over
  * any allow.
  */
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import type {
   AgentAdapter,
   AgentRequest,
@@ -240,9 +240,16 @@ export function claudeParser(context: ParserContext): LineParser {
   /** The tool calls seen, by id, so a denial can say what was denied. */
   const calls = new Map<string, { name: string; summary: string }>();
   const denied = new Set<string>();
+  // Paths are shown relative to the folder as the agent names it in its first line: its real
+  // path, which differs from the one Clara was given when a link leads there (on macOS the
+  // temporary folder, /var, is a link to /private/var).
+  let seen = context;
 
   const init = (message: Json): RunEvent[] => {
     const events: RunEvent[] = [];
+    if (typeof message.cwd === 'string' && isAbsolute(message.cwd)) {
+      seen = { ...context, cwd: message.cwd };
+    }
     if (typeof message.session_id === 'string' && message.session_id !== '') {
       events.push({
         type: 'session',
@@ -273,7 +280,7 @@ export function claudeParser(context: ParserContext): LineParser {
         const text = block.text.trim();
         if (text !== '') events.push({ type: 'text', text });
       } else if (block.type === 'tool_use' && typeof block.name === 'string') {
-        const summary = toolSummary(block.name, block.input, context);
+        const summary = toolSummary(block.name, block.input, seen);
         if (typeof block.id === 'string') calls.set(block.id, { name: block.name, summary });
         events.push({ type: 'tool', name: block.name, summary });
       }
@@ -294,7 +301,7 @@ export function claudeParser(context: ParserContext): LineParser {
         tool: denial.tool_name,
         summary:
           (id === undefined ? undefined : calls.get(id)?.summary) ??
-          toolSummary(denial.tool_name, denial.tool_input, context),
+          toolSummary(denial.tool_name, denial.tool_input, seen),
       });
     }
     const usage = isObject(message.usage) ? message.usage : {};
