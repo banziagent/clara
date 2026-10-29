@@ -12,7 +12,8 @@
       ".github/**/*.json",
       "!dist",
       "!coverage",
-      "!test/fixtures",
+      "!test/fixtures/*",
+      "test/fixtures/fake-agent.mjs",
       "!templates",
       "!.clara"
     ]

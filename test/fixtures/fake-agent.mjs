@@ -1,0 +1,451 @@
+#!/usr/bin/env node
+/**
+ * E1's fake agent: a stand-in for `claude -p` that the conductor starts through the real Claude
+ * Code adapter, with nothing installed and nothing spent. It takes the same flags and refuses
+ * the ones Claude Code would refuse, prints the same stream-json lines, decides each tool call
+ * from the `settings.json` rules and permission mode it was given (asking the
+ * `--permission-prompt-tool` when they do not decide), and works the board through the Clara
+ * server named in its `--mcp-config`, as a real agent does. It never ships: it lives in
+ * test/fixtures, outside every published file.
+ *
+ * What it does is chosen per ticket (`CLARA_TICKET`), from `FAKE_AGENT_MODES` (JSON, ticket to
+ * mode), else `FAKE_AGENT_MODE`, else `succeed`:
+ *
+ *   succeed     writes work/<ticket>.txt, commits it, checkpoints, and ends with a summary
+ *   fix         its first call commits work the test repository's check refuses ("broken");
+ *               the next call, given what failed, fixes it
+ *   fail        commits work the check refuses, every time
+ *   block       its first call blocks the ticket with a question through clara_block; resumed
+ *               with the answer, it does the work
+ *   permission  asks to run `curl` before the work, which no profile allows; asked when there
+ *               is a permission tool, refused when there is not
+ *   hang        says one thing and waits to be stopped; ends at once on an interrupt
+ *   stubborn    like hang, but ignores an interrupt and ends only when terminated
+ *   crash       breaks off in the middle of a line and exits 1
+ *   budget      does the work, then stops on its spend limit, having spent more than it
+ *   turns       does the work, then stops on its turn limit
+ *   idle        ends at once with a summary, having changed nothing
+ *
+ * `FAKE_AGENT_LOG`, when set, is a file each call adds one JSON line to: the call, the mode,
+ * the arguments, the prompt, the folder and Clara's variables, for tests to read back.
+ */
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative } from 'node:path';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+
+const MODES = [
+  'succeed',
+  'fix',
+  'fail',
+  'block',
+  'permission',
+  'hang',
+  'stubborn',
+  'crash',
+  'budget',
+  'turns',
+  'idle',
+];
+const FLAGS_WITH_VALUES = new Set([
+  '--output-format',
+  '--permission-mode',
+  '--setting-sources',
+  '--settings',
+  '--mcp-config',
+  '--append-system-prompt-file',
+  '--max-turns',
+  '--max-budget-usd',
+  '--model',
+  '--permission-prompt-tool',
+  '--session-id',
+  '--resume',
+]);
+const SWITCHES = new Set(['-p', '--print', '--verbose', '--strict-mcp-config']);
+const PERMISSION_MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'default', 'dontAsk', 'plan'];
+/** What one turn costs, in dollars. Small, fixed and easy to add up in a test. */
+const COST_PER_TURN = 0.01;
+
+function refuse(message, code = 2) {
+  process.stderr.write(`error: ${message}\n`);
+  process.exit(code);
+}
+
+// --- The command line, read the way Claude Code reads it -------------------------------------
+
+const flags = {};
+const argv = process.argv.slice(2);
+for (let i = 0; i < argv.length; i++) {
+  const arg = argv[i];
+  if (SWITCHES.has(arg)) flags[arg] = true;
+  else if (FLAGS_WITH_VALUES.has(arg)) {
+    if (i + 1 >= argv.length) refuse(`option '${arg}' argument missing`);
+    flags[arg] = argv[++i];
+  } else refuse(`unknown option '${arg}'`);
+}
+if (!flags['-p'] && !flags['--print']) refuse('the fake agent only runs headless, with -p');
+if (flags['--output-format'] !== 'stream-json') refuse('the fake agent only speaks stream-json');
+if (!flags['--verbose']) {
+  refuse('When using --print, --output-format=stream-json requires --verbose', 1);
+}
+const permissionMode = flags['--permission-mode'] ?? 'default';
+if (!PERMISSION_MODES.includes(permissionMode)) {
+  refuse(`option '--permission-mode' argument '${permissionMode}' is invalid`);
+}
+const sessionId = flags['--session-id'] ?? flags['--resume'];
+if (sessionId === undefined) refuse('the fake agent needs --session-id or --resume');
+for (const flag of ['--settings', '--mcp-config', '--append-system-prompt-file']) {
+  if (flags[flag] !== undefined && !existsSync(flags[flag])) {
+    refuse(`${flag}: no file at ${flags[flag]}`, 1);
+  }
+}
+const maxTurns = Number(flags['--max-turns'] ?? 100);
+const maxBudget = Number(flags['--max-budget-usd'] ?? 100);
+
+const ticket = process.env.CLARA_TICKET;
+if (ticket === undefined || ticket === '')
+  refuse('the fake agent works one ticket: set CLARA_TICKET', 1);
+const modes = process.env.FAKE_AGENT_MODES ? JSON.parse(process.env.FAKE_AGENT_MODES) : {};
+const mode = modes[ticket] ?? process.env.FAKE_AGENT_MODE ?? 'succeed';
+if (!MODES.includes(mode)) refuse(`the fake agent has no mode "${mode}"`, 1);
+
+const settings = flags['--settings'] ? JSON.parse(readFileSync(flags['--settings'], 'utf8')) : {};
+const allowRules = settings.permissions?.allow ?? [];
+const denyRules = settings.permissions?.deny ?? [];
+const cwd = process.cwd();
+
+// A session's calls are counted in a file beside the run's other files, the way Claude Code
+// keeps a session to resume.
+const stateDir = dirname(flags['--settings'] ?? flags['--mcp-config'] ?? join(cwd, '.fake'));
+const statePath = join(stateDir, `fake-agent-${sessionId}.json`);
+if (flags['--resume'] !== undefined && !existsSync(statePath)) {
+  refuse(`No conversation found with session ID: ${sessionId}`, 1);
+}
+const state = existsSync(statePath)
+  ? JSON.parse(readFileSync(statePath, 'utf8'))
+  : { calls: 0, cost: 0 };
+state.calls += 1;
+const call = state.calls;
+
+const prompt = readFileSync(0, 'utf8');
+if (process.env.FAKE_AGENT_LOG) {
+  const env = Object.fromEntries(
+    ['CLARA_ACTOR', 'CLARA_RUN', 'CLARA_TICKET'].map((name) => [name, process.env[name] ?? null]),
+  );
+  appendFileSync(
+    process.env.FAKE_AGENT_LOG,
+    `${JSON.stringify({ call, mode, argv, prompt, cwd, env })}\n`,
+  );
+}
+
+// --- Printing, the stream-json way -------------------------------------------------------------
+
+function print(line) {
+  process.stdout.write(`${JSON.stringify(line)}\n`);
+}
+
+let turns = 0;
+let toolIds = 0;
+const denials = [];
+
+function assistant(content) {
+  turns += 1;
+  print({
+    type: 'assistant',
+    message: {
+      id: `msg_fake_${call}_${turns}`,
+      type: 'message',
+      role: 'assistant',
+      model: flags['--model'] ?? 'fake-agent',
+      content,
+      usage: { input_tokens: 1000, output_tokens: 100 },
+    },
+    parent_tool_use_id: null,
+    session_id: sessionId,
+  });
+}
+
+function say(text) {
+  assistant([{ type: 'text', text }]);
+}
+
+function toolResult(id, content, isError = false) {
+  print({
+    type: 'user',
+    message: {
+      role: 'user',
+      content: [{ type: 'tool_result', tool_use_id: id, content, is_error: isError }],
+    },
+    parent_tool_use_id: null,
+    session_id: sessionId,
+  });
+}
+
+function finish(subtype, text, code = 0) {
+  state.cost = Math.round((state.cost + turns * COST_PER_TURN) * 10_000) / 10_000;
+  mkdirSync(stateDir, { recursive: true });
+  writeFileSync(statePath, JSON.stringify(state));
+  const line = {
+    type: 'result',
+    subtype,
+    is_error: subtype !== 'success',
+    duration_ms: 10 * turns,
+    duration_api_ms: 8 * turns,
+    num_turns: turns,
+    session_id: sessionId,
+    // Like Claude Code's, the spend is the whole session's, earlier calls included.
+    total_cost_usd: state.cost,
+    usage: {
+      input_tokens: 1000 * turns,
+      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 0,
+      output_tokens: 100 * turns,
+    },
+    permission_denials: denials,
+  };
+  if (subtype === 'success') line.result = text;
+  print(line);
+  return close().then(() => process.exit(code));
+}
+
+// --- Permissions, decided from the rules it was handed -----------------------------------------
+
+/** Whether one rule names this call: `Read`, `mcp__clara`, `Bash(npm test)`, `Bash(git add *)`. */
+function matches(rule, tool, input) {
+  const shaped = /^([A-Za-z_][\w-]*)\((.*)\)$/s.exec(rule);
+  if (shaped === null) return rule === tool || tool.startsWith(`${rule}__`);
+  const [, name, pattern] = shaped;
+  if (name !== tool || tool !== 'Bash') return false;
+  const command = String(input.command ?? '');
+  if (pattern.endsWith(' *')) {
+    const stem = pattern.slice(0, -2);
+    return command === stem || command.startsWith(`${stem} `);
+  }
+  return command === pattern;
+}
+
+const inside = (path) => {
+  const rest = relative(cwd, path);
+  return rest !== '' && !rest.startsWith('..') && !isAbsolute(rest);
+};
+
+/** `allow`, `deny` or `ask`, the way Claude Code decides before running a tool. */
+function decide(tool, input) {
+  if (denyRules.some((rule) => matches(rule, tool, input))) return 'deny';
+  if (permissionMode === 'bypassPermissions') return 'allow';
+  if (allowRules.some((rule) => matches(rule, tool, input))) return 'allow';
+  const edits = ['Write', 'Edit', 'MultiEdit'].includes(tool);
+  if (edits && permissionMode === 'acceptEdits' && inside(String(input.file_path ?? ''))) {
+    return 'allow';
+  }
+  // Claude Code's classifier stands behind auto; the fake one says yes.
+  if (permissionMode === 'auto') return 'allow';
+  if (permissionMode === 'dontAsk') return 'deny';
+  return 'ask';
+}
+
+/** Runs one tool call through the permission rules. True when it was allowed. */
+async function use(tool, input, run) {
+  toolIds += 1;
+  const id = `toolu_fake_${call}_${toolIds}`;
+  assistant([{ type: 'tool_use', id, name: tool, input }]);
+  let verdict = decide(tool, input);
+  let message = `Permission to use ${tool} has been denied.`;
+  if (verdict === 'ask') {
+    const asked = await askPermission(id, tool, input);
+    verdict = asked.behavior === 'allow' ? 'allow' : 'deny';
+    if (asked.message) message = asked.message;
+  }
+  if (verdict !== 'allow') {
+    denials.push({ tool_name: tool, tool_use_id: id, tool_input: input });
+    toolResult(id, message, true);
+    return false;
+  }
+  try {
+    toolResult(id, (await run()) ?? '');
+  } catch (error) {
+    toolResult(id, String(error?.message ?? error), true);
+    return false;
+  }
+  return true;
+}
+
+/** Asks the `--permission-prompt-tool`, the way Claude Code does when its rules do not decide. */
+async function askPermission(id, tool, input) {
+  const named = flags['--permission-prompt-tool'];
+  const prefix = 'mcp__clara__';
+  if (named === undefined) return { behavior: 'deny' };
+  if (!named.startsWith(prefix) || client === undefined) {
+    return { behavior: 'deny', message: `The permission tool ${named} is not available.` };
+  }
+  const answer = await client.callTool({
+    name: named.slice(prefix.length),
+    arguments: { tool_name: tool, input, tool_use_id: id },
+  });
+  const text = answer.content?.find((part) => part.type === 'text')?.text ?? '';
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { behavior: 'deny', message: `The permission tool answered: ${text}` };
+  }
+}
+
+// --- Clara, through the MCP server named in the config -----------------------------------------
+
+let client;
+let serverStatus = 'failed';
+let serverLog = '';
+
+async function connect() {
+  if (flags['--mcp-config'] === undefined) return;
+  const config = JSON.parse(readFileSync(flags['--mcp-config'], 'utf8'));
+  const server = config.mcpServers?.clara;
+  if (server === undefined) return;
+  const transport = new StdioClientTransport({
+    command: server.command,
+    args: server.args ?? [],
+    cwd,
+    env: { ...process.env, ...(server.env ?? {}) },
+    stderr: 'pipe',
+  });
+  transport.stderr?.on('data', (chunk) => {
+    serverLog += chunk.toString('utf8');
+  });
+  const connecting = new Client({ name: 'fake-agent', version: '1.0.0' });
+  try {
+    await connecting.connect(transport);
+    client = connecting;
+    serverStatus = 'connected';
+  } catch {
+    serverStatus = 'failed';
+  }
+}
+
+async function close() {
+  await client?.close().catch(() => {});
+}
+
+async function clara(tool, args) {
+  return use(`mcp__clara__${tool}`, args, async () => {
+    const answer = await client.callTool({ name: tool, arguments: args });
+    const text = answer.content?.map((part) => part.text ?? '').join('\n') ?? '';
+    if (answer.isError) {
+      // A real agent reads the refusal and carries on; the fake one also says so on stderr, so
+      // a test that expects a quiet run sees a call the server turned down.
+      process.stderr.write(`${tool} was refused: ${text}\n`);
+      throw new Error(text);
+    }
+    return text;
+  });
+}
+
+// --- The work ----------------------------------------------------------------------------------
+
+const workFile = join(cwd, 'work', `${ticket}.txt`);
+const gitEnv = {
+  ...process.env,
+  GIT_AUTHOR_NAME: 'Fake agent',
+  GIT_AUTHOR_EMAIL: 'fake-agent@example.invalid',
+  GIT_COMMITTER_NAME: 'Fake agent',
+  GIT_COMMITTER_EMAIL: 'fake-agent@example.invalid',
+};
+const git = (...args) => execFileSync('git', args, { cwd, env: gitEnv, encoding: 'utf8' });
+
+/** Writes the ticket's work file, commits it and checkpoints. True when all of it was allowed. */
+async function work(content) {
+  const wrote = await use('Write', { file_path: workFile, content }, () => {
+    mkdirSync(dirname(workFile), { recursive: true });
+    writeFileSync(workFile, content);
+    return `File created successfully at: ${workFile}`;
+  });
+  if (!wrote) return false;
+  const file = `work/${ticket}.txt`;
+  if (!(await use('Bash', { command: `git add ${file}` }, () => git('add', file)))) return false;
+  const message = `${ticket}: ${content.trim()}`;
+  const commit = { command: `git commit -m "${message}"` };
+  if (!(await use('Bash', commit, () => git('commit', '-q', '-m', message)))) return false;
+  await clara('clara_checkpoint', { id: ticket, handoff: `Wrote ${file}: ${content.trim()}.` });
+  return true;
+}
+
+function waitForever(onInterrupt) {
+  process.on('SIGINT', onInterrupt);
+  setInterval(() => {}, 1 << 30);
+}
+
+async function main() {
+  await connect();
+  print({
+    type: 'system',
+    subtype: 'init',
+    cwd,
+    session_id: sessionId,
+    tools: ['Bash', 'Edit', 'Read', 'Write', 'mcp__clara__clara_checkpoint'],
+    mcp_servers: [{ name: 'clara', status: serverStatus }],
+    model: flags['--model'] ?? 'fake-agent',
+    permissionMode,
+    apiKeySource: 'none',
+  });
+  if (serverStatus !== 'connected' && serverLog !== '') process.stderr.write(serverLog);
+
+  switch (mode) {
+    case 'idle':
+      say('There is nothing to change.');
+      return finish('success', 'There was nothing to change.');
+    case 'hang':
+      say('Thinking.');
+      return waitForever(() => close().then(() => process.exit(130)));
+    case 'stubborn':
+      say('Thinking, and not to be interrupted.');
+      return waitForever(() => {});
+    case 'crash':
+      say('Starting.');
+      process.stderr.write('fake agent: crashed on purpose\n');
+      process.stdout.write('{"type":"assistant","message":{"content":[{"type":"te', () =>
+        close().then(() => process.exit(1)),
+      );
+      return;
+    case 'block':
+      if (call === 1) {
+        await clara('clara_block', {
+          id: ticket,
+          reason: 'The ticket does not say which store to use.',
+          question: 'Should the tokens go in the session store or the database?',
+        });
+        say('I asked which store to use; I will go on once it is answered.');
+        return finish('success', 'Blocked on a question: which store to use.');
+      }
+      break;
+    case 'permission': {
+      const command = { command: 'curl -s https://example.com/schema.json' };
+      await use('Bash', command, () => 'pretend output: no network is used');
+      break;
+    }
+    default:
+      break;
+  }
+
+  const broken = mode === 'fail' || (mode === 'fix' && call === 1);
+  say(`Working on ${ticket}.`);
+  const done = await work(broken ? 'broken\n' : `done in call ${call}\n`);
+  if (mode === 'budget') {
+    // Claude Code ends a call once its estimate passes the limit, so it overspends a little.
+    while (state.cost + turns * COST_PER_TURN <= maxBudget) say('Still going.');
+    return finish('error_max_budget_usd', '', 1);
+  }
+  if (mode === 'turns') {
+    while (turns < maxTurns) say('Still going.');
+    return finish('error_max_turns', '', 1);
+  }
+  const summary = done
+    ? `Wrote work/${ticket}.txt and committed it.`
+    : 'I could not finish: a step I needed was not allowed.';
+  say(summary);
+  return finish('success', summary);
+}
+
+main().catch((error) => {
+  process.stderr.write(`fake agent: ${error?.stack ?? error}\n`);
+  close().then(() => process.exit(1));
+});
