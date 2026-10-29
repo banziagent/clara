@@ -2,14 +2,16 @@
 id: CLA-57
 title: "The fake agent: every path a run can take, without spending"
 type: story
-status: todo
+status: in_progress
 priority: p1
+assignee: agent:claude
 labels: [m5, conductor, tests]
 epic: CLA-24
 depends_on: [CLA-56]
 rank: i0ch
 created: 2026-11-18T12:16:24Z
-updated: 2026-11-18T12:16:24Z
+updated: 2026-11-18T14:13:47Z
+started: 2026-11-18T14:13:47Z
 ---
 
 E1's fake agent: a small script that takes Claude Code's flags, speaks its stream, and works the board through the MCP config it is handed, so the whole conductor is tested with nothing installed and nothing spent.
