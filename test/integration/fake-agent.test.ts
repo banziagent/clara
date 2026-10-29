@@ -6,7 +6,8 @@
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AgentRequest, RunEvent } from '../../library/conductor/adapter.js';
 import { redact } from '../../library/conductor/redact.js';
@@ -213,6 +214,33 @@ describe('the fake agent behind the Claude Code adapter', { timeout: 60_000 }, (
     expect(execGit(worktree, 'log', '-1', '--format=%s')).toBe('APP-1: done in call 2');
   });
 
+  it.each([
+    ['allow', []],
+    ['deny', ['Bash']],
+  ])(
+    'asks the permission tool it is named when its rules do not decide, and does as told: %s',
+    async (answer, denied) => {
+      const asked = join(dirname(log), 'asked.jsonl');
+      const { events, stderr } = await run('permission', {
+        bridge: true,
+        mcp: permissionServer(answer, asked),
+      });
+      expect(stderr).toBe('');
+      expect(of(events, 'permission_denied').map((event) => event.tool)).toEqual(denied);
+      const questions = readFileSync(asked, 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+      expect(questions).toEqual([
+        {
+          tool_name: 'Bash',
+          input: { command: 'curl -s https://example.com/schema.json' },
+          tool_use_id: expect.any(String),
+        },
+      ]);
+    },
+  );
+
   it('is refused a command its profile does not allow when there is no one to ask', async () => {
     const { code, events } = await run('permission');
     expect(code).toBe(0);
@@ -317,4 +345,37 @@ describe('the fake agent behind the Claude Code adapter', { timeout: 60_000 }, (
 
 function execGit(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+}
+
+/**
+ * A stand-in for Clara's server with the one tool the bridge asks, `clara_permission`, which
+ * answers as told and writes down each question; and a checkpoint that accepts anything, so the
+ * agent's work goes through. Clara's own permission tool is tested on its own.
+ */
+function permissionServer(answer: string, asked: string) {
+  const sdk = (file: string) =>
+    pathToFileURL(
+      resolve(import.meta.dirname, '../../node_modules/@modelcontextprotocol/server/dist', file),
+    ).href;
+  const zod = pathToFileURL(resolve(import.meta.dirname, '../../node_modules/zod/index.js')).href;
+  const script = join(dirname(asked), 'permission-server.mjs');
+  writeFileSync(
+    script,
+    `import { appendFileSync } from 'node:fs';
+import { McpServer } from ${JSON.stringify(sdk('index.mjs'))};
+import { StdioServerTransport } from ${JSON.stringify(sdk('stdio.mjs'))};
+import * as z from ${JSON.stringify(zod)};
+const server = new McpServer({ name: 'clara', version: '0.0.0' });
+const reply = (value) => ({ content: [{ type: 'text', text: JSON.stringify(value) }] });
+server.registerTool('clara_permission', { inputSchema: z.looseObject({}) }, async (question) => {
+  appendFileSync(${JSON.stringify(asked)}, JSON.stringify(question) + '\\n');
+  return reply(${JSON.stringify(answer)} === 'allow'
+    ? { behavior: 'allow', updatedInput: question.input }
+    : { behavior: 'deny', message: 'No network calls in this run.' });
+});
+server.registerTool('clara_checkpoint', { inputSchema: z.looseObject({}) }, async () => reply({}));
+await server.connect(new StdioServerTransport());
+`,
+  );
+  return { command: process.execPath, args: [script], env: {} };
 }
