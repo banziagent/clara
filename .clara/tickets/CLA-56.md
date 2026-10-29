@@ -2,13 +2,15 @@
 id: CLA-56
 title: "Agent adapters: the interface, and Claude Code first"
 type: story
-status: todo
+status: in_progress
 priority: p1
+assignee: agent:claude
 labels: [m5, conductor]
 epic: CLA-24
 rank: i0c9
 created: 2026-11-18T12:16:24Z
-updated: 2026-11-18T12:16:24Z
+updated: 2026-11-18T12:48:22Z
+started: 2026-11-18T12:48:22Z
 ---
 
 The AgentAdapter of D8 and the events every agent's output becomes. Claude Code's command is built from the flags in B7 and checked against its own --help, and its stream is read into those events.

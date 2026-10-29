@@ -300,3 +300,4 @@
 {"v":1,"id":"01M7QATPDZDB6KE3D1NKPCD6RY","ts":"2026-11-18T12:41:40Z","actor":"system","kind":"approved","ticket":"CLA-55","data":{"from":"in_review","to":"done","via":"gates"}}
 {"v":1,"id":"01M7QATPDZDB6KE3D1NKPCD6RZ","ts":"2026-11-18T12:41:40Z","actor":"system","kind":"moved","ticket":"CLA-23","data":{"from":"backlog","to":"done","via":"epic"}}
 {"v":1,"id":"01M7QATZVCD0BRPKAQP53VSJFD","ts":"2026-11-18T12:41:50Z","actor":"agent:claude","kind":"commented","ticket":"CLA-23","data":{"text":"Built as `clara serve` (D-088); `clara board` prints the board in the terminal. The views are the board, the backlog, a ticket, the sprint, the activity, the idea, settings and what needs you."}}
+{"v":1,"id":"01M7QB6YRNAD0FPV74P75BFGSP","ts":"2026-11-18T12:48:22Z","actor":"agent:claude","kind":"claimed","ticket":"CLA-56","data":{"from":"todo","to":"in_progress","assignee":"agent:claude"}}
