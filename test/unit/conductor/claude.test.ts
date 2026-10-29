@@ -262,10 +262,18 @@ describe('the command for a run', () => {
   it('maps each profile to a permission mode', () => {
     for (const [profile, mode] of Object.entries(CLAUDE_MODES)) {
       const spec = claudeAdapter().start(
-        request({ permissions: profile as AgentRequest['permissions'] }),
+        request({ permissions: profile as AgentRequest['permissions'], openConsent: true }),
       );
       expect(flag(spec.args, '--permission-mode')).toBe(mode);
     }
+  });
+
+  it('refuses to build an open run without this machine’s consent', () => {
+    const adapter = claudeAdapter();
+    expect(() => adapter.start(request({ permissions: 'open' }))).toThrow(/consent/);
+    expect(() => adapter.resume(request({ permissions: 'open', openConsent: false }), 's')).toThrow(
+      /consent/,
+    );
   });
 
   it('never gives a read-only run the bridge, and leaves it out when asked to', () => {

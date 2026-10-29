@@ -85,6 +85,12 @@ export interface AgentRequest {
    * not allow, so a person can approve it from "needs you". Without it, such a call is denied.
    */
   bridge: boolean;
+  /**
+   * True only when a person on this machine enabled the `open` profile for this repository,
+   * an answer kept under `CLARA_HOME` and never read from the repository's config. Adapters
+   * refuse to build an `open` run without it.
+   */
+  openConsent?: boolean;
   limits: { maxTurns: number; maxBudgetUsd: number };
   mcp: McpServerSpec;
   /**

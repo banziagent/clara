@@ -152,6 +152,11 @@ function spawnSpec(
   request: AgentRequest,
   session: { start: string } | { resume: string },
 ): SpawnSpec {
+  if (request.permissions === 'open' && request.openConsent !== true) {
+    // A second lock behind the conductor's: nothing builds a run that skips every prompt
+    // unless a person on this machine said yes to it for this repository.
+    throw new Error('An open run needs this machine’s consent for the repository.');
+  }
   const paths = {
     mcp: join(request.scratch, 'mcp.json'),
     settings: join(request.scratch, 'settings.json'),
