@@ -94,8 +94,8 @@ export interface Storage {
 }
 
 /**
- * Small machine-local state: undo records, saved plan proposals, run records. On disk it is
- * `.clara/.local/`. It is never committed and never shared, and a host may leave it out
+ * Small machine-local state: undo records, saved plan proposals, run records and their logs.
+ * On disk it is `.clara/.local/`. It is never committed and never shared, and a host may leave it out
  * (the hosted board has none), in which case the features that need it say so.
  */
 export interface LocalStore {
@@ -104,4 +104,9 @@ export interface LocalStore {
   set(key: string, value: string | null): Promise<void>;
   /** Keys under a folder, sorted. */
   keys(prefix: string): Promise<string[]>;
+  /**
+   * Adds text to the end of a value, which is created when there is none: for logs that
+   * grow while a run goes. Two appends never interleave their text.
+   */
+  append(key: string, text: string): Promise<void>;
 }

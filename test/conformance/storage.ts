@@ -358,12 +358,35 @@ export function localStoreConformance(name: string, harness: LocalStoreHarness):
       expect(await store.keys('undo')).toEqual(['undo/0002.json']);
     });
 
+    it('adds to the end of a value, starting one when there is none', async () => {
+      const store = await harness.create();
+      await store.append('runs/01.log', 'one\n');
+      await store.append('runs/01.log', 'two\n');
+      expect(await store.get('runs/01.log')).toBe('one\ntwo\n');
+      expect(await store.keys('runs')).toEqual(['runs/01.log']);
+      await store.set('runs/01.log', null);
+      await store.append('runs/01.log', 'again');
+      expect(await store.get('runs/01.log')).toBe('again');
+    });
+
+    it('never mixes the text of appends made at once', async () => {
+      const store = await harness.create();
+      const lines = Array.from(
+        { length: 40 },
+        (_, n) => `${String(n).padStart(2, '0')}${'x'.repeat(500)}\n`,
+      );
+      await Promise.all(lines.map((line) => store.append('runs/02.log', line)));
+      const text = (await store.get('runs/02.log')) as string;
+      expect(text.split('\n').filter(Boolean).sort()).toEqual(lines.map((line) => line.trim()));
+    });
+
     it.each(['', '../x', '/abs', 'a//b', 'a\\b', 'nul'])(
       'refuses the unsafe key %j',
       async (key) => {
         const store = await harness.create();
         expect(await codeOf(() => store.get(key))).toBe('INVALID_PATH');
         expect(await codeOf(() => store.set(key, 'x'))).toBe('INVALID_PATH');
+        expect(await codeOf(() => store.append(key, 'x'))).toBe('INVALID_PATH');
       },
     );
   });

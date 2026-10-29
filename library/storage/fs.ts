@@ -1012,6 +1012,21 @@ export function diskLocalStore(dir: string): LocalStore {
       });
     },
 
+    append(key, text) {
+      return guard(`add to the local key "${key}" in ${disk.dir}`, () => {
+        const path = inLocal(key);
+        // Under the lock, like `set`: the folder it needs could otherwise be pruned between
+        // making it and opening the file. A log needs no flush to disk; a crash loses the
+        // last lines, which is all a log written up to the crash can say anyway.
+        return disk.locked(() => {
+          fileAt(disk.dir, path, true);
+          const full = join(disk.dir, path);
+          fs.mkdirSync(dirname(full), { recursive: true });
+          fs.appendFileSync(full, text, 'utf8');
+        });
+      });
+    },
+
     keys(prefix) {
       return guard(`list the local keys under "${prefix}" in ${disk.dir}`, () => {
         const folder = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;

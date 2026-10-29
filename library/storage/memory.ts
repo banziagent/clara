@@ -162,6 +162,10 @@ export function memoryLocalStore(): LocalStore {
       if (value === null) values.delete(key);
       else values.set(key, value);
     },
+    async append(key, text) {
+      assertSafeKey(key);
+      values.set(key, (values.get(key) ?? '') + text);
+    },
     async keys(prefix) {
       const folder = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;
       return [...values.keys()].filter((key) => key !== folder && isUnder(key, folder)).sort();
