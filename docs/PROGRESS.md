@@ -64,7 +64,7 @@ one it named; all nine are fixed with a test each (D-098).
 - [x] M1. The library (`e0ba4e6`..`844cf88`, review fixes to `95eb7d7`; `docs/EVIDENCE/M1.md`)
 - [x] M2. The CLI (`11759b6`..the commit closing CLA-12; `docs/EVIDENCE/M2.md`)
 - [x] M3. The agents' door (`3c91250`..the commit closing CLA-14; `docs/EVIDENCE/M3.md`)
-- [x] M4. The board (`14d7f00`..`89c837f`, review fixes `61f3bf3`..`1225b76`; `docs/EVIDENCE/M4.md`)
+- [x] M4. The board (`14d7f00`..`89c837f`, review fixes `61f3bf3`..`1225b76`; hosted run green; `docs/EVIDENCE/M4.md`)
 - [ ] M5. The conductor
 - [ ] M6. The brain
 - [ ] M7. GitHub native
@@ -75,10 +75,7 @@ one it named; all nine are fixed with a test each (D-098).
 
 ## In flight
 
-M4's hosted run, the first with the browser journeys in a job of their own: its Linux
-screenshot baselines are looked at and committed, and the run goes in `docs/EVIDENCE/M4.md`.
-
-Then M5, the conductor (D8, D9, the runs and review views, Demo 1), as an epic with a ticket
+M5, the conductor (D8, D9, the runs and review views, Demo 1), as an epic with a ticket
 per piece. In order:
 
 1. The adapter interface and the fake agent (E1), so every run is tested without spending.
@@ -116,8 +113,8 @@ per piece. In order:
 - Agent CLIs other than Claude Code are not installed on the build machine, so `clara setup`
   for them is written from each agent's documentation and labelled experimental.
 - The browser journeys run in Chromium only; Firefox and Safari have not been tried. The
-  screenshots are compared on macOS; Linux baselines come from the first hosted run, for a
-  person to look at and commit.
+  screenshots are compared on macOS and on Linux; the Linux baselines came from M4's hosted
+  run and were looked at before they were committed. Windows has none.
 - No model has called Clara's tools through Claude Code: the isolated Claude Code used for the
   M3 proof is not signed in, and the owner's own settings are not touched. Everything below
   the model was run for real; the signed-in run is in `docs/LAUNCH-CHECKLIST.md`.
