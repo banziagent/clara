@@ -1,0 +1,172 @@
+/**
+ * The seam between Clara and an agent CLI (D8). An adapter knows three things about one
+ * agent: whether it is installed, the command that starts or resumes it, and how to read
+ * what it prints. Everything else — the worktree, the prompt, the gates, the limits, the
+ * board — is the conductor's, and is the same for every agent.
+ *
+ * An adapter runs nothing itself. `start` and `resume` return a `SpawnSpec`, a plain
+ * description of a process, and the conductor starts it. So an adapter can be tested by
+ * looking at what it returns, and the one place that starts agents is the conductor.
+ */
+import type { PermissionProfile } from '../model/types.js';
+
+/** What `detect` found on this machine. */
+export interface Detection {
+  installed: boolean;
+  /** As the CLI prints it, such as `2.1.327`. */
+  version?: string;
+  /** Whether it is signed in, when the CLI can say without a network call. */
+  signedIn?: boolean;
+}
+
+/** What an agent can do, so the conductor never asks one for more. */
+export interface Capabilities {
+  /** It can continue a session it started, so a block or a failed check need not start over. */
+  resume: boolean;
+  /** It prints events as it works, not only at the end. */
+  stream: boolean;
+  /** It reports tokens and spend. */
+  usage: boolean;
+  /** It can be given Clara's MCP server for one run. */
+  mcp: boolean;
+  /** It can ask an MCP tool before doing something its permissions do not allow. */
+  approvalBridge: boolean;
+  /** It can be made to answer in a JSON shape. */
+  structuredOutput: boolean;
+}
+
+/** A file the conductor writes before the agent starts and removes after it ends. */
+export interface SpawnFile {
+  /** Absolute. Always inside the run's scratch folder, never in the worktree. */
+  path: string;
+  content: string;
+}
+
+/** A process to start: what an adapter's `start` and `resume` return. */
+export interface SpawnSpec {
+  command: string;
+  args: string[];
+  cwd: string;
+  /** Added to the conductor's environment. */
+  env: Record<string, string>;
+  /** Written to the agent's standard input, which is then closed. */
+  stdin: string;
+  files: SpawnFile[];
+}
+
+/** How the agent reaches Clara's tools: the command that serves MCP over stdio. */
+export interface McpServerSpec {
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+}
+
+/** Everything an adapter needs to build its command. */
+export interface AgentRequest {
+  /** The run's id, a ULID. */
+  run: string;
+  ticket: string;
+  /** The worktree the agent works in. */
+  cwd: string;
+  /** A folder of this run's own, under `CLARA_HOME`, for the files an adapter writes. */
+  scratch: string;
+  /** The message to the agent: the ticket and what to do, or what changed since. */
+  prompt: string;
+  /** The working agreement and the rules of the run, for the agent's system prompt. */
+  instructions: string;
+  /** `null` means the agent's own default. */
+  model: string | null;
+  /** `read-only` is for reviewers and questions: nothing may change. */
+  permissions: PermissionProfile | 'read-only';
+  /** Shell commands a guarded run may use without asking: the checks and setup commands. */
+  commands: string[];
+  /**
+   * Whether the agent may ask Clara's `clara_permission` tool about anything its profile does
+   * not allow, so a person can approve it from "needs you". Without it, such a call is denied.
+   */
+  bridge: boolean;
+  limits: { maxTurns: number; maxBudgetUsd: number };
+  mcp: McpServerSpec;
+  /**
+   * The session to start, chosen by Clara so the run can be resumed by id even when the
+   * agent ends before printing it. Used by agents that accept one.
+   */
+  session: string;
+  /** Added to the agent's environment: `CLARA_ACTOR`, `CLARA_RUN`, `CLARA_TICKET`. */
+  env: Record<string, string>;
+}
+
+/**
+ * What every agent's output becomes. Readers ignore types they do not know, so more can be
+ * added without breaking a run log written today.
+ */
+export type RunEvent =
+  | { type: 'session'; id: string; model?: string }
+  | { type: 'text'; text: string }
+  /** A tool call, with a short summary a person can read: `Bash: npm test`. */
+  | { type: 'tool'; name: string; summary: string }
+  | { type: 'permission_request'; tool: string; summary: string }
+  | { type: 'permission_denied'; tool: string; summary: string }
+  /**
+   * Tokens, turns and spend for this call of the agent. Some agents report the spend of the
+   * whole session instead, resumes included; `cumulative` says so, and the conductor takes
+   * the previous total away to get this call's share.
+   */
+  | {
+      type: 'usage';
+      input_tokens: number;
+      output_tokens: number;
+      turns: number | null;
+      cost_usd: number | null;
+      cumulative: boolean;
+    }
+  /** The agent's last word on this call. `stop` says why it stopped when it did not finish. */
+  | { type: 'result'; ok: boolean; text: string; stop?: ResultStop }
+  | { type: 'error'; message: string };
+
+/** Why an agent stopped short of finishing, when it says. */
+export type ResultStop = 'max_turns' | 'max_budget' | 'error';
+
+export const RUN_EVENT_TYPES = [
+  'session',
+  'text',
+  'tool',
+  'permission_request',
+  'permission_denied',
+  'usage',
+  'result',
+  'error',
+] as const;
+
+/** Reads an agent's output one line at a time. Each call of the agent gets a new one. */
+export type LineParser = (line: string) => RunEvent[];
+
+/** What a parser needs to know about the run it reads. */
+export interface ParserContext {
+  /** The worktree, so paths in summaries can be shown relative to it. */
+  cwd: string;
+  /**
+   * Hides secrets (see `redact.ts`). A parser masks text before it cuts it short, so a cut
+   * cannot split a secret into pieces too small to recognise. The conductor masks every
+   * event again before it stores or shows one.
+   */
+  mask: (text: string) => string;
+}
+
+export interface AgentAdapter {
+  /** As profiles name it: `claude`, `codex`, `custom`. */
+  id: string;
+  /** For people: `Claude Code`. */
+  title: string;
+  /**
+   * True for an adapter written from the agent's documentation and never run against the
+   * real CLI. Every place that shows the adapter says so (B5).
+   */
+  experimental: boolean;
+  capabilities: Capabilities;
+  detect(env: Readonly<Record<string, string | undefined>>): Promise<Detection>;
+  start(request: AgentRequest): SpawnSpec;
+  /** Continues `session` with `request.prompt`. Only called when `capabilities.resume`. */
+  resume(request: AgentRequest, session: string): SpawnSpec;
+  parser(context: ParserContext): LineParser;
+}
