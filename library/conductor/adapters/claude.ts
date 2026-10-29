@@ -118,7 +118,7 @@ export function commandRules(command: string): string[] {
 
 /** The permission rules for a request, as Claude Code's settings expect them. */
 export function permissionRules(request: AgentRequest): { allow: string[]; deny: string[] } {
-  const clara = `mcp__${CLARA_SERVER}`;
+  const ourTools = `mcp__${CLARA_SERVER}`;
   let allow: string[];
   switch (request.permissions) {
     case 'guarded':
@@ -128,18 +128,18 @@ export function permissionRules(request: AgentRequest): { allow: string[]; deny:
         ...GIT_READS,
         'Bash(git add *)',
         'Bash(git commit *)',
-        clara,
+        ourTools,
       ];
       break;
     case 'read-only':
       allow = [
         ...FILE_READS,
         ...GIT_READS,
-        ...READ_ONLY_CLARA_TOOLS.map((tool) => `${clara}__${tool}`),
+        ...READ_ONLY_CLARA_TOOLS.map((tool) => `${ourTools}__${tool}`),
       ];
       break;
     default:
-      allow = [clara];
+      allow = [ourTools];
   }
   return { allow: [...new Set(allow)], deny: [...ALWAYS_DENIED] };
 }
@@ -246,11 +246,11 @@ export function claudeParser(context: ParserContext): LineParser {
       });
     }
     const servers = Array.isArray(message.mcp_servers) ? message.mcp_servers : [];
-    const clara = servers.find((server) => isObject(server) && server.name === CLARA_SERVER);
-    if (isObject(clara) && clara.status !== 'connected') {
+    const ours = servers.find((server) => isObject(server) && server.name === CLARA_SERVER);
+    if (isObject(ours) && ours.status !== 'connected') {
       events.push({
         type: 'error',
-        message: `Clara's tools did not start inside the agent (status: ${oneLine(String(clara.status), 40)}), so it cannot update the board.`,
+        message: `Clara's tools did not start inside the agent (status: ${oneLine(String(ours.status), 40)}), so it cannot update the board.`,
       });
     }
     return events;

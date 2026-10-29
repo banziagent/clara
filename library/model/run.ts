@@ -94,7 +94,7 @@ const runShape = {
   adapter: z.string().min(1).max(40),
   model: z.string().min(1).max(200).nullable(),
   permissions: z.enum([...PERMISSION_PROFILES, 'read-only']),
-  /** Who started it: a person, or `system` for `clara work`. */
+  /** Who asked for the run. */
   by: actorSchema,
   branch: branchSchema,
   base: branchSchema,

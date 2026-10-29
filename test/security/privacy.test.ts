@@ -172,16 +172,18 @@ describe('what the source can reach (D15)', () => {
     }
   });
 
-  it('starts programs from five places only, each for a reason a person chose', () => {
+  it('starts programs from six places only, each for a reason a person chose', () => {
     // git answers questions about the checkout; the editor is VISUAL or EDITOR; the browser
     // opens only on `clara serve --open`; checks are the board's own commands, run only once
-    // trusted (commands.test.ts).
+    // trusted (commands.test.ts); an agent CLI the person installed is asked its version and
+    // whether it is signed in (probe.ts), and nothing else.
     const starters = source().filter((path) => /['"]node:child_process['"]/.test(text(path)));
     expect(starters.sort()).toEqual([
       join('cli', 'custom.ts'),
       join('cli', 'run.ts'),
       join('cli', 'serve.ts'),
       join('library', 'conductor', 'gates.ts'),
+      join('library', 'conductor', 'probe.ts'),
       join('library', 'git', 'repo.ts'),
     ]);
   });
