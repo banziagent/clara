@@ -172,8 +172,9 @@ describe('what the source can reach (D15)', () => {
     }
   });
 
-  it('starts programs from six places only, each for a reason a person chose', () => {
-    // git answers questions about the checkout; the editor is VISUAL or EDITOR; the browser
+  it('starts programs from seven places only, each for a reason a person chose', () => {
+    // git answers questions about the checkout, and makes and removes the worktrees runs work
+    // in, under CLARA_HOME (worktree.ts); the editor is VISUAL or EDITOR; the browser
     // opens only on `clara serve --open`; checks are the board's own commands, run only once
     // trusted (commands.test.ts); an agent CLI the person installed is asked its version and
     // whether it is signed in (probe.ts), and nothing else.
@@ -185,20 +186,38 @@ describe('what the source can reach (D15)', () => {
       join('library', 'conductor', 'gates.ts'),
       join('library', 'conductor', 'probe.ts'),
       join('library', 'git', 'repo.ts'),
+      join('library', 'git', 'worktree.ts'),
     ]);
   });
 
   it('asks git only what it can answer from the checkout, never a remote', () => {
-    const LOCAL = new Set(['rev-parse', 'symbolic-ref', 'status', 'config']);
+    const LOCAL = new Set([
+      'rev-parse',
+      'symbolic-ref',
+      'status',
+      'config',
+      // The worktrees of runs: made, listed and removed, with their branches.
+      'worktree',
+      'show-ref',
+      'branch',
+      'rev-list',
+    ]);
+    const worktree = text(join('library', 'git', 'worktree.ts'));
     const asked = [
       ...[...text(join('library', 'git', 'repo.ts')).matchAll(/git\(cwd, \[\s*'([a-z-]+)'/g)],
+      ...[...worktree.matchAll(/git\(root, \[\s*'([a-z-]+)'/g)],
       ...[...text(join('cli', 'run.ts')).matchAll(/'git',\s*\[\s*'([a-z-]+)'/g)],
     ].map((match) => match[1] as string);
-    expect(asked.length).toBeGreaterThanOrEqual(4);
+    expect(asked.length).toBeGreaterThanOrEqual(12);
     for (const command of asked) expect(LOCAL, command).toContain(command);
+    // Every call in worktree.ts names its command in place, so none escapes the check above.
+    expect(worktree.match(/\bgit\(root, /g)?.length).toBe(
+      worktree.match(/\bgit\(root, \[\s*'[a-z-]+'/g)?.length,
+    );
     // And git itself is started with arguments from these files only.
+    const starting = [join('git', 'repo.ts'), join('git', 'worktree.ts'), join('cli', 'run.ts')];
     for (const path of source()) {
-      if (path.endsWith(join('git', 'repo.ts')) || path.endsWith(join('cli', 'run.ts'))) continue;
+      if (starting.some((end) => path.endsWith(end))) continue;
       expect(text(path), path).not.toMatch(/(?:execFile|spawn|exec)(?:Sync)?\(\s*['"]git['"]/);
     }
   });
