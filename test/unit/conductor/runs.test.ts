@@ -1,0 +1,339 @@
+/**
+ * The run store: records, events and raw logs in `.clara/.local/runs/`, masked before they
+ * are stored (D15), and the runs a crash left behind, closed the next time runs start.
+ */
+import { spawnSync } from 'node:child_process';
+import { describe, expect, it } from 'vitest';
+import {
+  MAX_LINE,
+  processAlive,
+  reconcileRuns,
+  runStore,
+} from '../../../library/conductor/runs.js';
+import { type RunRecord, runKeys } from '../../../library/model/run.js';
+import { memoryLocalStore } from '../../../library/storage/memory.js';
+
+const RUN = '01J9ZK3V0QF3M7S9W2X4Y6Z8A0';
+const LATER = '01J9ZK3V0QF3M7S9W2X4Y6Z8B0';
+const SECRET = 'sk-test-0123456789abcdefghij';
+const ENV = { DEPLOY_TOKEN: SECRET, HOME: '/home/dev' };
+const NOW = new Date('2026-11-18T10:00:00.400Z');
+
+function record(change: Partial<RunRecord> = {}): RunRecord {
+  return {
+    v: 1,
+    id: RUN,
+    purpose: 'work',
+    ticket: 'APP-1',
+    agent: 'claude',
+    adapter: 'claude',
+    model: null,
+    permissions: 'guarded',
+    by: 'sherwin',
+    branch: 'clara/APP-1-store-the-sign-in-tokens',
+    base: 'main',
+    worktree: '/home/dev/.clara-pm/worktrees/app-0123456789/APP-1',
+    session: null,
+    state: 'running',
+    outcome: null,
+    reason: null,
+    started: '2026-11-18T09:00:00Z',
+    ended: null,
+    host: 'laptop',
+    conductor_pid: 4242,
+    agent_pid: 4243,
+    attempts: [
+      {
+        n: 1,
+        why: 'start',
+        started: '2026-11-18T09:00:00Z',
+        ended: '2026-11-18T09:05:00Z',
+        exit_code: 0,
+        commit: '3f2a9c1',
+        gates: [],
+        cost_usd: 0.2,
+      },
+      {
+        n: 2,
+        why: 'checks',
+        started: '2026-11-18T09:05:01Z',
+        ended: null,
+        exit_code: null,
+        commit: null,
+        gates: [],
+        cost_usd: 0,
+      },
+    ],
+    usage: { cost_usd: 0.2, input_tokens: 100, output_tokens: 10, turns: 2 },
+    session_cost_usd: 0.2,
+    limits: { max_minutes: 45, max_turns: 60, max_budget_usd: 5 },
+    events: 0,
+    ...change,
+  };
+}
+
+describe('run records', () => {
+  it('are saved and read back by id', async () => {
+    const store = runStore(memoryLocalStore());
+    expect(await store.get(RUN)).toBeUndefined();
+    await store.save(record());
+    expect(await store.get(RUN)).toEqual(record());
+  });
+
+  it('refuse to store a record that is not valid', async () => {
+    const local = memoryLocalStore();
+    const store = runStore(local);
+    await expect(store.save(record({ ticket: 'not a ticket' }))).rejects.toThrow();
+    expect(await local.keys('runs')).toEqual([]);
+  });
+
+  it('are listed newest first, with the ones that cannot be read named apart', async () => {
+    const local = memoryLocalStore();
+    const store = runStore(local);
+    await store.save(record());
+    await store.save(record({ id: LATER }));
+    await local.set('runs/01J9ZK3V0QF3M7S9W2X4Y6Z8C0.json', '{ not json');
+    // A record stored under another run's name is not trusted to be either.
+    await local.set(
+      'runs/01J9ZK3V0QF3M7S9W2X4Y6Z8D0.json',
+      JSON.stringify(record({ id: '01J9ZK3V0QF3M7S9W2X4Y6Z8E0' })),
+    );
+    await store.addEvent(RUN, 1, { type: 'text', text: 'hello' }, NOW);
+
+    const listed = await store.list();
+    expect(listed.runs.map((run) => run.id)).toEqual([LATER, RUN]);
+    expect(listed.unreadable).toEqual([
+      'runs/01J9ZK3V0QF3M7S9W2X4Y6Z8C0.json',
+      'runs/01J9ZK3V0QF3M7S9W2X4Y6Z8D0.json',
+    ]);
+  });
+});
+
+describe('run events', () => {
+  it('are stored one JSON line each, with when and which attempt, secrets masked', async () => {
+    const local = memoryLocalStore();
+    const store = runStore(local, { env: ENV });
+    await store.addEvent(RUN, 1, { type: 'text', text: `using ${SECRET} now` }, NOW);
+    await store.addEvent(
+      RUN,
+      2,
+      {
+        type: 'tool',
+        name: 'Bash',
+        summary: 'curl -H "Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345"',
+      },
+      NOW,
+    );
+
+    const raw = (await local.get(runKeys(RUN).events)) ?? '';
+    expect(raw).not.toContain(SECRET);
+    expect(raw).not.toContain('abcdefghijklmnopqrstuvwxyz012345');
+    expect(raw.split('\n').filter(Boolean)).toHaveLength(2);
+    expect(await store.events(RUN)).toEqual([
+      {
+        ts: '2026-11-18T10:00:00Z',
+        attempt: 1,
+        event: { type: 'text', text: 'using [hidden] now' },
+      },
+      {
+        ts: '2026-11-18T10:00:00Z',
+        attempt: 2,
+        event: {
+          type: 'tool',
+          name: 'Bash',
+          summary: 'curl -H "Authorization: Bearer [hidden]"',
+        },
+      },
+    ]);
+  });
+
+  it('mask strings at any depth and leave numbers and flags as they are', async () => {
+    const store = runStore(memoryLocalStore(), { env: ENV });
+    await store.addEvent(
+      RUN,
+      1,
+      {
+        type: 'error',
+        message: `failed with ${SECRET}`,
+        details: { nested: [SECRET, 3, true, null] },
+      } as never,
+      NOW,
+    );
+    expect((await store.events(RUN))[0]?.event).toEqual({
+      type: 'error',
+      message: 'failed with [hidden]',
+      details: { nested: ['[hidden]', 3, true, null] },
+    });
+  });
+
+  it('pass over a line a crash cut short and still read the rest', async () => {
+    const local = memoryLocalStore();
+    const store = runStore(local);
+    await store.addEvent(RUN, 1, { type: 'text', text: 'one' }, NOW);
+    await local.append(runKeys(RUN).events, '{"ts":"2026-11-18T10:00:00Z","attem\n');
+    await local.append(runKeys(RUN).events, '{"ts":"x","attempt":1}\n\n');
+    await store.addEvent(RUN, 1, { type: 'text', text: 'two' }, NOW);
+    expect((await store.events(RUN)).map((line) => line.event)).toEqual([
+      { type: 'text', text: 'one' },
+      { type: 'text', text: 'two' },
+    ]);
+    expect(await store.events(LATER)).toEqual([]);
+  });
+});
+
+describe('raw logs', () => {
+  it('mask a secret even when it arrives split between two writes', async () => {
+    const store = runStore(memoryLocalStore(), { env: ENV });
+    const log = store.log(RUN);
+    await log.write(`first line\nthe key is ${SECRET.slice(0, 10)}`);
+    expect(await store.readLog(RUN)).toBe('first line\n');
+    await log.write(`${SECRET.slice(10)} ok\r\nlast`);
+    await log.end();
+    expect(await store.readLog(RUN)).toBe('first line\nthe key is [hidden] ok\nlast\n');
+  });
+
+  it('hide a private key printed over many lines, to its end, and keep what follows', async () => {
+    const store = runStore(memoryLocalStore());
+    const log = store.log(RUN);
+    await log.write('before\n-----BEGIN RSA PRIVATE KEY-----\nMIIEow');
+    await log.write('IBAAKCAQEA\nAbCdEf0123\n-----END RSA PRIVATE KEY----- trailing\nafter\n');
+    await log.end();
+    const text = await store.readLog(RUN);
+    expect(text).toBe('before\n[hidden]\n[hidden] trailing\nafter\n');
+    expect(text).not.toMatch(/MIIE|AbCdEf/);
+  });
+
+  it('hide everything after a private key that never ends', async () => {
+    const store = runStore(memoryLocalStore());
+    const log = store.log(RUN);
+    await log.write('-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXk\nAAAA\n');
+    await log.end();
+    expect(await store.readLog(RUN)).toBe('[hidden]\n');
+  });
+
+  it('keep a key on one line hidden without hiding the lines after it', async () => {
+    const store = runStore(memoryLocalStore());
+    const log = store.log(RUN);
+    await log.write('k: -----BEGIN PRIVATE KEY-----abc-----END PRIVATE KEY----- done\nnext line\n');
+    await log.end();
+    expect(await store.readLog(RUN)).toBe('k: [hidden] done\nnext line\n');
+  });
+
+  it('write an endless line in pieces, never cutting through a token', async () => {
+    const store = runStore(memoryLocalStore(), { env: ENV });
+    const log = store.log(RUN);
+    // The secret sits across the point where a blind cut would fall.
+    const lead = 'x'.repeat(MAX_LINE - 2_000);
+    const line = `${lead} ${'y'.repeat(1_990)}${SECRET} ${'z'.repeat(MAX_LINE)}`;
+    await log.write(line);
+    await log.end();
+    const text = await store.readLog(RUN);
+    expect(text).not.toContain(SECRET.slice(0, 8));
+    expect(text).toContain('[hidden]');
+    const pieces = text.split('\n').filter(Boolean);
+    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces.every((piece) => piece.length <= MAX_LINE)).toBe(true);
+  });
+
+  it('cut a line with no place to cut at the limit', async () => {
+    const store = runStore(memoryLocalStore());
+    const log = store.log(RUN);
+    await log.write('a'.repeat(MAX_LINE + 10));
+    await log.end();
+    expect((await store.readLog(RUN)).split('\n').map((piece) => piece.length)).toEqual([
+      MAX_LINE,
+      10,
+      0,
+    ]);
+  });
+
+  it('stop growing at the size limit and say so once', async () => {
+    const store = runStore(memoryLocalStore(), { maxLogBytes: 30 });
+    const log = store.log(RUN);
+    await log.write('0123456789\n0123456789\n0123456789\n');
+    await log.write('more\n');
+    await log.end();
+    const text = await store.readLog(RUN);
+    expect(text.startsWith('0123456789\n0123456789\n[Clara stopped keeping this log')).toBe(true);
+    expect(text).toContain('it reached its limit of 30 bytes.]');
+    expect(text.match(/stopped keeping/g)).toHaveLength(1);
+    expect(text).not.toContain('more');
+  });
+
+  it('are empty for a run that wrote nothing', async () => {
+    const store = runStore(memoryLocalStore());
+    await store.log(RUN).end();
+    expect(await store.readLog(RUN)).toBe('');
+  });
+});
+
+describe('runs a crash left behind', () => {
+  const ALIVE = new Set([7000]);
+  const options = { host: 'laptop', isAlive: (pid: number) => ALIVE.has(pid), now: NOW };
+
+  async function seeded(...runs: RunRecord[]) {
+    const store = runStore(memoryLocalStore());
+    for (const run of runs) await store.save(run);
+    return store;
+  }
+
+  it('are closed as crashed, their open attempt ended, with a reason for a person', async () => {
+    const store = await seeded(record());
+    const closed = await reconcileRuns(store, options);
+    expect(closed.map((run) => run.id)).toEqual([RUN]);
+    const run = await store.get(RUN);
+    expect(run).toMatchObject({
+      state: 'finished',
+      outcome: 'crashed',
+      ended: '2026-11-18T10:00:00Z',
+      agent_pid: null,
+    });
+    expect(run?.reason).toBe(
+      'Clara stopped while the run was going, so how the work went is not known.',
+    );
+    expect(run?.attempts.map((attempt) => attempt.ended)).toEqual([
+      '2026-11-18T09:05:00Z',
+      '2026-11-18T10:00:00Z',
+    ]);
+  });
+
+  it('say when the run was checking, and name an agent that may still be running', async () => {
+    const store = await seeded(record({ state: 'checking', agent_pid: 7000 }));
+    const [run] = await reconcileRuns(store, options);
+    expect(run?.reason).toBe(
+      'Clara stopped while the run was running its checks, so how the work went is not known. Its agent may still be running as process 7000.',
+    );
+  });
+
+  it('leave alone runs that are looked after, waiting, finished or on another machine', async () => {
+    const runs = [
+      record({ id: '01J9ZK3V0QF3M7S9W2X4Y6Z8A1', conductor_pid: 7000 }),
+      record({ id: '01J9ZK3V0QF3M7S9W2X4Y6Z8A2', state: 'waiting', agent_pid: null }),
+      record({
+        id: '01J9ZK3V0QF3M7S9W2X4Y6Z8A3',
+        state: 'finished',
+        outcome: 'review',
+        ended: '2026-11-18T09:30:00Z',
+      }),
+      record({ id: '01J9ZK3V0QF3M7S9W2X4Y6Z8A4', host: 'build-box' }),
+    ];
+    const store = await seeded(...runs);
+    expect(await reconcileRuns(store, options)).toEqual([]);
+    for (const run of runs) expect(await store.get(run.id)).toEqual(run);
+  });
+});
+
+describe('processAlive', () => {
+  it('is true for this process and false for nonsense ids', () => {
+    expect(processAlive(process.pid)).toBe(true);
+    expect(processAlive(0)).toBe(false);
+    expect(processAlive(-1)).toBe(false);
+    expect(processAlive(1.5)).toBe(false);
+  });
+
+  it('is false for a process that ended', () => {
+    const ended = spawnSync(process.execPath, ['-e', '0']);
+    expect(ended.pid).toBeGreaterThan(0);
+    expect(processAlive(ended.pid as number)).toBe(false);
+  });
+});

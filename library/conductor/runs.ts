@@ -1,0 +1,288 @@
+/**
+ * Where runs are kept on this machine: in the board's local store (`.clara/.local/runs/`),
+ * never committed (D-100). Each run has its record (`<id>.json`), its normalised events, one
+ * JSON line each (`<id>.events.jsonl`), and the agent's raw output (`<id>.log`).
+ *
+ * Everything is masked before it is stored (D15): an agent prints what it reads, and what it
+ * reads can hold a token. The values of the environment's secret variables and the shapes of
+ * well-known keys are hidden (see `redact.ts`), and the raw log is masked a whole line at a
+ * time, so a secret is never split between two writes, and a private key printed over many
+ * lines is hidden to its end.
+ *
+ * A run whose conductor ended without closing it, because Clara crashed or the machine went
+ * down, is found by `reconcileRuns` the next time runs start, and closed as `crashed`.
+ */
+import { isoSeconds } from '../env.js';
+import {
+  parseRunRecord,
+  RUNS_PREFIX,
+  type RunLogLine,
+  type RunRecord,
+  runKeys,
+  runRecordSchema,
+} from '../model/run.js';
+import type { LocalStore } from '../storage/types.js';
+import type { RunEvent } from './adapter.js';
+import { HIDDEN, redact } from './redact.js';
+
+/** A run's raw log stops growing here; a runaway agent cannot fill the disk. */
+export const MAX_LOG_BYTES = 20 * 1024 * 1024;
+/**
+ * A line longer than this is written in pieces of about this size, cut where no token can be
+ * (see `cutPoint`), so a secret is never split between two pieces and missed by both.
+ */
+export const MAX_LINE = 1024 * 1024;
+/** How far back from `MAX_LINE` a piece's end looks for a place to cut. */
+const CUT_SEARCH = 4096;
+/** The characters tokens and keys are made of; a piece is never cut between two of them. */
+const TOKEN_CHAR = /[A-Za-z0-9._~+/=-]/;
+
+/** Where to end the next piece of an overlong line: after a character no token holds. */
+function cutPoint(text: string): number {
+  for (let at = MAX_LINE; at > MAX_LINE - CUT_SEARCH; at -= 1) {
+    if (!TOKEN_CHAR.test(text.charAt(at - 1))) return at;
+  }
+  return MAX_LINE;
+}
+
+const KEY_BEGIN = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;
+const KEY_END = /-----END [A-Z0-9 ]*PRIVATE KEY-----/;
+
+export interface RunStoreOptions {
+  /** The environment whose secret variables' values are hidden wherever they show. */
+  env?: Record<string, string | undefined>;
+  /** Default `MAX_LOG_BYTES`. */
+  maxLogBytes?: number;
+}
+
+/** Writes a run's raw output as it arrives. */
+export interface RunLog {
+  /** Adds text; whole lines are masked and stored, the rest waits for its line's end. */
+  write(text: string): Promise<void>;
+  /** Stores what is left of the last line. */
+  end(): Promise<void>;
+}
+
+export interface RunList {
+  /** Newest first. */
+  runs: RunRecord[];
+  /** Records that could not be read, by key. They are left alone. */
+  unreadable: string[];
+}
+
+export interface RunStore {
+  /** Writes the record, which must be valid: a bug that would store a bad one throws. */
+  save(record: RunRecord): Promise<void>;
+  get(id: string): Promise<RunRecord | undefined>;
+  list(): Promise<RunList>;
+  /** Adds one of the run's events, masked. */
+  addEvent(id: string, attempt: number, event: RunEvent, at: Date): Promise<void>;
+  events(id: string): Promise<RunLogLine[]>;
+  /** A writer for the run's raw output. */
+  log(id: string): RunLog;
+  readLog(id: string): Promise<string>;
+}
+
+/** A size for a person: `20 MB`, `64 KB`, `30 bytes`. */
+function size(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${Math.round(bytes / 1024 / 1024)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${bytes} bytes`;
+}
+
+/** Every string in `value`, at any depth, passed through `mask`. */
+function maskDeep(value: unknown, mask: (text: string) => string): unknown {
+  if (typeof value === 'string') return mask(value);
+  if (Array.isArray(value)) return value.map((item) => maskDeep(item, mask));
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, maskDeep(item, mask)]),
+    );
+  }
+  return value;
+}
+
+export function runStore(local: LocalStore, options: RunStoreOptions = {}): RunStore {
+  const env = options.env ?? {};
+  const mask = (text: string) => redact(text, env);
+  const maxLogBytes = options.maxLogBytes ?? MAX_LOG_BYTES;
+
+  return {
+    async save(record) {
+      const valid = runRecordSchema.parse(record);
+      await local.set(runKeys(valid.id).record, `${JSON.stringify(valid, null, 2)}\n`);
+    },
+
+    async get(id) {
+      const text = await local.get(runKeys(id).record);
+      return text === null ? undefined : parseRunRecord(text);
+    },
+
+    async list() {
+      const keys = (await local.keys(RUNS_PREFIX)).filter((key) => key.endsWith('.json'));
+      const runs: RunRecord[] = [];
+      const unreadable: string[] = [];
+      for (const key of keys) {
+        const text = await local.get(key);
+        const record = text === null ? undefined : parseRunRecord(text);
+        if (record === undefined || runKeys(record.id).record !== key) unreadable.push(key);
+        else runs.push(record);
+      }
+      // Ids are ULIDs: in order of time as text.
+      runs.sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+      return { runs, unreadable };
+    },
+
+    async addEvent(id, attempt, event, at) {
+      const line: RunLogLine = {
+        ts: isoSeconds(at),
+        attempt,
+        event: maskDeep(event, mask) as RunLogLine['event'],
+      };
+      await local.append(runKeys(id).events, `${JSON.stringify(line)}\n`);
+    },
+
+    async events(id) {
+      const text = (await local.get(runKeys(id).events)) ?? '';
+      const lines: RunLogLine[] = [];
+      for (const line of text.split('\n')) {
+        if (line.trim() === '') continue;
+        try {
+          const parsed = JSON.parse(line) as RunLogLine;
+          if (typeof parsed?.event?.type === 'string') lines.push(parsed);
+        } catch {
+          // A line cut short by a crash is passed over; the ones around it still read.
+        }
+      }
+      return lines;
+    },
+
+    log(id) {
+      const key = runKeys(id).log;
+      let pending = '';
+      let inKey = false;
+      let written = 0;
+      let full = false;
+      let queue: Promise<void> = Promise.resolve();
+
+      const store = (line: string) => {
+        if (full) return;
+        let shown: string;
+        if (inKey) {
+          // Inside a private key printed over many lines: nothing of it is kept.
+          const end = KEY_END.exec(line);
+          if (end === null) return;
+          inKey = false;
+          shown = `${HIDDEN}${mask(line.slice(end.index + end[0].length))}`;
+        } else {
+          shown = mask(line);
+          const begin = KEY_BEGIN.exec(line);
+          if (begin !== null && !KEY_END.test(line.slice(begin.index))) inKey = true;
+        }
+        const text = `${shown}\n`;
+        const bytes = Buffer.byteLength(text);
+        if (written + bytes > maxLogBytes) {
+          full = true;
+          const note = `[Clara stopped keeping this log here: it reached its limit of ${size(maxLogBytes)}.]\n`;
+          queue = queue.then(() => local.append(key, note));
+          return;
+        }
+        written += bytes;
+        queue = queue.then(() => local.append(key, text));
+      };
+
+      return {
+        write(text) {
+          pending += text;
+          let newline = pending.indexOf('\n');
+          while (newline >= 0) {
+            store(pending.slice(0, newline).replace(/\r$/, ''));
+            pending = pending.slice(newline + 1);
+            newline = pending.indexOf('\n');
+          }
+          while (pending.length > MAX_LINE) {
+            const at = cutPoint(pending);
+            store(pending.slice(0, at));
+            pending = pending.slice(at);
+          }
+          return queue;
+        },
+        end() {
+          if (pending !== '') store(pending);
+          pending = '';
+          return queue;
+        },
+      };
+    },
+
+    async readLog(id) {
+      return (await local.get(runKeys(id).log)) ?? '';
+    },
+  };
+}
+
+// ------------------------------------------------------------------------------------------
+// Runs a crash left behind
+// ------------------------------------------------------------------------------------------
+
+export interface ReconcileOptions {
+  /** This machine's name, as runs record it. Runs another machine started are left alone. */
+  host: string;
+  /** Whether a process is running. */
+  isAlive: (pid: number) => boolean;
+  now: Date;
+}
+
+/** Whether a process with this id is running on this machine. */
+export function processAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM: it runs, as someone else.
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/** Whether a run is going without anyone looking after it. */
+function orphaned(run: RunRecord, options: ReconcileOptions): boolean {
+  // A run waiting for an answer has no process; it is resumed when the answer comes.
+  if (run.state !== 'running' && run.state !== 'checking') return false;
+  if (run.host !== options.host) return false;
+  return !options.isAlive(run.conductor_pid);
+}
+
+/**
+ * Closes every run on this machine whose conductor is gone, as `crashed`, and returns them, so
+ * the caller can say so on the board. Its agent is not stopped: after a restart its process
+ * id may belong to something else, so the reason names it for a person to look at instead.
+ */
+export async function reconcileRuns(
+  store: RunStore,
+  options: ReconcileOptions,
+): Promise<RunRecord[]> {
+  const closed: RunRecord[] = [];
+  const at = isoSeconds(options.now);
+  for (const run of (await store.list()).runs) {
+    if (!orphaned(run, options)) continue;
+    const agent =
+      run.agent_pid !== null && options.isAlive(run.agent_pid)
+        ? ` Its agent may still be running as process ${run.agent_pid}.`
+        : '';
+    const next: RunRecord = {
+      ...run,
+      state: 'finished',
+      outcome: 'crashed',
+      reason: `Clara stopped while the run was ${run.state === 'checking' ? 'running its checks' : 'going'}, so how the work went is not known.${agent}`,
+      ended: at,
+      agent_pid: null,
+      attempts: run.attempts.map((attempt) =>
+        attempt.ended === null ? { ...attempt, ended: at } : attempt,
+      ),
+    };
+    await store.save(next);
+    closed.push(next);
+  }
+  return closed;
+}
