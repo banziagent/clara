@@ -2,13 +2,15 @@
 id: CLA-58
 title: Worktrees and run records
 type: story
-status: todo
+status: in_progress
 priority: p1
+assignee: agent:claude
 labels: [m5, conductor]
 epic: CLA-24
 rank: i0cp
 created: 2026-11-18T12:16:24Z
-updated: 2026-11-18T12:16:24Z
+updated: 2026-11-18T14:32:40Z
+started: 2026-11-18T14:32:40Z
 ---
 
 Each run works in a git worktree of its own under CLARA_HOME, on its own branch, and leaves a record and a log Clara can read after a crash.
