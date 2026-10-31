@@ -91,7 +91,7 @@ function size(bytes: number): string {
 }
 
 /** Every string in `value`, at any depth, passed through `mask`. */
-function maskDeep(value: unknown, mask: (text: string) => string): unknown {
+export function maskDeep(value: unknown, mask: (text: string) => string): unknown {
   if (typeof value === 'string') return mask(value);
   if (Array.isArray(value)) return value.map((item) => maskDeep(item, mask));
   if (value !== null && typeof value === 'object') {

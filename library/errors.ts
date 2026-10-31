@@ -44,6 +44,7 @@ export const ERROR_CODES = {
   UNDO_CHANGED: 'The files changed after the operation, so it cannot be undone safely.',
   NOT_TRUSTED: 'The commands in this repo have not been trusted on this machine.',
   NO_ROUTE: 'No agent is assigned to the ticket, and no routing rule matches it.',
+  RUN_ACTIVE: 'The ticket has a run going on this machine already.',
   UNCOMMITTED_CHANGES: 'The checkout has changes that are not committed, so no commit matches it.',
   UNSAFE_EDIT: 'A file Clara shares with another tool is not in a shape it can change safely.',
   STALE_EDIT: 'The text changed since the edit began, so saving would lose that change.',
@@ -60,6 +61,7 @@ export const ERROR_CODES = {
   STORAGE_ERROR: 'The storage layer failed.',
   GIT_ERROR: 'A git command failed.',
   ROUTER_FAILED: "The board's router command failed or gave an answer Clara cannot read.",
+  AGENT_UNAVAILABLE: 'The agent could not be started on this machine.',
   INTERNAL: 'Clara hit a bug.',
 } as const;
 
@@ -98,6 +100,7 @@ const KIND_BY_CODE: Record<ErrorCode, ErrorKind> = {
   UNDO_CHANGED: 'refused',
   NOT_TRUSTED: 'refused',
   NO_ROUTE: 'refused',
+  RUN_ACTIVE: 'refused',
   UNCOMMITTED_CHANGES: 'refused',
   UNSAFE_EDIT: 'refused',
   STALE_EDIT: 'refused',
@@ -113,6 +116,7 @@ const KIND_BY_CODE: Record<ErrorCode, ErrorKind> = {
   STORAGE_ERROR: 'error',
   GIT_ERROR: 'error',
   ROUTER_FAILED: 'error',
+  AGENT_UNAVAILABLE: 'error',
   INTERNAL: 'error',
 };
 

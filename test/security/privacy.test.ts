@@ -172,19 +172,21 @@ describe('what the source can reach (D15)', () => {
     }
   });
 
-  it('starts programs from nine places only, each for a reason a person chose', () => {
+  it('starts programs from ten places only, each for a reason a person chose', () => {
     // git answers questions about the checkout, and makes and removes the worktrees runs work
     // in, under CLARA_HOME (worktree.ts); the editor is VISUAL or EDITOR; the browser
     // opens only on `clara serve --open`; checks are the board's own commands, run only once
     // trusted (commands.test.ts); an agent CLI the person installed is asked its version and
     // whether it is signed in (probe.ts), and nothing else; the board's router command runs
-    // only once trusted, like the checks (route.ts); and on Windows, `taskkill` stops a
-    // process Clara started, with everything it started (process.ts).
+    // only once trusted, like the checks (route.ts); a dispatched run starts the agent CLI a
+    // person installed, in the run's worktree (dispatch.ts); and on Windows, `taskkill` stops
+    // a process Clara started, with everything it started (process.ts).
     const starters = source().filter((path) => /['"]node:child_process['"]/.test(text(path)));
     expect(starters.sort()).toEqual([
       join('cli', 'custom.ts'),
       join('cli', 'run.ts'),
       join('cli', 'serve.ts'),
+      join('library', 'conductor', 'dispatch.ts'),
       join('library', 'conductor', 'gates.ts'),
       join('library', 'conductor', 'probe.ts'),
       join('library', 'conductor', 'process.ts'),

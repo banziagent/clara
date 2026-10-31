@@ -376,6 +376,8 @@ function waitForever(onInterrupt) {
 
 async function main() {
   await connect();
+  // Claude Code keeps a session from its first message, so one stopped early can be resumed.
+  writeFileSync(statePath, JSON.stringify(state));
   print({
     type: 'system',
     subtype: 'init',
