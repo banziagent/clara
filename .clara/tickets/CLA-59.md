@@ -10,7 +10,7 @@ epic: CLA-24
 depends_on: [CLA-56, CLA-57, CLA-58]
 rank: i0cx
 created: 2026-11-18T12:16:24Z
-updated: 2026-11-18T14:47:35Z
+updated: 2026-11-18T15:36:47Z
 started: 2026-11-18T14:47:35Z
 ---
 
@@ -18,8 +18,12 @@ clara start <id>: route the ticket, make the worktree, claim it for the agent, b
 
 ## Acceptance criteria
 
-- [ ] Routing picks the assignee, then the first matching rule, or a router command a person trusted
-- [ ] The gates run on the exact commit; a failure resumes the agent with what failed, up to max_attempts, then blocks with the reason
-- [ ] A blocked run ends, and answering resumes the same session
-- [ ] Every path is tested with the fake agent: succeed, fail then fix, block, permission, hang, crash, over budget
-- [ ] Each run ends with one run_finished event carrying its duration, spend and outcome
+- [x] Routing picks the assignee, then the first matching rule, or a router command a person trusted
+- [x] The gates run on the exact commit; a failure resumes the agent with what failed, up to max_attempts, then blocks with the reason
+- [x] A blocked run ends, and answering resumes the same session
+- [x] Every path is tested with the fake agent: succeed, fail then fix, block, permission, hang, crash, over budget
+- [x] Each run ends with one run_finished event carrying its duration, spend and outcome
+
+## Handoff
+
+Dispatch is in library/conductor/dispatch.ts and clara start in cli/start.ts. Every way a run ends is tested with the fake agent in test/integration/dispatch.test.ts; the command in test/integration/cli-start.test.ts. A resumed session the agent lost starts afresh with the whole ticket. Next: clara work, stop, runs and logs (CLA-60).
