@@ -1,10 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   type CheckRun,
   LEFT_RUNNING,
   runChecks,
+  STOPPED_NOTE,
   TAIL_CHARS,
   tailOf,
 } from '../../../library/conductor/gates.js';
@@ -179,5 +180,58 @@ describe('tailOf', () => {
         return tail.length <= max && trimmed.endsWith(tail);
       }),
     );
+  });
+});
+
+describe('runChecks, stopped', () => {
+  it('interrupts the check going, runs no more, and says why', async () => {
+    const controller = new AbortController();
+    const dir = tempDir();
+    const going = runChecks(
+      [
+        node('hangs', "require('fs').writeFileSync('started', ''); setInterval(() => {}, 1000)"),
+        node('never', "require('fs').writeFileSync('never', '')"),
+      ],
+      { cwd: dir, env, graceMs: 200, signal: controller.signal },
+    );
+    while (!existsSync(join(dir, 'started'))) await new Promise((r) => setTimeout(r, 20));
+    controller.abort();
+    const results = await going;
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ name: 'hangs', passed: false, exit_code: null });
+    expect(results[0]?.tail).toContain(STOPPED_NOTE);
+    expect(existsSync(join(dir, 'never'))).toBe(false);
+  });
+
+  it('ends a check that ignores the interrupt', async () => {
+    const controller = new AbortController();
+    const dir = tempDir();
+    const going = runChecks(
+      [
+        node(
+          'stubborn',
+          "process.on('SIGINT', () => {}); require('fs').writeFileSync('started', ''); setInterval(() => {}, 1000)",
+        ),
+      ],
+      { cwd: dir, env, graceMs: 200, signal: controller.signal },
+    );
+    while (!existsSync(join(dir, 'started'))) await new Promise((r) => setTimeout(r, 20));
+    controller.abort();
+    const [result] = (await going) as [CheckRun];
+    expect(result.passed).toBe(false);
+    expect(result.tail).toContain(STOPPED_NOTE);
+  });
+
+  it('runs nothing once already stopped', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const dir = tempDir();
+    const results = await runChecks([node('never', "require('fs').writeFileSync('never', '')")], {
+      cwd: dir,
+      env,
+      signal: controller.signal,
+    });
+    expect(results).toEqual([]);
+    expect(existsSync(join(dir, 'never'))).toBe(false);
   });
 });

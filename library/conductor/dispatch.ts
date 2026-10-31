@@ -52,13 +52,21 @@ import type {
 import { type CheckRun, runChecks, tailOf } from './gates.js';
 import { definedEnv, signalTree } from './process.js';
 import { redact } from './redact.js';
-import { agentProfile, chooseAgent, type RouteSource, routerCommand } from './route.js';
-import { maskDeep, processAlive, reconcileRuns, runStore } from './runs.js';
+import {
+  agentProfile,
+  chooseAgent,
+  type RouteChoice,
+  type RouteSource,
+  routerCommand,
+} from './route.js';
+import { dailySpend, maskDeep, processAlive, reconcileRuns, runStore } from './runs.js';
 import { commandsToTrust, trustStore } from './trust.js';
 import { isRunBranch, openWorktree, runBranch, worktreeFolder, worktreesOf } from './worktree.js';
 
 /** How long a stopped agent gets to end before the next, harder signal. */
 export const STOP_GRACE_MS = 5_000;
+/** How often a run looks for a request to stop it, made from another terminal. */
+export const STOP_POLL_MS = 500;
 /** How long to wait for an agent's last output once it has ended. */
 const DRAIN_MS = 2_000;
 /** Characters of an agent's standard error kept for the reason a run crashed. */
@@ -97,6 +105,8 @@ export interface DispatchOptions {
   ticket: string;
   /** An agent asked for by name, before the assignee and the routing rules. */
   agent?: string;
+  /** The agent already chosen for the ticket, by the work loop, so the router is not asked twice. */
+  choice?: RouteChoice;
   /** A model asked for by name. */
   model?: string;
   /** Aborting stops the agent, as a person stopping the run. */
@@ -106,6 +116,8 @@ export interface DispatchOptions {
   host?: string;
   /** Default `STOP_GRACE_MS`. */
   graceMs?: number;
+  /** Default `STOP_POLL_MS`. */
+  stopPollMs?: number;
 }
 
 export interface DispatchResult {
@@ -430,12 +442,14 @@ export async function dispatch(options: DispatchOptions): Promise<DispatchResult
     config.router.command === null
       ? undefined
       : routerCommand(config.router.command, { cwd: root, env: options.env });
-  const choice = await chooseAgent(loaded, ticket, {
-    now: clock.now(),
-    ...(options.agent !== undefined && { agent: options.agent }),
-    ...(options.model !== undefined && { model: options.model }),
-    ...(router !== undefined && { router }),
-  });
+  const choice =
+    options.choice ??
+    (await chooseAgent(loaded, ticket, {
+      now: clock.now(),
+      ...(options.agent !== undefined && { agent: options.agent }),
+      ...(options.model !== undefined && { model: options.model }),
+      ...(router !== undefined && { router }),
+    }));
   const profile = agentProfile(
     loaded,
     choice.agent,
@@ -462,6 +476,21 @@ export async function dispatch(options: DispatchOptions): Promise<DispatchResult
       `${ticket.id} has a run going on this machine already: ${active.id}, of agent:${active.agent}.`,
       'Wait for it to end, or stop it in the terminal that started it.',
       { ticket: ticket.id, run: active.id },
+    );
+  }
+
+  // The day's ceiling: what runs ended in the last 24 hours spent, and what the runs going may.
+  const day = dailySpend(runs, clock.now(), config.conductor.daily_budget_usd);
+  if (day.left < 0.01) {
+    const when =
+      day.frees !== null
+        ? `New runs can start from ${day.frees}, as that spending ages out of the last 24 hours`
+        : 'New runs can start as the runs going now end';
+    throw fail(
+      'DAILY_LIMIT',
+      `Agents on this machine have spent $${day.spent.toFixed(2)} in the last 24 hours${day.reserved > 0 ? `, and the runs going may spend $${day.reserved.toFixed(2)} more` : ''}: the ceiling is $${day.ceiling.toFixed(2)} a day.`,
+      `${when}, or raise conductor.daily_budget_usd in .clara/config.json.`,
+      { spent: day.spent, reserved: day.reserved, ceiling: day.ceiling, frees: day.frees },
     );
   }
 
@@ -523,6 +552,9 @@ export async function dispatch(options: DispatchOptions): Promise<DispatchResult
   const started = clock.now();
   const startedMs = Date.now();
   const limits = config.conductor;
+  // A run may spend its own limit, or what the day's ceiling has left, whichever is less.
+  const budget = Math.min(limits.max_budget_usd, Math.floor(day.left * 100) / 100);
+  const capped = budget < limits.max_budget_usd;
   let session = resumable ? (last.session as string) : randomUUID();
   let resume = resumable;
   let record: RunRecord = {
@@ -553,394 +585,444 @@ export async function dispatch(options: DispatchOptions): Promise<DispatchResult
     limits: {
       max_minutes: limits.max_minutes,
       max_turns: limits.max_turns,
-      max_budget_usd: limits.max_budget_usd,
+      max_budget_usd: budget,
     },
     events: 0,
   };
-  await store.save(record);
-  await call(runStart, by, {
-    id: ticket.id,
-    run: record.id,
-    agent: choice.agent,
-    adapter: adapter.id,
-    ...(model !== null && { model }),
-    branch,
-    ...(resumable && { resumes: true }),
-  });
-  options.onNotice?.({ type: 'run', run: record, via: choice.via, resumes: resumable });
 
-  const finish = async (outcome: RunOutcome, reason: string | null): Promise<DispatchResult> => {
-    record = {
-      ...record,
-      state: 'finished',
-      outcome,
-      reason: reason === null ? null : clip(mask(reason), 2000),
-      ended: isoSeconds(clock.now()),
-      agent_pid: null,
-    };
+  // The ticket is this run's on this machine until it ends, however many try at once.
+  const holder = await store.take(
+    ticket.id,
+    { run: record.id, host, pid: process.pid },
+    processAlive,
+  );
+  if (holder !== undefined) {
+    throw fail(
+      'RUN_ACTIVE',
+      `${ticket.id} has a run going on this machine already: ${holder}.`,
+      'Wait for it to end, or stop it in the terminal that started it.',
+      { ticket: ticket.id, run: holder },
+    );
+  }
+
+  // A stop from Ctrl-C in this terminal, or asked for from another.
+  const stopper = new AbortController();
+  let stoppedBy = `${by} stopped the run.`;
+  const onAbort = () => stopper.abort();
+  if (options.signal?.aborted === true) stopper.abort();
+  else options.signal?.addEventListener('abort', onAbort, { once: true });
+  let looking = false;
+  const poll = setInterval(() => {
+    if (looking || stopper.signal.aborted) return;
+    looking = true;
+    void store
+      .stopRequest(record.id)
+      .then((request) => {
+        if (request === undefined || stopper.signal.aborted) return;
+        stoppedBy = `${request.by} asked for the run to stop.`;
+        stopper.abort();
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        looking = false;
+      });
+  }, options.stopPollMs ?? STOP_POLL_MS);
+  poll.unref?.();
+
+  try {
     await store.save(record);
-    const duration = Math.round((Date.now() - startedMs) / 1000);
-    await call(runFinish, by, {
+    await call(runStart, by, {
       id: ticket.id,
       run: record.id,
       agent: choice.agent,
-      outcome,
-      duration_s: Math.max(0, duration),
-      cost_usd: record.usage.cost_usd,
-      attempts: record.attempts.length,
-      ...(record.reason !== null && { reason: record.reason }),
+      adapter: adapter.id,
+      ...(model !== null && { model }),
+      branch,
+      ...(resumable && { resumes: true }),
     });
-    options.onNotice?.({ type: 'finished', run: record });
-    return { run: record, ticket: await getTicket(ticket.id), via: choice.via };
-  };
+    options.onNotice?.({ type: 'run', run: record, via: choice.via, resumes: resumable });
 
-  /** Blocks the ticket for a person to see, when the agent still holds it in progress. */
-  const blockTicket = async (block: Block) => {
-    const now = await getTicket(ticket.id);
-    if (now.status !== 'in_progress' || now.assignee !== actor) return;
-    await call(ticketBlock, actor, {
-      id: ticket.id,
-      reason: clip(mask(block.reason), 4000),
-      question: clip(block.question, 4000),
-    });
-  };
-
-  let claimedNow = false;
-  try {
-    // ---- The worktree, then the claim -------------------------------------------------
-    const opened = await openWorktree({
-      root,
-      home,
-      ticket: { id: ticket.id, title: ticket.title, branch },
-      config,
-      env: options.env,
-      onSetup: (result) => options.onNotice?.({ type: 'setup', result }),
-    });
-    record = { ...record, branch: opened.branch, worktree: opened.path };
-    await store.save(record);
-    if (!opened.ready) {
-      const failed = opened.setup.find((result) => !result.passed);
-      const exit = failed?.exit_code === null ? 'it was stopped' : `exit ${failed?.exit_code}`;
-      return await finish(
-        'failed',
-        `The setup command ${failed?.name ?? ''} failed (${exit}), so the agent was not started.${failed?.tail ? ` It printed: ${tailOf(failed.tail, 600)}` : ''}`,
-      );
-    }
-    if (!carryOn) {
-      await call(ticketClaim, actor, { id: ticket.id });
-      claimedNow = true;
-    }
-
-    const instructions = runInstructions(ticket.id, opened.branch, profile.body);
-    const agentEnv = { CLARA_ACTOR: actor, CLARA_RUN: record.id, CLARA_TICKET: ticket.id };
-    const log = store.log(record.id);
-    let queue: Promise<void> = Promise.resolve();
-
-    for (let n = 1; ; n += 1) {
-      // What is left of the run's limits.
-      const left = {
-        ms: limits.max_minutes * 60_000 - (Date.now() - startedMs),
-        turns: limits.max_turns - record.usage.turns,
-        usd: Math.round((limits.max_budget_usd - record.usage.cost_usd) * 10_000) / 10_000,
-      };
-      if (left.ms <= 0 || left.turns <= 0 || left.usd <= 0) {
-        const which =
-          left.ms <= 0
-            ? `its time limit of ${minutes(limits.max_minutes)}`
-            : left.turns <= 0
-              ? `its turn limit of ${limits.max_turns}`
-              : `its spend limit of $${limits.max_budget_usd}`;
-        const reason = `The run reached ${which} before its work passed the checks.`;
-        await blockTicket({ reason, question: limitQuestion(actor) });
-        return await finish('limit', reason);
-      }
-
-      options.onNotice?.({ type: 'attempt', n, why });
+    const finish = async (outcome: RunOutcome, reason: string | null): Promise<DispatchResult> => {
       record = {
         ...record,
-        state: 'running',
-        attempts: [
-          ...record.attempts,
-          {
-            n,
-            why,
-            started: isoSeconds(clock.now()),
-            ended: null,
-            exit_code: null,
-            commit: null,
-            gates: [],
-            cost_usd: 0,
-          },
-        ],
-      };
-      await store.save(record);
-
-      const callOnce = async () => {
-        const request: AgentRequest = {
-          run: record.id,
-          ticket: ticket.id,
-          cwd: opened.path,
-          scratch: scratchFolder(home, root, session),
-          prompt,
-          instructions,
-          model,
-          permissions: profile.permissions,
-          commands: [...config.checks.map((check) => check.run), ...limits.setup],
-          bridge: false,
-          limits: { maxTurns: left.turns, maxBudgetUsd: left.usd },
-          mcp: options.mcp(agentEnv),
-          session,
-          env: agentEnv,
-        };
-        const spec = resume ? adapter.resume(request, session) : adapter.start(request);
-        let events = 0;
-        const outcome = await callAgent({
-          spec,
-          parse: adapter.parser({ cwd: opened.path, mask }),
-          env: options.env,
-          mask,
-          onEvent(event) {
-            events += 1;
-            const at = clock.now();
-            queue = queue.then(() => store.addEvent(record.id, n, event, at));
-            options.onNotice?.({ type: 'agent', attempt: n, event });
-          },
-          onOutput(text) {
-            queue = queue.then(() => log.write(text));
-          },
-          onStart(pid) {
-            record = { ...record, agent_pid: pid };
-            queue = queue.then(() => store.save(record));
-          },
-          deadline: startedMs + limits.max_minutes * 60_000,
-          ...(options.signal !== undefined && { signal: options.signal }),
-          graceMs,
-        });
-        queue = queue.then(() => log.end());
-        await queue;
-        return { spec, outcome, events };
-      };
-
-      let { spec, outcome, events } = await callOnce();
-      if (
-        resume &&
-        events === 0 &&
-        outcome.exitCode !== 0 &&
-        outcome.startError === undefined &&
-        outcome.stoppedFor === undefined
-      ) {
-        // The agent refused the session before saying anything: it no longer has it (its
-        // files were cleaned up, or it ran on another machine). The work carries on in a new
-        // session, given the whole ticket as well as what this attempt is for.
-        options.onNotice?.({
-          type: 'new_session',
-          attempt: n,
-          reason: clip(outcome.stderr.trim() || `exit code ${outcome.exitCode ?? 'none'}`, 600),
-        });
-        const fresh = workPrompt(
-          await call(ticketContext, actor, { id: ticket.id, budget: 40_000 }),
-          opened.branch,
-          true,
-        );
-        prompt = why === 'start' ? fresh : `${fresh}\n\n${prompt}`;
-        resume = false;
-        session = randomUUID();
-        record = { ...record, session: null, session_cost_usd: 0 };
-        ({ spec, outcome, events } = await callOnce());
-      }
-
-      // What the call cost: some agents report the whole session's spend, resumes included.
-      const usage = outcome.usage;
-      let cost = 0;
-      let sessionCost = record.session_cost_usd;
-      if (usage?.cost_usd !== null && usage?.cost_usd !== undefined) {
-        cost = usage.cumulative ? Math.max(0, usage.cost_usd - sessionCost) : usage.cost_usd;
-        sessionCost = usage.cumulative ? usage.cost_usd : sessionCost + usage.cost_usd;
-      }
-      if (outcome.session !== undefined) session = outcome.session;
-      const attempts = record.attempts.slice(0, -1);
-      const attempt = record.attempts.at(-1) as RunRecord['attempts'][number];
-      record = {
-        ...record,
-        session: outcome.startError === undefined ? session : record.session,
+        state: 'finished',
+        outcome,
+        reason: reason === null ? null : clip(mask(reason), 2000),
+        ended: isoSeconds(clock.now()),
         agent_pid: null,
-        events: record.events + events,
-        session_cost_usd: sessionCost,
-        usage: {
-          cost_usd: Math.round((record.usage.cost_usd + cost) * 1_000_000) / 1_000_000,
-          input_tokens: record.usage.input_tokens + (usage?.input_tokens ?? 0),
-          output_tokens: record.usage.output_tokens + (usage?.output_tokens ?? 0),
-          turns: record.usage.turns + (usage?.turns ?? 0),
-        },
-        attempts: [
-          ...attempts,
-          {
-            ...attempt,
-            ended: isoSeconds(clock.now()),
-            exit_code: outcome.exitCode,
-            cost_usd: Math.round(cost * 1_000_000) / 1_000_000,
-          },
-        ],
       };
       await store.save(record);
+      const duration = Math.round((Date.now() - startedMs) / 1000);
+      await call(runFinish, by, {
+        id: ticket.id,
+        run: record.id,
+        agent: choice.agent,
+        outcome,
+        duration_s: Math.max(0, duration),
+        cost_usd: record.usage.cost_usd,
+        attempts: record.attempts.length,
+        ...(record.reason !== null && { reason: record.reason }),
+      });
+      options.onNotice?.({ type: 'finished', run: record });
+      return { run: record, ticket: await getTicket(ticket.id), via: choice.via };
+    };
 
-      // ---- How the call ended -----------------------------------------------------------
-      if (outcome.startError !== undefined) {
-        const missing = outcome.startError.code === 'ENOENT';
-        const reason = missing
-          ? `${adapter.title} is not installed here: \`${spec.command}\` was not found.`
-          : `${adapter.title} could not be started: ${outcome.startError.message}`;
-        if (claimedNow) {
-          await call(ticketRelease, actor, { id: ticket.id, note: clip(reason, 4000) });
-        }
-        await finish('failed', reason);
-        throw fail(
-          'AGENT_UNAVAILABLE',
-          reason,
-          missing
-            ? `Install ${adapter.title}, or give ${ticket.id} to another agent.`
-            : 'Check that the agent runs from this terminal, then start the ticket again.',
-          { agent: choice.agent, adapter: adapter.id, run: record.id },
-        );
-      }
-      if (outcome.stoppedFor === 'person') {
-        return await finish('stopped', 'A person stopped the run.');
-      }
-      if (outcome.stoppedFor === 'time') {
-        const reason = `The run reached its time limit of ${minutes(limits.max_minutes)}, so the agent was stopped.`;
-        await blockTicket({ reason, question: limitQuestion(actor) });
-        return await finish('limit', reason);
-      }
-      const stop = outcome.result?.stop;
-      if (stop === 'max_turns' || stop === 'max_budget') {
-        const reason =
-          stop === 'max_turns'
-            ? `The agent stopped at the run's turn limit of ${limits.max_turns}.`
-            : `The agent stopped at the run's spend limit of $${limits.max_budget_usd}.`;
-        await blockTicket({ reason, question: limitQuestion(actor) });
-        return await finish('limit', reason);
-      }
-
-      // What the agent did on the board.
+    /** Blocks the ticket for a person to see, when the agent still holds it in progress. */
+    const blockTicket = async (block: Block) => {
       const now = await getTicket(ticket.id);
-      if (now.status === 'blocked') {
-        return await finish('blocked', now.blocked_reason ?? 'The agent asked a question.');
-      }
-      if (now.status === 'in_review') {
-        return await finish('review', null);
-      }
-      if (now.status !== 'in_progress' || now.assignee !== actor) {
+      if (now.status !== 'in_progress' || now.assignee !== actor) return;
+      await call(ticketBlock, actor, {
+        id: ticket.id,
+        reason: clip(mask(block.reason), 4000),
+        question: clip(block.question, 4000),
+      });
+    };
+
+    let claimedNow = false;
+    try {
+      // ---- The worktree, then the claim -------------------------------------------------
+      const opened = await openWorktree({
+        root,
+        home,
+        ticket: { id: ticket.id, title: ticket.title, branch },
+        config,
+        env: options.env,
+        onSetup: (result) => options.onNotice?.({ type: 'setup', result }),
+        signal: stopper.signal,
+      });
+      record = { ...record, branch: opened.branch, worktree: opened.path };
+      await store.save(record);
+      if (!opened.ready && stopper.signal.aborted) return await finish('stopped', stoppedBy);
+      if (!opened.ready) {
+        const failed = opened.setup.find((result) => !result.passed);
+        const exit = failed?.exit_code === null ? 'it was stopped' : `exit ${failed?.exit_code}`;
         return await finish(
-          'stopped',
-          now.status === 'in_progress'
-            ? `${ticket.id} was given to ${now.assignee ?? 'nobody'} while the run went.`
-            : `${ticket.id} moved to ${now.status} while the run went.`,
+          'failed',
+          `The setup command ${failed?.name ?? ''} failed (${exit}), so the agent was not started.${failed?.tail ? ` It printed: ${tailOf(failed.tail, 600)}` : ''}`,
         );
       }
-      if (outcome.result === undefined || stop === 'error') {
-        const said =
-          outcome.result?.text || outcome.stderr
-            ? ` It said: ${tailOf(outcome.result?.text || outcome.stderr, 600)}`
-            : '';
-        const crashed = outcome.result === undefined;
-        const reason = crashed
-          ? `The agent ended without finishing (exit code ${outcome.exitCode ?? 'none'}).${said}`
-          : `The agent ended with an error.${said}`;
-        await blockTicket({
-          reason,
-          question: `Answer to let ${actor} carry on from where it stopped, or release ${ticket.id} to take it back.`,
-        });
-        return await finish(crashed ? 'crashed' : 'failed', reason);
+      if (!carryOn) {
+        await call(ticketClaim, actor, { id: ticket.id });
+        claimedNow = true;
       }
 
-      // ---- The gates ----------------------------------------------------------------------
-      const dirty = uncommittedFiles(opened.path) ?? [];
-      if (dirty.length > 0) {
+      const instructions = runInstructions(ticket.id, opened.branch, profile.body);
+      const agentEnv = { CLARA_ACTOR: actor, CLARA_RUN: record.id, CLARA_TICKET: ticket.id };
+      const log = store.log(record.id);
+      let queue: Promise<void> = Promise.resolve();
+
+      for (let n = 1; ; n += 1) {
+        if (stopper.signal.aborted) return await finish('stopped', stoppedBy);
+        // What is left of the run's limits.
+        const left = {
+          ms: limits.max_minutes * 60_000 - (Date.now() - startedMs),
+          turns: limits.max_turns - record.usage.turns,
+          usd: Math.round((budget - record.usage.cost_usd) * 10_000) / 10_000,
+        };
+        if (left.ms <= 0 || left.turns <= 0 || left.usd <= 0) {
+          const which =
+            left.ms <= 0
+              ? `its time limit of ${minutes(limits.max_minutes)}`
+              : left.turns <= 0
+                ? `its turn limit of ${limits.max_turns}`
+                : `its spend limit of $${budget}${capped ? ', what the daily ceiling left it' : ''}`;
+          const reason = `The run reached ${which} before its work passed the checks.`;
+          await blockTicket({ reason, question: limitQuestion(actor) });
+          return await finish('limit', reason);
+        }
+
+        options.onNotice?.({ type: 'attempt', n, why });
+        record = {
+          ...record,
+          state: 'running',
+          attempts: [
+            ...record.attempts,
+            {
+              n,
+              why,
+              started: isoSeconds(clock.now()),
+              ended: null,
+              exit_code: null,
+              commit: null,
+              gates: [],
+              cost_usd: 0,
+            },
+          ],
+        };
+        await store.save(record);
+
+        const callOnce = async () => {
+          const request: AgentRequest = {
+            run: record.id,
+            ticket: ticket.id,
+            cwd: opened.path,
+            scratch: scratchFolder(home, root, session),
+            prompt,
+            instructions,
+            model,
+            permissions: profile.permissions,
+            commands: [...config.checks.map((check) => check.run), ...limits.setup],
+            bridge: false,
+            limits: { maxTurns: left.turns, maxBudgetUsd: left.usd },
+            mcp: options.mcp(agentEnv),
+            session,
+            env: agentEnv,
+          };
+          const spec = resume ? adapter.resume(request, session) : adapter.start(request);
+          let events = 0;
+          const outcome = await callAgent({
+            spec,
+            parse: adapter.parser({ cwd: opened.path, mask }),
+            env: options.env,
+            mask,
+            onEvent(event) {
+              events += 1;
+              const at = clock.now();
+              queue = queue.then(() => store.addEvent(record.id, n, event, at));
+              options.onNotice?.({ type: 'agent', attempt: n, event });
+            },
+            onOutput(text) {
+              queue = queue.then(() => log.write(text));
+            },
+            onStart(pid) {
+              record = { ...record, agent_pid: pid };
+              queue = queue.then(() => store.save(record));
+            },
+            deadline: startedMs + limits.max_minutes * 60_000,
+            signal: stopper.signal,
+            graceMs,
+          });
+          queue = queue.then(() => log.end());
+          await queue;
+          return { spec, outcome, events };
+        };
+
+        let { spec, outcome, events } = await callOnce();
+        if (
+          resume &&
+          events === 0 &&
+          outcome.exitCode !== 0 &&
+          outcome.startError === undefined &&
+          outcome.stoppedFor === undefined
+        ) {
+          // The agent refused the session before saying anything: it no longer has it (its
+          // files were cleaned up, or it ran on another machine). The work carries on in a new
+          // session, given the whole ticket as well as what this attempt is for.
+          options.onNotice?.({
+            type: 'new_session',
+            attempt: n,
+            reason: clip(outcome.stderr.trim() || `exit code ${outcome.exitCode ?? 'none'}`, 600),
+          });
+          const fresh = workPrompt(
+            await call(ticketContext, actor, { id: ticket.id, budget: 40_000 }),
+            opened.branch,
+            true,
+          );
+          prompt = why === 'start' ? fresh : `${fresh}\n\n${prompt}`;
+          resume = false;
+          session = randomUUID();
+          record = { ...record, session: null, session_cost_usd: 0 };
+          ({ spec, outcome, events } = await callOnce());
+        }
+
+        // What the call cost: some agents report the whole session's spend, resumes included.
+        const usage = outcome.usage;
+        let cost = 0;
+        let sessionCost = record.session_cost_usd;
+        if (usage?.cost_usd !== null && usage?.cost_usd !== undefined) {
+          cost = usage.cumulative ? Math.max(0, usage.cost_usd - sessionCost) : usage.cost_usd;
+          sessionCost = usage.cumulative ? usage.cost_usd : sessionCost + usage.cost_usd;
+        }
+        if (outcome.session !== undefined) session = outcome.session;
+        const attempts = record.attempts.slice(0, -1);
+        const attempt = record.attempts.at(-1) as RunRecord['attempts'][number];
+        record = {
+          ...record,
+          session: outcome.startError === undefined ? session : record.session,
+          agent_pid: null,
+          events: record.events + events,
+          session_cost_usd: sessionCost,
+          usage: {
+            cost_usd: Math.round((record.usage.cost_usd + cost) * 1_000_000) / 1_000_000,
+            input_tokens: record.usage.input_tokens + (usage?.input_tokens ?? 0),
+            output_tokens: record.usage.output_tokens + (usage?.output_tokens ?? 0),
+            turns: record.usage.turns + (usage?.turns ?? 0),
+          },
+          attempts: [
+            ...attempts,
+            {
+              ...attempt,
+              ended: isoSeconds(clock.now()),
+              exit_code: outcome.exitCode,
+              cost_usd: Math.round(cost * 1_000_000) / 1_000_000,
+            },
+          ],
+        };
+        await store.save(record);
+
+        // ---- How the call ended -----------------------------------------------------------
+        if (outcome.startError !== undefined) {
+          const missing = outcome.startError.code === 'ENOENT';
+          const reason = missing
+            ? `${adapter.title} is not installed here: \`${spec.command}\` was not found.`
+            : `${adapter.title} could not be started: ${outcome.startError.message}`;
+          if (claimedNow) {
+            await call(ticketRelease, actor, { id: ticket.id, note: clip(reason, 4000) });
+          }
+          await finish('failed', reason);
+          throw fail(
+            'AGENT_UNAVAILABLE',
+            reason,
+            missing
+              ? `Install ${adapter.title}, or give ${ticket.id} to another agent.`
+              : 'Check that the agent runs from this terminal, then start the ticket again.',
+            { agent: choice.agent, adapter: adapter.id, run: record.id },
+          );
+        }
+        if (outcome.stoppedFor === 'person') return await finish('stopped', stoppedBy);
+        if (outcome.stoppedFor === 'time') {
+          const reason = `The run reached its time limit of ${minutes(limits.max_minutes)}, so the agent was stopped.`;
+          await blockTicket({ reason, question: limitQuestion(actor) });
+          return await finish('limit', reason);
+        }
+        const stop = outcome.result?.stop;
+        if (stop === 'max_turns' || stop === 'max_budget') {
+          const reason =
+            stop === 'max_turns'
+              ? `The agent stopped at the run's turn limit of ${limits.max_turns}.`
+              : `The agent stopped at the run's spend limit of $${budget}${capped ? ', what the daily ceiling left it' : ''}.`;
+          await blockTicket({ reason, question: limitQuestion(actor) });
+          return await finish('limit', reason);
+        }
+
+        // What the agent did on the board.
+        const now = await getTicket(ticket.id);
+        if (now.status === 'blocked') {
+          return await finish('blocked', now.blocked_reason ?? 'The agent asked a question.');
+        }
+        if (now.status === 'in_review') {
+          return await finish('review', null);
+        }
+        if (now.status !== 'in_progress' || now.assignee !== actor) {
+          return await finish(
+            'stopped',
+            now.status === 'in_progress'
+              ? `${ticket.id} was given to ${now.assignee ?? 'nobody'} while the run went.`
+              : `${ticket.id} moved to ${now.status} while the run went.`,
+          );
+        }
+        if (outcome.result === undefined || stop === 'error') {
+          const said =
+            outcome.result?.text || outcome.stderr
+              ? ` It said: ${tailOf(outcome.result?.text || outcome.stderr, 600)}`
+              : '';
+          const crashed = outcome.result === undefined;
+          const reason = crashed
+            ? `The agent ended without finishing (exit code ${outcome.exitCode ?? 'none'}).${said}`
+            : `The agent ended with an error.${said}`;
+          await blockTicket({
+            reason,
+            question: `Answer to let ${actor} carry on from where it stopped, or release ${ticket.id} to take it back.`,
+          });
+          return await finish(crashed ? 'crashed' : 'failed', reason);
+        }
+
+        // ---- The gates ----------------------------------------------------------------------
+        const dirty = uncommittedFiles(opened.path) ?? [];
+        if (dirty.length > 0) {
+          if (n >= limits.max_attempts) {
+            const reason = `The agent left changes it did not commit after ${n} ${n === 1 ? 'attempt' : 'attempts'}: ${dirty.slice(0, 5).join(', ')}.`;
+            await blockTicket({ reason, question: checksQuestion(actor, ticket.id) });
+            return await finish('blocked', reason);
+          }
+          why = 'checks';
+          prompt = commitPrompt(ticket.id, opened.branch, dirty);
+          resume = adapter.capabilities.resume;
+          continue;
+        }
+        if (commitsAhead(root, limits.base_branch, opened.branch).length === 0) {
+          const reason = `The agent ended without committing anything on ${opened.branch}.`;
+          await blockTicket({ reason, question: checksQuestion(actor, ticket.id) });
+          return await finish('failed', reason);
+        }
+        const commit = headCommit(opened.path);
+        if (commit === undefined) {
+          throw fail(
+            'GIT_ERROR',
+            `The worktree at ${opened.path} has no commit.`,
+            'Look at it with `git -C <path> log`; Clara left it as it is.',
+          );
+        }
+
+        let results: CheckRun[] = [];
+        if (config.checks.length > 0) {
+          record = { ...record, state: 'checking' };
+          await store.save(record);
+          options.onNotice?.({ type: 'checks', commit });
+          results = await runChecks(config.checks, {
+            cwd: opened.path,
+            env: { ...options.env, CLARA_TICKET: ticket.id, CLARA_COMMIT: commit },
+            onResult: (result) => options.onNotice?.({ type: 'check', result }),
+            signal: stopper.signal,
+          });
+          // Checks cut short say nothing about the work, so they are not recorded.
+          if (stopper.signal.aborted) return await finish('stopped', stoppedBy);
+          await call(verifyRecord, actor, { id: ticket.id, commit, results });
+        }
+        const ended = record.attempts.at(-1) as RunRecord['attempts'][number];
+        record = {
+          ...record,
+          state: 'running',
+          attempts: [...record.attempts.slice(0, -1), { ...ended, commit, gates: results }],
+        };
+        await store.save(record);
+
+        const failed = results.filter((result) => !result.passed);
+        if (failed.length === 0) {
+          const said = outcome.result.text.trim();
+          const summary =
+            said === ''
+              ? `${actor} committed its work on ${opened.branch}${results.length > 0 ? ', and every check passed' : ''}.`
+              : said;
+          await call(ticketComplete, actor, {
+            id: ticket.id,
+            summary: clip(mask(summary), 20_000),
+            commit,
+            branch: opened.branch,
+          });
+          return await finish('review', null);
+        }
         if (n >= limits.max_attempts) {
-          const reason = `The agent left changes it did not commit after ${n} ${n === 1 ? 'attempt' : 'attempts'}: ${dirty.slice(0, 5).join(', ')}.`;
+          const names = failed.map((result) => result.name).join(', ');
+          const reason = `The checks still failed after ${n} ${n === 1 ? 'attempt' : 'attempts'}: ${names}, on ${commit.slice(0, 12)}.`;
           await blockTicket({ reason, question: checksQuestion(actor, ticket.id) });
           return await finish('blocked', reason);
         }
         why = 'checks';
-        prompt = commitPrompt(ticket.id, opened.branch, dirty);
+        prompt = adapter.capabilities.resume
+          ? checksPrompt(commit, failed)
+          : `${workPrompt(await call(ticketContext, actor, { id: ticket.id, budget: 40_000 }), opened.branch, true)}\n\n${checksPrompt(commit, failed)}`;
         resume = adapter.capabilities.resume;
-        continue;
       }
-      if (commitsAhead(root, limits.base_branch, opened.branch).length === 0) {
-        const reason = `The agent ended without committing anything on ${opened.branch}.`;
-        await blockTicket({ reason, question: checksQuestion(actor, ticket.id) });
-        return await finish('failed', reason);
+    } catch (error) {
+      if (record.state !== 'finished') {
+        const message = error instanceof Error ? error.message : String(error);
+        const reason = `Clara could not go on with the run: ${message}`;
+        // Before the agent started, the ticket goes back as it was; after, it is blocked with
+        // the reason, so a person sees the work it holds.
+        const putBack =
+          claimedNow && record.attempts.length === 0
+            ? call(ticketRelease, actor, { id: ticket.id })
+            : blockTicket({ reason, question: checksQuestion(actor, ticket.id) });
+        await putBack.catch(() => undefined);
+        await finish('failed', reason);
       }
-      const commit = headCommit(opened.path);
-      if (commit === undefined) {
-        throw fail(
-          'GIT_ERROR',
-          `The worktree at ${opened.path} has no commit.`,
-          'Look at it with `git -C <path> log`; Clara left it as it is.',
-        );
-      }
-
-      let results: CheckRun[] = [];
-      if (config.checks.length > 0) {
-        record = { ...record, state: 'checking' };
-        await store.save(record);
-        options.onNotice?.({ type: 'checks', commit });
-        results = await runChecks(config.checks, {
-          cwd: opened.path,
-          env: { ...options.env, CLARA_TICKET: ticket.id, CLARA_COMMIT: commit },
-          onResult: (result) => options.onNotice?.({ type: 'check', result }),
-        });
-        await call(verifyRecord, actor, { id: ticket.id, commit, results });
-      }
-      const ended = record.attempts.at(-1) as RunRecord['attempts'][number];
-      record = {
-        ...record,
-        state: 'running',
-        attempts: [...record.attempts.slice(0, -1), { ...ended, commit, gates: results }],
-      };
-      await store.save(record);
-
-      const failed = results.filter((result) => !result.passed);
-      if (failed.length === 0) {
-        const said = outcome.result.text.trim();
-        const summary =
-          said === ''
-            ? `${actor} committed its work on ${opened.branch}${results.length > 0 ? ', and every check passed' : ''}.`
-            : said;
-        await call(ticketComplete, actor, {
-          id: ticket.id,
-          summary: clip(mask(summary), 20_000),
-          commit,
-          branch: opened.branch,
-        });
-        return await finish('review', null);
-      }
-      if (n >= limits.max_attempts) {
-        const names = failed.map((result) => result.name).join(', ');
-        const reason = `The checks still failed after ${n} ${n === 1 ? 'attempt' : 'attempts'}: ${names}, on ${commit.slice(0, 12)}.`;
-        await blockTicket({ reason, question: checksQuestion(actor, ticket.id) });
-        return await finish('blocked', reason);
-      }
-      why = 'checks';
-      prompt = adapter.capabilities.resume
-        ? checksPrompt(commit, failed)
-        : `${workPrompt(await call(ticketContext, actor, { id: ticket.id, budget: 40_000 }), opened.branch, true)}\n\n${checksPrompt(commit, failed)}`;
-      resume = adapter.capabilities.resume;
+      throw error;
     }
-  } catch (error) {
-    if (record.state !== 'finished') {
-      const message = error instanceof Error ? error.message : String(error);
-      const reason = `Clara could not go on with the run: ${message}`;
-      // Before the agent started, the ticket goes back as it was; after, it is blocked with
-      // the reason, so a person sees the work it holds.
-      const putBack =
-        claimedNow && record.attempts.length === 0
-          ? call(ticketRelease, actor, { id: ticket.id })
-          : blockTicket({ reason, question: checksQuestion(actor, ticket.id) });
-      await putBack.catch(() => undefined);
-      await finish('failed', reason);
-    }
-    throw error;
+  } finally {
+    clearInterval(poll);
+    options.signal?.removeEventListener('abort', onAbort);
+    await store.release(ticket.id, record.id);
   }
 }
 

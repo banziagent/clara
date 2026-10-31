@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import {
+  dailySpend,
   MAX_LINE,
   processAlive,
   reconcileRuns,
@@ -334,5 +335,152 @@ describe('processAlive', () => {
     const ended = spawnSync(process.execPath, ['-e', '0']);
     expect(ended.pid).toBeGreaterThan(0);
     expect(processAlive(ended.pid as number)).toBe(false);
+  });
+});
+
+describe('stop requests', () => {
+  it('say who asked and when, and are forgotten once the run lets the ticket go', async () => {
+    const store = runStore(memoryLocalStore());
+    expect(await store.stopRequest(RUN)).toBeUndefined();
+    await store.requestStop(RUN, { by: 'grace-hopper', at: '2026-11-18T10:00:00Z' });
+    expect(await store.stopRequest(RUN)).toEqual({
+      by: 'grace-hopper',
+      at: '2026-11-18T10:00:00Z',
+    });
+    await store.release('APP-1', RUN);
+    expect(await store.stopRequest(RUN)).toBeUndefined();
+  });
+
+  it('count when written by hand or cut short, without saying who', async () => {
+    const local = memoryLocalStore();
+    const store = runStore(local);
+    await local.set(runKeys(RUN).stop, '{"by":');
+    expect(await store.stopRequest(RUN)).toEqual({ by: 'someone', at: '' });
+    await local.set(runKeys(RUN).stop, '{"by": 7}');
+    expect(await store.stopRequest(RUN)).toEqual({ by: 'someone', at: '' });
+  });
+});
+
+describe('the ticket slot', () => {
+  const holder = (run: string, change: Partial<{ host: string; pid: number }> = {}) => ({
+    run,
+    host: 'laptop',
+    pid: 4242,
+    ...change,
+  });
+  const alive = (pid: number) => pid === 4242;
+
+  it('goes to one run, and to the next once the first lets it go', async () => {
+    const store = runStore(memoryLocalStore());
+    expect(await store.take('APP-1', holder(RUN), alive)).toBeUndefined();
+    expect(await store.take('APP-1', holder(LATER), alive)).toBe(RUN);
+    // Another ticket is another slot.
+    expect(await store.take('APP-2', holder(LATER), alive)).toBeUndefined();
+    await store.release('APP-1', RUN);
+    expect(await store.take('APP-1', holder(LATER), alive)).toBeUndefined();
+  });
+
+  it('is held by a live run before its record is written', async () => {
+    const store = runStore(memoryLocalStore());
+    await store.take('APP-1', holder(RUN), alive);
+    expect(await store.get(RUN)).toBeUndefined();
+    expect(await store.take('APP-1', holder(LATER, { pid: 5151 }), alive)).toBe(RUN);
+  });
+
+  it('is taken over from a run whose process is gone or whose record says it ended', async () => {
+    const store = runStore(memoryLocalStore());
+    await store.take('APP-1', holder(RUN, { pid: 999_999 }), alive);
+    expect(await store.take('APP-1', holder(LATER), alive)).toBeUndefined();
+
+    await store.save(record({ id: LATER, state: 'finished', outcome: 'review' }));
+    expect(await store.take('APP-1', holder(RUN), alive)).toBeUndefined();
+  });
+
+  it('is left to a run on another machine sharing the folder', async () => {
+    const store = runStore(memoryLocalStore());
+    await store.take('APP-1', holder(RUN, { host: 'desktop', pid: 1 }), alive);
+    expect(await store.take('APP-1', holder(LATER), alive)).toBe(RUN);
+  });
+
+  it('is not given up by a run that no longer holds it', async () => {
+    const store = runStore(memoryLocalStore());
+    await store.take('APP-1', holder(RUN), alive);
+    await store.release('APP-1', LATER);
+    expect(await store.take('APP-1', holder(LATER, { pid: 5151 }), alive)).toBe(RUN);
+  });
+
+  it('goes to exactly one of many taking it at once', async () => {
+    const store = runStore(memoryLocalStore());
+    const ids = Array.from({ length: 8 }, (_, n) => `${RUN.slice(0, -1)}${n}`);
+    const held = await Promise.all(ids.map((id) => store.take('APP-1', holder(id), alive)));
+    expect(held.filter((each) => each === undefined)).toHaveLength(1);
+  });
+});
+
+describe('dailySpend', () => {
+  const ended = (id: string, at: string, cost: number, change: Partial<RunRecord> = {}) =>
+    record({
+      id,
+      state: 'finished',
+      outcome: 'review',
+      ended: at,
+      usage: { cost_usd: cost, input_tokens: 0, output_tokens: 0, turns: 1 },
+      ...change,
+    });
+
+  it('counts what ended in the last 24 hours, and leaves the rest of the ceiling', () => {
+    const day = dailySpend(
+      [
+        ended('A', '2026-11-18T09:00:00Z', 1.25),
+        ended('B', '2026-11-17T10:30:00Z', 2),
+        ended('C', '2026-11-17T09:59:59Z', 9),
+      ],
+      NOW,
+      20,
+    );
+    expect(day).toEqual({ ceiling: 20, spent: 3.25, reserved: 0, left: 16.75, frees: null });
+  });
+
+  it('reserves the whole limit of a run going, or what it spent if more', () => {
+    const going = record({
+      id: 'G',
+      limits: { max_minutes: 45, max_turns: 60, max_budget_usd: 5 },
+    });
+    const over = record({
+      id: 'H',
+      usage: { cost_usd: 6.5, input_tokens: 0, output_tokens: 0, turns: 9 },
+    });
+    expect(dailySpend([going, over], NOW, 20)).toMatchObject({
+      spent: 0,
+      reserved: 11.5,
+      left: 8.5,
+    });
+  });
+
+  it('says when spending ages out enough for a run to start again', () => {
+    const day = dailySpend(
+      [ended('A', '2026-11-17T12:00:00Z', 6), ended('B', '2026-11-18T08:00:00Z', 4)],
+      NOW,
+      10,
+    );
+    expect(day).toMatchObject({ spent: 10, left: 0, frees: '2026-11-18T12:00:00Z' });
+  });
+
+  it('says nothing about when, while the runs going hold the ceiling', () => {
+    const going = record({
+      id: 'G',
+      limits: { max_minutes: 45, max_turns: 60, max_budget_usd: 10 },
+    });
+    expect(dailySpend([going], NOW, 10)).toMatchObject({ left: 0, frees: null });
+  });
+
+  it('starts nothing under a ceiling of 0', () => {
+    expect(dailySpend([], NOW, 0)).toMatchObject({ left: 0, frees: null });
+  });
+
+  it('never leaves less than nothing, and keeps to cents', () => {
+    const day = dailySpend([ended('A', '2026-11-18T09:00:00Z', 0.1 + 0.2)], NOW, 0.2);
+    expect(day.left).toBe(0);
+    expect(day.spent).toBe(0.3);
   });
 });

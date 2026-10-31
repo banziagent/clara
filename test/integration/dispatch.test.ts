@@ -167,6 +167,15 @@ function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 }
 
+/** Waits for the run to reach a notice of the type given, and returns the run's id. */
+async function waitFor(r: Repo, type: DispatchNotice['type']): Promise<string> {
+  for (;;) {
+    const run = r.notices.find((notice) => notice.type === 'run');
+    if (run?.type === 'run' && r.notices.some((notice) => notice.type === type)) return run.run.id;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
 /** Every run on the board has exactly one `run_finished`, and it matches the run's record. */
 async function endsOnce(r: Repo, run: RunRecord): Promise<Event['data']> {
   const finished = (await r.events('run_finished')).filter((event) => event.data?.run === run.id);
@@ -458,6 +467,83 @@ describe('dispatch', { timeout: 120_000 }, () => {
     await endsOnce(r, run as RunRecord);
   });
 
+  it('stops at a request from another terminal, interrupting the agent first', async () => {
+    const r = await repo({ config: { routing: [{ agent: 'claude' }] } });
+    const store = runStore(r.session.local as NonNullable<Session['local']>);
+    const going = r.start('hang', { stopPollMs: 50 });
+    const run = await waitFor(r, 'agent');
+    await store.requestStop(run, { by: 'grace-hopper', at: '2026-11-18T10:00:00Z' });
+    const stopped = await going;
+    expect(stopped.outcome).toBe('stopped');
+    expect(stopped.reason).toBe('grace-hopper asked for the run to stop.');
+    // The hanging agent ended on the interrupt, before anything harder was sent.
+    expect(stopped.attempts[0]?.exit_code).not.toBe(0);
+    expect(await store.stopRequest(run)).toBeUndefined();
+    expect((await r.ticket()).status).toBe('in_progress');
+    await endsOnce(r, stopped);
+  });
+
+  it('stops the checks going when stopped, and records no result for them', async () => {
+    const hangs = `"${process.execPath}" -e "setInterval(() => {}, 1000)"`;
+    const r = await repo({
+      config: { routing: [{ agent: 'claude' }], checks: [{ name: 'slow', run: hangs }] },
+    });
+    const controller = new AbortController();
+    const going = r.start('succeed', { signal: controller.signal });
+    await waitFor(r, 'checks');
+    controller.abort();
+    const stopped = await going;
+    expect(stopped.outcome).toBe('stopped');
+    expect(await r.events('verified')).toEqual([]);
+    expect((await r.ticket()).status).toBe('in_progress');
+    await endsOnce(r, stopped);
+  });
+
+  it('gives a ticket to one of two runs started at once', async () => {
+    const r = await repo({ config: { routing: [{ agent: 'claude' }] } });
+    const [first, second] = await Promise.allSettled([r.start('succeed'), r.start('succeed')]);
+    const outcomes = [first, second].map((each) =>
+      each.status === 'fulfilled'
+        ? each.value.outcome
+        : isClaraError(each.reason)
+          ? each.reason.code
+          : String(each.reason),
+    );
+    expect(outcomes.sort()).toEqual(['RUN_ACTIVE', 'review']);
+    expect(r.calls()).toHaveLength(1);
+  });
+
+  it('caps a run at what the daily ceiling leaves, and starts none once it is spent', async () => {
+    const r = await repo({ config: { routing: [{ agent: 'claude' }] } });
+    await r.s.ok(['add', 'Rotate the tokens']);
+    await r.s.ok(['add', 'Expire old sessions']);
+    const first = await r.start('succeed');
+    const spent = first.usage.cost_usd;
+    expect(spent).toBeGreaterThan(0);
+
+    await r.s.ok(['config', 'conductor.daily_budget_usd', String(spent + 0.05)]);
+    const capped = await r.start('succeed', { ticket: 'APP-2' });
+    expect(capped.outcome).toBe('review');
+    expect(capped.limits.max_budget_usd).toBe(0.05);
+    expect(r.calls()[1]?.argv).toEqual(expect.arrayContaining(['--max-budget-usd', '0.05']));
+
+    const total = Math.round((spent + capped.usage.cost_usd) * 100) / 100;
+    await r.s.ok(['config', 'conductor.daily_budget_usd', String(total)]);
+    let refusal: unknown;
+    try {
+      await r.start('succeed', { ticket: 'APP-3' });
+    } catch (error) {
+      refusal = error;
+    }
+    expect(isClaraError(refusal) && refusal.code).toBe('DAILY_LIMIT');
+    const { message, hint } = refusal as { message: string; hint: string };
+    expect(message).toContain(`the ceiling is $${total.toFixed(2)} a day`);
+    expect(hint).toMatch(/New runs can start from \d{4}-\d\d-\d\dT[\d:]+Z/);
+    expect(hint).toContain('conductor.daily_budget_usd');
+    expect(r.calls()).toHaveLength(2);
+    expect((await r.ticket('APP-3')).status).toBe('todo');
+  });
+
   it('refuses to start an agent whose profile is open, and starts nothing', async () => {
     const r = await repo({ config: { routing: [{ agent: 'claude' }] } });
     mkdirSync(join(r.root, '.clara', 'agents'), { recursive: true });
@@ -505,7 +591,7 @@ describe('dispatch', { timeout: 120_000 }, () => {
     controller.abort();
     const stopped = await going;
     expect(stopped.outcome).toBe('stopped');
-    expect(stopped.reason).toBe('A person stopped the run.');
+    expect(stopped.reason).toBe(`${BY} stopped the run.`);
     // The ticket stays with the agent, in progress, to carry on later.
     expect(await r.ticket()).toMatchObject({ status: 'in_progress', assignee: AGENT });
     await endsOnce(r, stopped);

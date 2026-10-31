@@ -70,6 +70,8 @@ export interface OpenWorktreeOptions {
   env: Record<string, string | undefined>;
   /** Called as each setup command ends, to show progress. */
   onSetup?: (result: CheckRun) => void;
+  /** Aborting stops the setup command that runs; the worktree is then removed, as on a failure. */
+  signal?: AbortSignal;
 }
 
 export interface OpenedWorktree {
@@ -166,8 +168,14 @@ export async function openWorktree(options: OpenWorktreeOptions): Promise<Opened
     const [result] = await runChecks([{ name: `setup-${index + 1}`, run, timeout_s }], {
       cwd: path,
       env: options.env,
+      ...(options.signal !== undefined && { signal: options.signal }),
     });
-    if (result === undefined) continue;
+    if (result === undefined) {
+      // Stopped before it began: the same as a stopped command.
+      removeWorktree(root, path);
+      if (made) deleteBranch(root, on);
+      return { path, branch: on, created: true, setup: results, ready: false };
+    }
     options.onSetup?.(result);
     results.push(result);
     if (!result.passed) {

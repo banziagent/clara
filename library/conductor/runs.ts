@@ -14,6 +14,7 @@
  */
 import { isoSeconds } from '../env.js';
 import {
+  liveKey,
   parseRunRecord,
   RUNS_PREFIX,
   type RunLogLine,
@@ -81,6 +82,48 @@ export interface RunStore {
   /** A writer for the run's raw output. */
   log(id: string): RunLog;
   readLog(id: string): Promise<string>;
+  /** Asks the process running the run to stop it, from another terminal. */
+  requestStop(id: string, request: StopRequest): Promise<void>;
+  /** The request to stop the run, if there is one. */
+  stopRequest(id: string): Promise<StopRequest | undefined>;
+  /**
+   * Gives the ticket to the run, unless a live run has it: then returns that run's id. Only
+   * one process can win, however many try at once.
+   */
+  take(
+    ticket: string,
+    holder: SlotHolder,
+    isAlive: (pid: number) => boolean,
+  ): Promise<string | undefined>;
+  /** Gives the ticket back, when the run still has it, and forgets any request to stop it. */
+  release(ticket: string, id: string): Promise<void>;
+}
+
+/**
+ * The run that holds a ticket, and the process running it. The slot says where the process
+ * is, so a run is known to be live before its record is written.
+ */
+export interface SlotHolder {
+  run: string;
+  host: string;
+  pid: number;
+}
+
+function parseHolder(text: string): SlotHolder | undefined {
+  try {
+    const value = JSON.parse(text) as Partial<SlotHolder>;
+    if (typeof value.run !== 'string' || typeof value.host !== 'string') return undefined;
+    if (typeof value.pid !== 'number') return undefined;
+    return { run: value.run, host: value.host, pid: value.pid };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Who asked for a run to stop, and when. */
+export interface StopRequest {
+  by: string;
+  at: string;
 }
 
 /** A size for a person: `20 MB`, `64 KB`, `30 bytes`. */
@@ -218,7 +261,115 @@ export function runStore(local: LocalStore, options: RunStoreOptions = {}): RunS
     async readLog(id) {
       return (await local.get(runKeys(id).log)) ?? '';
     },
+
+    async requestStop(id, request) {
+      await local.set(runKeys(id).stop, `${JSON.stringify(request)}\n`);
+    },
+
+    async stopRequest(id) {
+      const text = await local.get(runKeys(id).stop);
+      if (text === null) return undefined;
+      try {
+        const value = JSON.parse(text) as Partial<StopRequest>;
+        return {
+          by: typeof value.by === 'string' ? value.by : 'someone',
+          at: typeof value.at === 'string' ? value.at : '',
+        };
+      } catch {
+        // Half written, or written by hand: a request all the same.
+        return { by: 'someone', at: '' };
+      }
+    },
+
+    async take(ticket, holder, isAlive) {
+      const key = liveKey(ticket);
+      const mine = JSON.stringify(holder);
+      // Another process can change the key between the read and the swap; each round either
+      // wins, finds a live run, or sees what changed and looks again.
+      for (let round = 0; round < 5; round += 1) {
+        const held = await local.get(key);
+        const other = held === null ? undefined : parseHolder(held);
+        if (other !== undefined && other.run !== holder.run) {
+          const text = await local.get(runKeys(other.run).record);
+          const record = text === null ? undefined : parseRunRecord(text);
+          // A run on another machine sharing the folder is left alone: its process cannot be
+          // seen from here. A run whose record says it ended has let the ticket go.
+          const ended = record?.state === 'finished';
+          if (!ended && (other.host !== holder.host || isAlive(other.pid))) return other.run;
+        }
+        if (await local.swap(key, held, mine)) return undefined;
+      }
+      const held = await local.get(key);
+      return held === null ? undefined : (parseHolder(held)?.run ?? 'another run');
+    },
+
+    async release(ticket, id) {
+      const key = liveKey(ticket);
+      const held = await local.get(key);
+      if (held !== null && parseHolder(held)?.run === id) await local.swap(key, held, null);
+      await local.set(runKeys(id).stop, null);
+    },
   };
+}
+
+// ------------------------------------------------------------------------------------------
+// Spending over a day
+
+/** The window the daily ceiling covers: the last 24 hours, the same wherever the machine is. */
+export const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface DailySpend {
+  /** `conductor.daily_budget_usd`. */
+  ceiling: number;
+  /** What runs that ended in the last 24 hours spent. */
+  spent: number;
+  /** What the runs still going may spend: each one's limit, or what it spent if more. */
+  reserved: number;
+  /** What a new run may spend: never below 0. */
+  left: number;
+  /**
+   * When enough of the spending ages out of the window for a run to start again, if no run
+   * is going; `null` when there is room now, or when it waits on runs still going.
+   */
+  frees: string | null;
+}
+
+const cents = (amount: number) => Math.round(amount * 100) / 100;
+
+/**
+ * What agents spent on this machine in the last 24 hours, against the daily ceiling. A run
+ * going reserves its whole spend limit, so runs started at once can never pass the ceiling
+ * together; once it ends, only what it spent counts.
+ */
+export function dailySpend(runs: readonly RunRecord[], now: Date, ceiling: number): DailySpend {
+  const from = now.getTime() - DAY_MS;
+  let spent = 0;
+  let reserved = 0;
+  const ended: { at: number; cost: number }[] = [];
+  for (const run of runs) {
+    if (run.state !== 'finished') {
+      reserved += Math.max(run.limits.max_budget_usd, run.usage.cost_usd);
+      continue;
+    }
+    const at = Date.parse(run.ended ?? run.started);
+    if (Number.isNaN(at) || at < from || run.usage.cost_usd <= 0) continue;
+    spent += run.usage.cost_usd;
+    ended.push({ at, cost: run.usage.cost_usd });
+  }
+  const left = Math.max(0, cents(ceiling - spent - reserved));
+  let frees: string | null = null;
+  if (left < 0.01 && reserved < ceiling) {
+    // Oldest first: the moment what is still counted leaves room for a cent.
+    let counted = spent;
+    for (const item of ended.sort((a, b) => a.at - b.at)) {
+      counted -= item.cost;
+      if (cents(ceiling - counted - reserved) >= 0.01) {
+        frees = new Date(item.at + DAY_MS).toISOString().replace(/\.\d{3}Z$/, 'Z');
+        break;
+      }
+    }
+  }
+  return { ceiling, spent: cents(spent), reserved: cents(reserved), left, frees };
 }
 
 // ------------------------------------------------------------------------------------------

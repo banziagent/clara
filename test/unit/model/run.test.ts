@@ -81,6 +81,7 @@ describe('run records', () => {
       record: `runs/${RUN}.json`,
       events: `runs/${RUN}.events.jsonl`,
       log: `runs/${RUN}.log`,
+      stop: `runs/${RUN}.stop`,
     });
   });
 });

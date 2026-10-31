@@ -147,7 +147,12 @@ export const runKeys = (id: string) => ({
   record: `${RUNS_PREFIX}/${id}.json`,
   events: `${RUNS_PREFIX}/${id}.events.jsonl`,
   log: `${RUNS_PREFIX}/${id}.log`,
+  /** A request to stop the run, from another terminal, which the process running it looks for. */
+  stop: `${RUNS_PREFIX}/${id}.stop`,
 });
+
+/** Names the run working a ticket on this machine, so two can never start at once. */
+export const liveKey = (ticket: string) => `live/${ticket}`;
 
 /** A run record from its JSON, or `undefined` when it cannot be read as one. */
 export function parseRunRecord(text: string): RunRecord | undefined {

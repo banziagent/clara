@@ -1195,6 +1195,7 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `NOT_TRUSTED` | `refused` | 3 | The commands in this repo have not been trusted on this machine. |
 | `NO_ROUTE` | `refused` | 3 | No agent is assigned to the ticket, and no routing rule matches it. |
 | `RUN_ACTIVE` | `refused` | 3 | The ticket has a run going on this machine already. |
+| `DAILY_LIMIT` | `refused` | 3 | Agents have spent the day's ceiling on this machine. |
 | `UNCOMMITTED_CHANGES` | `refused` | 3 | The checkout has changes that are not committed, so no commit matches it. |
 | `UNSAFE_EDIT` | `refused` | 3 | A file Clara shares with another tool is not in a shape it can change safely. |
 | `STALE_EDIT` | `refused` | 3 | The text changed since the edit began, so saving would lose that change. |

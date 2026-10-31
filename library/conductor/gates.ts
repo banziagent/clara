@@ -35,7 +35,15 @@ export interface RunChecksOptions {
   drainMs?: number;
   /** The clock for durations. Default `Date.now`. */
   now?: () => number;
+  /**
+   * Aborting stops the check that runs, as Ctrl-C would: an interrupt, then harder signals
+   * after `graceMs`. The checks after it are not run.
+   */
+  signal?: AbortSignal;
 }
+
+/** Added to the output of a check that was stopped because its run was. */
+export const STOPPED_NOTE = 'Stopped, because the run was stopped.';
 
 /** Characters of output kept in a result: the end, where test runners print the summary. */
 export const TAIL_CHARS = 4000;
@@ -62,6 +70,7 @@ function runOne(check: Check, options: RunChecksOptions): Promise<CheckRun> {
   return new Promise((done) => {
     let output = '';
     let timedOut = false;
+    let stopped = false;
     let finished = false;
     const keep = (chunk: Buffer) => {
       output += chunk.toString('utf8');
@@ -77,32 +86,50 @@ function runOne(check: Check, options: RunChecksOptions): Promise<CheckRun> {
     });
     child.stdout?.on('data', keep);
     child.stderr?.on('data', keep);
-    let kill: ReturnType<typeof setTimeout> | undefined;
+    const grace = options.graceMs ?? 5_000;
+    const kills: ReturnType<typeof setTimeout>[] = [];
     let drain: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
+      if (stopped) return;
       timedOut = true;
       signalTree(child.pid, 'SIGTERM');
-      kill = setTimeout(() => signalTree(child.pid, 'SIGKILL'), options.graceMs ?? 5_000);
+      kills.push(setTimeout(() => signalTree(child.pid, 'SIGKILL'), grace));
     }, check.timeout_s * 1000);
+    // A stopped run interrupts its check first, as a person pressing Ctrl-C would.
+    const onAbort = () => {
+      if (finished || timedOut || stopped) return;
+      stopped = true;
+      signalTree(child.pid, 'SIGINT');
+      kills.push(
+        setTimeout(() => {
+          signalTree(child.pid, 'SIGTERM');
+          kills.push(setTimeout(() => signalTree(child.pid, 'SIGKILL'), grace));
+        }, grace),
+      );
+    };
     const finish = (code: number | null, problem?: string, note?: string) => {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
-      if (kill !== undefined) clearTimeout(kill);
+      for (const kill of kills) clearTimeout(kill);
       if (drain !== undefined) clearTimeout(drain);
+      options.signal?.removeEventListener('abort', onAbort);
       let text = output;
       if (timedOut) text += `\nStopped after ${check.timeout_s} s, the timeout of this check.`;
+      if (stopped) text += `\n${STOPPED_NOTE}`;
       if (problem !== undefined) text += `\n${problem}`;
       if (note !== undefined) text += `\n${note}`;
       done({
         name: check.name,
-        passed: !timedOut && problem === undefined && code === 0,
-        exit_code: timedOut ? null : code,
+        passed: !timedOut && !stopped && problem === undefined && code === 0,
+        exit_code: timedOut || stopped ? null : code,
         duration_ms: Math.max(0, Math.round(now() - started)),
         // Hidden before the cut, so a secret the cut would split is still found whole.
         tail: tailOf(redact(text, options.env)),
       });
     };
+    if (options.signal?.aborted === true) onAbort();
+    else options.signal?.addEventListener('abort', onAbort, { once: true });
     child.on('error', (error) => finish(null, `Could not start "${check.run}": ${error.message}`));
     child.on('close', (code) => finish(code));
     // 'close' waits for everything holding the output to let go, and something the check
@@ -119,13 +146,14 @@ function runOne(check: Check, options: RunChecksOptions): Promise<CheckRun> {
   });
 }
 
-/** Runs every check in order and returns what each did. */
+/** Runs every check in order and returns what each did; once stopped, what ran so far. */
 export async function runChecks(
   checks: readonly Check[],
   options: RunChecksOptions,
 ): Promise<CheckRun[]> {
   const results: CheckRun[] = [];
   for (const check of checks) {
+    if (options.signal?.aborted === true) break;
     options.onStart?.(check);
     const result = await runOne(check, options);
     options.onResult?.(result);
