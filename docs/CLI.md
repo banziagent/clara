@@ -1171,6 +1171,7 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `UNDO_EMPTY` | `refused` | 3 | There is nothing to undo. |
 | `UNDO_CHANGED` | `refused` | 3 | The files changed after the operation, so it cannot be undone safely. |
 | `NOT_TRUSTED` | `refused` | 3 | The commands in this repo have not been trusted on this machine. |
+| `NO_ROUTE` | `refused` | 3 | No agent is assigned to the ticket, and no routing rule matches it. |
 | `UNCOMMITTED_CHANGES` | `refused` | 3 | The checkout has changes that are not committed, so no commit matches it. |
 | `UNSAFE_EDIT` | `refused` | 3 | A file Clara shares with another tool is not in a shape it can change safely. |
 | `STALE_EDIT` | `refused` | 3 | The text changed since the edit began, so saving would lose that change. |
@@ -1185,4 +1186,5 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `LOCKED` | `error` | 1 | Another Clara process is writing to the board. |
 | `STORAGE_ERROR` | `error` | 1 | The storage layer failed. |
 | `GIT_ERROR` | `error` | 1 | A git command failed. |
+| `ROUTER_FAILED` | `error` | 1 | The board's router command failed or gave an answer Clara cannot read. |
 | `INTERNAL` | `error` | 1 | Clara hit a bug. |

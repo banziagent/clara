@@ -6,6 +6,7 @@
  */
 import { spawn } from 'node:child_process';
 import type { Check } from '../model/types.js';
+import { definedEnv, signalTree } from './process.js';
 import { redact } from './redact.js';
 
 export interface CheckRun {
@@ -54,34 +55,10 @@ export function tailOf(text: string, max = TAIL_CHARS): string {
 export const LEFT_RUNNING =
   'The check ended, but something it started is still running and holding its output open.';
 
-/** Stops the check and everything it started. */
-function stop(pid: number | undefined, signal: NodeJS.Signals): void {
-  if (pid === undefined) return;
-  if (process.platform === 'win32') {
-    // Windows has no process group to signal, and ending the shell leaves what it started
-    // running, holding the output open. taskkill ends the whole tree.
-    spawn('taskkill', ['/pid', String(pid), '/t', '/f'], {
-      stdio: 'ignore',
-      windowsHide: true,
-    }).on('error', () => {});
-    return;
-  }
-  try {
-    // A check runs in a process group of its own, so `npm test` takes its test runner with it.
-    process.kill(-pid, signal);
-  } catch {
-    // It has exited already.
-  }
-}
-
 function runOne(check: Check, options: RunChecksOptions): Promise<CheckRun> {
   const now = options.now ?? Date.now;
   const started = now();
-  const env = Object.fromEntries(
-    Object.entries(options.env).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined,
-    ),
-  );
+  const env = definedEnv(options.env);
   return new Promise((done) => {
     let output = '';
     let timedOut = false;
@@ -104,8 +81,8 @@ function runOne(check: Check, options: RunChecksOptions): Promise<CheckRun> {
     let drain: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       timedOut = true;
-      stop(child.pid, 'SIGTERM');
-      kill = setTimeout(() => stop(child.pid, 'SIGKILL'), options.graceMs ?? 5_000);
+      signalTree(child.pid, 'SIGTERM');
+      kill = setTimeout(() => signalTree(child.pid, 'SIGKILL'), options.graceMs ?? 5_000);
     }, check.timeout_s * 1000);
     const finish = (code: number | null, problem?: string, note?: string) => {
       if (finished) return;
