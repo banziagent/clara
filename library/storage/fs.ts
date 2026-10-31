@@ -1027,6 +1027,25 @@ export function diskLocalStore(dir: string): LocalStore {
       });
     },
 
+    swap(key, expected, value) {
+      return guard(`swap the local key "${key}" in ${disk.dir}`, () => {
+        const path = inLocal(key);
+        // Under the lock, which every process writing this board takes: nothing can change
+        // the value between reading it and writing the new one.
+        return disk.locked(() => {
+          const file = readFile(disk.dir, path);
+          const current = file ? decoder.decode(file.bytes) : null;
+          if (current !== expected) return false;
+          if (value === null) disk.remove(path);
+          else {
+            fileAt(disk.dir, path, true);
+            disk.put(join(disk.dir, path), encoder.encode(value));
+          }
+          return true;
+        });
+      });
+    },
+
     keys(prefix) {
       return guard(`list the local keys under "${prefix}" in ${disk.dir}`, () => {
         const folder = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;

@@ -380,6 +380,28 @@ export function localStoreConformance(name: string, harness: LocalStoreHarness):
       expect(text.split('\n').filter(Boolean).sort()).toEqual(lines.map((line) => line.trim()));
     });
 
+    it('sets a value only when it is still the one expected', async () => {
+      const store = await harness.create();
+      expect(await store.swap('live/APP-1', null, 'run-a')).toBe(true);
+      expect(await store.swap('live/APP-1', null, 'run-b')).toBe(false);
+      expect(await store.get('live/APP-1')).toBe('run-a');
+      expect(await store.swap('live/APP-1', 'run-b', 'run-c')).toBe(false);
+      expect(await store.swap('live/APP-1', 'run-a', 'run-c')).toBe(true);
+      expect(await store.swap('live/APP-1', 'run-a', null)).toBe(false);
+      expect(await store.swap('live/APP-1', 'run-c', null)).toBe(true);
+      expect(await store.get('live/APP-1')).toBeNull();
+      expect(await store.swap('live/APP-1', 'run-c', null)).toBe(false);
+    });
+
+    it('lets one of many racing for a key have it', async () => {
+      const store = await harness.create();
+      const won = await Promise.all(
+        Array.from({ length: 12 }, (_, n) => store.swap('live/APP-2', null, `run-${n}`)),
+      );
+      expect(won.filter(Boolean)).toHaveLength(1);
+      expect(await store.get('live/APP-2')).toBe(`run-${won.indexOf(true)}`);
+    });
+
     it.each(['', '../x', '/abs', 'a//b', 'a\\b', 'nul'])(
       'refuses the unsafe key %j',
       async (key) => {
@@ -387,6 +409,7 @@ export function localStoreConformance(name: string, harness: LocalStoreHarness):
         expect(await codeOf(() => store.get(key))).toBe('INVALID_PATH');
         expect(await codeOf(() => store.set(key, 'x'))).toBe('INVALID_PATH');
         expect(await codeOf(() => store.append(key, 'x'))).toBe('INVALID_PATH');
+        expect(await codeOf(() => store.swap(key, null, 'x'))).toBe('INVALID_PATH');
       },
     );
   });

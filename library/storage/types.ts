@@ -109,4 +109,10 @@ export interface LocalStore {
    * grow while a run goes. Two appends never interleave their text.
    */
   append(key: string, text: string): Promise<void>;
+  /**
+   * Sets the value only when it is still `expected`, in one step that no other process can
+   * come between: `null` as `expected` means the key has no value, and as `value` removes it.
+   * True when it was set. For a claim several processes may race for, such as a ticket's run.
+   */
+  swap(key: string, expected: string | null, value: string | null): Promise<boolean>;
 }
