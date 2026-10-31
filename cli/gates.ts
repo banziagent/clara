@@ -46,13 +46,14 @@ async function boardConfig(context: Context): Promise<Config> {
 function commandLines(context: Context, commands: readonly TrustedCommand[]): string[] {
   const p = context.printer.paint;
   const names = commands.map((command) =>
-    command.kind === 'check' ? command.name : `#${command.name}`,
+    command.kind === 'check' ? command.name : command.kind === 'setup' ? `#${command.name}` : '',
   );
+  const kindWidth = Math.max(...commands.map((command) => width(command.kind)));
   const nameWidth = Math.max(...names.map((name) => width(name)));
   const lines: string[] = [];
   commands.forEach((command, index) => {
     const [first = '', ...rest] = command.run.split('\n');
-    const label = `  ${p.dim(pad(command.kind, 5))}  ${pad(names[index] as string, nameWidth)}  `;
+    const label = `  ${p.dim(pad(command.kind, kindWidth))}  ${pad(names[index] as string, nameWidth)}  `;
     lines.push(`${label}${shown(first)}`);
     for (const line of rest) lines.push(`${' '.repeat(width(label))}${shown(line)}`);
   });
@@ -180,7 +181,7 @@ export const trust: Custom = async (context, input) => {
   if (context.globals.quiet) return 0;
   if (commands.length === 0) {
     context.out([
-      'This board has no checks or setup commands, so there is nothing to trust.',
+      'This board has no checks, setup commands or router, so there is nothing to trust.',
       p.dim('Add a check in .clara/config.json, under "checks".'),
     ]);
     return 0;

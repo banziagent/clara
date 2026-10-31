@@ -66,6 +66,7 @@ describe('config.json', () => {
       'checks',
       'conductor',
       'routing',
+      'router',
       'wip_limits',
       'stale_after_minutes',
       'git',

@@ -23,9 +23,9 @@ import {
   samePath,
 } from '../git/worktree.js';
 import { slugify } from '../model/ids.js';
-import type { Config, Ticket } from '../model/types.js';
+import type { Ticket } from '../model/types.js';
 import { type CheckRun, runChecks } from './gates.js';
-import { commandsToTrust, trustStore } from './trust.js';
+import { commandsToTrust, type TrustConfig, trustStore } from './trust.js';
 
 /** The branch a ticket's runs work on: `clara/PAY-7-refund-webhooks`. */
 export function runBranch(ticket: Pick<Ticket, 'id' | 'title'>): string {
@@ -65,7 +65,7 @@ export interface OpenWorktreeOptions {
   /** `CLARA_HOME`. */
   home: string;
   ticket: Pick<Ticket, 'id' | 'title' | 'branch'>;
-  config: Pick<Config, 'checks' | 'conductor'>;
+  config: TrustConfig;
   /** The environment setup commands run with. */
   env: Record<string, string | undefined>;
   /** Called as each setup command ends, to show progress. */

@@ -301,10 +301,16 @@ const conductorShape = {
   max_parallel: z.number().int().min(1).max(32).default(3),
   max_minutes: z.number().positive().max(1440).default(45),
   max_attempts: z.number().int().min(1).max(10).default(2),
+  max_turns: z.number().int().min(1).max(10_000).default(100),
+  max_budget_usd: z.number().min(0.01).max(1000).default(5),
   daily_budget_usd: z.number().min(0).default(20),
   base_branch: branchSchema.default('main'),
   setup: z.array(z.string().min(1).max(2000)).default([]),
   on_approve: z.enum(ON_APPROVE).default('pr'),
+};
+
+const routerShape = {
+  command: z.string().min(1).max(2000).nullable().default(null),
 };
 
 const automationsShape = {
@@ -328,6 +334,7 @@ const configShape = {
   checks: z.array(z.looseObject(checkShape)).default([]),
   conductor: z.looseObject(conductorShape).prefault({}),
   routing: z.array(z.looseObject(routeShape)).default([]),
+  router: z.looseObject(routerShape).prefault({}),
   wip_limits: z
     .partialRecord(
       z.enum(STATUSES),
@@ -387,6 +394,7 @@ export const CONFIG_SECTION_KEYS = {
   checks: Object.keys(checkShape),
   conductor: Object.keys(conductorShape),
   routing: Object.keys(routeShape),
+  router: Object.keys(routerShape),
   git: ['auto_commit'],
   notify: Object.keys(notifyShape),
   automations: Object.keys(automationsShape),

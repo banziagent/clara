@@ -42,12 +42,30 @@ describe('commandsToTrust', () => {
           { name: 'test', run: 'npm test', timeout_s: 60 },
         ],
         conductor: { setup: ['npm ci'] } as never,
+        router: { command: null },
       }),
     ).toEqual(COMMANDS);
   });
 
   it('is empty for a board with no commands', () => {
-    expect(commandsToTrust({ checks: [], conductor: { setup: [] } as never })).toEqual([]);
+    expect(
+      commandsToTrust({ checks: [], conductor: { setup: [] } as never, router: { command: null } }),
+    ).toEqual([]);
+  });
+
+  it('lists the router last, and only when one is set', () => {
+    const board = {
+      checks: [{ name: 'lint', run: 'npm run lint', timeout_s: 600 }],
+      conductor: { setup: [] } as never,
+    };
+    const without = commandsToTrust({ ...board, router: { command: null } });
+    const routed = commandsToTrust({ ...board, router: { command: 'node route.mjs' } });
+    expect(routed).toEqual([
+      ...without,
+      { kind: 'router', name: 'command', run: 'node route.mjs' },
+    ]);
+    // Setting a router asks again; a board without one keeps its old answer.
+    expect(trustDigest(routed)).not.toBe(trustDigest(without));
   });
 });
 

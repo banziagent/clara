@@ -109,6 +109,7 @@ export function serializeConfig(config: Config): string {
     checks: config.checks.map((check) => ordered(check, sections.checks)),
     conductor: ordered(config.conductor, sections.conductor),
     routing: config.routing.map((route) => ordered(route, sections.routing)),
+    router: ordered(config.router, sections.router),
     wip_limits: limits,
     stale_after_minutes: config.stale_after_minutes,
     git: ordered(config.git, sections.git),

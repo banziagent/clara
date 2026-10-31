@@ -141,6 +141,8 @@ Operations run by agents get no undo record.
     "max_parallel": 3,
     "max_minutes": 45,
     "max_attempts": 2,
+    "max_turns": 100,
+    "max_budget_usd": 5,
     "daily_budget_usd": 20,
     "base_branch": "main",
     "setup": [
@@ -163,6 +165,9 @@ Operations run by agents get no undo record.
       "agent": "claude"
     }
   ],
+  "router": {
+    "command": null
+  },
   "wip_limits": {
     "in_progress": 5
   },
@@ -205,6 +210,7 @@ default when it reads the file, and writes every section when it writes the file
 | `checks` | list | `[]` | The commands that check a piece of work. |
 | `conductor` | object | see below | Settings for running agents. |
 | `routing` | list | `[]` | Which agent and model take which tickets. |
+| `router` | object | see below | A command that chooses the agent instead of the rules. |
 | `wip_limits` | map of status to whole number, 1 or more | `{}` | The most tickets allowed in a status. |
 | `stale_after_minutes` | number, more than 0, at most 525600 | `120` | How long an agent can hold a ticket in progress without the ticket changing before the claim counts as stale. `doctor.fix` releases a stale claim. |
 | `git` | object | see below | |
@@ -248,6 +254,8 @@ the ticket must have passed on that commit. Otherwise it fails with `COMPLETE_UN
 | `max_parallel` | whole number, 1 to 32 | `3` |
 | `max_minutes` | number, more than 0, at most 1440 | `45` |
 | `max_attempts` | whole number, 1 to 10 | `2` |
+| `max_turns` | whole number, 1 to 10000 | `100` |
+| `max_budget_usd` | number, 0.01 to 1000 | `5` |
 | `daily_budget_usd` | number, 0 or more | `20` |
 | `base_branch` | branch name | `main` |
 | `setup` | list of text, 1 to 2000 characters each | `[]` |
@@ -262,6 +270,24 @@ Each item:
 | `when` | text, at most 2000 characters | optional |
 | `agent` | agent name | required |
 | `model` | text, 1 to 100 characters | optional |
+
+A dispatched ticket goes to the agent it is assigned to. An unassigned one goes to the agent the
+router chooses, when there is a router, and otherwise to the agent of the first rule whose
+`when` matches it; a rule without `when` matches every ticket. The rule's `model`, when set,
+is the model the agent runs with (D-103).
+
+### `router`
+
+| Key | Type | Default |
+| --- | --- | --- |
+| `command` | text, 1 to 2000 characters, or `null` | `null` |
+
+A shell command that chooses the agent for an unassigned ticket. It runs in the main checkout
+for at most 30 seconds, reads `{"ticket": {...}, "agents": [...], "routing": [...]}` as JSON
+on standard input, and prints `{"agent": "<name>", "model": "<model>"}` (with `model` `null`
+or left out for the agent's own) or `{"agent": null}` to leave the choice to `routing`. It is
+a command from the repository, so it runs only after a person on the machine has trusted it
+with `clara trust`, like the checks and the setup commands.
 
 ### `wip_limits`
 

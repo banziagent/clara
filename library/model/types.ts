@@ -183,10 +183,19 @@ export interface ConductorConfig {
   max_parallel: number;
   max_minutes: number;
   max_attempts: number;
+  /** The most turns one run may take, over all its attempts. */
+  max_turns: number;
+  /** The most one run may spend, over all its attempts. */
+  max_budget_usd: number;
   daily_budget_usd: number;
   base_branch: string;
   setup: string[];
   on_approve: OnApprove;
+}
+
+/** A command from the repository that chooses the agent for a ticket (D-103). */
+export interface RouterConfig {
+  command: string | null;
 }
 
 export interface Automations {
@@ -207,6 +216,7 @@ export interface Config {
   checks: Check[];
   conductor: ConductorConfig;
   routing: Route[];
+  router: RouterConfig;
   wip_limits: Partial<Record<Status, number>>;
   stale_after_minutes: number;
   git: { auto_commit: boolean };
