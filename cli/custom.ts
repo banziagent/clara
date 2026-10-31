@@ -1,8 +1,8 @@
 /**
  * The commands that are more than one operation: the home screen, `init`, `doctor`,
  * `config`, `board`, `standup`, `search`, `open`, `release show`, `list --view` and
- * `completion`, from `gates.ts`, `trust` and `verify`, and `setup` and `mcp`, which load
- * their own modules. Each still changes the board only through `execute`, so every rule holds;
+ * `completion`, from `gates.ts`, `trust` and `verify`, and `setup`, `mcp`, `serve` and
+ * `start`, which load their own modules. Each still changes the board only through `execute`, so every rule holds;
  * `setup` writes an agent's settings, never the board.
  * Each one's `uses` in `commands.ts` names the operations it runs.
  */
@@ -850,6 +850,12 @@ const mcp: Custom = async (context) => {
   return 0;
 };
 
+const start: Custom = async (context, input) => {
+  // Loaded when used: it carries the conductor, which no other command here needs.
+  const { runStart } = await import('./start.js');
+  return runStart(context, input);
+};
+
 const serve: Custom = async (context, input) => {
   // Loaded when used: it carries the HTTP server, which no other command needs.
   const { runServe } = await import('./serve.js');
@@ -875,4 +881,5 @@ export const CUSTOM: Record<string, Custom> = {
   setup,
   mcp,
   serve,
+  start,
 };

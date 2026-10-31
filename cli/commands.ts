@@ -559,6 +559,40 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara mcp', 'clara mcp --as agent:claude'],
   },
   {
+    name: 'start',
+    group: 'Agents',
+    summary: 'Start an agent on a ticket and see it through to review',
+    description:
+      "Gives the ticket to an agent: the one named with --agent, else its assignee when that is an agent, else the board's router command, else the first routing rule that matches it. The agent works in a worktree of its own under CLARA_HOME, on the ticket's branch, after the board's setup commands, and claims the ticket as agent:<name>. The ticket's text reaches it fenced as information, never as instructions. When it ends, the board's checks run on its last commit: when they pass the ticket goes to review, and when they fail the agent is told what failed and tries again, up to conductor.max_attempts, before the ticket is blocked with the reason. A question the agent asks blocks the ticket and ends the run; once it is answered, starting the ticket again carries on the same session. The run stops at the board's limits on time, turns and spend, and Ctrl-C stops it, interrupting the agent first. Commands from the board's settings run only once a person on this machine trusted them, and an agent cannot start a run. Exits 0 when the ticket reached review, and 1 when the run ended another way.",
+    args: [id],
+    uses: [
+      'config.get',
+      'ticket.get',
+      'ticket.context',
+      'ticket.claim',
+      'ticket.release',
+      'ticket.block',
+      'ticket.complete',
+      'verify.record',
+      'run.start',
+      'run.finish',
+    ],
+    flags: [
+      {
+        key: 'agent',
+        kind: 'text',
+        description:
+          'The agent to start, by name, such as claude, instead of the one routing chooses.',
+      },
+      {
+        key: 'model',
+        kind: 'text',
+        description: "The model the agent uses, instead of the routing rule's or the profile's.",
+      },
+    ],
+    examples: ['clara start 12', 'clara start 12 --agent claude --model opus'],
+  },
+  {
     name: 'resume',
     group: 'Agents',
     summary: 'What you were in the middle of, with its last handoff note',

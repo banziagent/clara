@@ -1,0 +1,171 @@
+/**
+ * `clara start` as a person types it (D4, D8): the fake agent of E1 behind the real Claude
+ * Code adapter, reaching the board through `clara mcp` run from source, with the board's
+ * checks as the gate. The ways a run ends are tested on the dispatcher itself
+ * (dispatch.test.ts); these test what the command adds: trust asked in the terminal, the run
+ * printed as it goes, Ctrl-C, the exit code and the JSON.
+ */
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { FakeAgentMode } from '../helpers/agents.js';
+import { type CliOptions, type CliSession, cliSession } from '../helpers/cli.js';
+import { tempDir } from '../helpers/tmp.js';
+
+const CHECK = `import { readFileSync } from 'node:fs';
+const text = readFileSync('work/' + process.env.CLARA_TICKET + '.txt', 'utf8');
+if (text.includes('broken')) process.exit(1);
+console.log('1 passed');
+`;
+
+interface Board {
+  s: CliSession;
+  /** Runs `clara` with the fake agent in `mode`. */
+  clara(
+    args: string[],
+    mode?: FakeAgentMode,
+    options?: CliOptions,
+  ): ReturnType<CliSession['clara']>;
+  status(): Promise<string>;
+}
+
+async function board(trusted = true): Promise<Board> {
+  const s = cliSession({ git: true });
+  writeFileSync(join(s.dir, 'check.mjs'), CHECK);
+  s.git('add', 'check.mjs');
+  s.git('commit', '-q', '-m', 'the check');
+  const home = tempDir('clara-start-');
+  const env = { CLARA_HOME: home };
+  await s.ok(['init', '--yes', '--key', 'APP'], { env });
+  await s.ok(['config', 'routing', JSON.stringify([{ agent: 'claude' }])], { env });
+  await s.ok(
+    [
+      'config',
+      'checks',
+      JSON.stringify([{ name: 'test', run: `"${process.execPath}" check.mjs` }]),
+    ],
+    { env },
+  );
+  await s.ok(['add', 'Store the sign-in tokens'], { env });
+  if (trusted) await s.ok(['trust', '--yes'], { env });
+  const clara: Board['clara'] = (args, mode = 'succeed', options = {}) =>
+    s.clara(args, {
+      ...options,
+      env: {
+        ...env,
+        FAKE_AGENT_MODE: mode,
+        FAKE_AGENT_LOG: join(home, 'fake-agent.jsonl'),
+        ...options.env,
+      },
+    });
+  return {
+    s,
+    clara,
+    async status() {
+      const shown = await clara(['show', 'APP-1', '--json']);
+      return (JSON.parse(shown.out) as { ticket: { status: string } }).ticket.status;
+    },
+  };
+}
+
+describe('clara start', () => {
+  it('prints the run as it goes and exits 0 once the ticket waits for review', async () => {
+    const b = await board();
+    const result = await b.clara(['start', 'APP-1']);
+    expect(result.err).toBe('');
+    expect(result.code).toBe(0);
+    expect(result.out).toContain('APP-1 goes to agent:claude (a routing rule chose it)');
+    expect(result.out).toContain('Attempt 1: starting');
+    expect(result.out).toMatch(/· (Write|Edit|Bash)/);
+    expect(result.out).toMatch(/Checks on [0-9a-f]{12}\n {2}✓ test/);
+    expect(result.out).toMatch(/APP-1 is waiting for review, its checks passed\. 1 attempt, /);
+    expect(result.out).toContain('clara approve APP-1');
+    expect(await b.status()).toBe('in_review');
+  });
+
+  it('prints the run as JSON with --json, and nothing with --quiet', async () => {
+    const b = await board();
+    const result = await b.clara(['start', 'APP-1', '--json']);
+    expect(result.code).toBe(0);
+    const value = JSON.parse(result.out) as {
+      run: { outcome: string; agent: string; attempts: unknown[] };
+      ticket: { status: string };
+      via: string;
+    };
+    expect(value.run).toMatchObject({ outcome: 'review', agent: 'claude' });
+    expect(value.run.attempts).toHaveLength(1);
+    expect(value.ticket.status).toBe('in_review');
+    expect(value.via).toBe('rule');
+
+    await b.clara(['add', 'Rotate the tokens']);
+    const quiet = await b.clara(['start', 'APP-2', '--quiet']);
+    expect(quiet).toMatchObject({ code: 0, out: '' });
+  });
+
+  it('exits 1 on a question, and carries on the same session once it is answered', async () => {
+    const b = await board();
+    const blocked = await b.clara(['start', 'APP-1'], 'block');
+    expect(blocked.code).toBe(1);
+    expect(blocked.out).toContain('APP-1 is blocked.');
+    expect(blocked.out).toContain('clara answer APP-1');
+    expect(await b.status()).toBe('blocked');
+
+    await b.s.ok(['answer', 'APP-1', 'The session store.']);
+    const resumed = await b.clara(['start', 'APP-1'], 'block');
+    expect(resumed.code).toBe(0);
+    expect(resumed.out).toContain('It carries on the session of its last run.');
+    expect(resumed.out).toContain('Attempt 1: with the answer to its question');
+    expect(await b.status()).toBe('in_review');
+  });
+
+  it('asks a person to trust the commands first, and refuses without a terminal to ask in', async () => {
+    const b = await board(false);
+    const refused = await b.clara(['start', 'APP-1']);
+    expect(refused.code).toBe(3);
+    expect(refused.err).toContain('have not been trusted on this machine');
+    expect(await b.status()).toBe('todo');
+
+    b.s.answers.push('n');
+    const declined = await b.clara(['start', 'APP-1'], 'succeed', { tty: true });
+    expect(declined.code).toBe(3);
+    expect(b.s.asked).toEqual(['Trust them and run? [y/N] ']);
+    expect(declined.err).toContain('check.mjs');
+
+    b.s.answers.push('y');
+    const started = await b.clara(['start', 'APP-1'], 'succeed', { tty: true });
+    expect(started.code).toBe(0);
+    expect(await b.status()).toBe('in_review');
+  });
+
+  it('refuses an agent: only a person starts a run', async () => {
+    const b = await board();
+    const result = await b.clara(['start', 'APP-1', '--as', 'agent:claude']);
+    expect(result.code).toBe(3);
+    expect(result.err).toContain('Only a person starts an agent on a ticket.');
+    expect(await b.status()).toBe('todo');
+  });
+
+  it('stops the agent on Ctrl-C, interrupting it first, and records the run as stopped', async () => {
+    const b = await board();
+    const result = await b.clara(['start', 'APP-1'], 'hang', {
+      until: async (printed) => {
+        while (!printed().includes('Attempt 1')) await new Promise((r) => setTimeout(r, 50));
+        // The agent has started; give it a moment to say something, as a person would.
+        await new Promise((r) => setTimeout(r, 500));
+      },
+    });
+    expect(result.out).toContain('Stopping the agent…');
+    expect(result.out).toContain('You stopped the run. 1 attempt, ');
+    expect(result.out).toContain('clara start APP-1 carries on where it stopped.');
+    expect(result.code).toBe(1);
+    // The ticket stays claimed by the agent, so starting it again carries on.
+    expect(await b.status()).toBe('in_progress');
+  });
+
+  it('names the agent and model asked for, before routing', async () => {
+    const b = await board();
+    const result = await b.clara(['start', 'APP-1', '--agent', 'claude', '--model', 'fake-large']);
+    expect(result.code).toBe(0);
+    expect(result.out).toContain('APP-1 goes to agent:claude (as asked) with fake-large');
+  });
+});

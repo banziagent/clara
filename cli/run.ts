@@ -12,6 +12,7 @@ import { execFile } from 'node:child_process';
 import { userInfo } from 'node:os';
 import { resolve } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
+import type { AgentAdapter } from '../library/conductor/adapter.js';
 import { type Env, systemEnv } from '../library/env.js';
 import { type ClaraError, closest, fail, isClaraError, toClaraError } from '../library/errors.js';
 import { describeIssues, type SchemaIssue } from '../library/model/schemas.js';
@@ -62,6 +63,13 @@ export interface CliIO {
   until?: () => Promise<void>;
   /** Opens a link in a browser, for `clara serve --open`. Default: the system's browser. */
   browse?: (url: string) => Promise<void>;
+  /** The agents `clara start` can start. Tests pass the fake agent. Default: Clara's adapters. */
+  agents?: () => readonly AgentAdapter[];
+  /**
+   * How to start this same `clara` again. The agent a run starts reaches the board through
+   * it, as `clara mcp`, so the server it talks to is this version of Clara.
+   */
+  self?: () => { command: string; args: string[] };
 }
 
 export interface Globals {

@@ -1,12 +1,15 @@
 /**
  * Runs the CLI in-process against a folder of its own, the way a person would type it, with
- * a fixed clock, a fixed person, no real editor and no real terminal unless a test asks.
+ * a fixed clock, a fixed person, no real editor and no real terminal unless a test asks. An
+ * agent `clara start` starts is the fake agent (E1), which reaches the board through `clara
+ * mcp` run from source; FAKE_AGENT_MODE in a command's env says what it does.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type CliIO, run } from '../../cli/run.js';
 import { type FixedEnv, fixedEnv } from '../../library/env.js';
+import { claraFromSource, fakeClaude } from './agents.js';
 import { sharedTempDir, tempDir } from './tmp.js';
 
 export interface CliResult {
@@ -89,6 +92,8 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
       clock,
       gitName: () => 'Ada Lovelace',
       loginName: () => 'ada',
+      agents: () => [fakeClaude()],
+      self: claraFromSource,
       launch: (command, launchArgs) => {
         launched.push({ command, args: launchArgs });
         return 0;

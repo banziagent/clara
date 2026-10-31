@@ -66,7 +66,10 @@ const yes = (answer: string | undefined) => /^\s*y(es)?\s*$/i.test(answer ?? '')
  * Makes sure a person trusted these commands for this repository. Asks in the terminal when
  * it can; otherwise refuses with NOT_TRUSTED and says how to trust them.
  */
-async function ensureTrusted(context: Context, commands: readonly TrustedCommand[]): Promise<void> {
+export async function ensureTrusted(
+  context: Context,
+  commands: readonly TrustedCommand[],
+): Promise<void> {
   const store = trustStore(claraHome(context.io.env));
   const root = context.place.root;
   if (store.isTrusted(root, commands)) return;

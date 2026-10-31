@@ -46,6 +46,15 @@ if (argv.length === 1 && (argv[0] === '--version' || argv[0] === '-v' || argv[0]
         process.once('SIGINT', stop);
         process.once('SIGTERM', stop);
       }),
+    // Node's own flags come first, as when this one started (a loader in development); a
+    // debugger's are left out, so the agent's server does not wait for one.
+    self: () => ({
+      command: process.execPath,
+      args: [
+        ...process.execArgv.filter((arg) => !arg.startsWith('--inspect')),
+        process.argv[1] as string,
+      ],
+    }),
     streams: () => ({
       stdin: process.stdin,
       stdout: process.stdout,

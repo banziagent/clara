@@ -33,12 +33,14 @@ export function fakeClaude(): AgentAdapter {
   return claudeAdapter({ command: process.execPath, args: [FAKE_AGENT] });
 }
 
+/** `clara` from source, so what it starts needs no build. */
+export function claraFromSource(): { command: string; args: string[] } {
+  const loader = pathToFileURL(join(root, 'node_modules', 'tsx', 'dist', 'loader.mjs')).href;
+  return { command: process.execPath, args: ['--import', loader, join(root, 'cli', 'main.ts')] };
+}
+
 /** `clara mcp` from source, so the server the agent reaches needs no build. */
 export function claraMcpFromSource(env: Record<string, string> = {}): McpServerSpec {
-  const loader = pathToFileURL(join(root, 'node_modules', 'tsx', 'dist', 'loader.mjs')).href;
-  return {
-    command: process.execPath,
-    args: ['--import', loader, join(root, 'cli', 'main.ts'), 'mcp'],
-    env,
-  };
+  const clara = claraFromSource();
+  return { command: clara.command, args: [...clara.args, 'mcp'], env };
 }
