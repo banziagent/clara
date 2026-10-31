@@ -68,7 +68,8 @@ async function board(trusted = true): Promise<Board> {
   };
 }
 
-describe('clara start', () => {
+// Each run starts the agent and Clara's MCP server from source, as dispatch.test.ts does.
+describe('clara start', { timeout: 120_000 }, () => {
   it('prints the run as it goes and exits 0 once the ticket waits for review', async () => {
     const b = await board();
     const result = await b.clara(['start', 'APP-1']);
@@ -83,7 +84,7 @@ describe('clara start', () => {
     expect(await b.status()).toBe('in_review');
   });
 
-  it('prints the run as JSON with --json, and nothing with --quiet', async () => {
+  it('prints the run as JSON with --json', async () => {
     const b = await board();
     const result = await b.clara(['start', 'APP-1', '--json']);
     expect(result.code).toBe(0);
@@ -96,10 +97,13 @@ describe('clara start', () => {
     expect(value.run.attempts).toHaveLength(1);
     expect(value.ticket.status).toBe('in_review');
     expect(value.via).toBe('rule');
+  });
 
-    await b.clara(['add', 'Rotate the tokens']);
-    const quiet = await b.clara(['start', 'APP-2', '--quiet']);
+  it('prints nothing with --quiet, and still exits 0 at review', async () => {
+    const b = await board();
+    const quiet = await b.clara(['start', 'APP-1', '--quiet']);
     expect(quiet).toMatchObject({ code: 0, out: '' });
+    expect(await b.status()).toBe('in_review');
   });
 
   it('exits 1 on a question, and carries on the same session once it is answered', async () => {
