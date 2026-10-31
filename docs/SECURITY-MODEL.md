@@ -44,7 +44,7 @@ accounts of its own, so there is no service to attack.
 | [Content](#content) | Built | `cli/colour.ts`, `web/lib/markdown-html.ts`, `web/lib/markdown.ts`, `server/http.ts` | `test/security/terminal.test.ts`, `test/unit/web/markdown.test.ts`, `test/e2e/markdown.spec.ts` |
 | [Secrets in what checks print](#secrets) | Built | `library/conductor/redact.ts` | `test/security/secrets.test.ts` |
 | [Agent settings](#agent-settings) | Built | `cli/setup.ts`, `cli/config-edit.ts`, `mcp/channels.ts` | `test/integration/cli-setup.test.ts`, `test/security/launcher.test.ts` |
-| [Agents](#agents) | Built: the review gate, trust, fencing, MCP identity, what an agent may edit. The conductor's guards come with M5. | `library/rules/`, `library/ops/`, `library/context/`, `mcp/server.ts`, `cli/gates.ts` | `test/property/ops.property.test.ts`, `test/unit/context/render.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts` |
+| [Agents](#agents) | Built: the review gate, trust, fencing, MCP identity, what an agent may edit, and a dispatched run's worktree, permissions and limits. The daily ceiling and the approval bridge come later in M5. | `library/rules/`, `library/ops/`, `library/context/`, `mcp/server.ts`, `cli/gates.ts`, `library/conductor/` | `test/property/ops.property.test.ts`, `test/unit/context/render.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts`, `test/unit/conductor/claude.test.ts`, `test/integration/dispatch.test.ts`, `test/integration/cli-start.test.ts` |
 | [Supply chain](#supply-chain) | Built. Publishing is a person's step. | `package.json`, `package-lock.json`, `.github/workflows/` | `test/security/supply-chain.test.ts`, `scripts/pack-smoke.mjs` |
 | [Privacy](#privacy) | Built | the whole package | `test/security/privacy.test.ts` |
 | [Local server](#local-server) | Built | `server/http.ts`, `server/app.ts`, `server/index.ts`, `cli/serve.ts` | `test/security/server.test.ts`, `test/unit/server/http.test.ts`, `test/integration/server.test.ts`, `test/integration/cli-serve.test.ts` |
@@ -237,12 +237,28 @@ gets through. Checks should not print secrets.
   the body rules (`test/unit/ops/tickets.test.ts`); and the identity order, with an agent
   that tries to approve its own work under another name, over stdio and Streamable HTTP
   (`test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts`).
+- **A dispatched run is guarded.** `clara start` runs the agent in a worktree of its own
+  under `CLARA_HOME`, on the ticket's branch, never in the person's checkout. Under the
+  `guarded` profile, the default, it may edit files in the worktree, run the board's checks
+  and setup commands, read-only git, `git add` and `git commit`, and Clara's tools; anything
+  else is refused. Every profile refuses `git push`, force and history rewrites, worktree
+  changes and `gh pr create` or `merge`, and the `open` profile is not started at all. The
+  ticket text in the prompt is fenced, and the run's own rules tell the agent not to push and
+  to stop when done. Each run has a limit on minutes, turns and spend; at the time limit the
+  agent gets SIGINT, then SIGTERM, then SIGKILL, by process group. Its output is kept with
+  secrets masked, and only a person on this machine can start a run or trust the commands it
+  runs (D-103).
+- **Tested by** the permission rules for each profile (`test/unit/conductor/claude.test.ts`),
+  and the fake agent of E1 run through every way a run ends, a refused command among them,
+  with the limits, a stop that ignores the interrupt, and an agent refused the right to start
+  a run (`test/integration/dispatch.test.ts`, `test/integration/cli-start.test.ts`).
 - **Limit.** These guards hold for an agent that works through Clara. An agent with a shell
   in the repository can edit `.clara` by hand, or run `clara` without `--as`; a person
-  reviews such work in the pull request, and the conductor (M5) will keep its agents in a
-  worktree.
-- **Not built.** The conductor's guards (M5): worktree only, no push, and limits on spend and
-  time.
+  reviews such work in the pull request. The permission rules are Claude Code's own, which
+  Clara writes and Claude Code enforces.
+- **Not built.** The daily spend ceiling across runs, and the approval bridge that asks a
+  person about a command the rules do not allow (later in M5); until it exists such a
+  command is refused.
 
 ## Supply chain
 

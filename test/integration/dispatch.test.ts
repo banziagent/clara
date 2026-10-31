@@ -5,7 +5,7 @@
  * one `run_finished`.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { AgentAdapter } from '../../library/conductor/adapter.js';
@@ -456,6 +456,19 @@ describe('dispatch', { timeout: 120_000 }, () => {
     expect(ticket.status).toBe('todo');
     expect(ticket.assignee).toBeUndefined();
     await endsOnce(r, run as RunRecord);
+  });
+
+  it('refuses to start an agent whose profile is open, and starts nothing', async () => {
+    const r = await repo({ config: { routing: [{ agent: 'claude' }] } });
+    mkdirSync(join(r.root, '.clara', 'agents'), { recursive: true });
+    writeFileSync(
+      join(r.root, '.clara', 'agents', 'claude.md'),
+      '---\nname: claude\nadapter: claude-code\npermissions: open\n---\n',
+    );
+    expect(await r.refusal('succeed')).toBe('PERSON_ONLY');
+    expect(r.calls()).toEqual([]);
+    expect(await r.events('run_started')).toEqual([]);
+    expect((await r.ticket()).status).toBe('todo');
   });
 
   it('lets a trusted router choose the agent and model, and runs nothing untrusted', async () => {
