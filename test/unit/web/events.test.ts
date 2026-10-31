@@ -150,6 +150,33 @@ describe('eventSentence', () => {
     expect(eventSentence(event('config_changed', {}, 'ada', null))).toBe(
       'ada changed the settings',
     );
+    expect(eventSentence(event('run_started', { agent: 'agent:claude' }, 'ada'))).toBe(
+      'ada started claude on CLA-12',
+    );
+    expect(
+      eventSentence(event('run_finished', { agent: 'agent:claude', outcome: 'review' }, 'ada')),
+    ).toBe('ada ran claude on CLA-12: ready for review');
+  });
+
+  it('says how a run started and ended', () => {
+    expect(eventText(event('run_started', { agent: 'agent:codex', resumes: true }))).toBe(
+      'resumed codex',
+    );
+    expect(eventText(event('run_started', {}))).toBe('started an agent');
+    expect(eventText(event('run_finished', { agent: 'agent:codex', outcome: 'limit' }))).toBe(
+      'ran codex: stopped at a limit',
+    );
+    expect(eventText(event('run_finished', { agent: 'agent:codex', outcome: 'odd' }))).toBe(
+      'ran codex',
+    );
+    expect(eventParts(event('run_finished', { agent: 'agent:codex', outcome: 'crashed' }))).toEqual(
+      { before: 'ran codex on', after: ': crashed' },
+    );
+    expect(eventParts(event('run_finished', {}))).toEqual({ before: 'ran an agent on', after: '' });
+    expect(eventParts(event('run_started', { agent: 'agent:codex' }))).toEqual({
+      before: 'started codex on',
+      after: '',
+    });
   });
 });
 

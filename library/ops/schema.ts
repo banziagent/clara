@@ -69,6 +69,15 @@ const FIELDS: Record<string, string> = {
   people: 'The people on the team.',
   checks: 'The commands that must pass before work is reviewed.',
   results: 'The result of each check.',
+  run: 'The run: its id, a ULID.',
+  agent: 'The agent, by the name of its profile, such as claude.',
+  adapter: 'The adapter that starts the agent, such as claude.',
+  model: 'The model the agent was told to use.',
+  resumes: "True when the run carries on the session of the ticket's last run.",
+  outcome: 'How the run ended: review, blocked, failed, limit, stopped or crashed.',
+  duration_s: 'How long the run took, in seconds.',
+  cost_usd: 'What the agent reported spending, in US dollars.',
+  attempts: 'How many times the agent was started or resumed.',
 };
 
 /** Where an operation means something narrower than the shared wording. */
@@ -94,6 +103,7 @@ const OVERRIDES: Record<string, string> = {
   'ticket.approve.note': 'A note for the log.',
   'ticket.request_changes.note': 'What must change, so the next attempt gets it right.',
   'ticket.reject.note': 'Why the work is not wanted.',
+  'run.finish.reason': 'Why the run ended as it did, when it did not end in review.',
   'ticket.list.query': 'A query, such as status:todo assignee:me. See docs/QUERY.md.',
   'ticket.next.limit': 'How many tickets to suggest, best first. Default 1.',
   'activity.list.limit': 'How many events, newest first. Default 50.',

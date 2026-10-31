@@ -339,6 +339,11 @@ describe('eventText', () => {
     ['board_created', undefined, 'board created'],
     ['config_changed', { key: 'x' }, 'config changed'],
     ['run_finished', undefined, 'run finished'],
+    ['run_finished', { outcome: 'review' }, 'run ended: review'],
+    ['run_finished', { agent: 'agent:codex', outcome: 'limit' }, 'run of agent:codex ended: limit'],
+    ['run_started', { agent: 'agent:claude' }, 'started a run of agent:claude'],
+    ['run_started', { agent: 'agent:claude', resumes: true }, 'resumed a run of agent:claude'],
+    ['run_started', undefined, 'started a run'],
     ['some_future_kind', undefined, 'some future kind'],
   ])('says %s with %j as %j', (kind, data, expected) => {
     expect(eventText(event(kind, data as Record<string, unknown> | undefined))).toBe(expected);

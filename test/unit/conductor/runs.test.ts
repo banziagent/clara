@@ -305,10 +305,9 @@ describe('runs a crash left behind', () => {
     );
   });
 
-  it('leave alone runs that are looked after, waiting, finished or on another machine', async () => {
+  it('leave alone runs that are looked after, finished or on another machine', async () => {
     const runs = [
       record({ id: '01J9ZK3V0QF3M7S9W2X4Y6Z8A1', conductor_pid: 7000 }),
-      record({ id: '01J9ZK3V0QF3M7S9W2X4Y6Z8A2', state: 'waiting', agent_pid: null }),
       record({
         id: '01J9ZK3V0QF3M7S9W2X4Y6Z8A3',
         state: 'finished',

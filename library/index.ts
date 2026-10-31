@@ -203,6 +203,7 @@ export {
 } from './ops/project.js';
 export type { AnyOperation } from './ops/registry.js';
 export { findOperation, OPERATIONS, operationsFor } from './ops/registry.js';
+export { runFinish, runStart } from './ops/runs.js';
 export {
   releaseCreate,
   releaseList,

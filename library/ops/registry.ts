@@ -18,6 +18,7 @@ import {
   viewList,
   viewSave,
 } from './project.js';
+import { runFinish, runStart } from './runs.js';
 import {
   releaseCreate,
   releaseList,
@@ -90,6 +91,8 @@ export const OPERATIONS: readonly AnyOperation[] = [
   ticketApprove,
   ticketRequestChanges,
   ticketReject,
+  runStart,
+  runFinish,
   ticketLink,
   ticketUnlink,
   ticketRank,

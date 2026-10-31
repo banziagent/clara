@@ -830,11 +830,13 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `renumbered` | `doctor.fix` | the new id | see below |
 | `repaired` | `doctor.fix` | for `replay` and `conflict` | see below |
 | `migrated` | `project.migrate` | no | `from_version`, `to_version`, `steps`: one sentence per step, `files`: the files written |
+| `run_started` | the conductor (`run.start`), as the person or agent who started the run | yes | `run`: the run's id, `agent` (`agent:<name>`), `adapter`, `branch`; `model` when one was chosen; `resumes: true` when the run carries on the session of the ticket's last run |
+| `run_finished` | the conductor (`run.finish`) | yes | `run`, `agent`, `outcome` (`review`, `blocked`, `failed`, `limit`, `stopped` or `crashed`), `duration_s`, `cost_usd` (what the agent reported spending, `0` when it reports nothing), `attempts`; `reason`, with secrets hidden, when the run did not end in review |
 | `undone` | `activity.undo` | no | `events`: the cancelled ids, `op`: the operation undone; `tickets`, sorted, when the cancelled events named any |
 
 These kinds are in the list of known kinds, `EVENT_KINDS`, and no operation in this version
 writes them: `reviewed`, `agent_saved`, `doc_saved`, `knowledge_proposed`, `knowledge_accepted`,
-`plan_applied`, `imported`, `synced`, `run_started` and `run_finished`.
+`plan_applied`, `imported` and `synced`.
 
 A reader must accept a kind it does not know. Clara reads such an event like any other and
 replays it by the conventions below.

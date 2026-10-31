@@ -147,6 +147,10 @@ export function eventText(event: Event): string {
       return typeof data.assignee === 'string' ? `assigned to ${data.assignee}` : 'unassigned';
     case 'changes_requested':
       return `requested changes${quoted(text('note'))}`;
+    case 'run_started':
+      return `${data.resumes === true ? 'resumed' : 'started'} a run${text('agent') === '' ? '' : ` of ${text('agent')}`}`;
+    case 'run_finished':
+      return `run${text('agent') === '' ? '' : ` of ${text('agent')}`} ${text('outcome') === '' ? 'finished' : `ended: ${text('outcome')}`}`;
     // Board-wide events have no ticket column, so they name what they changed.
     case 'sprint_created':
     case 'sprint_updated':

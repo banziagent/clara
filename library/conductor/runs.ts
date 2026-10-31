@@ -247,7 +247,6 @@ export function processAlive(pid: number): boolean {
 
 /** Whether a run is going without anyone looking after it. */
 function orphaned(run: RunRecord, options: ReconcileOptions): boolean {
-  // A run waiting for an answer has no process; it is resumed when the answer comes.
   if (run.state !== 'running' && run.state !== 'checking') return false;
   if (run.host !== options.host) return false;
   return !options.isAlive(run.conductor_pid);

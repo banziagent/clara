@@ -7,6 +7,7 @@ import { DOORS } from '../../../library/ops/define.js';
 import * as doctor from '../../../library/ops/doctor.js';
 import * as project from '../../../library/ops/project.js';
 import { findOperation, OPERATIONS, operationsFor } from '../../../library/ops/registry.js';
+import * as runs from '../../../library/ops/runs.js';
 import * as sprints from '../../../library/ops/sprints.js';
 import * as tickets from '../../../library/ops/tickets.js';
 import * as workflow from '../../../library/ops/workflow.js';
@@ -17,9 +18,8 @@ function looksLikeOperation(value: unknown): boolean {
 
 describe('the operations registry', () => {
   it('lists every operation the modules define, once each', () => {
-    const defined = [activity, board, context, doctor, project, sprints, tickets, workflow].flatMap(
-      (module) => Object.values(module).filter(looksLikeOperation),
-    );
+    const modules = [activity, board, context, doctor, project, runs, sprints, tickets, workflow];
+    const defined = modules.flatMap((module) => Object.values(module).filter(looksLikeOperation));
     expect(new Set(OPERATIONS)).toEqual(new Set(defined));
     const names = OPERATIONS.map((operation) => operation.name);
     expect(new Set(names).size).toBe(names.length);
@@ -54,12 +54,13 @@ describe('the operations registry', () => {
     }
   });
 
-  it('hides only the operation the library calls itself', () => {
+  it('hides only the operations the library calls itself', () => {
     // verify.record stores check results that Clara ran; an agent must not be able to
-    // report `passed: true` for checks that never ran (D-033).
+    // report `passed: true` for checks that never ran (D-033). run.start and run.finish
+    // record runs the conductor made, with the spend it measured (D-103).
     expect(
       OPERATIONS.filter((operation) => operation.doors.length === 0).map((op) => op.name),
-    ).toEqual(['verify.record']);
+    ).toEqual(['verify.record', 'run.start', 'run.finish']);
   });
 
   it('describes every input and output as JSON Schema, for MCP, REST and the docs', () => {
@@ -74,8 +75,9 @@ describe('the operations registry', () => {
   it('finds an operation by name, and lists what each door offers', () => {
     expect(findOperation('ticket.claim')?.title).toBe('Claim a ticket');
     expect(findOperation('ticket.delete')).toBeUndefined();
+    // Every operation but the three the library keeps to itself.
     const sdk = operationsFor('sdk');
-    expect(sdk).toHaveLength(OPERATIONS.length - 1);
+    expect(sdk).toHaveLength(OPERATIONS.length - 3);
     expect(operationsFor('mcp').map((operation) => operation.name)).not.toContain('config.set');
   });
 });

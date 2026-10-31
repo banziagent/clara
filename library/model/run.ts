@@ -6,9 +6,9 @@
  * keeps only a `run_started` and a `run_finished` event per run, with the duration, the
  * spend and the outcome.
  *
- * A run is made of attempts. The first starts the agent; each later one resumes the same
- * session, because the checks failed, a question was answered or a reviewer asked for
- * changes.
+ * A run is made of attempts. The first starts the agent, or resumes the session of the
+ * ticket's last run when a question was answered or a reviewer asked for changes since (its
+ * `why` says which); each later one resumes the same session because the checks failed.
  *
  * The record is local state, not a file format: no JSON Schema is published for it, and
  * `v` lets it change. A record that cannot be read is reported and left alone.
@@ -24,8 +24,11 @@ import {
 } from './schemas.js';
 import { PERMISSION_PROFILES } from './types.js';
 
-/** Where a run is. Only `finished` has an outcome. */
-export const RUN_STATES = ['running', 'waiting', 'checking', 'finished'] as const;
+/**
+ * Where a run is. Only `finished` has an outcome. A run never waits: an agent's question ends
+ * it as `blocked`, and the next dispatch resumes the session (D-103).
+ */
+export const RUN_STATES = ['running', 'checking', 'finished'] as const;
 export type RunState = (typeof RUN_STATES)[number];
 
 /**

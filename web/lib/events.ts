@@ -10,6 +10,16 @@ function firstLine(text: string, max: number): string {
   return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
 }
 
+/** How a run ended, as the feed says it. */
+const OUTCOME_WORDS: Record<string, string> = {
+  review: 'ready for review',
+  blocked: 'blocked',
+  failed: 'failed',
+  limit: 'stopped at a limit',
+  stopped: 'stopped',
+  crashed: 'crashed',
+};
+
 /**
  * `claimed`, `moved to In review`, `commented: "…"`. With `quote` false the words an event
  * carries are left out, for a timeline that shows them in full below.
@@ -76,6 +86,15 @@ export function eventText(event: Event, max = 80, quote = true): string {
     }
     case 'verified':
       return data.passed === true ? 'passed its checks' : 'failed its checks';
+    case 'run_started': {
+      const agent = text('agent') === '' ? 'an agent' : actorName(text('agent'));
+      return `${data.resumes === true ? 'resumed' : 'started'} ${agent}`;
+    }
+    case 'run_finished': {
+      const agent = text('agent') === '' ? 'an agent' : actorName(text('agent'));
+      const outcome = OUTCOME_WORDS[text('outcome')];
+      return outcome === undefined ? `ran ${agent}` : `ran ${agent}: ${outcome}`;
+    }
     case 'ranked':
       return 'reordered it';
     case 'archived':
@@ -166,6 +185,10 @@ export function eventSentence(event: Event): string {
   if (event.kind === 'commented') return `${who} commented on ${event.ticket}`;
   if (event.kind === 'changes_requested') return `${who} asked for changes on ${event.ticket}`;
   if (event.kind === 'verified') return `${event.ticket} ${eventText(event)} (${who})`;
+  if (event.kind === 'run_finished') {
+    const { before, after } = eventParts(event, 60);
+    return `${who} ${before} ${event.ticket}${after}`;
+  }
   const text = eventText(event, 60);
   // "made it depend on CLA-3" names the ticket where it says "it".
   if (/\bit\b/.test(text)) return `${who} ${text.replace(/\bit\b/, event.ticket)}`;
@@ -216,6 +239,12 @@ export function eventParts(event: Event, max = 80): { before: string; after: str
     }
     case 'renumbered':
       return { before: 'renumbered', after: rest('renumbered') };
+    case 'run_finished': {
+      const colon = text.indexOf(': ');
+      return colon === -1
+        ? { before: `${text} on`, after: '' }
+        : { before: `${text.slice(0, colon)} on`, after: text.slice(colon) };
+    }
     default: {
       const verb = TAKES_TICKET[event.kind];
       if (verb !== undefined) return { before: verb, after: rest(eventText(event, max, false)) };

@@ -37,7 +37,7 @@ export interface Capabilities {
 
 /** A file the conductor writes before the agent starts and removes after it ends. */
 export interface SpawnFile {
-  /** Absolute. Always inside the run's scratch folder, never in the worktree. */
+  /** Absolute. Always inside the session's scratch folder, never in the worktree. */
   path: string;
   content: string;
 }
@@ -68,7 +68,10 @@ export interface AgentRequest {
   ticket: string;
   /** The worktree the agent works in. */
   cwd: string;
-  /** A folder of this run's own, under `CLARA_HOME`, for the files an adapter writes. */
+  /**
+   * A folder of the session's own, under `CLARA_HOME`, for the files an adapter writes. A
+   * resume of the session is given the same folder.
+   */
   scratch: string;
   /** The message to the agent: the ticket and what to do, or what changed since. */
   prompt: string;
