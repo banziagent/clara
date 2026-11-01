@@ -635,6 +635,57 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara work', 'clara work --dry-run', 'clara work --max 3', 'clara work --watch'],
   },
   {
+    name: 'runs',
+    group: 'Agents',
+    summary: 'List the agent runs on this machine, newest first',
+    description:
+      'Lists the runs started on this machine, newest first: the ticket, how the run ended or that it is still going, the agent, how long it took, what it spent, when it started and its id. Name a ticket to see only its runs. Runs are kept in .clara/.local, which is never committed, so each checkout sees its own. The last line says what agents here spent in the last 24 hours, against conductor.daily_budget_usd.',
+    args: [{ key: 'ticket', optional: true }],
+    uses: [],
+    flags: [
+      {
+        key: 'limit',
+        kind: 'integer',
+        description: 'Show this many runs at most. Default 20.',
+      },
+    ],
+    examples: ['clara runs', 'clara runs 12', 'clara runs --json'],
+  },
+  {
+    name: 'logs',
+    group: 'Agents',
+    summary: 'Show what an agent did in a run, and follow it with -f',
+    description:
+      "Shows what the agent did in a run, event by event: what it said, the tools it used, what it was refused, what each attempt spent, and the checks each attempt ended with. Name the run by its id, or by its ticket for the ticket's newest run. -f follows a run still going until it ends; Ctrl-C stops following, never the run. --raw prints the agent's own output instead, with the values of secret variables masked.",
+    args: [{ key: 'run' }],
+    uses: [],
+    flags: [
+      {
+        key: 'follow',
+        kind: 'switch',
+        short: 'f',
+        description: 'Keep printing as the run goes, until it ends.',
+      },
+      {
+        key: 'raw',
+        kind: 'switch',
+        description: "Print the agent's own output, as it wrote it, secrets masked.",
+      },
+    ],
+    examples: ['clara logs 12', 'clara logs 12 -f', 'clara logs 01JD0Z6Q8X4T2V9K3M5N7P1R2S --raw'],
+  },
+  {
+    name: 'stop',
+    group: 'Agents',
+    summary: 'Stop a run going on this machine, from any terminal',
+    description:
+      'Stops a run started by clara start or clara work in another terminal, and waits for it to end: its conductor interrupts the agent, ends it if it has not stopped after a few seconds, and records the run as stopped. The ticket stays with the agent, so starting it again carries on. Name the run by its id, or by its ticket. When the process that ran it is gone, as after a crash, the run is closed as crashed instead. Exits 1 if the run has not ended after a minute.',
+    args: [{ key: 'run' }],
+    // A run whose conductor is gone is closed on its ticket as crashed.
+    uses: ['run.finish'],
+    examples: ['clara stop 12', 'clara stop 01JD0Z6Q8X4T2V9K3M5N7P1R2S'],
+  },
+  {
     name: 'resume',
     group: 'Agents',
     summary: 'What you were in the middle of, with its last handoff note',

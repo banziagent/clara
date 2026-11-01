@@ -73,6 +73,9 @@ Agents
   mcp            Serve the board to a coding agent over MCP
   start <id>     Start an agent on a ticket and see it through to review
   work           Let agents work every ready ticket, several at once, in dependency order
+  runs [ticket]  List the agent runs on this machine, newest first
+  logs <run>     Show what an agent did in a run, and follow it with -f
+  stop <run>     Stop a run going on this machine, from any terminal
   resume         What you were in the middle of, with its last handoff note
 
 Global flags

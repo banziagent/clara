@@ -19,7 +19,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
-- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`start`](#clara-start), [`work`](#clara-work), [`resume`](#clara-resume)
+- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`logs`](#clara-logs), [`stop`](#clara-stop), [`resume`](#clara-resume)
 
 ## Global flags
 
@@ -1166,6 +1166,64 @@ clara work --watch
 
 Runs `config.get`, `ticket.get`, `ticket.context`, `ticket.claim`, `ticket.release`, `ticket.block`, `ticket.complete`, `verify.record`, `run.start`, `run.finish`.
 
+### clara runs
+
+List the agent runs on this machine, newest first.
+
+```
+clara runs [ticket] [flags]
+```
+
+Lists the runs started on this machine, newest first: the ticket, how the run ended or that it is still going, the agent, how long it took, what it spent, when it started and its id. Name a ticket to see only its runs. Runs are kept in .clara/.local, which is never committed, so each checkout sees its own. The last line says what agents here spent in the last 24 hours, against conductor.daily_budget_usd.
+
+| Flag | What it does |
+| --- | --- |
+| `--limit <n>` | Show this many runs at most. Default 20. |
+
+```sh
+clara runs
+clara runs 12
+clara runs --json
+```
+
+### clara logs
+
+Show what an agent did in a run, and follow it with -f.
+
+```
+clara logs <run> [flags]
+```
+
+Shows what the agent did in a run, event by event: what it said, the tools it used, what it was refused, what each attempt spent, and the checks each attempt ended with. Name the run by its id, or by its ticket for the ticket's newest run. -f follows a run still going until it ends; Ctrl-C stops following, never the run. --raw prints the agent's own output instead, with the values of secret variables masked.
+
+| Flag | What it does |
+| --- | --- |
+| `-f, --follow` | Keep printing as the run goes, until it ends. |
+| `--raw` | Print the agent's own output, as it wrote it, secrets masked. |
+
+```sh
+clara logs 12
+clara logs 12 -f
+clara logs 01JD0Z6Q8X4T2V9K3M5N7P1R2S --raw
+```
+
+### clara stop
+
+Stop a run going on this machine, from any terminal.
+
+```
+clara stop <run>
+```
+
+Stops a run started by clara start or clara work in another terminal, and waits for it to end: its conductor interrupts the agent, ends it if it has not stopped after a few seconds, and records the run as stopped. The ticket stays with the agent, so starting it again carries on. Name the run by its id, or by its ticket. When the process that ran it is gone, as after a crash, the run is closed as crashed instead. Exits 1 if the run has not ended after a minute.
+
+```sh
+clara stop 12
+clara stop 01JD0Z6Q8X4T2V9K3M5N7P1R2S
+```
+
+Runs `run.finish`.
+
 ### clara resume
 
 What you were in the middle of, with its last handoff note.
@@ -1228,6 +1286,7 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `NO_BOARD` | `error` | 1 | There is no Clara board here. |
 | `BOARD_EXISTS` | `error` | 1 | A Clara board already exists here. |
 | `NOT_FOUND` | `error` | 1 | No such ticket, sprint, agent or file. |
+| `NO_RUN` | `error` | 1 | No run on this machine matches, or the one that does has ended. |
 | `ALREADY_EXISTS` | `error` | 1 | It already exists. |
 | `PARSE_ERROR` | `error` | 1 | A file in the board could not be read. |
 | `UNSUPPORTED_VERSION` | `error` | 1 | The board was written by a newer version of Clara. |

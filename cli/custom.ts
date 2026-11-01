@@ -856,6 +856,21 @@ const start: Custom = async (context, input) => {
   return runStart(context, input);
 };
 
+const runs: Custom = async (context, input) => {
+  const { runRuns } = await import('./runs.js');
+  return runRuns(context, input);
+};
+
+const logs: Custom = async (context, input) => {
+  const { runLogs } = await import('./runs.js');
+  return runLogs(context, input);
+};
+
+const stop: Custom = async (context, input) => {
+  const { runStop } = await import('./runs.js');
+  return runStop(context, input);
+};
+
 const work: Custom = async (context, input) => {
   // Loaded when used: it carries the conductor, which no other command here needs.
   const { runWork } = await import('./work.js');
@@ -889,4 +904,7 @@ export const CUSTOM: Record<string, Custom> = {
   serve,
   start,
   work,
+  runs,
+  logs,
+  stop,
 };

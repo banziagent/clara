@@ -488,7 +488,7 @@ export async function dispatch(options: DispatchOptions): Promise<DispatchResult
     throw fail(
       'RUN_ACTIVE',
       `${ticket.id} has a run going on this machine already: ${active.id}, of agent:${active.agent}.`,
-      'Wait for it to end, or stop it in the terminal that started it.',
+      `Follow it with clara logs ${ticket.id} -f, or stop it with clara stop ${ticket.id}.`,
       { ticket: ticket.id, run: active.id },
     );
   }
@@ -614,7 +614,7 @@ export async function dispatch(options: DispatchOptions): Promise<DispatchResult
     throw fail(
       'RUN_ACTIVE',
       `${ticket.id} has a run going on this machine already: ${holder}.`,
-      'Wait for it to end, or stop it in the terminal that started it.',
+      `Follow it with clara logs ${ticket.id} -f, or stop it with clara stop ${ticket.id}.`,
       { ticket: ticket.id, run: holder },
     );
   }
