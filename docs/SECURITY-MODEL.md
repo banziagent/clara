@@ -44,7 +44,7 @@ accounts of its own, so there is no service to attack.
 | [Content](#content) | Built | `cli/colour.ts`, `web/lib/markdown-html.ts`, `web/lib/markdown.ts`, `server/http.ts` | `test/security/terminal.test.ts`, `test/unit/web/markdown.test.ts`, `test/e2e/markdown.spec.ts` |
 | [Secrets in what checks print](#secrets) | Built | `library/conductor/redact.ts` | `test/security/secrets.test.ts` |
 | [Agent settings](#agent-settings) | Built | `cli/setup.ts`, `cli/config-edit.ts`, `mcp/channels.ts` | `test/integration/cli-setup.test.ts`, `test/security/launcher.test.ts` |
-| [Agents](#agents) | Built: the review gate, trust, fencing, MCP identity, what an agent may edit, and a dispatched run's worktree, permissions and limits. The daily ceiling and the approval bridge come later in M5. | `library/rules/`, `library/ops/`, `library/context/`, `mcp/server.ts`, `cli/gates.ts`, `library/conductor/` | `test/property/ops.property.test.ts`, `test/unit/context/render.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts`, `test/unit/conductor/claude.test.ts`, `test/integration/dispatch.test.ts`, `test/integration/cli-start.test.ts` |
+| [Agents](#agents) | Built: the review gate, trust, fencing, MCP identity, what an agent may edit, and a dispatched run's worktree, permissions and limits. The daily ceiling across runs and stopping a run from another terminal. The approval bridge comes later in M5. | `library/rules/`, `library/ops/`, `library/context/`, `mcp/server.ts`, `cli/gates.ts`, `library/conductor/` | `test/property/ops.property.test.ts`, `test/unit/context/render.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts`, `test/unit/conductor/claude.test.ts`, `test/integration/dispatch.test.ts`, `test/integration/cli-start.test.ts`, `test/integration/work.test.ts`, `test/integration/cli-work.test.ts`, `test/integration/cli-runs.test.ts` |
 | [Supply chain](#supply-chain) | Built. Publishing is a person's step. | `package.json`, `package-lock.json`, `.github/workflows/` | `test/security/supply-chain.test.ts`, `scripts/pack-smoke.mjs` |
 | [Privacy](#privacy) | Built | the whole package | `test/security/privacy.test.ts` |
 | [Local server](#local-server) | Built | `server/http.ts`, `server/app.ts`, `server/index.ts`, `cli/serve.ts` | `test/security/server.test.ts`, `test/unit/server/http.test.ts`, `test/integration/server.test.ts`, `test/integration/cli-serve.test.ts` |
@@ -256,9 +256,20 @@ gets through. Checks should not print secrets.
   in the repository can edit `.clara` by hand, or run `clara` without `--as`; a person
   reviews such work in the pull request. The permission rules are Claude Code's own, which
   Clara writes and Claude Code enforces.
-- **Not built.** The daily spend ceiling across runs, and the approval bridge that asks a
-  person about a command the rules do not allow (later in M5); until it exists such a
-  command is refused.
+- **A daily ceiling, and a stop from anywhere.** `conductor.daily_budget_usd` caps what
+  agents spend on this machine over a rolling 24 hours. A run going counts its whole spend
+  limit until it ends, so the runs one loop starts cannot pass the ceiling between them, and
+  no run is given more than the ceiling leaves; when it is reached, new runs wait and the
+  person is told. Two separate `clara` processes starting runs in the same instant can pass
+  it by at most one run's limit. `clara stop` asks the process running a run to stop it, as Ctrl-C would;
+  it never signals a process id read from a file, which may belong to another program by
+  then (D-104).
+- **Tested by** the spend arithmetic (`test/unit/conductor/runs.test.ts`), a run refused at
+  the ceiling (`test/integration/dispatch.test.ts`), the loop pausing with a ceiling of 0
+  (`test/integration/work.test.ts`, `test/integration/cli-work.test.ts`), and a run stopped
+  from another terminal (`test/integration/cli-runs.test.ts`).
+- **Not built.** The approval bridge that asks a person about a command the rules do not
+  allow (later in M5); until it exists such a command is refused.
 
 ## Supply chain
 
