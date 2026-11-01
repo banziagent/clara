@@ -107,6 +107,23 @@ export function ticketLine(pr: Printer, ticket: TicketLike): string {
   return `${p.bold(ticket.id)} ${ticket.title} ${p.dim('(')}${where.join(p.dim(', '))}${p.dim(')')}`;
 }
 
+/**
+ * How long a run took, or has taken so far: `47 s`, `12 min`, `1 h 5 min`. A run still going
+ * is measured to `now`.
+ */
+export function took(run: { started: string; ended: string | null }, now = new Date()): string {
+  const ended = run.ended === null ? now.getTime() : Date.parse(run.ended);
+  const total = Math.max(0, Math.round((ended - Date.parse(run.started)) / 1000));
+  if (total < 60) return `${total} s`;
+  const minutes = Math.round(total / 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+/** `$0.42` */
+export function dollars(amount: number): string {
+  return `$${amount.toFixed(2)}`;
+}
+
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }

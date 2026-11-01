@@ -14,19 +14,10 @@ import { isAgentActor } from '../library/model/ids.js';
 import type { RunOutcome, RunRecord } from '../library/model/run.js';
 import { loadBoard } from '../library/ops/load.js';
 import { ensureTrusted } from './gates.js';
-import { firstLine, plural, table } from './print.js';
+import { dollars, firstLine, plural, table, took } from './print.js';
 import type { Context } from './run.js';
-import { dollars, took, VIA, WHY } from './start.js';
-
-/** How a run ended, in a word or two, for the line that says so and for the summary. */
-export const ENDED: Record<RunOutcome, string> = {
-  review: 'handed in',
-  blocked: 'blocked',
-  failed: 'failed',
-  limit: 'stopped at a limit',
-  stopped: 'stopped',
-  crashed: 'crashed',
-};
+import { ENDED } from './runs.js';
+import { VIA, WHY } from './start.js';
 
 /** One line, or a few, per thing that happens. Agent text is shown, never obeyed. */
 function noticeLines(context: Context, notice: WorkNotice): string[] {
