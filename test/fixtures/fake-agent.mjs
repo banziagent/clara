@@ -128,7 +128,11 @@ const state = existsSync(statePath)
 state.calls += 1;
 const call = state.calls;
 
-const prompt = readFileSync(0, 'utf8');
+// Read as a stream: a synchronous read of a pipe the parent has not written yet fails with
+// EAGAIN, which happens when several runs start at once.
+const chunks = [];
+for await (const chunk of process.stdin) chunks.push(chunk);
+const prompt = Buffer.concat(chunks).toString('utf8');
 if (process.env.FAKE_AGENT_LOG) {
   const env = Object.fromEntries(
     ['CLARA_ACTOR', 'CLARA_RUN', 'CLARA_TICKET'].map((name) => [name, process.env[name] ?? null]),
