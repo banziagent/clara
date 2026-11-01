@@ -204,6 +204,13 @@ export interface WorkOptions
   extends Omit<DispatchOptions, 'ticket' | 'agent' | 'model' | 'choice' | 'onNotice'> {
   /** Keep looking for work until stopped, instead of ending when there is none. */
   watch?: boolean;
+  /**
+   * Work only the tickets that can start now, and end when their runs do: what they unblock
+   * waits for the next loop. For a scheduled job with a bound on its time.
+   */
+  once?: boolean;
+  /** At most this many runs at once, instead of `conductor.max_parallel`. */
+  maxParallel?: number;
   /** Default `WATCH_POLL_MS`. */
   pollMs?: number;
   onNotice?: (notice: WorkNotice) => void;
@@ -281,6 +288,7 @@ export async function work(options: WorkOptions): Promise<WorkResult> {
   let idle = false;
   // Counts runs ending, so a run that ended while the board was read is not missed.
   let ended = 0;
+  let firstFound: Set<string> | undefined;
 
   const skip = (id: string, error: ClaraError) => {
     result.skipped.push({ ticket: id, code: error.code, message: error.message });
@@ -351,8 +359,13 @@ export async function work(options: WorkOptions): Promise<WorkResult> {
         ? undefined
         : routerCommand(board.config.router.command, { cwd: options.root, env: options.env });
 
-    for (const { ticket } of candidates(board, await listRuns())) {
-      if (stop.signal.aborted || going.size >= board.config.conductor.max_parallel) return;
+    const found = candidates(board, await listRuns());
+    // With `once`, the tickets found the first time round are the only ones it works.
+    firstFound ??= new Set(found.map(({ ticket }) => ticket.id));
+    const most = options.maxParallel ?? board.config.conductor.max_parallel;
+    for (const { ticket } of found) {
+      if (stop.signal.aborted || going.size >= most) return;
+      if (options.once === true && !firstFound.has(ticket.id)) continue;
       if (going.has(ticket.id) || setAside.get(ticket.id) === ticket.updated) continue;
       setAside.delete(ticket.id);
 

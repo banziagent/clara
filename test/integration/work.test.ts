@@ -206,6 +206,16 @@ describe('work', { timeout: 180_000 }, () => {
     expect(timeline(b.notices).most).toBe(2);
   });
 
+  it('with once, works only what could start at first, at most --max at a time', async () => {
+    const b = await board();
+    await waves(b);
+    const result = await b.work({ once: true, maxParallel: 1 });
+    expect(result.runs.map((run) => run.ticket)).toEqual(['APP-1', 'APP-2', 'APP-3']);
+    expect(timeline(b.notices).most).toBe(1);
+    // APP-4 became ready as the others ended, and waits for the next loop.
+    expect((await b.ticket('APP-4')).status).toBe('todo');
+  });
+
   it('skips a ticket no agent takes, says why once, and works the rest', async () => {
     const b = await board({ routing: [{ when: 'label:web', agent: 'beta' }] });
     await b.s.ok(['add', 'Store the sign-in tokens']);
