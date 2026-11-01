@@ -373,6 +373,40 @@ function callAgent(options: CallOptions): Promise<CallOutcome> {
 // The run
 // ------------------------------------------------------------------------------------------
 
+/**
+ * Closes the runs a crash on this machine left behind, as `crashed`, and says so on their
+ * tickets. Every conductor does this before it reads the runs.
+ */
+export async function reconcile(
+  session: Session,
+  options: { env: Readonly<Record<string, string | undefined>>; host?: string },
+): Promise<RunRecord[]> {
+  if (session.local === undefined) return [];
+  const store = runStore(session.local, { env: options.env });
+  const closed = await reconcileRuns(store, {
+    host: options.host ?? hostname(),
+    isAlive: processAlive,
+    now: session.env.clock.now(),
+  });
+  for (const run of closed) {
+    const seconds = (Date.parse(run.ended ?? run.started) - Date.parse(run.started)) / 1000;
+    await execute(runFinish, session, run.by, {
+      id: run.ticket,
+      run: run.id,
+      agent: run.agent,
+      outcome: run.outcome ?? 'crashed',
+      duration_s: Math.max(0, Math.round(seconds)),
+      cost_usd: run.usage.cost_usd,
+      attempts: run.attempts.length,
+      ...(run.reason !== null && run.reason !== '' && { reason: clip(run.reason, 2000) }),
+    }).catch((error: unknown) => {
+      // A ticket deleted since has nowhere to record it; the run record says it already.
+      if (!(isClaraError(error) && error.code === 'NOT_FOUND')) throw error;
+    });
+  }
+  return closed;
+}
+
 /** Why the ticket is blocked, and what a person is asked, when the conductor blocks it. */
 interface Block {
   reason: string;
@@ -402,27 +436,7 @@ export async function dispatch(options: DispatchOptions): Promise<DispatchResult
     (await execute(op, board, actor, input)).value;
   const getTicket = async (id: string) => (await call(ticketGet, by, { id })).ticket as Ticket;
 
-  // Runs a crash left behind, closed, and said so on the board.
-  for (const run of await reconcileRuns(store, { host, isAlive: processAlive, now: clock.now() })) {
-    await finishOnBoard(run).catch((error: unknown) => {
-      // A ticket deleted since has nowhere to record it; the run record says it already.
-      if (!(isClaraError(error) && error.code === 'NOT_FOUND')) throw error;
-    });
-  }
-
-  async function finishOnBoard(run: RunRecord): Promise<void> {
-    const seconds = (Date.parse(run.ended ?? run.started) - Date.parse(run.started)) / 1000;
-    await call(runFinish, run.by, {
-      id: run.ticket,
-      run: run.id,
-      agent: run.agent,
-      outcome: run.outcome ?? 'crashed',
-      duration_s: Math.max(0, Math.round(seconds)),
-      cost_usd: run.usage.cost_usd,
-      attempts: run.attempts.length,
-      ...(run.reason !== null && run.reason !== '' && { reason: clip(run.reason, 2000) }),
-    });
-  }
+  await reconcile(board, { env: options.env, host });
 
   // ---- The ticket and its agent ---------------------------------------------------------
 
