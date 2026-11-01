@@ -19,7 +19,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
-- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`start`](#clara-start), [`resume`](#clara-resume)
+- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`start`](#clara-start), [`work`](#clara-work), [`resume`](#clara-resume)
 
 ## Global flags
 
@@ -1136,6 +1136,32 @@ Gives the ticket to an agent: the one named with --agent, else its assignee when
 ```sh
 clara start 12
 clara start 12 --agent claude --model opus
+```
+
+Runs `config.get`, `ticket.get`, `ticket.context`, `ticket.claim`, `ticket.release`, `ticket.block`, `ticket.complete`, `verify.record`, `run.start`, `run.finish`.
+
+### clara work
+
+Let agents work every ready ticket, several at once, in dependency order.
+
+```
+clara work [flags]
+```
+
+Starts an agent on every ticket that is ready for one, as `clara start` does for one ticket: first the tickets agents hold that can carry on, such as one whose question was answered, then the ready ones, unassigned or assigned to an agent, in the order `clara next` gives. It runs up to conductor.max_parallel at once, or --max, and each agent no more than its profile's max_parallel; as each run ends it starts the tickets that run unblocked. A ticket no agent takes is skipped once, with the reason, and tried again only when it changes; so is a ticket whose run just ended. When the agents on this machine have spent conductor.daily_budget_usd in the last 24 hours, new runs wait, and a run never gets more than what the ceiling leaves. Without --watch it ends once nothing is ready and nothing runs; --once works only what is ready when it starts. --dry-run prints the plan as waves of tickets that can run together and starts nothing. Ctrl-C stops every run, interrupting each agent first. Exits 0 when every run reached review, and 1 when one ended another way or work was left for the daily ceiling.
+
+| Flag | What it does |
+| --- | --- |
+| `--watch` | Keep looking for work when none is left, until Ctrl-C. |
+| `--once` | Work only the tickets ready now, and end when their runs do. |
+| `--max <n>` | At most this many runs at once, instead of conductor.max_parallel. |
+| `--dry-run` | Print the plan, wave by wave, and start nothing. |
+
+```sh
+clara work
+clara work --dry-run
+clara work --max 3
+clara work --watch
 ```
 
 Runs `config.get`, `ticket.get`, `ticket.context`, `ticket.claim`, `ticket.release`, `ticket.block`, `ticket.complete`, `verify.record`, `run.start`, `run.finish`.

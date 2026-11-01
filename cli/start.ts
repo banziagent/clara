@@ -20,14 +20,14 @@ import type { Context } from './run.js';
 /** Lines of a failing check's output shown under it. The run keeps the whole tail. */
 const SHOWN_LINES = 12;
 
-const VIA: Record<RouteSource, string> = {
+export const VIA: Record<RouteSource, string> = {
   given: 'as asked',
   assignee: 'its assignee',
   router: "the board's router chose it",
   rule: 'a routing rule chose it',
 };
 
-const WHY: Record<AttemptReason, string> = {
+export const WHY: Record<AttemptReason, string> = {
   start: 'starting',
   checks: 'the checks failed, so it tries again',
   answer: 'with the answer to its question',

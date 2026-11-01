@@ -856,6 +856,12 @@ const start: Custom = async (context, input) => {
   return runStart(context, input);
 };
 
+const work: Custom = async (context, input) => {
+  // Loaded when used: it carries the conductor, which no other command here needs.
+  const { runWork } = await import('./work.js');
+  return runWork(context, input);
+};
+
 const serve: Custom = async (context, input) => {
   // Loaded when used: it carries the HTTP server, which no other command needs.
   const { runServe } = await import('./serve.js');
@@ -882,4 +888,5 @@ export const CUSTOM: Record<string, Custom> = {
   mcp,
   serve,
   start,
+  work,
 };

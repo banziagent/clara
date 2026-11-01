@@ -593,6 +593,48 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara start 12', 'clara start 12 --agent claude --model opus'],
   },
   {
+    name: 'work',
+    group: 'Agents',
+    summary: 'Let agents work every ready ticket, several at once, in dependency order',
+    description:
+      "Starts an agent on every ticket that is ready for one, as `clara start` does for one ticket: first the tickets agents hold that can carry on, such as one whose question was answered, then the ready ones, unassigned or assigned to an agent, in the order `clara next` gives. It runs up to conductor.max_parallel at once, or --max, and each agent no more than its profile's max_parallel; as each run ends it starts the tickets that run unblocked. A ticket no agent takes is skipped once, with the reason, and tried again only when it changes; so is a ticket whose run just ended. When the agents on this machine have spent conductor.daily_budget_usd in the last 24 hours, new runs wait, and a run never gets more than what the ceiling leaves. Without --watch it ends once nothing is ready and nothing runs; --once works only what is ready when it starts. --dry-run prints the plan as waves of tickets that can run together and starts nothing. Ctrl-C stops every run, interrupting each agent first. Exits 0 when every run reached review, and 1 when one ended another way or work was left for the daily ceiling.",
+    uses: [
+      'config.get',
+      'ticket.get',
+      'ticket.context',
+      'ticket.claim',
+      'ticket.release',
+      'ticket.block',
+      'ticket.complete',
+      'verify.record',
+      'run.start',
+      'run.finish',
+    ],
+    flags: [
+      {
+        key: 'watch',
+        kind: 'switch',
+        description: 'Keep looking for work when none is left, until Ctrl-C.',
+      },
+      {
+        key: 'once',
+        kind: 'switch',
+        description: 'Work only the tickets ready now, and end when their runs do.',
+      },
+      {
+        key: 'max',
+        kind: 'integer',
+        description: 'At most this many runs at once, instead of conductor.max_parallel.',
+      },
+      {
+        key: 'dry_run',
+        kind: 'switch',
+        description: 'Print the plan, wave by wave, and start nothing.',
+      },
+    ],
+    examples: ['clara work', 'clara work --dry-run', 'clara work --max 3', 'clara work --watch'],
+  },
+  {
     name: 'resume',
     group: 'Agents',
     summary: 'What you were in the middle of, with its last handoff note',
