@@ -1,22 +1,6 @@
-/**
- * Dispatch (D8, D-103): one agent working one ticket, from choosing the agent to the ticket
- * waiting for review, blocked on a question, or stopped. Every way of starting work on a
- * ticket gets this same run.
- *
- * In order: runs a crash left behind are closed; the agent is chosen (route.ts) and the ticket
- * checked for it; the run is recorded; the worktree is opened and the ticket claimed; the agent
- * is started, or the session of the ticket's last run resumed; when it ends, the gates run on
- * its last commit, and the work is handed in when they pass or the agent resumed with what
- * failed; and the run ends with one `run_finished` on the board.
- *
- * Everything an agent prints is masked before it is kept or shown (D15). The agent runs in a
- * process group of its own, so stopping it stops everything it started.
- */
-import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import fs from 'node:fs';
 import { hostname } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, join } from 'node:path';
 import { agreementMarkdown } from '../context/agreement.js';
 import { fence } from '../context/fence.js';
 import { contextMarkdown } from '../context/render.js';
@@ -41,16 +25,9 @@ import {
   verifyRecord,
 } from '../ops/workflow.js';
 import { checkClaim } from '../rules/claims.js';
-import type {
-  AgentAdapter,
-  AgentRequest,
-  LineParser,
-  McpServerSpec,
-  RunEvent,
-  SpawnSpec,
-} from './adapter.js';
+import type { AgentAdapter, AgentRequest, McpServerSpec, RunEvent } from './adapter.js';
+import { afterCall, callAgent, watchForStop } from './call.js';
 import { type CheckRun, runChecks, tailOf } from './gates.js';
-import { definedEnv, signalTree } from './process.js';
 import { redact } from './redact.js';
 import {
   agentProfile,
@@ -59,7 +36,7 @@ import {
   type RouteSource,
   routerCommand,
 } from './route.js';
-import { dailySpend, maskDeep, processAlive, reconcileRuns, runStore } from './runs.js';
+import { dailySpend, processAlive, reconcileRuns, runStore } from './runs.js';
 import { commandsToTrust, trustStore } from './trust.js';
 import { isRunBranch, openWorktree, runBranch, worktreeFolder, worktreesOf } from './worktree.js';
 
@@ -67,10 +44,6 @@ import { isRunBranch, openWorktree, runBranch, worktreeFolder, worktreesOf } fro
 export const STOP_GRACE_MS = 5_000;
 /** How often a run looks for a request to stop it, made from another terminal. */
 export const STOP_POLL_MS = 500;
-/** How long to wait for an agent's last output once it has ended. */
-const DRAIN_MS = 2_000;
-/** Characters of an agent's standard error kept for the reason a run crashed. */
-const STDERR_KEPT = 4_000;
 
 /** What a run does, as it does it, for whoever started it to show. Agent events are masked. */
 export type DispatchNotice =
@@ -223,150 +196,6 @@ function clip(text: string, max: number): string {
 
 function minutes(value: number): string {
   return value === 1 ? '1 minute' : `${Number(value.toFixed(2))} minutes`;
-}
-
-// ------------------------------------------------------------------------------------------
-// One call of the agent
-// ------------------------------------------------------------------------------------------
-
-interface CallOutcome {
-  exitCode: number | null;
-  /** Why Clara stopped it, when it did. */
-  stoppedFor?: 'time' | 'person';
-  /** Set when it could not be started. */
-  startError?: NodeJS.ErrnoException;
-  result?: Extract<RunEvent, { type: 'result' }>;
-  /** The last usage it reported in this call. */
-  usage?: Extract<RunEvent, { type: 'usage' }>;
-  session?: string;
-  /** The end of what it printed on standard error, masked. */
-  stderr: string;
-}
-
-interface CallOptions {
-  spec: SpawnSpec;
-  parse: LineParser;
-  env: Readonly<Record<string, string | undefined>>;
-  mask: (text: string) => string;
-  /** Takes each event, masked. */
-  onEvent(event: RunEvent): void;
-  /** Takes the agent's raw output. */
-  onOutput(text: string): void;
-  onStart(pid: number): void;
-  /** When the run's time is up, in `Date.now()` terms. */
-  deadline: number;
-  signal?: AbortSignal;
-  graceMs: number;
-}
-
-function callAgent(options: CallOptions): Promise<CallOutcome> {
-  const { spec } = options;
-  for (const file of spec.files) {
-    fs.mkdirSync(dirname(file.path), { recursive: true, mode: 0o700 });
-    fs.writeFileSync(file.path, file.content, { mode: 0o600 });
-  }
-  const removeFiles = () => {
-    for (const file of spec.files) fs.rmSync(file.path, { force: true });
-  };
-
-  return new Promise<CallOutcome>((resolve) => {
-    const outcome: CallOutcome = { exitCode: null, stderr: '' };
-    let buffered = '';
-    let stderr = '';
-    let settled = false;
-    let exited = false;
-    const timers: NodeJS.Timeout[] = [];
-
-    const take = (line: string) => {
-      for (const raw of options.parse(line)) {
-        const event = maskDeep(raw, options.mask) as RunEvent;
-        if (event.type === 'session') outcome.session = event.id;
-        if (event.type === 'usage') outcome.usage = event;
-        if (event.type === 'result') outcome.result = event;
-        options.onEvent(event);
-      }
-    };
-
-    const child = spawn(spec.command, spec.args, {
-      cwd: spec.cwd,
-      env: definedEnv({ ...options.env, ...spec.env }),
-      stdio: ['pipe', 'pipe', 'pipe'],
-      detached: process.platform !== 'win32',
-      windowsHide: true,
-    });
-
-    const settle = () => {
-      if (settled) return;
-      settled = true;
-      for (const timer of timers) clearTimeout(timer);
-      options.signal?.removeEventListener('abort', onAbort);
-      if (buffered !== '') take(buffered);
-      buffered = '';
-      outcome.stderr = options.mask(tailOf(stderr, STDERR_KEPT));
-      removeFiles();
-      resolve(outcome);
-    };
-
-    const stop = (why: 'time' | 'person') => {
-      if (exited || outcome.stoppedFor !== undefined) return;
-      outcome.stoppedFor = why;
-      signalTree(child.pid, 'SIGINT');
-      timers.push(
-        setTimeout(() => {
-          signalTree(child.pid, 'SIGTERM');
-          timers.push(setTimeout(() => signalTree(child.pid, 'SIGKILL'), options.graceMs));
-        }, options.graceMs),
-      );
-    };
-    const onAbort = () => stop('person');
-
-    child.on('error', (error: NodeJS.ErrnoException) => {
-      if (child.pid === undefined) {
-        outcome.startError = error;
-        settle();
-      }
-    });
-    if (child.pid === undefined) return;
-    options.onStart(child.pid);
-
-    child.stdout.on('data', (chunk: Buffer) => {
-      const text = chunk.toString('utf8');
-      options.onOutput(text);
-      buffered += text;
-      const lines = buffered.split('\n');
-      buffered = lines.pop() ?? '';
-      for (const line of lines) take(line);
-    });
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderr = (stderr + chunk.toString('utf8')).slice(-2 * STDERR_KEPT);
-    });
-    child.on('exit', (code) => {
-      exited = true;
-      outcome.exitCode = code;
-      // Something the agent started may hold its output open after it ends: it is stopped
-      // with the rest of the agent's process group, and the run stops waiting for it.
-      timers.push(
-        setTimeout(() => {
-          signalTree(child.pid, 'SIGKILL');
-          child.stdout.destroy();
-          child.stderr.destroy();
-          settle();
-        }, DRAIN_MS),
-      );
-    });
-    child.on('close', (code) => {
-      exited = true;
-      if (outcome.exitCode === null) outcome.exitCode = code;
-      settle();
-    });
-
-    timers.push(setTimeout(() => stop('time'), Math.max(0, options.deadline - Date.now())));
-    if (options.signal?.aborted === true) stop('person');
-    else options.signal?.addEventListener('abort', onAbort, { once: true });
-
-    child.stdin.on('error', () => {});
-    child.stdin.end(spec.stdin);
-  });
 }
 
 // ------------------------------------------------------------------------------------------
@@ -620,28 +449,13 @@ export async function dispatch(options: DispatchOptions): Promise<DispatchResult
   }
 
   // A stop from Ctrl-C in this terminal, or asked for from another.
-  const stopper = new AbortController();
-  let stoppedBy = `${by} stopped the run.`;
-  const onAbort = () => stopper.abort();
-  if (options.signal?.aborted === true) stopper.abort();
-  else options.signal?.addEventListener('abort', onAbort, { once: true });
-  let looking = false;
-  const poll = setInterval(() => {
-    if (looking || stopper.signal.aborted) return;
-    looking = true;
-    void store
-      .stopRequest(record.id)
-      .then((request) => {
-        if (request === undefined || stopper.signal.aborted) return;
-        stoppedBy = `${request.by} asked for the run to stop.`;
-        stopper.abort();
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        looking = false;
-      });
-  }, options.stopPollMs ?? STOP_POLL_MS);
-  poll.unref?.();
+  const stopper = watchForStop({
+    store,
+    run: record.id,
+    by,
+    ...(options.signal !== undefined && { signal: options.signal }),
+    pollMs: options.stopPollMs ?? STOP_POLL_MS,
+  });
 
   try {
     await store.save(record);
@@ -706,7 +520,7 @@ export async function dispatch(options: DispatchOptions): Promise<DispatchResult
       });
       record = { ...record, branch: opened.branch, worktree: opened.path };
       await store.save(record);
-      if (!opened.ready && stopper.signal.aborted) return await finish('stopped', stoppedBy);
+      if (!opened.ready && stopper.signal.aborted) return await finish('stopped', stopper.why());
       if (!opened.ready) {
         const failed = opened.setup.find((result) => !result.passed);
         const exit = failed?.exit_code === null ? 'it was stopped' : `exit ${failed?.exit_code}`;
@@ -726,7 +540,7 @@ export async function dispatch(options: DispatchOptions): Promise<DispatchResult
       let queue: Promise<void> = Promise.resolve();
 
       for (let n = 1; ; n += 1) {
-        if (stopper.signal.aborted) return await finish('stopped', stoppedBy);
+        if (stopper.signal.aborted) return await finish('stopped', stopper.why());
         // What is left of the run's limits.
         const left = {
           ms: limits.max_minutes * 60_000 - (Date.now() - startedMs),
@@ -839,39 +653,8 @@ export async function dispatch(options: DispatchOptions): Promise<DispatchResult
           ({ spec, outcome, events } = await callOnce());
         }
 
-        // What the call cost: some agents report the whole session's spend, resumes included.
-        const usage = outcome.usage;
-        let cost = 0;
-        let sessionCost = record.session_cost_usd;
-        if (usage?.cost_usd !== null && usage?.cost_usd !== undefined) {
-          cost = usage.cumulative ? Math.max(0, usage.cost_usd - sessionCost) : usage.cost_usd;
-          sessionCost = usage.cumulative ? usage.cost_usd : sessionCost + usage.cost_usd;
-        }
         if (outcome.session !== undefined) session = outcome.session;
-        const attempts = record.attempts.slice(0, -1);
-        const attempt = record.attempts.at(-1) as RunRecord['attempts'][number];
-        record = {
-          ...record,
-          session: outcome.startError === undefined ? session : record.session,
-          agent_pid: null,
-          events: record.events + events,
-          session_cost_usd: sessionCost,
-          usage: {
-            cost_usd: Math.round((record.usage.cost_usd + cost) * 1_000_000) / 1_000_000,
-            input_tokens: record.usage.input_tokens + (usage?.input_tokens ?? 0),
-            output_tokens: record.usage.output_tokens + (usage?.output_tokens ?? 0),
-            turns: record.usage.turns + (usage?.turns ?? 0),
-          },
-          attempts: [
-            ...attempts,
-            {
-              ...attempt,
-              ended: isoSeconds(clock.now()),
-              exit_code: outcome.exitCode,
-              cost_usd: Math.round(cost * 1_000_000) / 1_000_000,
-            },
-          ],
-        };
+        record = afterCall(record, outcome, { events, session, ended: isoSeconds(clock.now()) });
         await store.save(record);
 
         // ---- How the call ended -----------------------------------------------------------
@@ -893,7 +676,7 @@ export async function dispatch(options: DispatchOptions): Promise<DispatchResult
             { agent: choice.agent, adapter: adapter.id, run: record.id },
           );
         }
-        if (outcome.stoppedFor === 'person') return await finish('stopped', stoppedBy);
+        if (outcome.stoppedFor === 'person') return await finish('stopped', stopper.why());
         if (outcome.stoppedFor === 'time') {
           const reason = `The run reached its time limit of ${minutes(limits.max_minutes)}, so the agent was stopped.`;
           await blockTicket({ reason, question: limitQuestion(actor) });
@@ -980,7 +763,7 @@ export async function dispatch(options: DispatchOptions): Promise<DispatchResult
             signal: stopper.signal,
           });
           // Checks cut short say nothing about the work, so they are not recorded.
-          if (stopper.signal.aborted) return await finish('stopped', stoppedBy);
+          if (stopper.signal.aborted) return await finish('stopped', stopper.why());
           await call(verifyRecord, actor, { id: ticket.id, commit, results });
         }
         const ended = record.attempts.at(-1) as RunRecord['attempts'][number];
@@ -1034,8 +817,7 @@ export async function dispatch(options: DispatchOptions): Promise<DispatchResult
       throw error;
     }
   } finally {
-    clearInterval(poll);
-    options.signal?.removeEventListener('abort', onAbort);
+    stopper.close();
     await store.release(ticket.id, record.id);
   }
 }
