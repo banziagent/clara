@@ -40,6 +40,8 @@ export const REMOTE = 'origin';
 
 /** How long `gh` may take to open a pull request. */
 const GH_TIMEOUT_MS = 120_000;
+/** How long `gh --version` may take. A real gh answers at once; this guards against a hang, on a busy machine too. */
+const GH_PROBE_TIMEOUT_MS = 30_000;
 
 /** The most of the ticket's description a pull request's body carries. */
 const DESCRIPTION_CAP = 6_000;
@@ -172,12 +174,20 @@ export async function planLanding(options: LandOptions): Promise<LandingPlan> {
       cwd: root,
       env: ghEnv(options.env),
       stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: 10_000,
+      timeout: GH_PROBE_TIMEOUT_MS,
     });
     if (version.status !== 0) {
+      const code = (version.error as NodeJS.ErrnoException | undefined)?.code;
+      const why =
+        code === 'ENOENT'
+          ? 'is not installed here'
+          : version.signal !== null
+            ? `did not answer within ${GH_PROBE_TIMEOUT_MS / 1000} s`
+            : `does not start (it exited with ${version.status ?? code ?? 'an error'})`;
       blocked(
-        "GitHub's gh command is not installed here, or does not start, so Clara cannot open the pull request.",
+        `GitHub's gh command ${why}, so Clara cannot open the pull request.`,
         `Install it from https://cli.github.com and sign in with \`gh auth login\`, then approve again. ${SWITCH_MODE}`,
+        { gh: gh.command },
       );
     }
     return { how: 'pr', id, branch, base, commits };

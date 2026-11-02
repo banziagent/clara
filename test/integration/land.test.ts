@@ -220,10 +220,12 @@ describe('on_approve pr', () => {
     const broken = await refusal(planLanding(r.optionsFor({ FAKE_GH_MODE: 'broken' })));
     expect(broken.code).toBe('LAND_BLOCKED');
     expect(broken.hint).toContain('https://cli.github.com');
+    expect(broken.message).toContain('gh command does not start (it exited with 1)');
     const missing = await refusal(
       planLanding({ ...r.optionsFor(), gh: { command: join(r.home, 'no-such-gh'), args: [] } }),
     );
     expect(missing.code).toBe('LAND_BLOCKED');
+    expect(missing.message).toContain('gh command is not installed here');
     expect(git(r.remote, 'branch', '--list')).toBe('');
   });
 });
