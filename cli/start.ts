@@ -14,7 +14,7 @@ import type { AttemptReason, RunRecord } from '../library/model/run.js';
 import type { Config } from '../library/model/types.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { ensureTrusted } from './gates.js';
-import { dollars, firstLine, indent, plural, took } from './print.js';
+import { checkLines, dollars, firstLine, indent, plural, took } from './print.js';
 import type { Context } from './run.js';
 
 /** Lines of a failing check's output shown under it. The run keeps the whole tail. */
@@ -34,16 +34,6 @@ export const WHY: Record<AttemptReason, string> = {
   changes: 'with the changes asked for in review',
 };
 
-function seconds(ms: number): string {
-  return ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`;
-}
-
-/** How long a run took, for a person: `42 s`, `3 min`, `1 h 5 min`. */
-function lastLines(text: string, count: number): string {
-  const lines = text.split('\n');
-  return lines.slice(Math.max(0, lines.length - count)).join('\n');
-}
-
 /** What a person sees of the run as it goes. Agent text is shown, never obeyed: `out` makes it safe. */
 function noticeLines(context: Context, notice: DispatchNotice): string[] {
   const p = context.printer.paint;
@@ -57,16 +47,15 @@ function noticeLines(context: Context, notice: DispatchNotice): string[] {
         ...(notice.resumes ? [p.dim('  It carries on the session of its last run.')] : []),
       ];
     }
-    case 'setup': {
-      const { result } = notice;
-      const mark = result.passed ? p.green('✓') : p.red('✗');
-      return [
-        `  ${mark} setup ${result.name}  ${p.dim(seconds(result.duration_ms))}`,
-        ...(result.passed || result.tail === ''
-          ? []
-          : indent(p.dim(lastLines(result.tail, SHOWN_LINES)), '      ')),
-      ];
-    }
+    case 'setup':
+      return checkLines(
+        p,
+        { ...notice.result, exit_code: null },
+        {
+          shown: SHOWN_LINES,
+          label: `setup ${notice.result.name}`,
+        },
+      );
     case 'attempt':
       return [`Attempt ${notice.n}: ${WHY[notice.why]}`];
     case 'new_session':
@@ -88,16 +77,7 @@ function noticeLines(context: Context, notice: DispatchNotice): string[] {
     case 'checks':
       return [`Checks on ${notice.commit.slice(0, 12)}`];
     case 'check': {
-      const { result } = notice;
-      const mark = result.passed ? p.green('✓') : p.red('✗');
-      const exit =
-        result.passed || result.exit_code === null ? '' : p.dim(`  exit ${result.exit_code}`);
-      return [
-        `  ${mark} ${result.name}  ${p.dim(seconds(result.duration_ms))}${exit}`,
-        ...(result.passed || result.tail === ''
-          ? []
-          : indent(p.dim(lastLines(result.tail, SHOWN_LINES)), '      ')),
-      ];
+      return checkLines(p, notice.result, { shown: SHOWN_LINES });
     }
     case 'finished':
       return [];

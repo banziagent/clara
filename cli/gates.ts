@@ -19,7 +19,7 @@ import { isAgentActor } from '../library/model/ids.js';
 import type { Config, Ticket } from '../library/model/types.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { pad, shown, width } from './colour.js';
-import { indent, plural } from './print.js';
+import { checkLines, plural } from './print.js';
 import type { Context } from './run.js';
 
 type Custom = (context: Context, input: Record<string, unknown>) => Promise<number>;
@@ -209,15 +209,6 @@ export const trust: Custom = async (context, input) => {
 // clara verify
 // ------------------------------------------------------------------------------------------
 
-function seconds(ms: number): string {
-  return ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`;
-}
-
-function lastLines(text: string, count: number): string {
-  const lines = text.split('\n');
-  return lines.slice(Math.max(0, lines.length - count)).join('\n');
-}
-
 export const verify: Custom = async (context, input) => {
   const p = context.printer.paint;
   const config = await boardConfig(context);
@@ -267,17 +258,7 @@ export const verify: Custom = async (context, input) => {
     env: { ...context.io.env, CLARA_TICKET: ticket.id, CLARA_COMMIT: commit },
     now: () => clock.now().getTime(),
     onResult(result) {
-      if (!human) return;
-      const mark = result.passed ? p.green('✓') : p.red('✗');
-      const exit =
-        result.passed || result.exit_code === null ? '' : p.dim(`  exit ${result.exit_code}`);
-      const lines = [
-        `  ${mark} ${result.name.padEnd(nameWidth)}  ${p.dim(seconds(result.duration_ms))}${exit}`,
-      ];
-      if (!result.passed && result.tail !== '') {
-        lines.push(...indent(p.dim(lastLines(result.tail, SHOWN_LINES)), '      '));
-      }
-      context.out(lines);
+      if (human) context.out(checkLines(p, result, { shown: SHOWN_LINES, width: nameWidth }));
     },
   });
 

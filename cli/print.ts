@@ -206,6 +206,47 @@ export function eventTable(pr: Printer, events: readonly Event[]): string[] {
   );
 }
 
+/** A check's or a step's time: `0.6 s`, `42 s`. */
+export function seconds(ms: number): string {
+  return ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`;
+}
+
+/** The last `count` lines of a block of text. */
+export function lastLines(text: string, count: number): string {
+  const lines = text.split('\n');
+  return lines.slice(Math.max(0, lines.length - count)).join('\n');
+}
+
+export interface CheckLike {
+  name: string;
+  passed: boolean;
+  exit_code: number | null;
+  duration_ms: number;
+  tail: string;
+}
+
+/**
+ * One check's result as a person reads it: a mark, its name, its time and a failing one's
+ * exit code, then the last `shown` lines of a failing one's output. `label` replaces the
+ * name, as `setup npm ci`; `width` pads names so a list of checks lines up.
+ */
+export function checkLines(
+  p: Paint,
+  result: CheckLike,
+  options: { shown: number; width?: number; label?: string },
+): string[] {
+  const mark = result.passed ? p.green('✓') : p.red('✗');
+  const exit =
+    result.passed || result.exit_code === null ? '' : p.dim(`  exit ${result.exit_code}`);
+  const name = (options.label ?? result.name).padEnd(options.width ?? 0);
+  return [
+    `  ${mark} ${name}  ${p.dim(seconds(result.duration_ms))}${exit}`,
+    ...(result.passed || result.tail === ''
+      ? []
+      : indent(p.dim(lastLines(result.tail, options.shown)), '      ')),
+  ];
+}
+
 /** Indents every line of a block of text. */
 export function indent(text: string, by = '  '): string[] {
   return text.split('\n').map((line) => (line === '' ? '' : `${by}${line}`));
