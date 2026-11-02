@@ -4,37 +4,10 @@
  * Each call runs the `git` program with fixed arguments in the main checkout; nothing from
  * the repository's config is run.
  */
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fail } from '../errors.js';
-
-interface Ran {
-  ok: boolean;
-  stdout: string;
-  stderr: string;
-}
-
-function git(cwd: string, args: readonly string[]): Ran {
-  const ran = spawnSync('git', args, {
-    cwd,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    maxBuffer: 16 * 1024 * 1024,
-    // Git asks nothing of a person here: a prompt for a password would hang a run.
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-  });
-  return {
-    ok: ran.status === 0,
-    stdout: ran.stdout ?? '',
-    stderr: (ran.stderr ?? '').trim() || (ran.error?.message ?? ''),
-  };
-}
-
-/** Git's own words when a command fails, cut to their first lines. */
-function said(ran: Ran): string {
-  return ran.stderr.split('\n').slice(0, 4).join(' ').trim() || 'git gave no reason';
-}
+import { runGit as git, gitSaid as said } from './exec.js';
 
 export interface Worktree {
   /** The worktree's folder, as git wrote it. */

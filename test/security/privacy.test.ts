@@ -173,8 +173,8 @@ describe('what the source can reach (D15)', () => {
   });
 
   it('starts programs from ten places only, each for a reason a person chose', () => {
-    // git answers questions about the checkout, and makes and removes the worktrees runs work
-    // in, under CLARA_HOME (worktree.ts); the editor is VISUAL or EDITOR; the browser
+    // git answers questions about the checkout (repo.ts), and makes and removes the worktrees
+    // runs work in, under CLARA_HOME, through one runner (exec.ts); the editor is VISUAL or EDITOR; the browser
     // opens only on `clara serve --open`; checks are the board's own commands, run only once
     // trusted (commands.test.ts); an agent CLI the person installed is asked its version and
     // whether it is signed in (probe.ts), and nothing else; the board's router command runs
@@ -191,8 +191,8 @@ describe('what the source can reach (D15)', () => {
       join('library', 'conductor', 'probe.ts'),
       join('library', 'conductor', 'process.ts'),
       join('library', 'conductor', 'route.ts'),
+      join('library', 'git', 'exec.ts'),
       join('library', 'git', 'repo.ts'),
-      join('library', 'git', 'worktree.ts'),
     ]);
   });
 
@@ -220,11 +220,16 @@ describe('what the source can reach (D15)', () => {
     expect(worktree.match(/\bgit\(root, /g)?.length).toBe(
       worktree.match(/\bgit\(root, \[\s*'[a-z-]+'/g)?.length,
     );
-    // And git itself is started with arguments from these files only.
-    const starting = [join('git', 'repo.ts'), join('git', 'worktree.ts'), join('cli', 'run.ts')];
+    // And git itself is started from these files only: exec.ts runs what worktree.ts names.
+    const starting = [join('git', 'repo.ts'), join('git', 'exec.ts'), join('cli', 'run.ts')];
     for (const path of source()) {
       if (starting.some((end) => path.endsWith(end))) continue;
       expect(text(path), path).not.toMatch(/(?:execFile|spawn|exec)(?:Sync)?\(\s*['"]git['"]/);
     }
+    // The runner runs only what the files checked above name.
+    const runners = source().filter((path) =>
+      /from '\.\/exec\.js'|git\/exec\.js'/.test(text(path)),
+    );
+    expect(runners).toEqual([join('library', 'git', 'worktree.ts')]);
   });
 });
