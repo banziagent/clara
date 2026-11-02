@@ -268,6 +268,24 @@ gets through. Checks should not print secrets.
   the ceiling (`test/integration/dispatch.test.ts`), the loop pausing with a ceiling of 0
   (`test/integration/work.test.ts`, `test/integration/cli-work.test.ts`), and a run stopped
   from another terminal (`test/integration/cli-runs.test.ts`).
+- **Only a person lands work.** Approving pushes the run's branch and opens the pull request,
+  or merges it, as the person who approved, from their checkout: never from the agent's run,
+  and never for an agent's approval, which is recorded and lands nothing. The push names the
+  branch on both sides and is never forced; the merge happens only on the base branch, in a
+  checkout with nothing uncommitted, and only when it merges cleanly. Rejecting deletes only
+  the branch Clara made for the run, and only after a yes (D-105).
+- **A pull request body is defused.** It is made from ticket text, and GitHub acts on what it
+  reads there, so every mention gets a zero-width space after its `@`, and every closing
+  keyword before an issue (`fixes #12`, `Closes: acme/app#3`, `resolves https://…`) one after
+  the keyword: no one is notified and no issue is closed by text an agent or a stranger
+  wrote. The text reads the same. `gh` is run with its prompts and update check switched off,
+  with the body on standard input, never on the command line, and what it says when it fails
+  is shown with secrets masked.
+- **Tested by** the landing against a bare remote and a fake `gh` that records what it was
+  given (`test/integration/land.test.ts`, `test/integration/cli-review.test.ts`), the body and
+  the defusing (`test/unit/conductor/land.test.ts`), the git calls themselves
+  (`test/integration/branch.test.ts`), and a test that the only push in Clara is the one in
+  `library/git/branch.ts`, called only from landing (`test/security/privacy.test.ts`).
 - **Not built.** The approval bridge that asks a person about a command the rules do not
   allow (later in M5); until it exists such a command is refused.
 
