@@ -177,6 +177,7 @@ ticketReject
 ticketRelease
 ticketRequestChanges
 ticketRestore
+ticketReview
 ticketUnlink
 ticketUpdate
 toClaraError
