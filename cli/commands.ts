@@ -321,10 +321,23 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara verify 12'],
   },
   {
+    name: 'review',
+    group: 'Review',
+    summary: 'Show what a ticket handed in',
+    description:
+      'Shows what a ticket handed in for review: the summary, the commit and branch, the checks recorded on that commit with the end of any failing output, the acceptance criteria, the files the branch changes against the base branch, and what reviewers said since. It changes nothing.',
+    args: [id],
+    uses: ['ticket.review', 'config.get'],
+    examples: ['clara review 12', 'clara review 12 --json'],
+  },
+  {
     name: 'approve',
     group: 'Review',
     op: 'ticket.approve',
+    description:
+      "Approves a ticket in review and moves it to done, then lands the work as the board's `conductor.on_approve` says: `pr` pushes the branch to origin and opens a pull request with GitHub's `gh`, its body made from the ticket; `merge` merges the branch into the base branch in this checkout, which must be on the base branch with nothing uncommitted; `none` lands nothing. Anything that would stop the landing is found before the approval is recorded. When landing fails part way, the approval stands, and approving again lands it. An agent's approval lands nothing.",
     args: [id, { key: 'note', rest: true, optional: true }],
+    uses: ['ticket.review', 'config.get', 'ticket.update', 'ticket.comment'],
     examples: ['clara approve 12', 'clara approve 12 Nice and small'],
   },
   {
@@ -338,7 +351,19 @@ export const COMMANDS: readonly CommandSpec[] = [
     name: 'reject',
     group: 'Review',
     op: 'ticket.reject',
+    description:
+      'Rejects a ticket in review: it goes back to todo with no one on it, and the note says why. The worktree of its run and the branch Clara made for it are deleted, after a yes; a branch a person named is kept. Use --keep to keep both.',
     args: [id, { key: 'note', rest: true }],
+    flags: [
+      {
+        key: 'yes',
+        kind: 'switch',
+        short: 'y',
+        description: "Delete the run's worktree and branch without asking. For scripts.",
+      },
+      { key: 'keep', kind: 'switch', description: 'Keep the worktree and the branch.' },
+    ],
+    uses: ['ticket.review'],
     examples: ['clara reject 12 "We are not doing email sign-in after all"'],
   },
 

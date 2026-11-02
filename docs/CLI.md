@@ -15,7 +15,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 
 - **Setup:** [`init`](#clara-init), [`doctor`](#clara-doctor), [`migrate`](#clara-migrate), [`config`](#clara-config), [`completion`](#clara-completion), [`trust`](#clara-trust)
 - **Tickets:** [`add`](#clara-add), [`show`](#clara-show), [`context`](#clara-context), [`list`](#clara-list), [`edit`](#clara-edit), [`move`](#clara-move), [`assign`](#clara-assign), [`claim`](#clara-claim), [`release`](#clara-release), [`block`](#clara-block), [`answer`](#clara-answer), [`comment`](#clara-comment), [`checkpoint`](#clara-checkpoint), [`complete`](#clara-complete), [`link`](#clara-link), [`unlink`](#clara-unlink), [`rank`](#clara-rank), [`archive`](#clara-archive), [`restore`](#clara-restore), [`undo`](#clara-undo), [`open`](#clara-open)
-- **Review:** [`verify`](#clara-verify), [`approve`](#clara-approve), [`request-changes`](#clara-request-changes), [`reject`](#clara-reject)
+- **Review:** [`verify`](#clara-verify), [`review`](#clara-review), [`approve`](#clara-approve), [`request-changes`](#clara-request-changes), [`reject`](#clara-reject)
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
@@ -627,6 +627,23 @@ clara verify 12
 
 Runs `config.get`, `ticket.get`, `verify.record`.
 
+### clara review
+
+Show what a ticket handed in.
+
+```
+clara review <id>
+```
+
+Shows what a ticket handed in for review: the summary, the commit and branch, the checks recorded on that commit with the end of any failing output, the acceptance criteria, the files the branch changes against the base branch, and what reviewers said since. It changes nothing.
+
+```sh
+clara review 12
+clara review 12 --json
+```
+
+Runs `ticket.review`, `config.get`.
+
 ### clara approve
 
 Approve work in review.
@@ -635,14 +652,14 @@ Approve work in review.
 clara approve <id> [note...]
 ```
 
-Accepts a ticket in review and moves it to done. A person may approve in any review mode. An agent may only in `agent` mode, as the named reviewer, and never its own work.
+Approves a ticket in review and moves it to done, then lands the work as the board's `conductor.on_approve` says: `pr` pushes the branch to origin and opens a pull request with GitHub's `gh`, its body made from the ticket; `merge` merges the branch into the base branch in this checkout, which must be on the base branch with nothing uncommitted; `none` lands nothing. Anything that would stop the landing is found before the approval is recorded. When landing fails part way, the approval stands, and approving again lands it. An agent's approval lands nothing.
 
 ```sh
 clara approve 12
 clara approve 12 Nice and small
 ```
 
-Runs `ticket.approve`.
+Runs `ticket.approve`, `ticket.review`, `config.get`, `ticket.update`, `ticket.comment`.
 
 ### clara request-changes
 
@@ -665,16 +682,21 @@ Runs `ticket.request_changes`.
 Reject work in review.
 
 ```
-clara reject <id> <note...>
+clara reject <id> <note...> [flags]
 ```
 
-Turns down the work in review: the ticket goes back to todo with nobody on it, and the note says why.
+Rejects a ticket in review: it goes back to todo with no one on it, and the note says why. The worktree of its run and the branch Clara made for it are deleted, after a yes; a branch a person named is kept. Use --keep to keep both.
+
+| Flag | What it does |
+| --- | --- |
+| `-y, --yes` | Delete the run's worktree and branch without asking. For scripts. |
+| `--keep` | Keep the worktree and the branch. |
 
 ```sh
 clara reject 12 "We are not doing email sign-in after all"
 ```
 
-Runs `ticket.reject`.
+Runs `ticket.reject`, `ticket.review`.
 
 ## Flow
 
@@ -1283,6 +1305,8 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `UNCOMMITTED_CHANGES` | `refused` | 3 | The checkout has changes that are not committed, so no commit matches it. |
 | `UNSAFE_EDIT` | `refused` | 3 | A file Clara shares with another tool is not in a shape it can change safely. |
 | `STALE_EDIT` | `refused` | 3 | The text changed since the edit began, so saving would lose that change. |
+| `LAND_BLOCKED` | `refused` | 3 | The approved work cannot be landed as the board says, as things stand. |
+| `CONFIRM_NEEDED` | `refused` | 3 | This discards work, so it needs a yes first. |
 | `NO_BOARD` | `error` | 1 | There is no Clara board here. |
 | `BOARD_EXISTS` | `error` | 1 | A Clara board already exists here. |
 | `NOT_FOUND` | `error` | 1 | No such ticket, sprint, agent or file. |
@@ -1297,4 +1321,5 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `GIT_ERROR` | `error` | 1 | A git command failed. |
 | `ROUTER_FAILED` | `error` | 1 | The board's router command failed or gave an answer Clara cannot read. |
 | `AGENT_UNAVAILABLE` | `error` | 1 | The agent could not be started on this machine. |
+| `LAND_FAILED` | `error` | 1 | The work was approved, but landing it failed part way. |
 | `INTERNAL` | `error` | 1 | Clara hit a bug. |

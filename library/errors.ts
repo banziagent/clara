@@ -49,6 +49,8 @@ export const ERROR_CODES = {
   UNCOMMITTED_CHANGES: 'The checkout has changes that are not committed, so no commit matches it.',
   UNSAFE_EDIT: 'A file Clara shares with another tool is not in a shape it can change safely.',
   STALE_EDIT: 'The text changed since the edit began, so saving would lose that change.',
+  LAND_BLOCKED: 'The approved work cannot be landed as the board says, as things stand.',
+  CONFIRM_NEEDED: 'This discards work, so it needs a yes first.',
   // error: something is missing or broken
   NO_BOARD: 'There is no Clara board here.',
   BOARD_EXISTS: 'A Clara board already exists here.',
@@ -64,6 +66,7 @@ export const ERROR_CODES = {
   GIT_ERROR: 'A git command failed.',
   ROUTER_FAILED: "The board's router command failed or gave an answer Clara cannot read.",
   AGENT_UNAVAILABLE: 'The agent could not be started on this machine.',
+  LAND_FAILED: 'The work was approved, but landing it failed part way.',
   INTERNAL: 'Clara hit a bug.',
 } as const;
 
@@ -107,6 +110,8 @@ const KIND_BY_CODE: Record<ErrorCode, ErrorKind> = {
   UNCOMMITTED_CHANGES: 'refused',
   UNSAFE_EDIT: 'refused',
   STALE_EDIT: 'refused',
+  LAND_BLOCKED: 'refused',
+  CONFIRM_NEEDED: 'refused',
   NO_BOARD: 'error',
   BOARD_EXISTS: 'error',
   NOT_FOUND: 'error',
@@ -121,6 +126,7 @@ const KIND_BY_CODE: Record<ErrorCode, ErrorKind> = {
   GIT_ERROR: 'error',
   ROUTER_FAILED: 'error',
   AGENT_UNAVAILABLE: 'error',
+  LAND_FAILED: 'error',
   INTERNAL: 'error',
 };
 

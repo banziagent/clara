@@ -65,6 +65,8 @@ export interface CliIO {
   browse?: (url: string) => Promise<void>;
   /** The agents `clara start` can start. Tests pass the fake agent. Default: Clara's adapters. */
   agents?: () => readonly AgentAdapter[];
+  /** GitHub's `gh`, for landing approved work as a pull request. Tests pass a fake one. Default: `gh` from the PATH. */
+  gh?: () => { command: string; args: string[] };
   /**
    * How to start this same `clara` again. The agent a run starts reaches the board through
    * it, as `clara mcp`, so the server it talks to is this version of Clara.

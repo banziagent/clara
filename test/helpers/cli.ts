@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type CliIO, run } from '../../cli/run.js';
 import { type FixedEnv, fixedEnv } from '../../library/env.js';
-import { claraFromSource, fakeClaude } from './agents.js';
+import { claraFromSource, fakeClaude, fakeGh } from './agents.js';
 import { sharedTempDir, tempDir } from './tmp.js';
 
 export interface CliResult {
@@ -93,6 +93,7 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
       gitName: () => 'Ada Lovelace',
       loginName: () => 'ada',
       agents: () => [fakeClaude()],
+      gh: fakeGh,
       self: claraFromSource,
       launch: (command, launchArgs) => {
         launched.push({ command, args: launchArgs });

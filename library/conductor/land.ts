@@ -1,0 +1,460 @@
+/**
+ * Landing approved work (D9, D-105). The board's `conductor.on_approve` says where it goes:
+ * `pr` pushes the ticket's branch and opens a pull request with a body made from the ticket,
+ * using GitHub's own `gh`; `merge` merges the branch into the base branch in the main
+ * checkout, when that checkout is on the base branch and clean; `none` leaves it where it is.
+ *
+ * Landing is a person's act. It pushes with their git and opens the pull request with their
+ * `gh`, so Clara never holds a token, and it runs only when a person approves, or when a run
+ * a person started is approved by the board's checks. An agent's approval never lands.
+ *
+ * `planLanding` checks everything it can before anything changes and refuses with
+ * LAND_BLOCKED, so a person can fix the cause and approve again. Once the approval is
+ * recorded, `land` does the work; a failure then is LAND_FAILED, and approving the done
+ * ticket again lands it.
+ */
+import { spawnSync } from 'node:child_process';
+import { fail, isClaraError } from '../errors.js';
+import { hasRemote, mergeBranch, mergeConflicts, pushBranch } from '../git/branch.js';
+import { currentBranch, uncommittedFiles } from '../git/repo.js';
+import { baseCommit, branchExists, commitsAhead, worktreeAt } from '../git/worktree.js';
+import { BRANCH } from '../model/values.js';
+import { type TicketReview, ticketReview } from '../ops/context.js';
+import { execute, type Session } from '../ops/engine.js';
+import { loadBoard } from '../ops/load.js';
+import { ticketUpdate } from '../ops/tickets.js';
+import { ticketComment } from '../ops/workflow.js';
+import { redact } from './redact.js';
+import { closeWorktree, isRunBranch, worktreeFolder } from './worktree.js';
+
+/** A program and the arguments before Clara's own, so tests can stand in for `gh`. */
+export interface Program {
+  command: string;
+  args: readonly string[];
+}
+
+export const GH: Program = { command: 'gh', args: [] };
+
+/** The remote a pull request's branch is pushed to. */
+export const REMOTE = 'origin';
+
+/** How long `gh` may take to open a pull request. */
+const GH_TIMEOUT_MS = 120_000;
+
+/** The most of the ticket's description a pull request's body carries. */
+const DESCRIPTION_CAP = 6_000;
+
+export interface LandOptions {
+  /** The main checkout. */
+  root: string;
+  /** CLARA_HOME, where the ticket's worktree is. */
+  home: string;
+  session: Session;
+  env: Record<string, string | undefined>;
+  /** The person landing the work: the pull request and the merge are theirs. */
+  by: string;
+  ticket: string;
+  /** GitHub's command line. Default: `gh` from the PATH. */
+  gh?: Program;
+}
+
+/** The ticket's branch, the branch it lands on, and how many commits it brings. */
+interface Landing {
+  id: string;
+  branch: string;
+  base: string;
+  commits: number;
+}
+
+/**
+ * Nothing to land, and why. `expected` is false when no one would have looked for a landing:
+ * the board asks for none, or the ticket names no branch, as when a person worked on it.
+ */
+export interface NoLanding {
+  how: 'none';
+  why: string;
+  expected: boolean;
+}
+
+export type LandingPlan = NoLanding | ({ how: 'pr' } & Landing) | ({ how: 'merge' } & Landing);
+
+export type Landed =
+  | NoLanding
+  | {
+      how: 'pr';
+      branch: string;
+      url: string;
+      /** gh found a pull request open for the branch already, and Clara used it. */
+      existed: boolean;
+      /** What tidying up after landing could not do; the work is landed all the same. */
+      left?: string;
+    }
+  | {
+      how: 'merge';
+      branch: string;
+      base: string;
+      commit: string;
+      /** Whether Clara deleted the branch: only a branch it made for the ticket. */
+      deleted: boolean;
+      left?: string;
+    };
+
+function blocked(message: string, hint: string, details?: Record<string, unknown>): never {
+  throw fail('LAND_BLOCKED', message, hint, details);
+}
+
+const SWITCH_MODE =
+  'Or change what approval does with `clara config conductor.on_approve merge` (or `none`).';
+
+/**
+ * What landing the ticket would do, checked against the repository as it is now. Refuses with
+ * LAND_BLOCKED when it could not be done, before anything changes.
+ */
+export async function planLanding(options: LandOptions): Promise<LandingPlan> {
+  const { root } = options;
+  const config = (await loadBoard(options.session.storage)).config;
+  const review = (await execute(ticketReview, options.session, options.by, { id: options.ticket }))
+    .value;
+  const id = review.ticket.id;
+  const how = config.conductor.on_approve;
+  if (how === 'none') {
+    return {
+      how: 'none',
+      why: 'The board lands nothing on approval (conductor.on_approve).',
+      expected: false,
+    };
+  }
+  if (review.ticket.pr !== undefined) {
+    return {
+      how: 'none',
+      why: `It has a pull request already: ${review.ticket.pr}`,
+      expected: true,
+    };
+  }
+  const branch = review.handed_in?.branch ?? review.ticket.branch;
+  if (branch === undefined) {
+    return { how: 'none', why: 'It names no branch to land.', expected: false };
+  }
+  if (!BRANCH.test(branch)) {
+    blocked(
+      `${id} names ${JSON.stringify(branch)} as its branch, which is not a branch name Clara passes to git.`,
+      `Set its branch with \`clara edit ${id} --branch <name>\`, then approve again.`,
+      { branch },
+    );
+  }
+  if (!branchExists(root, branch)) {
+    return { how: 'none', why: `Its branch ${branch} is not in this repository.`, expected: true };
+  }
+  const base = config.conductor.base_branch;
+  const from = baseCommit(root, base);
+  if (from === undefined) {
+    blocked(
+      `The base branch ${base} is not in this repository, so there is nothing to land ${branch} on.`,
+      'Set the base branch with `clara config conductor.base_branch <name>`, then approve again.',
+      { base },
+    );
+  }
+  const commits = commitsAhead(root, from, branch).length;
+  if (commits === 0) {
+    return { how: 'none', why: `${branch} has nothing that ${base} lacks.`, expected: true };
+  }
+
+  if (how === 'pr') {
+    if (!hasRemote(root, REMOTE)) {
+      blocked(
+        `This repository has no remote named ${REMOTE} to push ${branch} to.`,
+        `Add one with \`git remote add ${REMOTE} <url>\`, then approve again. ${SWITCH_MODE}`,
+        { remote: REMOTE },
+      );
+    }
+    const gh = options.gh ?? GH;
+    const version = spawnSync(gh.command, [...gh.args, '--version'], {
+      cwd: root,
+      env: ghEnv(options.env),
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 10_000,
+    });
+    if (version.status !== 0) {
+      blocked(
+        "GitHub's gh command is not installed here, or does not start, so Clara cannot open the pull request.",
+        `Install it from https://cli.github.com and sign in with \`gh auth login\`, then approve again. ${SWITCH_MODE}`,
+      );
+    }
+    return { how: 'pr', id, branch, base, commits };
+  }
+
+  const here = currentBranch(root);
+  if (here !== base) {
+    blocked(
+      `The checkout is on ${here ?? 'no branch'}, not ${base}, so Clara cannot merge ${branch} into ${base} here.`,
+      `Switch to it with \`git switch ${base}\`, then approve again.`,
+      { checkout: here ?? null, base },
+    );
+  }
+  const dirty = uncommittedFiles(root) ?? [];
+  if (dirty.length > 0) {
+    const shown = dirty.slice(0, 5).join(', ');
+    blocked(
+      `The checkout has changes that are not committed: ${shown}${dirty.length > 5 ? ', …' : ''}.`,
+      'Clara merges only into a clean checkout. Commit or stash them, then approve again.',
+      { files: dirty },
+    );
+  }
+  const conflicts = mergeConflicts(root, base, branch) ?? [];
+  if (conflicts.length > 0) {
+    const shown = conflicts.slice(0, 5).join(', ');
+    blocked(
+      `${branch} conflicts with ${base} in ${shown}${conflicts.length > 5 ? ', …' : ''}.`,
+      `Merge ${base} into ${branch} and resolve the conflicts, then approve again; or send it back with \`clara request-changes ${id} "<note>"\`.`,
+      { files: conflicts },
+    );
+  }
+  return { how: 'merge', id, branch, base, commits };
+}
+
+/**
+ * Lands the work as planned. Call it once the approval is recorded. Fails with LAND_FAILED,
+ * whose hint says that approving again lands it.
+ */
+export async function land(options: LandOptions, plan: LandingPlan): Promise<Landed> {
+  if (plan.how === 'none') return plan;
+  const again = `${plan.id} is approved. Fix what is said above, then run \`clara approve ${plan.id}\` again to land it.`;
+  try {
+    return plan.how === 'pr'
+      ? await openPullRequest(options, plan, again)
+      : await mergeLocally(options, plan);
+  } catch (error) {
+    if (isClaraError(error) && error.code === 'GIT_ERROR') {
+      throw fail('LAND_FAILED', error.message, again, { branch: plan.branch });
+    }
+    throw error;
+  }
+}
+
+async function openPullRequest(
+  options: LandOptions,
+  plan: Extract<LandingPlan, { how: 'pr' }>,
+  again: string,
+): Promise<Landed> {
+  const { root } = options;
+  pushBranch(root, REMOTE, plan.branch);
+  const review = (await execute(ticketReview, options.session, options.by, { id: plan.id })).value;
+  const gh = options.gh ?? GH;
+  const ran = spawnSync(
+    gh.command,
+    [
+      ...gh.args,
+      'pr',
+      'create',
+      '--base',
+      plan.base,
+      '--head',
+      plan.branch,
+      '--title',
+      `${review.ticket.id}: ${review.ticket.title}`,
+      '--body-file',
+      '-',
+    ],
+    {
+      cwd: root,
+      env: ghEnv(options.env),
+      input: pullRequestBody(review, options.by),
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      timeout: GH_TIMEOUT_MS,
+      maxBuffer: 1024 * 1024,
+    },
+  );
+  const out = ran.stdout ?? '';
+  const err = ran.stderr ?? '';
+  let url = pullRequestUrl(out);
+  let existed = false;
+  if (ran.status !== 0 || url === undefined) {
+    // gh refuses a second pull request for the same branch, and names the first.
+    const first = /already exists/i.test(err) ? pullRequestUrl(err) : undefined;
+    if (first === undefined) {
+      const said =
+        redact(err, options.env).trim().split('\n').slice(0, 4).join(' ') ||
+        ran.error?.message ||
+        'gh gave no reason';
+      throw fail(
+        'LAND_FAILED',
+        `gh could not open the pull request for ${plan.branch}: ${said}`,
+        again,
+        {
+          branch: plan.branch,
+        },
+      );
+    }
+    url = first;
+    existed = true;
+  }
+  await execute(ticketUpdate, options.session, options.by, { id: plan.id, pr: url });
+  // The pull request has the branch now; the ticket's worktree is done with.
+  const tidy = tidyUp(options, plan.id, plan.branch, false);
+  return {
+    how: 'pr',
+    branch: plan.branch,
+    url,
+    existed,
+    ...(tidy.left !== undefined && { left: tidy.left }),
+  };
+}
+
+async function mergeLocally(
+  options: LandOptions,
+  plan: Extract<LandingPlan, { how: 'merge' }>,
+): Promise<Landed> {
+  const review = (await execute(ticketReview, options.session, options.by, { id: plan.id })).value;
+  const commit = mergeBranch(
+    options.root,
+    plan.branch,
+    `Merge ${review.ticket.id}: ${review.ticket.title}`,
+  );
+  await execute(ticketComment, options.session, options.by, {
+    id: plan.id,
+    text: `Merged ${plan.branch} into ${plan.base} as ${commit.slice(0, 12)}.`,
+  });
+  // A branch Clara made for the ticket goes with its worktree; a person's own branch stays.
+  const tidy = tidyUp(options, plan.id, plan.branch, isRunBranch(plan.branch, plan.id));
+  return {
+    how: 'merge',
+    branch: plan.branch,
+    base: plan.base,
+    commit,
+    deleted: tidy.deleted,
+    ...(tidy.left !== undefined && { left: tidy.left }),
+  };
+}
+
+/**
+ * Closes the ticket's worktree once its work has landed. The work is landed whatever happens
+ * here, so a failure is reported, not raised: approving again would find nothing to land.
+ */
+function tidyUp(
+  options: LandOptions,
+  id: string,
+  branch: string,
+  deleteBranch: boolean,
+): { deleted: boolean; left?: string } {
+  try {
+    return { deleted: closeTicketWorktree(options, id, branch, deleteBranch) };
+  } catch (error) {
+    if (!(isClaraError(error) && error.code === 'GIT_ERROR')) throw error;
+    return { deleted: false, left: error.message };
+  }
+}
+
+/**
+ * Removes the ticket's worktree under CLARA_HOME, and its branch when asked. Returns whether
+ * the branch was deleted. A worktree a person made elsewhere is never touched.
+ */
+export function closeTicketWorktree(
+  options: Pick<LandOptions, 'root' | 'home'>,
+  id: string,
+  branch: string,
+  deleteBranch: boolean,
+): boolean {
+  const path = worktreeFolder(options.home, options.root, id);
+  const ours = worktreeAt(options.root, path);
+  if (ours === undefined && !deleteBranch) return false;
+  closeWorktree({
+    root: options.root,
+    path,
+    branch,
+    deleteBranch: deleteBranch && (ours === undefined || ours.branch === branch),
+  });
+  return deleteBranch && !branchExists(options.root, branch);
+}
+
+/** gh asks nothing and prints no colour or update notice when Clara runs it. */
+function ghEnv(env: Record<string, string | undefined>): Record<string, string | undefined> {
+  return { ...env, GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', NO_COLOR: '1' };
+}
+
+/** The last pull request address in gh's words. */
+function pullRequestUrl(text: string): string | undefined {
+  const found = [...text.matchAll(/https:\/\/[^\s<>"'`\\]+\/pull\/\d+/g)];
+  return found.at(-1)?.[0];
+}
+
+// -----------------------------------------------------------------------------------------
+// The pull request's body
+// -----------------------------------------------------------------------------------------
+
+const ZERO_WIDTH_SPACE = '​';
+
+/**
+ * Ticket text written by agents and strangers, made unable to act on GitHub: an `@name`
+ * would notify that person, and `fixes #12` would close issue 12 when the pull request
+ * merges. A zero-width space after the `@` and after the keyword keeps the words readable.
+ */
+export function defuse(text: string): string {
+  return (
+    text
+      // Not an email address: GitHub mentions only an `@` that follows no word.
+      .replace(/(?<![\w.+-])@(?=[A-Za-z0-9])/g, `@${ZERO_WIDTH_SPACE}`)
+      .replace(
+        /\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?)(?=:?[ \t]+(?:[\w.-]+\/[\w.-]+)?#\d|:?[ \t]+https?:\/\/)/gi,
+        `$1${ZERO_WIDTH_SPACE}`,
+      )
+  );
+}
+
+function seconds(ms: number): string {
+  return ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`;
+}
+
+/**
+ * The pull request's body, from the ticket: what was done, the criteria, the checks on the
+ * commit handed in, and the description, folded away. Every piece of ticket text in it is
+ * defused.
+ */
+export function pullRequestBody(review: TicketReview, by: string): string {
+  const { ticket, handed_in: handedIn, checks } = review;
+  const lines: string[] = [];
+  const summary = handedIn?.summary.trim() ?? '';
+  if (summary !== '') lines.push(defuse(summary), '');
+  lines.push(`**Ticket:** ${ticket.id} · ${defuse(ticket.title)}`);
+  if (review.criteria.length > 0) {
+    lines.push('', '### Acceptance criteria', '');
+    for (const criterion of review.criteria) {
+      lines.push(`- [${criterion.done ? 'x' : ' '}] ${defuse(criterion.text)}`);
+    }
+  }
+  if (checks !== undefined) {
+    const short = checks.commit.slice(0, 12);
+    const failed = checks.results.filter((result) => !result.passed).length;
+    lines.push(
+      '',
+      '### Checks',
+      '',
+      checks.passed
+        ? `All ${checks.results.length} passed on \`${short}\`:`
+        : `${failed} of ${checks.results.length} failed on \`${short}\`${checks.missing.length > 0 ? `, and ${checks.missing.join(', ')} did not run` : ''}:`,
+      '',
+    );
+    for (const result of checks.results) {
+      lines.push(
+        `- ${result.passed ? '✓' : '✗'} ${defuse(result.name)} (${seconds(result.duration_ms)})`,
+      );
+    }
+  }
+  const description = review.description.trim();
+  if (description !== '') {
+    const cut =
+      description.length > DESCRIPTION_CAP
+        ? `${description.slice(0, DESCRIPTION_CAP)}\n\n[…]`
+        : description;
+    lines.push('', '<details><summary>Description</summary>', '', defuse(cut), '', '</details>');
+  }
+  const approved = `approved by ${defuse(by)}, and opened by Clara.`;
+  lines.push(
+    '',
+    '---',
+    handedIn === undefined
+      ? `A${approved.slice(1)}`
+      : `Handed in by ${defuse(handedIn.actor)}; ${approved}`,
+  );
+  return `${lines.join('\n')}\n`;
+}

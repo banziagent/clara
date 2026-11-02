@@ -33,6 +33,14 @@ export function fakeClaude(): AgentAdapter {
   return claudeAdapter({ command: process.execPath, args: [FAKE_AGENT] });
 }
 
+/** The stand-in for GitHub's `gh` (test/fixtures/fake-gh.mjs); FAKE_GH_MODE says how it goes. */
+export const FAKE_GH = join(root, 'test', 'fixtures', 'fake-gh.mjs');
+
+/** `gh` as landing starts it, but the fake one. */
+export function fakeGh(): { command: string; args: string[] } {
+  return { command: process.execPath, args: [FAKE_GH] };
+}
+
 /** `clara` from source, so what it starts needs no build. */
 export function claraFromSource(): { command: string; args: string[] } {
   const loader = pathToFileURL(join(root, 'node_modules', 'tsx', 'dist', 'loader.mjs')).href;

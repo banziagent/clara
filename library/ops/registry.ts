@@ -4,7 +4,7 @@
  */
 import { activityInbox, activityList, activityUndo } from './activity.js';
 import { boardGet } from './board.js';
-import { ideaGet, ideaUpdate, ticketContext } from './context.js';
+import { ideaGet, ideaUpdate, ticketContext, ticketReview } from './context.js';
 import type { Door, Operation } from './define.js';
 import { doctorCheck, doctorFix } from './doctor.js';
 import {
@@ -75,6 +75,7 @@ export const OPERATIONS: readonly AnyOperation[] = [
   ticketCreate,
   ticketGet,
   ticketContext,
+  ticketReview,
   ticketList,
   ticketNext,
   ticketUpdate,

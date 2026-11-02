@@ -1,8 +1,9 @@
 /**
  * D15, privacy: "no telemetry, no update checks, no network calls beyond the ones the user
  * configured." Clara has nobody to call. The board is files in the repository, git is asked
- * only about the checkout, and the only other programs it starts are the person's editor and
- * the checks they trusted.
+ * only about the checkout, and the only other programs it starts are the ones a person chose:
+ * their editor, the checks they trusted, the agents they installed. The one call that leaves
+ * the machine is landing work a person approved, to the remote and with the `gh` they set up.
  *
  * Two kinds of test hold it to that. One runs every command a person or an agent would, with
  * every way out of the process trapped, and expects the trap to stay empty. The other reads
@@ -172,15 +173,16 @@ describe('what the source can reach (D15)', () => {
     }
   });
 
-  it('starts programs from ten places only, each for a reason a person chose', () => {
+  it('starts programs from eleven places only, each for a reason a person chose', () => {
     // git answers questions about the checkout (repo.ts), and makes and removes the worktrees
     // runs work in, under CLARA_HOME, through one runner (exec.ts); the editor is VISUAL or EDITOR; the browser
     // opens only on `clara serve --open`; checks are the board's own commands, run only once
     // trusted (commands.test.ts); an agent CLI the person installed is asked its version and
     // whether it is signed in (probe.ts), and nothing else; the board's router command runs
     // only once trusted, like the checks (route.ts); a dispatched run starts the agent CLI a
-    // person installed, in the run's worktree (dispatch.ts); and on Windows, `taskkill` stops
-    // a process Clara started, with everything it started (process.ts).
+    // person installed, in the run's worktree (dispatch.ts); approving work opens its pull
+    // request with the `gh` the person installed and signed in to (land.ts); and on Windows,
+    // `taskkill` stops a process Clara started, with everything it started (process.ts).
     const starters = source().filter((path) => /['"]node:child_process['"]/.test(text(path)));
     expect(starters.sort()).toEqual([
       join('cli', 'custom.ts'),
@@ -188,6 +190,7 @@ describe('what the source can reach (D15)', () => {
       join('cli', 'serve.ts'),
       join('library', 'conductor', 'dispatch.ts'),
       join('library', 'conductor', 'gates.ts'),
+      join('library', 'conductor', 'land.ts'),
       join('library', 'conductor', 'probe.ts'),
       join('library', 'conductor', 'process.ts'),
       join('library', 'conductor', 'route.ts'),
@@ -196,7 +199,7 @@ describe('what the source can reach (D15)', () => {
     ]);
   });
 
-  it('asks git only what it can answer from the checkout, never a remote', () => {
+  it('asks git only about the checkout, and reaches a remote only to land approved work', () => {
     const LOCAL = new Set([
       'rev-parse',
       'symbolic-ref',
@@ -207,20 +210,40 @@ describe('what the source can reach (D15)', () => {
       'show-ref',
       'branch',
       'rev-list',
+      // What a review shows of a branch, and the merge that lands it (branch.ts).
+      'diff',
+      'merge-tree',
+      'merge',
+      'remote',
     ]);
     const worktree = text(join('library', 'git', 'worktree.ts'));
+    const branch = text(join('library', 'git', 'branch.ts'));
+    const named = (source: string) =>
+      [...source.matchAll(/\bgit\(\s*root,\s*\[\s*'([a-z-]+)'/g)].map((match) => match[1]);
     const asked = [
-      ...[...text(join('library', 'git', 'repo.ts')).matchAll(/git\(cwd, \[\s*'([a-z-]+)'/g)],
-      ...[...worktree.matchAll(/git\(root, \[\s*'([a-z-]+)'/g)],
-      ...[...text(join('cli', 'run.ts')).matchAll(/'git',\s*\[\s*'([a-z-]+)'/g)],
-    ].map((match) => match[1] as string);
-    expect(asked.length).toBeGreaterThanOrEqual(12);
+      ...[...text(join('library', 'git', 'repo.ts')).matchAll(/git\(cwd, \[\s*'([a-z-]+)'/g)].map(
+        (match) => match[1],
+      ),
+      ...named(worktree),
+      ...named(branch).filter((command) => command !== 'push'),
+      ...[...text(join('cli', 'run.ts')).matchAll(/'git',\s*\[\s*'([a-z-]+)'/g)].map(
+        (match) => match[1],
+      ),
+    ] as string[];
+    expect(asked.length).toBeGreaterThanOrEqual(20);
     for (const command of asked) expect(LOCAL, command).toContain(command);
-    // Every call in worktree.ts names its command in place, so none escapes the check above.
-    expect(worktree.match(/\bgit\(root, /g)?.length).toBe(
-      worktree.match(/\bgit\(root, \[\s*'[a-z-]+'/g)?.length,
-    );
-    // And git itself is started from these files only: exec.ts runs what worktree.ts names.
+    // Every call in worktree.ts and branch.ts names its command in place, so none escapes.
+    for (const file of [worktree, branch]) {
+      expect(file.match(/\bgit\(\s*root,/g)?.length).toBe(named(file).length);
+    }
+    // One push, in one function, called from landing only.
+    expect(named(branch).filter((command) => command === 'push')).toHaveLength(1);
+    const pushers = source().filter((path) => /\bpushBranch\(/.test(text(path)));
+    expect(pushers.sort()).toEqual([
+      join('library', 'conductor', 'land.ts'),
+      join('library', 'git', 'branch.ts'),
+    ]);
+    // And git itself is started from these files only: exec.ts runs what the others name.
     const starting = [join('git', 'repo.ts'), join('git', 'exec.ts'), join('cli', 'run.ts')];
     for (const path of source()) {
       if (starting.some((end) => path.endsWith(end))) continue;
@@ -230,6 +253,9 @@ describe('what the source can reach (D15)', () => {
     const runners = source().filter((path) =>
       /from '\.\/exec\.js'|git\/exec\.js'/.test(text(path)),
     );
-    expect(runners).toEqual([join('library', 'git', 'worktree.ts')]);
+    expect(runners.sort()).toEqual([
+      join('library', 'git', 'branch.ts'),
+      join('library', 'git', 'worktree.ts'),
+    ]);
   });
 });

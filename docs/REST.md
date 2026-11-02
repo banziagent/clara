@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`. |
-| `POST /api/ops/<name>` | Runs one of the 48 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 49 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 
 Anything else under `/api/` is 404, and any other path is a file of the web app or 404.
@@ -87,6 +87,7 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`ticket.create`](#ticketcreate) | Create a ticket |  |
 | [`ticket.get`](#ticketget) | Show a ticket | yes |
 | [`ticket.context`](#ticketcontext) | Gather what a ticket needs | yes |
+| [`ticket.review`](#ticketreview) | Show what a ticket handed in | yes |
 | [`ticket.list`](#ticketlist) | List tickets | yes |
 | [`ticket.next`](#ticketnext) | Find the next ticket to work on | yes |
 | [`ticket.update`](#ticketupdate) | Edit a ticket |  |
@@ -235,6 +236,16 @@ It takes an empty object, `{}`.
 | --- | --- | --- | --- |
 | `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
 | `budget` | whole number from 2000 to 200000 |  | How much board text to gather, in characters (about four to a token). Default 16000. |
+
+### ticket.review
+
+**Show what a ticket handed in.** What a reviewer reads: the summary, commit, branch and pull request of the latest completion, the checks recorded on that commit, the acceptance criteria and description, and what reviewers said since. Read only; a ticket never handed in has no `handed_in`.
+
+`POST /api/ops/ticket.review`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
 
 ### ticket.list
 

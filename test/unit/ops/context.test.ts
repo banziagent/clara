@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { serializeConfig } from '../../../library/format/config.js';
-import { cutText, ideaGet, ideaUpdate, ticketContext } from '../../../library/ops/context.js';
-import { projectStandup } from '../../../library/ops/project.js';
+import {
+  cutText,
+  ideaGet,
+  ideaUpdate,
+  ticketContext,
+  ticketReview,
+} from '../../../library/ops/context.js';
+import { configSet, projectStandup } from '../../../library/ops/project.js';
 import { ticketLink, ticketList } from '../../../library/ops/tickets.js';
 import {
   ticketAnswer,
@@ -12,6 +18,7 @@ import {
   ticketComment,
   ticketComplete,
   ticketRequestChanges,
+  verifyRecord,
 } from '../../../library/ops/workflow.js';
 import {
   AGENT,
@@ -301,6 +308,109 @@ describe('ticket.context', () => {
     expect((await board.refuse(ticketContext, AGENT, { id: '1', budget: 10 })).code).toBe(
       'INVALID_INPUT',
     );
+  });
+});
+
+describe('ticket.review', () => {
+  const OTHER = 'aaaaaaa1be04d1c58e6a0f2b9d4e7c1a5b8f6e20';
+  const run = (commit: string, passed = true) => ({
+    commit,
+    results: [
+      {
+        name: 'test',
+        passed,
+        exit_code: passed ? 0 : 1,
+        duration_ms: 4200,
+        tail: passed ? 'ok' : '1 failed: links expire',
+      },
+    ],
+  });
+
+  async function handedIn(board: TestBoard) {
+    const id = await board.create('Add email sign-in', {
+      description: 'Send a link that signs the person in.',
+      criteria: ['Links expire after 15 minutes', 'A used link cannot be used again'],
+    });
+    await board.run(ticketClaim, AGENT, { id });
+    await board.run(verifyRecord, AGENT, { id, ...run(OTHER, false) });
+    await board.run(verifyRecord, AGENT, { id, ...run(COMMIT) });
+    await board.run(ticketComplete, AGENT, {
+      id,
+      summary: 'Links expire, and a used one is refused.',
+      commit: COMMIT,
+      branch: 'clara/GEN-1-add-email-sign-in',
+    });
+    // A later run on another commit is not about the work handed in.
+    await board.run(verifyRecord, PERSON, { id, ...run(OTHER, false) });
+    return id;
+  }
+
+  it('shows what was handed in, and the checks on the very commit handed in', async () => {
+    const board = boardWithIdea();
+    const id = await handedIn(board);
+    const review = (await board.run(ticketReview, PERSON, { id })).value;
+    expect(review.ticket).toMatchObject({ id, status: 'in_review', assignee: AGENT });
+    expect(review.ticket).not.toHaveProperty('body');
+    expect(review.description).toBe('Send a link that signs the person in.');
+    expect(review.criteria.map((criterion) => criterion.text)).toEqual([
+      'Links expire after 15 minutes',
+      'A used link cannot be used again',
+    ]);
+    expect(review.handed_in).toEqual({
+      ts: expect.any(String),
+      actor: AGENT,
+      summary: 'Links expire, and a used one is refused.',
+      commit: COMMIT,
+      branch: 'clara/GEN-1-add-email-sign-in',
+    });
+    expect(review.checks).toMatchObject({ commit: COMMIT, passed: true, missing: [] });
+    // The board keeps nothing of a passing check's output.
+    expect(review.checks?.results).toEqual([
+      { name: 'test', passed: true, exit_code: 0, duration_ms: 4200, tail: '' },
+    ]);
+    expect(review.reviews).toEqual([]);
+  });
+
+  it('lists what reviewers said since the latest hand-in, oldest first', async () => {
+    const board = boardWithIdea();
+    const id = await handedIn(board);
+    await board.run(ticketRequestChanges, PERSON, { id, note: 'Say when a link expired.' });
+    const next = 'bbbbbbb1be04d1c58e6a0f2b9d4e7c1a5b8f6e20';
+    await board.run(verifyRecord, AGENT, { id, ...run(next) });
+    await board.run(ticketComplete, AGENT, { id, summary: 'Now it says so.', commit: next });
+    await board.run(ticketComment, OTHER_PERSON, { id, text: 'Reads well.' });
+    await board.run(ticketApprove, PERSON, { id, note: 'Ship it.' });
+
+    const review = (await board.run(ticketReview, AGENT, { id })).value;
+    expect(review.handed_in).toMatchObject({ summary: 'Now it says so.', commit: next });
+    expect(review.checks).toMatchObject({ commit: next, passed: true });
+    // The branch is the ticket's when the latest hand-in did not name one.
+    expect(review.handed_in?.branch).toBe('clara/GEN-1-add-email-sign-in');
+    expect(review.reviews.map(({ actor, verdict, note }) => ({ actor, verdict, note }))).toEqual([
+      { actor: OTHER_PERSON, verdict: 'commented', note: 'Reads well.' },
+      { actor: PERSON, verdict: 'approved', note: 'Ship it.' },
+    ]);
+  });
+
+  it('judges the checks by the board as it is now, and shows nothing for no hand-in', async () => {
+    const board = boardWithIdea();
+    const fresh = await board.create('Nothing yet');
+    const untouched = (await board.run(ticketReview, PERSON, { id: fresh })).value;
+    expect(untouched.handed_in).toBeUndefined();
+    expect(untouched.checks).toBeUndefined();
+    expect(untouched.reviews).toEqual([]);
+
+    const id = await handedIn(board);
+    const lint = { name: 'lint', run: 'npm run lint', timeout_s: 60 };
+    await board.run(configSet, PERSON, { key: 'checks', value: [...CHECKS, lint] });
+    const review = (await board.run(ticketReview, PERSON, { id })).value;
+    // A check added since the run has no result, so the run passes nothing now.
+    expect(review.checks).toMatchObject({ commit: COMMIT, passed: false, missing: ['lint'] });
+  });
+
+  it('refuses a ticket that is not there', async () => {
+    const board = boardWithIdea();
+    expect((await board.refuse(ticketReview, PERSON, { id: 'GEN-404' })).code).toBe('NOT_FOUND');
   });
 });
 

@@ -17,6 +17,7 @@ import { IDEA_PATH } from '../format/paths.js';
 import { concerns, effectiveEvents, movedCreations } from '../log/log.js';
 import type { Event, Ticket } from '../model/types.js';
 import { unmetDependencies } from '../rules/deps.js';
+import { judgeRun } from '../rules/review.js';
 import { idIn, ticketOut } from './common.js';
 import { defineOperation } from './define.js';
 import type { Transaction } from './tx.js';
@@ -344,6 +345,131 @@ export const ticketContext = defineOperation({
     if (epic !== undefined) pack.epic = epic;
     if (parentTicket !== undefined) pack.parent = briefOf(parentTicket);
     return pack;
+  },
+});
+
+// -----------------------------------------------------------------------------------------
+// What a ticket handed in
+// -----------------------------------------------------------------------------------------
+
+const VERDICTS = ['approved', 'changes_requested', 'rejected', 'commented'] as const;
+
+const checkOut = z.object({
+  name: z.string(),
+  passed: z.boolean(),
+  exit_code: z.number().nullable(),
+  duration_ms: z.number(),
+  tail: z.string(),
+});
+
+const reviewOutput = z.object({
+  ticket: ticketOut.omit({ body: true }),
+  /** The body without the criteria and the handoff note. */
+  description: z.string(),
+  criteria: z.array(z.object({ text: z.string(), done: z.boolean() })),
+  /** The latest completion: who handed the work in, when, and what they said of it. */
+  handed_in: z
+    .object({
+      ts: z.string(),
+      actor: z.string(),
+      summary: z.string(),
+      commit: z.string().optional(),
+      branch: z.string().optional(),
+      pr: z.string().optional(),
+    })
+    .optional(),
+  /**
+   * The checks recorded on the commit handed in, newest run. `passed` is judged against the
+   * board's checks as they are now: a check added since has no result, and passes nothing.
+   */
+  checks: z
+    .object({
+      ts: z.string(),
+      actor: z.string(),
+      commit: z.string(),
+      passed: z.boolean(),
+      missing: z.array(z.string()),
+      results: z.array(checkOut),
+    })
+    .optional(),
+  /** What reviewers said since the work was handed in, oldest first. */
+  reviews: z.array(
+    z.object({
+      ts: z.string(),
+      actor: z.string(),
+      verdict: z.enum(VERDICTS),
+      note: z.string().optional(),
+    }),
+  ),
+});
+
+export type TicketReview = z.infer<typeof reviewOutput>;
+
+export const ticketReview = defineOperation({
+  name: 'ticket.review',
+  title: 'Show what a ticket handed in',
+  description:
+    'What a reviewer reads: the summary, commit, branch and pull request of the latest completion, the checks recorded on that commit, the acceptance criteria and description, and what reviewers said since. Read only; a ticket never handed in has no `handed_in`.',
+  input: z.strictObject({ id: idIn }),
+  output: reviewOutput,
+  callers: PEOPLE_AND_AGENTS,
+  doors: ['cli', 'rest', 'sdk'],
+  readOnly: true,
+  async run(tx, input) {
+    const ticket = tx.anyTicket(input.id);
+    const events = ticketEvents(ticket.id, (await tx.log()).events);
+    const { body, ...front } = ticket;
+    const result: TicketReview = {
+      ticket: front,
+      description: descriptionOf(body),
+      criteria: parseCriteria(body),
+      reviews: [],
+    };
+    const at = events.own.findIndex((event) => event.kind === 'completed');
+    if (at === -1) return result;
+    const completed = events.own[at] as Event;
+    const commit = text(completed, 'commit');
+    const branch = text(completed, 'branch') ?? ticket.branch;
+    const pr = text(completed, 'pr') ?? ticket.pr;
+    result.handed_in = {
+      ts: completed.ts,
+      actor: completed.actor,
+      summary: text(completed, 'summary') ?? '',
+      ...(commit !== undefined && { commit }),
+      ...(branch !== undefined && { branch }),
+      ...(pr !== undefined && { pr }),
+    };
+    // The newest run on the commit handed in, before or after it was handed in.
+    const run =
+      commit === undefined
+        ? undefined
+        : events.own.find((event) => event.kind === 'verified' && text(event, 'commit') === commit);
+    if (run !== undefined && commit !== undefined) {
+      const verdict = judgeRun(run.data, tx.config.checks);
+      const results = Array.isArray(run.data?.results) ? run.data.results : [];
+      result.checks = {
+        ts: run.ts,
+        actor: run.actor,
+        commit,
+        passed: verdict.passed,
+        missing: verdict.missing,
+        results: results.flatMap((raw) => {
+          const parsed = checkOut.safeParse({ tail: '', ...(raw as object) });
+          return parsed.success ? [parsed.data] : [];
+        }),
+      };
+    }
+    for (const event of events.own.slice(0, at).reverse()) {
+      if (!(VERDICTS as readonly string[]).includes(event.kind)) continue;
+      const note = text(event, event.kind === 'commented' ? 'text' : 'note');
+      result.reviews.push({
+        ts: event.ts,
+        actor: event.actor,
+        verdict: event.kind as (typeof VERDICTS)[number],
+        ...(note !== undefined && { note }),
+      });
+    }
+    return result;
   },
 });
 

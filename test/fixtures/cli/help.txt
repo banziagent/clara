@@ -37,6 +37,7 @@ Tickets
 
 Review
   verify <id>                     Run the board's checks on the current commit and record the results
+  review <id>                     Show what a ticket handed in
   approve <id> [note...]          Approve work in review
   request-changes <id> <note...>  Send work back for changes
   reject <id> <note...>           Reject work in review

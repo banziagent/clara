@@ -866,6 +866,21 @@ const logs: Custom = async (context, input) => {
   return runLogs(context, input);
 };
 
+const review: Custom = async (context, input) => {
+  const { runReview } = await import('./review.js');
+  return runReview(context, input);
+};
+
+const approve: Custom = async (context, input) => {
+  const { runApprove } = await import('./review.js');
+  return runApprove(context, input);
+};
+
+const reject: Custom = async (context, input) => {
+  const { runReject } = await import('./review.js');
+  return runReject(context, input);
+};
+
 const stop: Custom = async (context, input) => {
   const { runStop } = await import('./runs.js');
   return runStop(context, input);
@@ -907,4 +922,7 @@ export const CUSTOM: Record<string, Custom> = {
   runs,
   logs,
   stop,
+  review,
+  approve,
+  reject,
 };
