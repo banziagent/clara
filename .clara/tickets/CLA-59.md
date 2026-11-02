@@ -2,7 +2,7 @@
 id: CLA-59
 title: "Dispatch: one ticket from todo to review"
 type: story
-status: in_progress
+status: done
 priority: p1
 assignee: agent:claude
 labels: [m5, conductor]
@@ -10,8 +10,9 @@ epic: CLA-24
 depends_on: [CLA-56, CLA-57, CLA-58]
 rank: i0cx
 created: 2026-11-18T12:16:24Z
-updated: 2026-11-18T15:46:42Z
+updated: 2026-11-18T16:48:36Z
 started: 2026-11-18T14:47:35Z
+completed: 2026-11-18T16:48:36Z
 ---
 
 clara start <id>: route the ticket, make the worktree, claim it for the agent, build the prompt with ticket text fenced as data, run the agent, run the gates on its commit, retry with what failed, and bring it to review verified or blocked with the reason.
