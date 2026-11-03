@@ -180,7 +180,7 @@ describe('what the source can reach (D15)', () => {
     // trusted (commands.test.ts); an agent CLI the person installed is asked its version and
     // whether it is signed in (probe.ts), and nothing else; the board's router command runs
     // only once trusted, like the checks (route.ts); a dispatched run starts the agent CLI a
-    // person installed, in the run's worktree (dispatch.ts); approving work opens its pull
+    // person installed, in the run's worktree (call.ts, the one place an agent is called); approving work opens its pull
     // request with the `gh` the person installed and signed in to (land.ts); and on Windows,
     // `taskkill` stops a process Clara started, with everything it started (process.ts).
     const starters = source().filter((path) => /['"]node:child_process['"]/.test(text(path)));
@@ -188,7 +188,7 @@ describe('what the source can reach (D15)', () => {
       join('cli', 'custom.ts'),
       join('cli', 'run.ts'),
       join('cli', 'serve.ts'),
-      join('library', 'conductor', 'dispatch.ts'),
+      join('library', 'conductor', 'call.ts'),
       join('library', 'conductor', 'gates.ts'),
       join('library', 'conductor', 'land.ts'),
       join('library', 'conductor', 'probe.ts'),
