@@ -100,7 +100,9 @@ describe('other schemas', () => {
     const { body, ...front } = defaultAgent('claude', 'claude-code');
     expect(body).toBe('');
     expect(agentFrontSchema.parse({ name: 'claude', adapter: 'claude-code' })).toEqual(front);
-    expect(AGENT_KEYS).toEqual(Object.keys(front));
+    // Profiles are written in this order. `command` is the one key with no default: only a
+    // custom agent has it (D-108).
+    expect(AGENT_KEYS).toEqual([...Object.keys(front), 'command']);
   });
 
   it('refuses an agent profile that asks for too much', () => {
