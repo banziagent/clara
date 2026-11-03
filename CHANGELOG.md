@@ -93,3 +93,21 @@ is written by release-please from the commit history.
   - a first load of 69.6 KB gzipped, with Markdown loaded only when ticket text is shown.
 - `npm run e2e`: 41 browser journeys in Chromium against boards made with the CLI and a
   real `clara serve`, and `npm run screenshots` for the pictures in `docs/screenshots/`.
+- Running agents on tickets, with Claude Code (experimental, not yet tested against the
+  real CLI; every path is tested against a fake agent):
+  - `clara start <id>` runs an agent on a ticket in a worktree of its own, on the ticket's
+    branch, never in your checkout, with limits on minutes, turns and spend; `clara work`
+    runs the ready tickets in waves, with a limit per agent and a daily ceiling on spend;
+    `clara runs`, `clara logs [-f]` and `clara stop`, which stops a run from any terminal;
+  - permission profiles: `guarded`, the default, lets an agent edit the worktree, run the
+    board's checks, read git and commit; every profile refuses pushing, force and history
+    rewrites; `open` is refused unless enabled;
+  - the approval bridge: in a guarded run, a tool the rules do not decide is put to you, in
+    the terminal running the run and in `clara runs`, and the agent waits up to ten minutes
+    for `clara allow` or `clara deny`; only a person can answer;
+  - the board's checks as each run's gate, and a blocked run resumed with your answer;
+  - review: `clara review` shows what was handed in, `clara approve` pushes the branch and
+    opens a pull request with `gh` (its body defused, so no one is mentioned and no issue
+    closed by ticket text) or merges it locally, and `clara reject` discards the branch
+    after a yes; with `review.reviewer` set, another agent gives a second opinion in a
+    read-only run.

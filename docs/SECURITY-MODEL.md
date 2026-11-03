@@ -44,7 +44,7 @@ accounts of its own, so there is no service to attack.
 | [Content](#content) | Built | `cli/colour.ts`, `web/lib/markdown-html.ts`, `web/lib/markdown.ts`, `server/http.ts` | `test/security/terminal.test.ts`, `test/unit/web/markdown.test.ts`, `test/e2e/markdown.spec.ts` |
 | [Secrets in what checks print](#secrets) | Built | `library/conductor/redact.ts` | `test/security/secrets.test.ts` |
 | [Agent settings](#agent-settings) | Built | `cli/setup.ts`, `cli/config-edit.ts`, `mcp/channels.ts` | `test/integration/cli-setup.test.ts`, `test/security/launcher.test.ts` |
-| [Agents](#agents) | Built: the review gate, trust, fencing, MCP identity, what an agent may edit, and a dispatched run's worktree, permissions and limits. The daily ceiling across runs and stopping a run from another terminal. The approval bridge comes later in M5. | `library/rules/`, `library/ops/`, `library/context/`, `mcp/server.ts`, `cli/gates.ts`, `library/conductor/` | `test/property/ops.property.test.ts`, `test/unit/context/render.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts`, `test/unit/conductor/claude.test.ts`, `test/integration/dispatch.test.ts`, `test/integration/cli-start.test.ts`, `test/integration/work.test.ts`, `test/integration/cli-work.test.ts`, `test/integration/cli-runs.test.ts` |
+| [Agents](#agents) | Built: the review gate, trust, fencing, MCP identity, what an agent may edit, and a dispatched run's worktree, permissions and limits. The daily ceiling across runs and stopping a run from another terminal. The approval bridge, where only a person answers. | `library/rules/`, `library/ops/`, `library/context/`, `mcp/server.ts`, `cli/gates.ts`, `library/conductor/` | `test/property/ops.property.test.ts`, `test/unit/context/render.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts`, `test/unit/conductor/claude.test.ts`, `test/integration/dispatch.test.ts`, `test/integration/cli-start.test.ts`, `test/integration/work.test.ts`, `test/integration/cli-work.test.ts`, `test/integration/cli-runs.test.ts`, `test/unit/ops/asks.test.ts`, `test/unit/mcp/permission.test.ts` |
 | [Supply chain](#supply-chain) | Built. Publishing is a person's step. | `package.json`, `package-lock.json`, `.github/workflows/` | `test/security/supply-chain.test.ts`, `scripts/pack-smoke.mjs` |
 | [Privacy](#privacy) | Built | the whole package | `test/security/privacy.test.ts` |
 | [Local server](#local-server) | Built | `server/http.ts`, `server/app.ts`, `server/index.ts`, `cli/serve.ts` | `test/security/server.test.ts`, `test/unit/server/http.test.ts`, `test/integration/server.test.ts`, `test/integration/cli-serve.test.ts` |
@@ -302,8 +302,32 @@ gets through. Checks should not print secrets.
   the defusing (`test/unit/conductor/land.test.ts`), the git calls themselves
   (`test/integration/branch.test.ts`), and a test that the only push in Clara is the one in
   `library/git/branch.ts`, called only from landing (`test/security/privacy.test.ts`).
-- **Not built.** The approval bridge that asks a person about a command the rules do not
-  allow (later in M5); until it exists such a command is refused.
+- **A person answers what the rules do not decide.** In a `guarded` run, a tool or command
+  the rules neither allow nor refuse is not run until a person says so. The agent's CLI asks
+  through `clara_permission`, which only the server a run started offers, and the terminal
+  running it, `clara work` and `clara runs` show the question in one line, with what the agent
+  wants masked for secrets and cut to 4,000 characters. A person answers with `clara allow`
+  or `clara deny` on the machine running the run. The run a question belongs to comes from
+  the server Clara started (`CLARA_RUN`), never from the model; only that run's agent can
+  ask, and only while the run is going. Only a person can answer, and an agent runs `clara`
+  with `CLARA_ACTOR` naming it, so its own `clara allow` is refused; under `guarded` that
+  command is itself one the bridge would put to a person. A run has at most three questions
+  waiting, each waits at most ten minutes and is then denied, and whatever is still waiting
+  when the agent stops or the run ends is denied. The question and its answer stay in
+  `.clara/.local/` on that machine; the board does not change (D-107).
+- **Tested by** the operations, with a model that names another run, an agent asking in a run
+  not its own, the time limit and the cap (`test/unit/ops/asks.test.ts`); the store and the
+  conductor's watch (`test/unit/conductor/asks.test.ts`); the tool over MCP, offered only
+  inside a run and answering refusals as denials (`test/unit/mcp/permission.test.ts`); the
+  fake agent asking through a real `clara mcp` and doing as told, allowed, denied, and
+  stopped while it waits (`test/integration/dispatch.test.ts`); and `clara runs`, `clara
+  deny`, and an agent refused when it answers itself (`test/integration/cli-runs.test.ts`).
+- **Limit.** The bridge hears only what the agent's CLI asks it: what its rules allow or
+  refuse never reaches a person, and how a tool's input is matched against a rule is Claude
+  Code's. Under `auto`, Claude Code's classifier decides what reaches the bridge, and an agent
+  whose shell runs freely could run `clara allow` without `CLARA_ACTOR` and answer its own
+  question. A run's time limit keeps
+  counting while the agent waits.
 
 ## Supply chain
 

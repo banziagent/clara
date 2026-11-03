@@ -224,6 +224,7 @@ if (block.type === "text") { block.text } else if (block.type === "tool_use") { 
 | An `allow` result must include `updatedInput` | changed | It is now optional. "To change the input, add `updatedInput` to the `allow` object. From v2.1.86 through v2.1.206, an `allow` needed `"updatedInput": {}` to keep the input." For inputs of about 40 KB or more, do not copy the input into `updatedInput` or a deny `message` | errors |
 | (extra) It can approve any tool | changed | It cannot approve an MCP tool marked `requiresUserInteraction`; an allow is converted to a deny (v2.1.199 or later) | cli-reference |
 | (extra) SDK option names | confirmed | `permissionPromptToolName` (TypeScript), `permission_prompt_tool_name` (Python) | agent-sdk/typescript; agent-sdk/python |
+| (extra) The tool may wait minutes for a person | confirmed | `MCP_TOOL_TIMEOUT`: "Timeout in milliseconds for MCP tool execution (default: 100000000, about 28 hours)... Stdio and WebSocket servers have no per-request timer." `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`: a call with "no response and no progress notification for this long" aborts; the per-transport defaults are "300000 (5 minutes) for network servers and 1800000 (30 minutes) for stdio servers" (stdio exempt before v2.1.203). `MCP_TIMEOUT` is server startup, 30 seconds. So Clara's stdio server can hold a question for its ten minutes (D-107) | env-vars |
 
 Exact return text, as given in the docs:
 
