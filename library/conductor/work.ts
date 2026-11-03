@@ -12,7 +12,13 @@ import type { RunRecord } from '../model/run.js';
 import type { Ticket } from '../model/types.js';
 import { loadBoard } from '../ops/load.js';
 import { compareReady } from '../rules/ready.js';
-import { type DispatchNotice, type DispatchOptions, dispatch, reconcile } from './dispatch.js';
+import {
+  type DispatchNotice,
+  type DispatchOptions,
+  detectOnce,
+  dispatch,
+  reconcile,
+} from './dispatch.js';
 import { agentProfile, chooseAgent, type RouteChoice, routerCommand } from './route.js';
 import { type DailySpend, dailySpend, runStore } from './runs.js';
 import { commandsToTrust, trustStore } from './trust.js';
@@ -245,6 +251,9 @@ export async function work(options: WorkOptions): Promise<WorkResult> {
   const store =
     session.local === undefined ? undefined : runStore(session.local, { env: options.env });
   const adapters = options.adapters.map((adapter) => adapter.id);
+  // Each program is probed once for the loop. One found missing or signed out sets its agent
+  // aside for the loop (AGENT_UNAVAILABLE), as before.
+  const detect = options.detect ?? detectOnce(options.env);
   const pollMs = options.pollMs ?? WATCH_POLL_MS;
   const result: WorkResult = { runs: [], skipped: [], paused: false, stopped: false };
   const notify = (notice: WorkNotice) => options.onNotice?.(notice);
@@ -312,6 +321,7 @@ export async function work(options: WorkOptions): Promise<WorkResult> {
       ...options,
       ticket: ticket.id,
       choice,
+      detect,
       signal: stop.signal,
       onNotice(notice) {
         if (notice.type === 'run') saved();

@@ -118,4 +118,6 @@ is written by release-please from the commit history.
     reviews;
   - `clara agents`: the agent programs on this machine, with their version and whether they
     are signed in, and every agent the board names with what would stop it from starting.
-    An adapter never run against its real CLI says so here and in `clara start`.
+    An adapter never run against its real CLI says so here and in `clara start`. `clara start`
+    and `clara work` run the same check first, and refuse an agent that is not installed or
+    not signed in before making a worktree or a run.

@@ -9,7 +9,7 @@ import { headCommit, uncommittedFiles } from '../git/repo.js';
 import { commitsAhead } from '../git/worktree.js';
 import { lookupIn } from '../model/board.js';
 import type { AttemptReason, RunOutcome, RunRecord } from '../model/run.js';
-import type { Ticket } from '../model/types.js';
+import type { AgentProfile, Ticket } from '../model/types.js';
 import { type ContextPack, ticketContext } from '../ops/context.js';
 import type { Operation } from '../ops/define.js';
 import { execute, type Session } from '../ops/engine.js';
@@ -24,7 +24,8 @@ import {
   verifyRecord,
 } from '../ops/workflow.js';
 import { checkClaim } from '../rules/claims.js';
-import type { AgentAdapter, AgentRequest, McpServerSpec, RunEvent } from './adapter.js';
+import type { AgentAdapter, AgentRequest, Detection, McpServerSpec, RunEvent } from './adapter.js';
+import { unavailable } from './agents.js';
 import { askStore } from './asks.js';
 import { type AskChange, watchAsks } from './bridge.js';
 import {
@@ -48,7 +49,7 @@ import {
   routerCommand,
 } from './route.js';
 import { dailySpend, reconcileRuns, runStore } from './runs.js';
-import { commandsToTrust, trustStore } from './trust.js';
+import { CUSTOM_ADAPTER, commandsToTrust, trustStore } from './trust.js';
 import { isRunBranch, openWorktree, runBranch, worktreeFolder } from './worktree.js';
 
 export { STOP_GRACE_MS, STOP_POLL_MS, scratchFolder } from './call.js';
@@ -113,6 +114,32 @@ export interface DispatchOptions {
   graceMs?: number;
   /** Default `STOP_POLL_MS`. */
   stopPollMs?: number;
+  /**
+   * What the adapter's probe finds of its program. Default: the probe, run now. The work loop
+   * passes one that runs each probe once for the loop (`detectOnce`).
+   */
+  detect?: Detect;
+}
+
+/** Runs an adapter's probe for an agent's profile. */
+export type Detect = (adapter: AgentAdapter, profile: AgentProfile) => Promise<Detection>;
+
+/**
+ * A `Detect` that runs each adapter's probe once, however many runs ask: once per program, and
+ * for a custom agent once per command. A work loop starts runs one at a time, so probing for
+ * each would hold up every start.
+ */
+export function detectOnce(env: Readonly<Record<string, string | undefined>>): Detect {
+  const found = new Map<string, Promise<Detection>>();
+  return (adapter, profile) => {
+    const key = `${adapter.id}\0${profile.command ?? ''}`;
+    let detection = found.get(key);
+    if (detection === undefined) {
+      detection = adapter.detect(env, profile);
+      found.set(key, detection);
+    }
+    return detection;
+  };
 }
 
 export interface DispatchResult {
@@ -363,6 +390,25 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
       'INVALID_INPUT',
       `agent:${choice.agent} cannot be started: ${unusable}`,
       `Fix its profile in .clara/agents/${choice.agent}.md.`,
+      { agent: choice.agent, adapter: adapter.id },
+    );
+  }
+  // The adapter's own probe, as `clara agents` runs it, before a worktree, a claim or a run:
+  // a program that is not here, or not signed in, would only fail (D-109).
+  const detection = await (options.detect ?? ((each, agent) => each.detect(options.env, agent)))(
+    adapter,
+    profile,
+  );
+  const missing = unavailable(adapter, detection);
+  if (missing !== undefined) {
+    throw fail(
+      'AGENT_UNAVAILABLE',
+      `agent:${choice.agent} cannot be started: ${missing}`,
+      !detection.installed
+        ? adapter.id === CUSTOM_ADAPTER
+          ? `Install it, or change the command in .clara/agents/${choice.agent}.md.`
+          : `Install ${adapter.title}, or give ${ticket.id} to another agent.`
+        : `Sign in to ${adapter.title} in this terminal, then start ${ticket.id} again.`,
       { agent: choice.agent, adapter: adapter.id },
     );
   }

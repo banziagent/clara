@@ -71,6 +71,23 @@ function namedAgents(
   return named;
 }
 
+/**
+ * Why the program an adapter's probe looked for cannot run an agent here: it is not on this
+ * machine, or it is not signed in. `undefined` when nothing the probe found stops it.
+ */
+export function unavailable(
+  adapter: Pick<AgentAdapter, 'id' | 'title'>,
+  detection: Detection,
+): string | undefined {
+  if (!detection.installed) {
+    return adapter.id === CUSTOM_ADAPTER
+      ? 'Its command’s program is not on PATH here.'
+      : `${adapter.title} is not installed here.`;
+  }
+  if (detection.signedIn === false) return `${adapter.title} is not signed in here.`;
+  return undefined;
+}
+
 /** Why an agent cannot start here, as a person would read it; `undefined` when nothing stops it. */
 function problemOf(
   agent: Omit<AgentReport, 'problem'>,
@@ -86,13 +103,7 @@ function problemOf(
   }
   const unusable = adapter.problem?.(agent.command === undefined ? {} : { command: agent.command });
   if (unusable !== undefined) return unusable;
-  if (!agent.installed) {
-    return adapter.id === CUSTOM_ADAPTER
-      ? 'Its command’s program is not on PATH here.'
-      : `${adapter.title} is not installed here.`;
-  }
-  if (agent.signedIn === false) return `${adapter.title} is not signed in here.`;
-  return undefined;
+  return unavailable(adapter, agent);
 }
 
 /**

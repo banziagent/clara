@@ -6,6 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { AgentAdapter } from '../../library/conductor/adapter.js';
 import { runStore } from '../../library/conductor/runs.js';
 import { commandsToTrust, trustStore } from '../../library/conductor/trust.js';
 import {
@@ -144,6 +145,22 @@ function timeline(notices: readonly WorkNotice[]) {
   return { order, most };
 }
 
+/** The fake Claude Code, counting how often its program is probed. */
+function counted(): { adapter: AgentAdapter; count(): number } {
+  const claude = fakeClaude();
+  let probes = 0;
+  return {
+    adapter: {
+      ...claude,
+      detect(...args: Parameters<AgentAdapter['detect']>) {
+        probes += 1;
+        return claude.detect(...args);
+      },
+    },
+    count: () => probes,
+  };
+}
+
 /** Waits until a notice matches. */
 async function until(b: Board, match: (notice: WorkNotice) => boolean): Promise<void> {
   while (!b.notices.some(match)) await new Promise((resolve) => setTimeout(resolve, 25));
@@ -153,7 +170,10 @@ describe('work', { timeout: 180_000 }, () => {
   it('works three tickets at once, then what each wave unblocks, until none is left', async () => {
     const b = await board();
     await waves(b);
-    const result = await b.work();
+    const probed = counted();
+    const result = await b.work({ adapters: [probed.adapter] });
+    // Five runs on one program, which the loop asked once whether it is there and signed in.
+    expect(probed.count()).toBe(1);
     expect(result.runs.map((run) => run.outcome)).toEqual(Array(5).fill('review'));
     expect(result).toMatchObject({ skipped: [], paused: false, stopped: false });
     for (const id of ['APP-1', 'APP-2', 'APP-3', 'APP-4', 'APP-5']) {
@@ -215,6 +235,29 @@ describe('work', { timeout: 180_000 }, () => {
     expect(timeline(b.notices).most).toBe(1);
     // APP-4 became ready as the others ended, and waits for the next loop.
     expect((await b.ticket('APP-4')).status).toBe('todo');
+  });
+
+  it('starts nothing for an agent that is not signed in, having asked once', async () => {
+    const b = await board();
+    await waves(b);
+    const probed = counted();
+    const result = await b.work({
+      adapters: [probed.adapter],
+      env: { ...process.env, FAKE_AGENT_SIGNED_OUT: '1' },
+    });
+    expect(probed.count()).toBe(1);
+    expect(result.runs).toEqual([]);
+    expect(await b.runs()).toEqual([]);
+    expect(result.skipped.length).toBeGreaterThan(0);
+    for (const skipped of result.skipped) {
+      expect(skipped).toMatchObject({
+        code: 'AGENT_UNAVAILABLE',
+        message: expect.stringContaining('Claude Code is not signed in here.'),
+      });
+    }
+    for (const id of ['APP-1', 'APP-2', 'APP-3']) {
+      expect((await b.ticket(id)).status).toBe('todo');
+    }
   });
 
   it('skips a ticket no agent takes, says why once, and works the rest', async () => {

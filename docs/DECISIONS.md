@@ -767,6 +767,8 @@ Everything that would stop the landing is checked before the approval is recorde
 
 *What it runs.* Each adapter's own probe, once, whatever the number of agents on it: for Claude Code, `claude --version` and `claude auth status --json`, of which only `loggedIn` is read. A custom agent's command is a board's command, so it is never run to find out: Clara looks for its first word on PATH. The account an agent is signed in with is never shown or kept.
 
+*Before a run.* `clara start` and `clara work` run the same probe before they make a worktree, claim the ticket or record a run, and refuse with `AGENT_UNAVAILABLE` when the program is not here or not signed in. Claude Code's `auth status` counts an API key in the environment, and Bedrock, as signed in, so `loggedIn: false` means the run could only fail; a real run here showed it (`docs/EVIDENCE/M5.md`). `clara work` then sets that agent aside for the rest of the loop instead of failing each of its tickets in turn. A program that vanishes between the probe and the start still ends in a failed run that gives the ticket back.
+
 *The experimental label.* An adapter never run end to end against its real CLI says so wherever it is shown: in `clara agents`, and on the first lines of every run `clara start` and `clara work` print. Claude Code's adapter carries the label until the one real run M5 allows passes through it (`docs/EVIDENCE/M5.md`).
 
 *Permissions.* An agent on an adapter that Clara cannot hold to a profile (the custom adapter, D-108) shows `its own` in place of its profile, with a line saying what that means.

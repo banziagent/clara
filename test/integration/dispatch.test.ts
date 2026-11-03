@@ -339,9 +339,41 @@ describe('dispatch', { timeout: 120_000 }, () => {
     await endsOnce(r, run);
   });
 
-  it('refuses with AGENT_UNAVAILABLE when the agent is not installed, and gives the ticket back', async () => {
+  it('refuses with AGENT_UNAVAILABLE before any run when its program is not installed', async () => {
     const r = await repo({ config: { routing: [{ agent: 'claude' }] } });
     const missing: AgentAdapter = claudeAdapter({ command: join(r.home, 'no-such-claude') });
+    expect(await r.refusal('succeed', { adapters: [missing] })).toBe('AGENT_UNAVAILABLE');
+    // Its probe found nothing, so there is no run, no worktree and no claim to give back.
+    expect(await r.runs()).toEqual([]);
+    expect(existsSync(join(r.home, 'worktrees'))).toBe(false);
+    const ticket = await r.ticket();
+    expect(ticket.status).toBe('todo');
+    expect(ticket.assignee).toBeUndefined();
+    expect(r.calls()).toEqual([]);
+  });
+
+  it('refuses with AGENT_UNAVAILABLE before any run when the agent is not signed in', async () => {
+    const r = await repo({ config: { routing: [{ agent: 'claude' }] } });
+    const error = await r
+      .dispatched('succeed', {
+        env: { ...process.env, FAKE_AGENT_MODE: 'succeed', FAKE_AGENT_SIGNED_OUT: '1' },
+      })
+      .catch((caught: unknown) => caught);
+    expect(error).toMatchObject({
+      code: 'AGENT_UNAVAILABLE',
+      message: 'agent:claude cannot be started: Claude Code is not signed in here.',
+      hint: 'Sign in to Claude Code in this terminal, then start APP-1 again.',
+    });
+    expect(await r.runs()).toEqual([]);
+    expect((await r.ticket()).status).toBe('todo');
+    expect(r.calls()).toEqual([]);
+  });
+
+  it('fails the run and gives the ticket back when its program goes between probe and start', async () => {
+    const r = await repo({ config: { routing: [{ agent: 'claude' }] } });
+    const gone = claudeAdapter({ command: join(r.home, 'no-such-claude') });
+    // The probe found it; by the time the run starts it, it is gone.
+    const missing: AgentAdapter = { ...gone, detect: async () => ({ installed: true }) };
     expect(await r.refusal('succeed', { adapters: [missing] })).toBe('AGENT_UNAVAILABLE');
     const [run] = await r.runs();
     expect(run?.outcome).toBe('failed');

@@ -9,6 +9,7 @@ import type { Detection } from '../../../library/conductor/adapter.js';
 import { claudeAdapter } from '../../../library/conductor/adapters/claude.js';
 import { customAdapter } from '../../../library/conductor/adapters/custom.js';
 import { agentsReport } from '../../../library/conductor/agents.js';
+import { detectOnce } from '../../../library/conductor/dispatch.js';
 import type { AgentProfile, Config } from '../../../library/model/types.js';
 import { byId, makeConfig, makeTicket } from '../../helpers/factory.js';
 import { tempDir } from '../../helpers/tmp.js';
@@ -219,5 +220,27 @@ describe('the agents report', () => {
   it('reports an empty board as having no agents', async () => {
     const { adapter } = claude({ installed: true, version: '2.1.327', signedIn: true });
     expect((await agentsReport(board([]), [adapter], {})).agents).toEqual([]);
+  });
+});
+
+describe('the probe a work loop runs once', () => {
+  it('asks each program once, and each custom command once', async () => {
+    const { adapter, asked } = claude({ installed: true, version: '2.1.327', signedIn: true });
+    const detect = detectOnce({});
+    const [one, two] = await Promise.all([
+      detect(adapter, profile('alpha')),
+      detect(adapter, profile('beta', { model: 'opus' })),
+    ]);
+    expect(one).toEqual({ installed: true, version: '2.1.327', signedIn: true });
+    expect(two).toBe(one);
+    expect(asked).toHaveLength(2);
+
+    const custom = customAdapter();
+    const env = onPath();
+    const here = detectOnce(env);
+    const mine = profile('mine', { adapter: 'custom', command: 'my-agent {prompt}' });
+    const gone = profile('gone', { adapter: 'custom', command: 'not-here {prompt}' });
+    expect(await here(custom, mine)).toEqual({ installed: true });
+    expect(await here(custom, gone)).toEqual({ installed: false });
   });
 });
