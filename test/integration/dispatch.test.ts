@@ -252,12 +252,18 @@ describe('dispatch', { timeout: 120_000 }, () => {
   });
 
   it('denies a question no one could answer once the agent has stopped', async () => {
-    const r = await repo({
-      config: { routing: [{ agent: 'claude' }], 'conductor.max_minutes': 0.05 },
+    const r = await repo({ config: { routing: [{ agent: 'claude' }] } });
+    // No one answers: a person stops the run while the agent waits. (Stopping it on the
+    // question, not on a short time limit, so a slow start cannot end the run before it asks.)
+    const stop = new AbortController();
+    const run = await r.start('permission', {
+      signal: stop.signal,
+      onNotice: (notice) => {
+        r.notices.push(notice);
+        if (notice.type === 'ask') stop.abort();
+      },
     });
-    // No one answers, and the run's time runs out while the agent waits.
-    const run = await r.start('permission');
-    expect(run.outcome).toBe('limit');
+    expect(run.outcome).toBe('stopped');
     const asks = await askStore(r.session.local as NonNullable<Session['local']>).list(run.id);
     expect(asks.map((ask) => ask.answer)).toEqual([
       expect.objectContaining({ allow: false, by: 'system', note: AGENT_GONE }),
