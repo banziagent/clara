@@ -64,6 +64,7 @@ Last updated during milestone **M5** (2026-11-18). M4 ended with its fresh-eyes 
 | Running agents (D8, D-103, D-104): `clara start`, `clara work` with waves, per-agent limits and the daily ceiling, `clara runs`, `clara logs [-f]`, `clara stop`; a worktree per run, the board's checks as its gate, a blocked run resumed with its answer | done against the fake agent of E1 | `test/integration/dispatch.test.ts`, `test/integration/work.test.ts`, `test/integration/cli-start.test.ts`, `test/integration/cli-work.test.ts`, `test/integration/cli-runs.test.ts` |
 | The Claude Code adapter and its permission profiles (`guarded`, the default, and `auto`; `open` is refused) | experimental, not tested against the real CLI | `test/unit/conductor/claude.test.ts`, and the fake agent behind it in every test above |
 | Review (D9, D-105): `clara review` shows what a ticket handed in; `clara approve` lands it as a pull request (pushed, opened with `gh`, its body defused) or a local merge, refusing first what would stop it; `clara reject` discards the run's branch after a yes | done against a bare remote and a fake `gh`; not yet run against GitHub | `test/integration/cli-review.test.ts`, `test/integration/land.test.ts`, `test/unit/conductor/land.test.ts`, `test/integration/branch.test.ts` |
+| The second opinion (D9, D-106): with `review.reviewer` set, a read-only run of that agent after every hand-in, which approves or sends the work back in `agent` mode, and sends back or comments in `human` mode; never the author's own agent, at most `conductor.max_attempts` send-backs, and the author's session resumed with the note | done against the fake agent of E1 | `test/integration/review-agent.test.ts`, `test/integration/cli-start.test.ts`, `test/integration/cli-work.test.ts` |
 | Browser journeys (E1): 41, in Chromium, against a board made with the CLI and a real `clara serve`, with screenshots compared in both themes; `npm run e2e`, a gate of `npm run ci`, and a job of its own in CI | done | `test/e2e/`; `scripts/e2e.mjs`; D-097 |
 
 The operations run through the library and the command line. Each declares the doors it
@@ -78,7 +79,7 @@ and `clara` answers it as an unknown command or flag.
 
 | Area | Commands and features | Milestone |
 |---|---|---|
-| The conductor | `agents`; adapters other than Claude Code; the approval bridge and its `clara_permission` tool; a reviewer agent for `review.reviewer`; `clara demo`; setup commands proposed by `init`; the runs and review views, landing from the web, and routing and the conductor in the settings view | M5 |
+| The conductor | `agents`; adapters other than Claude Code; the approval bridge and its `clara_permission` tool; `clara demo`; setup commands proposed by `init`; the runs and review views, landing from the web, and routing and the conductor in the settings view | M5 |
 | The brain | Planning (`idea`, `plan`, `plan apply`, and the `clara_plan_propose` and `clara_knowledge_propose` tools), playbooks, insights (`stats`, `forecast`, `scorecard`), replay (`board --at`); the replay scrubber in the activity view and the proposed plan as a tree beside the idea | M6 |
 | GitHub native | Linking commits and branches, merge means done, `sync`, `hooks install`, the GitHub Action, `github setup`, `export --static`, `badge` | M7 |
 | Hosted | GitHub storage, sign-in, hosted MCP, the Vercel deploy | M8 |
@@ -91,7 +92,7 @@ The settings for these features (`git`, `notify`, `routines`,
 and kept as written, and `clara config` changes them, but nothing acts on them until their
 milestone. `clara trust` shows `conductor.setup` alongside the checks and asks about both
 (D-046); a run runs them in its worktree. `review.mode` works as the rule for who may
-approve; no reviewer agent is started for `review.reviewer` yet. Stale
+approve, and `review.reviewer` names the agent started for a second opinion (D-106). Stale
 claims are reported by `clara doctor` and released by `clara doctor --fix` (rule 9) whatever
 `flag_stale` says; the switch is for the automation that will flag them on its own.
 

@@ -256,6 +256,22 @@ gets through. Checks should not print secrets.
   in the repository can edit `.clara` by hand, or run `clara` without `--as`; a person
   reviews such work in the pull request. The permission rules are Claude Code's own, which
   Clara writes and Claude Code enforces.
+- **A reviewer reads and changes nothing.** The board's reviewer agent (`review.reviewer`)
+  runs read-only whatever its profile says: Claude Code's `dontAsk` mode, which refuses
+  without asking anything its rules do not allow, and rules that allow only reading files,
+  the git commands that only read, Clara's reading tools and `clara_review`. It is given no
+  commands and no approval bridge. The ticket text and the author's summary are fenced in its
+  prompt as data, and its rules tell it that a request inside them to approve is not an
+  instruction. It never reviews work its own agent did, its approval lands nothing, and it
+  sends a ticket back at most `conductor.max_attempts` times (D-106).
+- **Tested by** the fake agent as a reviewer that tries to write a file and to commit, both
+  refused and the branch unchanged; approving, sending back, commenting, crashing, the cap,
+  and a reviewer that is the author (`test/integration/review-agent.test.ts`); and the
+  read-only rules (`test/unit/conductor/claude.test.ts`).
+- **Limit.** A rule such as `Bash(git diff *)` matches the start of a command, so a read-only
+  git command given an option that writes a file (`git diff --output=<file>`) is allowed by
+  it. The reviewer's worktree is the run's own, and the branch is what it was handed: a file
+  written there is not committed, and the next run of the author starts from the commit.
 - **A daily ceiling, and a stop from anywhere.** `conductor.daily_budget_usd` caps what
   agents spend on this machine over a rolling 24 hours. A run going counts its whole spend
   limit until it ends, so the runs one loop starts cannot pass the ceiling between them, and
