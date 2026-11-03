@@ -26,8 +26,9 @@
  *   turns       does the work, then stops on its turn limit
  *   idle        ends at once with a summary, having changed nothing
  *
- * Started read-only (`--permission-mode dontAsk`), it is the board's reviewer (D-106): it reads
- * the change, then does what `FAKE_REVIEW_MODE` says, else `approve`:
+ * Started read-only (`--permission-mode dontAsk`) with `FAKE_REVIEW_MODE` set, it is the board's
+ * reviewer (D-106): it reads the change, then does what `FAKE_REVIEW_MODE` says. Read-only
+ * without it, it does its mode's work, and every write is refused:
  *
  *   approve     approves the work through clara_review
  *   changes     sends the work back through clara_review, with a note
@@ -120,8 +121,8 @@ if (ticket === undefined || ticket === '')
 const modes = process.env.FAKE_AGENT_MODES ? JSON.parse(process.env.FAKE_AGENT_MODES) : {};
 const mode = modes[ticket] ?? process.env.FAKE_AGENT_MODE ?? 'succeed';
 if (!MODES.includes(mode)) refuse(`the fake agent has no mode "${mode}"`, 1);
-const reviewing = permissionMode === 'dontAsk';
-const reviewMode = process.env.FAKE_REVIEW_MODE ?? 'approve';
+const reviewMode = process.env.FAKE_REVIEW_MODE;
+const reviewing = permissionMode === 'dontAsk' && reviewMode !== undefined;
 if (reviewing && !REVIEW_MODES.includes(reviewMode)) {
   refuse(`the fake agent has no review mode "${reviewMode}"`, 1);
 }
