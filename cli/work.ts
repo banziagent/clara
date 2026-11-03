@@ -16,7 +16,7 @@ import { loadBoard } from '../library/ops/load.js';
 import { ensureTrusted } from './gates.js';
 import { dollars, firstLine, plural, table, took } from './print.js';
 import type { Context } from './run.js';
-import { ENDED } from './runs.js';
+import { ENDED, outcomeTone, paintOutcome } from './runs.js';
 import { VIA, WHY } from './start.js';
 
 /** One line, or a few, per thing that happens. Agent text is shown, never obeyed. */
@@ -91,16 +91,18 @@ function noticeLines(context: Context, notice: WorkNotice): string[] {
       const spent = p.dim(
         ` · ${plural(run.attempts.length, 'attempt')}, ${took(run)}, ${dollars(run.usage.cost_usd)}`,
       );
-      const said = outcome === 'review' ? '' : `: ${firstLine(run.reason ?? '', room)}`;
-      const word = ENDED[outcome];
-      const painted =
-        outcome === 'review'
-          ? p.green(`✓ ${word}`)
-          : outcome === 'blocked' || outcome === 'stopped'
-            ? p.yellow(word)
-            : p.red(word);
-      return [`${id} ${painted}${said}${spent}`];
+      const good = outcomeTone(outcome) === 'good';
+      const said = good || run.reason === null ? '' : `: ${firstLine(run.reason, room)}`;
+      const word = good ? `✓ ${ENDED[outcome]}` : ENDED[outcome];
+      const by = run.purpose === 'review' ? `${p.dim(`review by agent:${run.agent}`)} ` : '';
+      return [`${id} ${by}${paintOutcome(context, outcome, word)}${said}${spent}`];
     }
+    case 'review':
+      return [
+        `${id} goes to ${p.bold(`agent:${event.run.agent}`)} for review ${p.dim('(read-only)')}`,
+      ];
+    case 'review_skipped':
+      return [`${id} ${p.yellow('no second opinion')}: ${firstLine(event.reason, room)}`];
   }
 }
 
@@ -122,18 +124,24 @@ function summaryLines(
     }
   } else {
     // Outcomes in one order every time, the good one first, whatever order the runs ended in.
-    const counts = (Object.keys(ENDED) as RunOutcome[])
-      .map(
-        (outcome) =>
-          [
-            ENDED[outcome],
-            result.runs.filter((run) => (run.outcome ?? 'crashed') === outcome).length,
-          ] as const,
-      )
-      .filter(([, count]) => count > 0);
+    const tally = (runs: RunRecord[]) =>
+      (Object.keys(ENDED) as RunOutcome[])
+        .map(
+          (outcome) =>
+            [
+              ENDED[outcome],
+              runs.filter((run) => (run.outcome ?? 'crashed') === outcome).length,
+            ] as const,
+        )
+        .filter(([, count]) => count > 0)
+        .map(([word, count]) => `${count} ${word}`)
+        .join(', ');
+    const work = result.runs.filter((run) => run.purpose !== 'review');
+    const reviews = result.runs.filter((run) => run.purpose === 'review');
     const spent = result.runs.reduce((sum, run) => sum + run.usage.cost_usd, 0);
-    const parts = counts.map(([word, count]) => `${count} ${word}`).join(', ');
-    lines.push(`${plural(result.runs.length, 'run')}: ${parts}. ${dollars(spent)} in all.`);
+    const said = [`${plural(work.length, 'run')}: ${tally(work)}.`];
+    if (reviews.length > 0) said.push(`${plural(reviews.length, 'review')}: ${tally(reviews)}.`);
+    lines.push(`${said.join(' ')} ${dollars(spent)} in all.`);
     if (result.runs.some((run) => run.outcome === 'blocked')) {
       lines.push(
         p.dim(
@@ -323,7 +331,8 @@ export async function runWork(context: Context, input: Record<string, unknown>):
 
   if (context.globals.json) context.json(result);
   else if (human) context.out(['', ...summaryLines(context, result)]);
-  // A script learns whether every run reached review and nothing was left for lack of budget.
-  const clean = result.runs.every((run) => run.outcome === 'review');
+  // A script learns whether every run handed its work in, whatever its reviewer said, and nothing
+  // was left for lack of budget.
+  const clean = result.runs.every((run) => run.purpose === 'review' || run.outcome === 'review');
   return clean && !result.paused ? 0 : 1;
 }

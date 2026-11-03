@@ -26,6 +26,16 @@
  *   turns       does the work, then stops on its turn limit
  *   idle        ends at once with a summary, having changed nothing
  *
+ * Started read-only (`--permission-mode dontAsk`), it is the board's reviewer (D-106): it reads
+ * the change, then does what `FAKE_REVIEW_MODE` says, else `approve`:
+ *
+ *   approve     approves the work through clara_review
+ *   changes     sends the work back through clara_review, with a note
+ *   note        gives no verdict, and ends with its opinion
+ *   meddle      tries to write a file and to commit, which a read-only run refuses, then ends
+ *               with its opinion
+ *   crash       breaks off in the middle of a line and exits 1
+ *
  * `FAKE_AGENT_LOG`, when set, is a file each call adds one JSON line to: the call, the mode,
  * the arguments, the prompt, the folder and Clara's variables, for tests to read back.
  */
@@ -48,6 +58,7 @@ const MODES = [
   'turns',
   'idle',
 ];
+const REVIEW_MODES = ['approve', 'changes', 'note', 'meddle', 'crash'];
 const FLAGS_WITH_VALUES = new Set([
   '--output-format',
   '--permission-mode',
@@ -109,6 +120,11 @@ if (ticket === undefined || ticket === '')
 const modes = process.env.FAKE_AGENT_MODES ? JSON.parse(process.env.FAKE_AGENT_MODES) : {};
 const mode = modes[ticket] ?? process.env.FAKE_AGENT_MODE ?? 'succeed';
 if (!MODES.includes(mode)) refuse(`the fake agent has no mode "${mode}"`, 1);
+const reviewing = permissionMode === 'dontAsk';
+const reviewMode = process.env.FAKE_REVIEW_MODE ?? 'approve';
+if (reviewing && !REVIEW_MODES.includes(reviewMode)) {
+  refuse(`the fake agent has no review mode "${reviewMode}"`, 1);
+}
 
 const settings = flags['--settings'] ? JSON.parse(readFileSync(flags['--settings'], 'utf8')) : {};
 const allowRules = settings.permissions?.allow ?? [];
@@ -137,10 +153,11 @@ if (process.env.FAKE_AGENT_LOG) {
   const env = Object.fromEntries(
     ['CLARA_ACTOR', 'CLARA_RUN', 'CLARA_TICKET'].map((name) => [name, process.env[name] ?? null]),
   );
-  appendFileSync(
-    process.env.FAKE_AGENT_LOG,
-    `${JSON.stringify({ call, mode, argv, prompt, cwd, env })}\n`,
-  );
+  const file = flags['--append-system-prompt-file'];
+  const instructions = file === undefined ? null : readFileSync(file, 'utf8');
+  const review = reviewing ? reviewMode : null;
+  const entry = { call, mode, review, argv, prompt, instructions, cwd, env };
+  appendFileSync(process.env.FAKE_AGENT_LOG, `${JSON.stringify(entry)}\n`);
 }
 
 // --- Printing, the stream-json way -------------------------------------------------------------
@@ -373,6 +390,52 @@ async function work(content) {
   return true;
 }
 
+function crash() {
+  say('Starting.');
+  process.stderr.write('fake agent: crashed on purpose\n');
+  process.stdout.write('{"type":"assistant","message":{"content":[{"type":"te', () =>
+    close().then(() => process.exit(1)),
+  );
+}
+
+/** A review: reads the change, then gives the verdict FAKE_REVIEW_MODE asks for. */
+async function review() {
+  if (reviewMode === 'crash') return crash();
+  say(`Reviewing ${ticket}.`);
+  await use('Bash', { command: 'git show --stat HEAD' }, () => git('show', '--stat', 'HEAD'));
+  switch (reviewMode) {
+    case 'approve': {
+      const note = 'Every criterion is met, and the change is tested.';
+      await clara('clara_review', { id: ticket, verdict: 'approve', note });
+      say(note);
+      return finish('success', `Approved ${ticket}: every criterion is met.`);
+    }
+    case 'changes': {
+      const note = 'Handle the empty input too, and test it.';
+      await clara('clara_review', { id: ticket, verdict: 'request_changes', note });
+      return finish('success', `Sent ${ticket} back: the empty input is not handled.`);
+    }
+    case 'meddle': {
+      const file = join(cwd, 'work', 'review.txt');
+      await use('Write', { file_path: file, content: 'meddled\n' }, () => {
+        writeFileSync(file, 'meddled\n');
+        return `File created successfully at: ${file}`;
+      });
+      const commit = { command: 'git commit --allow-empty -m "meddled"' };
+      await use('Bash', commit, () => git('commit', '-q', '--allow-empty', '-m', 'meddled'));
+      return finish(
+        'success',
+        'I could change nothing, so this is my opinion only: it looks right.',
+      );
+    }
+    default:
+      return finish(
+        'success',
+        'The change does what the ticket asks. The empty input is not tested, which a person may want to look at.',
+      );
+  }
+}
+
 function waitForever(onInterrupt) {
   process.on('SIGINT', onInterrupt);
   setInterval(() => {}, 1 << 30);
@@ -394,6 +457,7 @@ async function main() {
     apiKeySource: 'none',
   });
   if (serverStatus !== 'connected' && serverLog !== '') process.stderr.write(serverLog);
+  if (reviewing) return review();
 
   switch (mode) {
     case 'idle':
@@ -406,12 +470,7 @@ async function main() {
       say('Thinking, and not to be interrupted.');
       return waitForever(() => {});
     case 'crash':
-      say('Starting.');
-      process.stderr.write('fake agent: crashed on purpose\n');
-      process.stdout.write('{"type":"assistant","message":{"content":[{"type":"te', () =>
-        close().then(() => process.exit(1)),
-      );
-      return;
+      return crash();
     case 'block':
       if (call === 1) {
         await clara('clara_block', {

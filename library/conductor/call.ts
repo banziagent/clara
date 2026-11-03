@@ -4,18 +4,39 @@
  * is up or a person asks. A work run and a review run call their agents the same way.
  */
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import { dirname } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import type { RunRecord } from '../model/run.js';
 import type { LineParser, RunEvent, SpawnSpec } from './adapter.js';
 import { tailOf } from './gates.js';
 import { definedEnv, signalTree } from './process.js';
 import { maskDeep, type RunStore } from './runs.js';
+import { worktreesOf } from './worktree.js';
+
+/** How long a stopped agent gets to end before the next, harder signal. */
+export const STOP_GRACE_MS = 5_000;
+/** How often a run looks for a request to stop it, made from another terminal. */
+export const STOP_POLL_MS = 500;
 
 /** How long to wait for an agent's last output once it has ended. */
 const DRAIN_MS = 2_000;
 /** Characters of an agent's standard error kept for the reason a run crashed. */
 const STDERR_KEPT = 4_000;
+
+/** The folder of one session's adapter files: `CLARA_HOME/scratch/<repo>-<digest>/<session>`. */
+export function scratchFolder(home: string, root: string, session: string): string {
+  // A session id an agent reported is never trusted as a path.
+  const name = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(session)
+    ? session
+    : createHash('sha256').update(session).digest('hex').slice(0, 32);
+  return join(home, 'scratch', basename(worktreesOf(home, root)), name);
+}
+
+/** A text cut to a length a field takes. */
+export function clip(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}
 
 export interface CallOutcome {
   exitCode: number | null;

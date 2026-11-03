@@ -6,6 +6,7 @@
  */
 import { builtInAdapters } from '../library/conductor/adapters/index.js';
 import { type DispatchNotice, dispatch } from '../library/conductor/dispatch.js';
+import type { ReviewResult } from '../library/conductor/review.js';
 import type { RouteSource } from '../library/conductor/route.js';
 import { claraHome, commandsToTrust } from '../library/conductor/trust.js';
 import { fail } from '../library/errors.js';
@@ -81,11 +82,66 @@ function noticeLines(context: Context, notice: DispatchNotice): string[] {
     }
     case 'finished':
       return [];
+    case 'review':
+      return [
+        '',
+        `${p.bold(`agent:${notice.run.agent}`)} reviews ${p.bold(notice.run.ticket)} ${p.dim('(a second opinion, read-only)')}`,
+      ];
+    case 'review_skipped':
+      return ['', p.yellow('No second opinion.'), ...indent(notice.reason)];
+  }
+}
+
+/** How the reviewer's run ended, and what is left for a person. */
+function reviewLines(context: Context, run: RunRecord, config: Config): string[] {
+  const p = context.printer.paint;
+  const id = run.ticket;
+  const who = `agent:${run.agent}`;
+  const spent = `${took(run)}, ${dollars(run.usage.cost_usd)}`;
+  switch (run.outcome) {
+    case 'approved': {
+      const how = config.conductor.on_approve;
+      const lands =
+        how === 'none'
+          ? []
+          : [
+              p.dim(
+                `clara approve ${id} ${how === 'pr' ? 'opens its pull request' : `merges it into ${config.conductor.base_branch}`}.`,
+              ),
+            ];
+      return [p.green(`${who} approved ${id}, and it is done. ${spent}.`), ...lands];
+    }
+    case 'changes':
+      return [
+        p.yellow(`${who} sent ${id} back with changes to make. ${spent}.`),
+        p.dim(`clara show ${id} has its note; clara start ${id} carries on with it.`),
+      ];
+    case 'commented':
+      return [
+        p.green(`${who} left its opinion on ${id} as a comment. ${spent}.`),
+        p.dim(
+          `Read it with clara show ${id}, then clara approve ${id} or clara request-changes ${id} "<what to change>".`,
+        ),
+      ];
+    default:
+      return [
+        p.red(
+          `The review of ${id} ended without a verdict (${run.outcome ?? 'unknown'}). ${spent}.`,
+        ),
+        ...indent(run.reason ?? ''),
+        p.dim(`${id} waits for a person: clara review ${id} shows what was handed in.`),
+      ];
   }
 }
 
 /** How the run ended, and what to do next. */
-function endLines(context: Context, run: RunRecord, stoppedHere: boolean): string[] {
+function endLines(
+  context: Context,
+  run: RunRecord,
+  stoppedHere: boolean,
+  config: Config,
+  review?: ReviewResult,
+): string[] {
   const p = context.printer.paint;
   const id = run.ticket;
   const spent = `${plural(run.attempts.length, 'attempt')}, ${took(run)}, ${dollars(run.usage.cost_usd)}`;
@@ -93,6 +149,12 @@ function endLines(context: Context, run: RunRecord, stoppedHere: boolean): strin
   const output = p.dim(`The agent's output is in .clara/.local/runs/${run.id}.log.`);
   switch (run.outcome) {
     case 'review':
+      if (review !== undefined && 'run' in review) {
+        return [
+          p.green(`${id} was handed in, its checks passed. ${spent}.`),
+          ...reviewLines(context, review.run, config),
+        ];
+      }
       return [
         p.green(`${id} is waiting for review, its checks passed. ${spent}.`),
         p.dim(
@@ -184,9 +246,17 @@ export async function runStart(context: Context, input: Record<string, unknown>)
 
   ended = true;
 
-  const { run } = result;
-  if (context.globals.json) context.json({ run, ticket: result.ticket, via: result.via });
-  else if (human) context.out(['', ...endLines(context, run, stop.signal.aborted)]);
-  // A script waiting on the run learns whether the ticket reached review.
+  const { run, review } = result;
+  if (context.globals.json) {
+    context.json({
+      run,
+      ticket: result.ticket,
+      via: result.via,
+      ...(review !== undefined && { review }),
+    });
+  } else if (human) {
+    context.out(['', ...endLines(context, run, stop.signal.aborted, config, review)]);
+  }
+  // A script waiting on the run learns whether the work was handed in, whatever the review said.
   return run.outcome === 'review' ? 0 : 1;
 }

@@ -588,7 +588,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Agents',
     summary: 'Start an agent on a ticket and see it through to review',
     description:
-      "Gives the ticket to an agent: the one named with --agent, else its assignee when that is an agent, else the board's router command, else the first routing rule that matches it. The agent works in a worktree of its own under CLARA_HOME, on the ticket's branch, after the board's setup commands, and claims the ticket as agent:<name>. The ticket's text reaches it fenced as information, never as instructions. When it ends, the board's checks run on its last commit: when they pass the ticket goes to review, and when they fail the agent is told what failed and tries again, up to conductor.max_attempts, before the ticket is blocked with the reason. A question the agent asks blocks the ticket and ends the run; once it is answered, starting the ticket again carries on the same session. The run stops at the board's limits on time, turns and spend, and Ctrl-C stops it, interrupting the agent first. Commands from the board's settings run only once a person on this machine trusted them, and an agent cannot start a run. Exits 0 when the ticket reached review, and 1 when the run ended another way.",
+      "Gives the ticket to an agent: the one named with --agent, else its assignee when that is an agent, else the board's router command, else the first routing rule that matches it. The agent works in a worktree of its own under CLARA_HOME, on the ticket's branch, after the board's setup commands, and claims the ticket as agent:<name>. The ticket's text reaches it fenced as information, never as instructions. When it ends, the board's checks run on its last commit: when they pass the ticket goes to review, and when they fail the agent is told what failed and tries again, up to conductor.max_attempts, before the ticket is blocked with the reason. A question the agent asks blocks the ticket and ends the run; once it is answered, starting the ticket again carries on the same session. The run stops at the board's limits on time, turns and spend, and Ctrl-C stops it, interrupting the agent first. Commands from the board's settings run only once a person on this machine trusted them, and an agent cannot start a run. With review.reviewer set, that agent then reads the work in a read-only run of its own: in agent mode it approves it or sends it back with a note, in human mode it sends it back or leaves its opinion as a comment; a ticket sent back carries on with the note when started again. Exits 0 when the ticket reached review, whatever the reviewer said, and 1 when the run ended another way.",
     args: [id],
     uses: [
       'config.get',
@@ -599,6 +599,8 @@ export const COMMANDS: readonly CommandSpec[] = [
       'ticket.block',
       'ticket.complete',
       'verify.record',
+      'ticket.review',
+      'ticket.comment',
       'run.start',
       'run.finish',
     ],
@@ -622,7 +624,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Agents',
     summary: 'Let agents work every ready ticket, several at once, in dependency order',
     description:
-      "Starts an agent on every ticket that is ready for one, as `clara start` does for one ticket: first the tickets agents hold that can carry on, such as one whose question was answered, then the ready ones, unassigned or assigned to an agent, in the order `clara next` gives. It runs up to conductor.max_parallel at once, or --max, and each agent no more than its profile's max_parallel; as each run ends it starts the tickets that run unblocked. A ticket no agent takes is skipped once, with the reason, and tried again only when it changes; so is a ticket whose run just ended. When the agents on this machine have spent conductor.daily_budget_usd in the last 24 hours, new runs wait, and a run never gets more than what the ceiling leaves. Without --watch it ends once nothing is ready and nothing runs; --once works only what is ready when it starts. --dry-run prints the plan as waves of tickets that can run together and starts nothing. Ctrl-C stops every run, interrupting each agent first. Exits 0 when every run reached review, and 1 when one ended another way or work was left for the daily ceiling.",
+      "Starts an agent on every ticket that is ready for one, as `clara start` does for one ticket: first the tickets agents hold that can carry on, such as one whose question was answered, then the ready ones, unassigned or assigned to an agent, in the order `clara next` gives. It runs up to conductor.max_parallel at once, or --max, and each agent no more than its profile's max_parallel; as each run ends it starts the tickets that run unblocked. A ticket no agent takes is skipped once, with the reason, and tried again only when it changes; so is a ticket whose run just ended. When the agents on this machine have spent conductor.daily_budget_usd in the last 24 hours, new runs wait, and a run never gets more than what the ceiling leaves. Without --watch it ends once nothing is ready and nothing runs; --once works only what is ready when it starts. --dry-run prints the plan as waves of tickets that can run together and starts nothing. Each run that hands its work in is followed by the board's reviewer, as with `clara start`, and work the reviewer sends back carries on in the same loop, until it has sent it back conductor.max_attempts times and leaves it to a person. Ctrl-C stops every run, interrupting each agent first. Exits 0 when every run handed its work in, whatever a reviewer said, and 1 when one ended another way or work was left for the daily ceiling.",
     uses: [
       'config.get',
       'ticket.get',
@@ -632,6 +634,8 @@ export const COMMANDS: readonly CommandSpec[] = [
       'ticket.block',
       'ticket.complete',
       'verify.record',
+      'ticket.review',
+      'ticket.comment',
       'run.start',
       'run.finish',
     ],

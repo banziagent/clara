@@ -5,7 +5,7 @@
  * (dispatch.test.ts); these test what the command adds: trust asked in the terminal, the run
  * printed as it goes, Ctrl-C, the exit code and the JSON.
  */
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { FakeAgentMode } from '../helpers/agents.js';
@@ -82,6 +82,43 @@ describe('clara start', { timeout: 120_000 }, () => {
     expect(result.out).toMatch(/APP-1 is waiting for review, its checks passed\. 1 attempt, /);
     expect(result.out).toContain('clara approve APP-1');
     expect(await b.status()).toBe('in_review');
+  });
+
+  it("prints the reviewer's verdict after the run, and exits 0 for the work handed in", async () => {
+    const b = await board();
+    await b.s.ok(['config', 'review', JSON.stringify({ mode: 'agent', reviewer: 'critic' })]);
+    mkdirSync(join(b.s.dir, '.clara', 'agents'), { recursive: true });
+    writeFileSync(
+      join(b.s.dir, '.clara', 'agents', 'critic.md'),
+      '---\nname: critic\nadapter: claude-code\n---\n',
+    );
+    const sent = await b.clara(['start', 'APP-1'], 'succeed', {
+      env: { FAKE_REVIEW_MODE: 'changes' },
+    });
+    expect(sent.err).toBe('');
+    expect(sent.code).toBe(0);
+    expect(sent.out).toContain('agent:critic reviews APP-1 (a second opinion, read-only)');
+    expect(sent.out).toMatch(/APP-1 was handed in, its checks passed\. 1 attempt, /);
+    expect(sent.out).toMatch(/agent:critic sent APP-1 back with changes to make\. /);
+    expect(sent.out).toContain('clara start APP-1 carries on with it.');
+    expect(await b.status()).toBe('in_progress');
+
+    const approved = await b.clara(['start', 'APP-1', '--json'], 'succeed', {
+      env: { FAKE_REVIEW_MODE: 'approve' },
+    });
+    expect(approved.code).toBe(0);
+    const value = JSON.parse(approved.out) as {
+      run: { outcome: string; attempts: { why: string }[] };
+      ticket: { status: string };
+      review: { run: { outcome: string; agent: string; purpose: string } };
+    };
+    expect(value.run.attempts[0]?.why).toBe('changes');
+    expect(value.review.run).toMatchObject({
+      outcome: 'approved',
+      agent: 'critic',
+      purpose: 'review',
+    });
+    expect(value.ticket.status).toBe('done');
   });
 
   it('prints the run as JSON with --json', async () => {

@@ -217,7 +217,7 @@ export interface WorkOptions
 }
 
 export interface WorkResult {
-  /** Every run the loop started, as each ended, in the order they ended. */
+  /** Every run the loop started, as each ended, in the order they ended: a review after its work. */
   runs: RunRecord[];
   skipped: { ticket: string; code: string; message: string }[];
   /** True when it ended with work left that the daily ceiling kept from starting. */
@@ -318,9 +318,13 @@ export async function work(options: WorkOptions): Promise<WorkResult> {
         notify({ type: 'run', ticket: ticket.id, notice });
       },
     })
-      .then(async ({ run }) => {
+      .then(async ({ run, review }) => {
         result.runs.push(run);
-        await setAsideNow(ticket.id);
+        const reviewed = review !== undefined && 'run' in review ? review.run : undefined;
+        if (reviewed !== undefined) result.runs.push(reviewed);
+        // Work its reviewer sent back carries on in this loop with the note. The reviewer sends
+        // a ticket back at most conductor.max_attempts times, then leaves it to a person.
+        if (reviewed?.outcome !== 'changes') await setAsideNow(ticket.id);
       })
       .catch(async (error: unknown) => {
         if (!isClaraError(error) || FATAL.has(error.code)) return failed(error);

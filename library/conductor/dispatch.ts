@@ -1,6 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
-import { basename, join } from 'node:path';
 import { agreementMarkdown } from '../context/agreement.js';
 import { fence } from '../context/fence.js';
 import { contextMarkdown } from '../context/render.js';
@@ -26,9 +25,18 @@ import {
 } from '../ops/workflow.js';
 import { checkClaim } from '../rules/claims.js';
 import type { AgentAdapter, AgentRequest, McpServerSpec, RunEvent } from './adapter.js';
-import { afterCall, callAgent, watchForStop } from './call.js';
+import {
+  afterCall,
+  callAgent,
+  clip,
+  STOP_GRACE_MS,
+  STOP_POLL_MS,
+  scratchFolder,
+  watchForStop,
+} from './call.js';
 import { type CheckRun, runChecks, tailOf } from './gates.js';
 import { redact } from './redact.js';
+import { type ReviewResult, secondOpinion } from './review.js';
 import {
   agentProfile,
   chooseAgent,
@@ -38,12 +46,9 @@ import {
 } from './route.js';
 import { dailySpend, processAlive, reconcileRuns, runStore } from './runs.js';
 import { commandsToTrust, trustStore } from './trust.js';
-import { isRunBranch, openWorktree, runBranch, worktreeFolder, worktreesOf } from './worktree.js';
+import { isRunBranch, openWorktree, runBranch, worktreeFolder } from './worktree.js';
 
-/** How long a stopped agent gets to end before the next, harder signal. */
-export const STOP_GRACE_MS = 5_000;
-/** How often a run looks for a request to stop it, made from another terminal. */
-export const STOP_POLL_MS = 500;
+export { STOP_GRACE_MS, STOP_POLL_MS, scratchFolder } from './call.js';
 
 /** What a run does, as it does it, for whoever started it to show. Agent events are masked. */
 export type DispatchNotice =
@@ -55,7 +60,12 @@ export type DispatchNotice =
   | { type: 'new_session'; attempt: number; reason: string }
   | { type: 'checks'; commit: string }
   | { type: 'check'; result: CheckRun }
-  | { type: 'finished'; run: RunRecord };
+  /** A run ended: the work run, or the review run after it. */
+  | { type: 'finished'; run: RunRecord }
+  /** The board's reviewer agent started on the work handed in (D-106). */
+  | { type: 'review'; run: RunRecord }
+  /** The board names a reviewer, and it was not started: why. */
+  | { type: 'review_skipped'; reason: string };
 
 export interface DispatchOptions {
   /** The main checkout. */
@@ -94,18 +104,13 @@ export interface DispatchOptions {
 }
 
 export interface DispatchResult {
+  /** The work run. */
   run: RunRecord;
+  /** The ticket when the dispatch ended, after the review when there was one. */
   ticket: Ticket;
   via: RouteSource;
-}
-
-/** The folder of one session's adapter files: `CLARA_HOME/scratch/<repo>-<digest>/<session>`. */
-export function scratchFolder(home: string, root: string, session: string): string {
-  // A session id an agent reported is never trusted as a path.
-  const name = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(session)
-    ? session
-    : createHash('sha256').update(session).digest('hex').slice(0, 32);
-  return join(home, 'scratch', basename(worktreesOf(home, root)), name);
+  /** The second opinion on work handed in, when the board names a reviewer (D-106). */
+  review?: ReviewResult;
 }
 
 /** The rules of a dispatched run, after the working agreement in the agent's instructions. */
@@ -189,11 +194,6 @@ function commitPrompt(id: string, branch: string, files: readonly string[]): str
   return `Your work on ${id} is not committed: ${shown}${files.length > 20 ? ', …' : ''}. Commit it on \`${branch}\`, with ${id} in the message, and end with a summary.`;
 }
 
-/** A text cut to a length a field takes. */
-function clip(text: string, max: number): string {
-  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
-}
-
 function minutes(value: number): string {
   return value === 1 ? '1 minute' : `${Number(value.toFixed(2))} minutes`;
 }
@@ -242,7 +242,23 @@ interface Block {
   question: string;
 }
 
+/**
+ * One agent works one ticket until it waits for review, is blocked, or the run ends another
+ * way. Work handed in then gets the board's reviewer, when it names one (review.ts).
+ */
 export async function dispatch(options: DispatchOptions): Promise<DispatchResult> {
+  const work = await dispatchWork(options);
+  if (work.run.outcome !== 'review' || options.signal?.aborted === true) return work;
+  const review = await secondOpinion({ ...options, author: work.run.agent });
+  if (review === undefined) return work;
+  if ('skipped' in review) {
+    options.onNotice?.({ type: 'review_skipped', reason: review.skipped });
+    return { ...work, review };
+  }
+  return { ...work, ticket: review.ticket, review };
+}
+
+async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
   const { root, home, by } = options;
   // Read afresh each time: the agent writes the same board from its own process.
   const board: Session = {

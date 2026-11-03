@@ -129,6 +129,56 @@ describe('clara work', { timeout: 180_000 }, () => {
     for (const id of ['APP-1', 'APP-2', 'APP-3']) expect(await b.status(id)).toBe('done');
   });
 
+  it("hands each run's work to the board's reviewer, and counts its verdicts apart", async () => {
+    const b = await board({ mode: 'agent' });
+    await b.s.ok(['config', 'review.reviewer', '"critic"']);
+    writeFileSync(
+      join(b.s.dir, '.clara', 'agents', 'critic.md'),
+      serializeAgent(defaultAgent('critic', 'claude')),
+    );
+    const result = await b.clara(['work'], {}, { env: { FAKE_REVIEW_MODE: 'approve' } });
+    expect(result.err).toBe('');
+    expect(result.code).toBe(0);
+    for (const id of ['APP-1', 'APP-2', 'APP-3']) {
+      expect(result.out).toContain(`${id} goes to agent:critic for review (read-only)`);
+      expect(result.out).toMatch(
+        new RegExp(`${id} review by agent:critic ✓ approved · 1 attempt, `),
+      );
+      expect(await b.status(id)).toBe('done');
+    }
+    // APP-3 starts once the reviewer approved the two it waits on.
+    const out = result.out;
+    expect(out.indexOf('APP-3 goes to agent:claude')).toBeGreaterThan(
+      out.indexOf('APP-1 review by agent:critic'),
+    );
+    expect(result.out).toMatch(
+      /3 runs: 3 handed in\. 3 reviews: 3 approved\. \$\d+\.\d\d in all\./,
+    );
+  });
+
+  it('carries on work its reviewer sent back, until the reviewer leaves it to a person', async () => {
+    const b = await board({ mode: 'agent' });
+    await b.s.ok(['config', 'review.reviewer', '"critic"']);
+    writeFileSync(
+      join(b.s.dir, '.clara', 'agents', 'critic.md'),
+      serializeAgent(defaultAgent('critic', 'claude')),
+    );
+    const result = await b.clara(['work'], {}, { env: { FAKE_REVIEW_MODE: 'changes' } });
+    expect(result.err).toBe('');
+    expect(result.code).toBe(0);
+    // conductor.max_attempts is 2: each ticket is sent back twice, carried on twice, then left
+    // in review; APP-3 waits on both.
+    for (const id of ['APP-1', 'APP-2']) {
+      expect(result.out.split(`${id} review by agent:critic sent back`)).toHaveLength(3);
+      expect(result.out).toContain(
+        `${id} no second opinion: agent:critic has sent ${id} back 2 times`,
+      );
+      expect(await b.status(id)).toBe('in_review');
+    }
+    expect(result.out).not.toContain('APP-3 goes to');
+    expect(result.out).toMatch(/6 runs: 6 handed in\. 4 reviews: 4 sent back\. /);
+  });
+
   it('exits 1 when a run ends another way, and says how to carry it on', async () => {
     const b = await board();
     const result = await b.clara(['work', '--once'], { 'APP-2': 'block' });
