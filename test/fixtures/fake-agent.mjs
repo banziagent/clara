@@ -455,8 +455,13 @@ async function review() {
   }
 }
 
-function waitForever(onInterrupt) {
+/**
+ * Says `message`, then waits for a signal. The handler is in place before the line is printed:
+ * a test interrupts on that line, and an interrupt that came first would end the process.
+ */
+function waitForever(message, onInterrupt) {
   process.on('SIGINT', onInterrupt);
+  say(message);
   setInterval(() => {}, 1 << 30);
 }
 
@@ -483,11 +488,9 @@ async function main() {
       say('There is nothing to change.');
       return finish('success', 'There was nothing to change.');
     case 'hang':
-      say('Thinking.');
-      return waitForever(() => close().then(() => process.exit(130)));
+      return waitForever('Thinking.', () => close().then(() => process.exit(130)));
     case 'stubborn':
-      say('Thinking, and not to be interrupted.');
-      return waitForever(() => {});
+      return waitForever('Thinking, and not to be interrupted.', () => {});
     case 'crash':
       return crash();
     case 'block':
