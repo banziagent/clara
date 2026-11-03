@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { redact } from '../conductor/redact.js';
 import { ULID } from '../env.js';
-import { RUN_OUTCOMES } from '../model/run.js';
+import { RUN_OUTCOMES, RUN_PURPOSES } from '../model/run.js';
 import { agentNameSchema, branchSchema } from '../model/schemas.js';
 import { idIn, ticketResult } from './common.js';
 import { defineOperation } from './define.js';
@@ -20,7 +20,8 @@ const modelIn = z.string().min(1).max(200);
 export const runStart = defineOperation({
   name: 'run.start',
   title: 'Record that a run started',
-  description: 'Records on the board that an agent started, or went back to, work on a ticket.',
+  description:
+    'Records on the board that an agent started, or went back to, work on a ticket, or started to review it.',
   input: z.strictObject({
     id: idIn,
     run: runIdIn,
@@ -31,6 +32,8 @@ export const runStart = defineOperation({
     branch: branchSchema,
     /** True when the run carries on the session of the ticket's last run. */
     resumes: z.boolean().optional(),
+    /** Why the run exists. A work run when left out. */
+    purpose: z.enum(RUN_PURPOSES).optional(),
   }),
   output: ticketResult,
   callers: PEOPLE_AND_AGENTS,
@@ -47,6 +50,7 @@ export const runStart = defineOperation({
         ...(input.model !== undefined && { model: input.model }),
         branch: input.branch,
         ...(input.resumes === true && { resumes: true }),
+        ...(input.purpose === 'review' && { purpose: 'review' }),
       },
     });
     return { ticket };

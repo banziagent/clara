@@ -34,14 +34,32 @@ export type RunState = (typeof RUN_STATES)[number];
 /**
  * How a run ended.
  *
+ * A work run:
  * - `review`: the work passed its checks and waits for review.
  * - `blocked`: the agent asked a question, or the work failed its checks on every attempt.
+ *
+ * A review run, which gives a second opinion on work handed in (D-106):
+ * - `approved`: the reviewer approved the work, and the ticket is done.
+ * - `changes`: the reviewer sent the work back with a note.
+ * - `commented`: the reviewer left its opinion as a comment, and the ticket waits for a person.
+ *
+ * Either:
  * - `failed`: the agent ended with an error of its own, or could not start.
  * - `limit`: a time, turn or spend limit stopped it.
  * - `stopped`: a person stopped it.
  * - `crashed`: the agent, or Clara, ended without saying how the work went.
  */
-export const RUN_OUTCOMES = ['review', 'blocked', 'failed', 'limit', 'stopped', 'crashed'] as const;
+export const RUN_OUTCOMES = [
+  'review',
+  'approved',
+  'changes',
+  'commented',
+  'blocked',
+  'failed',
+  'limit',
+  'stopped',
+  'crashed',
+] as const;
 export type RunOutcome = (typeof RUN_OUTCOMES)[number];
 
 /** Why a run exists: to do a ticket's work, or to give a second opinion on it. */

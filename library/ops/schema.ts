@@ -74,7 +74,9 @@ const FIELDS: Record<string, string> = {
   adapter: 'The adapter that starts the agent, such as claude.',
   model: 'The model the agent was told to use.',
   resumes: "True when the run carries on the session of the ticket's last run.",
-  outcome: 'How the run ended: review, blocked, failed, limit, stopped or crashed.',
+  purpose: 'Why the run exists: work on the ticket (the default), or review of work handed in.',
+  outcome:
+    'How the run ended. A work run: review or blocked. A review run: approved, changes or commented. Either: failed, limit, stopped or crashed.',
   duration_s: 'How long the run took, in seconds.',
   cost_usd: 'What the agent reported spending, in US dollars.',
   attempts: 'How many times the agent was started or resumed.',

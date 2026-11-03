@@ -13,6 +13,9 @@ function firstLine(text: string, max: number): string {
 /** How a run ended, as the feed says it. */
 const OUTCOME_WORDS: Record<string, string> = {
   review: 'ready for review',
+  approved: 'approved',
+  changes: 'sent back',
+  commented: 'commented',
   blocked: 'blocked',
   failed: 'failed',
   limit: 'stopped at a limit',
@@ -88,6 +91,7 @@ export function eventText(event: Event, max = 80, quote = true): string {
       return data.passed === true ? 'passed its checks' : 'failed its checks';
     case 'run_started': {
       const agent = text('agent') === '' ? 'an agent' : actorName(text('agent'));
+      if (data.purpose === 'review') return `asked ${agent} to review it`;
       return `${data.resumes === true ? 'resumed' : 'started'} ${agent}`;
     }
     case 'run_finished': {

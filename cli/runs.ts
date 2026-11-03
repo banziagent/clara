@@ -18,6 +18,9 @@ import { WHY } from './start.js';
 /** How a run ended, in a word or two. */
 export const ENDED: Record<RunOutcome, string> = {
   review: 'handed in',
+  approved: 'approved',
+  changes: 'sent back',
+  commented: 'commented',
   blocked: 'blocked',
   failed: 'failed',
   limit: 'stopped at a limit',
@@ -42,14 +45,24 @@ function storeOf(context: Context): RunStore {
   return runStore(session.local, { env: context.io.env });
 }
 
+/** Whether an outcome is the run doing its job, a person's turn, or something gone wrong. */
+export function outcomeTone(outcome: RunOutcome): 'good' | 'wait' | 'bad' {
+  if (outcome === 'review' || outcome === 'approved' || outcome === 'commented') return 'good';
+  return outcome === 'blocked' || outcome === 'stopped' || outcome === 'changes' ? 'wait' : 'bad';
+}
+
+/** An outcome's word, coloured by its tone. */
+export function paintOutcome(context: Context, outcome: RunOutcome, word = ENDED[outcome]): string {
+  const p = context.printer.paint;
+  const tone = outcomeTone(outcome);
+  return tone === 'good' ? p.green(word) : tone === 'wait' ? p.yellow(word) : p.red(word);
+}
+
 function stateWord(context: Context, run: RunRecord): string {
   const p = context.printer.paint;
   if (run.state === 'running') return p.cyan('running');
   if (run.state === 'checking') return p.cyan('checking');
-  const outcome = run.outcome ?? 'crashed';
-  const word = ENDED[outcome];
-  if (outcome === 'review') return p.green(word);
-  return outcome === 'blocked' || outcome === 'stopped' ? p.yellow(word) : p.red(word);
+  return paintOutcome(context, run.outcome ?? 'crashed');
 }
 
 /**

@@ -165,6 +165,9 @@ export function eventText(event: Event): string {
     case 'changes_requested':
       return `requested changes${quoted(text('note'))}`;
     case 'run_started':
+      if (data.purpose === 'review') {
+        return `started a review${text('agent') === '' ? '' : ` by ${text('agent')}`}`;
+      }
       return `${data.resumes === true ? 'resumed' : 'started'} a run${text('agent') === '' ? '' : ` of ${text('agent')}`}`;
     case 'run_finished':
       return `run${text('agent') === '' ? '' : ` of ${text('agent')}`} ${text('outcome') === '' ? 'finished' : `ended: ${text('outcome')}`}`;
