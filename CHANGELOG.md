@@ -110,4 +110,9 @@ is written by release-please from the commit history.
     opens a pull request with `gh` (its body defused, so no one is mentioned and no issue
     closed by ticket text) or merges it locally, and `clara reject` discards the branch
     after a yes; with `review.reviewer` set, another agent gives a second opinion in a
-    read-only run.
+    read-only run;
+  - custom agents: any agent with a command line works tickets from a template in its
+    profile, such as `command: aider --message {prompt}`. The command is trusted like the
+    checks, started without a shell so ticket text is always one argument, and read by its
+    commits and its exit code. Clara cannot hold it to a permission profile, so it never
+    reviews.

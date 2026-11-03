@@ -209,6 +209,7 @@ const agentShape = {
   runtime: z.enum(RUNTIMES).default('local'),
   max_parallel: z.number().int().min(1).max(32).default(1),
   permissions: z.enum(PERMISSION_PROFILES).default('guarded'),
+  command: z.string().trim().min(1).max(2000).optional(),
 };
 
 export const agentFrontSchema = z.object(agentShape);

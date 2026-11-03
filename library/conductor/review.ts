@@ -254,6 +254,12 @@ export async function secondOpinion(options: ReviewOptions): Promise<ReviewResul
     return { skipped: `${error.message} ${error.hint}` };
   }
   const adapter = options.adapters.find((each) => each.id === profile.adapter) as AgentAdapter;
+  if (!adapter.capabilities.permissions) {
+    // A review is read-only, and only an agent Clara can hold to that may give one.
+    return {
+      skipped: `${actor} cannot be held to read-only, so it does not review. A person reviews ${id}.`,
+    };
+  }
 
   const limits = config.conductor;
   const { runs } = await store.list();

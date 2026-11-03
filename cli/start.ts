@@ -8,14 +8,13 @@ import { builtInAdapters } from '../library/conductor/adapters/index.js';
 import { type DispatchNotice, dispatch } from '../library/conductor/dispatch.js';
 import type { ReviewResult } from '../library/conductor/review.js';
 import type { RouteSource } from '../library/conductor/route.js';
-import { claraHome, commandsToTrust } from '../library/conductor/trust.js';
+import { claraHome } from '../library/conductor/trust.js';
 import { fail } from '../library/errors.js';
 import { isAgentActor } from '../library/model/ids.js';
 import type { AttemptReason, RunRecord } from '../library/model/run.js';
 import type { Config } from '../library/model/types.js';
-import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { answeredLine, askLines } from './asks.js';
-import { ensureTrusted } from './gates.js';
+import { boardCommands, ensureTrusted } from './gates.js';
 import { checkLines, dollars, firstLine, indent, plural, took } from './print.js';
 import type { Context } from './run.js';
 
@@ -212,10 +211,7 @@ export async function runStart(context: Context, input: Record<string, unknown>)
     );
   }
 
-  const config = (
-    await context.call<{ config: Config }>(findOperation('config.get') as AnyOperation, {})
-  ).value.config;
-  const commands = commandsToTrust(config);
+  const { config, commands } = await boardCommands(context);
   if (commands.length > 0) await ensureTrusted(context, commands);
 
   const human = !context.globals.json && !context.globals.quiet;

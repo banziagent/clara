@@ -23,7 +23,7 @@ import {
   samePath,
 } from '../git/worktree.js';
 import { slugify } from '../model/ids.js';
-import type { Ticket } from '../model/types.js';
+import type { AgentProfile, Ticket } from '../model/types.js';
 import { type CheckRun, runChecks } from './gates.js';
 import { commandsToTrust, type TrustConfig, trustStore } from './trust.js';
 
@@ -66,6 +66,8 @@ export interface OpenWorktreeOptions {
   home: string;
   ticket: Pick<Ticket, 'id' | 'title' | 'branch'>;
   config: TrustConfig;
+  /** The board's agent profiles, whose custom commands are trusted together with the setup. */
+  agents: Iterable<Pick<AgentProfile, 'name' | 'adapter' | 'command'>>;
   /** The environment setup commands run with. */
   env: Record<string, string | undefined>;
   /** Called as each setup command ends, to show progress. */
@@ -135,7 +137,10 @@ export async function openWorktree(options: OpenWorktreeOptions): Promise<Opened
   }
 
   const setup = config.conductor.setup;
-  if (setup.length > 0 && !trustStore(home).isTrusted(root, commandsToTrust(config))) {
+  if (
+    setup.length > 0 &&
+    !trustStore(home).isTrusted(root, commandsToTrust(config, options.agents))
+  ) {
     throw fail(
       'NOT_TRUSTED',
       'The setup commands in this board have not been trusted on this machine.',

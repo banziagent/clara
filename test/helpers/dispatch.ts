@@ -97,8 +97,8 @@ export async function repo(options: RepoOptions = {}): Promise<Repo> {
   const notices: DispatchNotice[] = [];
 
   const trust = async () => {
-    const config = (await loadBoard(session.storage)).config;
-    const commands = commandsToTrust(config);
+    const loaded = await loadBoard(session.storage);
+    const commands = commandsToTrust(loaded.config, loaded.agents.values());
     if (commands.length > 0) trustStore(home).grant(s.dir, commands, new Date());
   };
   if (options.trusted !== false) await trust();

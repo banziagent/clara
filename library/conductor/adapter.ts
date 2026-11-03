@@ -8,7 +8,7 @@
  * description of a process, and the conductor starts it. So an adapter can be tested by
  * looking at what it returns, and the one place that starts agents is the conductor.
  */
-import type { PermissionProfile } from '../model/types.js';
+import type { AgentProfile, PermissionProfile } from '../model/types.js';
 
 /** What `detect` found on this machine. */
 export interface Detection {
@@ -33,6 +33,11 @@ export interface Capabilities {
   approvalBridge: boolean;
   /** It can be made to answer in a JSON shape. */
   structuredOutput: boolean;
+  /**
+   * Clara can hold it to a permission profile through the agent's own controls. A command of
+   * a board's own (`custom`) does what its flags say, so it cannot, and it never reviews.
+   */
+  permissions: boolean;
 }
 
 /** A file the conductor writes before the agent starts and removes after it ends. */
@@ -103,6 +108,8 @@ export interface AgentRequest {
   session: string;
   /** Added to the agent's environment: `CLARA_ACTOR`, `CLARA_RUN`, `CLARA_TICKET`. */
   env: Record<string, string>;
+  /** The profile's command template, for the `custom` adapter, trusted like the checks. */
+  command?: string;
 }
 
 /**
@@ -148,7 +155,15 @@ export const RUN_EVENT_TYPES = [
 ] as const;
 
 /** Reads an agent's output one line at a time. Each call of the agent gets a new one. */
-export type LineParser = (line: string) => RunEvent[];
+export interface LineParser {
+  (line: string): RunEvent[];
+  /**
+   * For an agent that prints no result of its own: its last word, from how it ended. Called
+   * once, after the last line, when the agent ended by itself: never when it was stopped or
+   * could not start.
+   */
+  end?(exitCode: number | null, stderr: string): RunEvent[];
+}
 
 /** What a parser needs to know about the run it reads. */
 export interface ParserContext {
@@ -173,7 +188,16 @@ export interface AgentAdapter {
    */
   experimental: boolean;
   capabilities: Capabilities;
-  detect(env: Readonly<Record<string, string | undefined>>): Promise<Detection>;
+  /**
+   * Whether the agent is installed here. An adapter whose command lives in its profile
+   * (`custom`) is asked with that profile, and is never installed without one.
+   */
+  detect(
+    env: Readonly<Record<string, string | undefined>>,
+    profile?: Pick<AgentProfile, 'command'>,
+  ): Promise<Detection>;
+  /** Why a profile cannot start this agent, such as a custom command that does not parse. */
+  problem?(profile: Pick<AgentProfile, 'command'>): string | undefined;
   start(request: AgentRequest): SpawnSpec;
   /** Continues `session` with `request.prompt`. Only called when `capabilities.resume`. */
   resume(request: AgentRequest, session: string): SpawnSpec;

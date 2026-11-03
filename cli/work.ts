@@ -290,7 +290,8 @@ export async function runWork(context: Context, input: Record<string, unknown>):
       'Run clara work from the clara command itself.',
     );
   }
-  const commands = commandsToTrust((await loadBoard(session.storage)).config);
+  const loaded = await loadBoard(session.storage);
+  const commands = commandsToTrust(loaded.config, loaded.agents.values());
   if (commands.length > 0) await ensureTrusted(context, commands);
 
   const human = !context.globals.json && !context.globals.quiet;

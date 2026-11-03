@@ -36,20 +36,26 @@ describe('claraHome', () => {
 describe('commandsToTrust', () => {
   it('lists the checks, then the setup commands numbered from 1', () => {
     expect(
-      commandsToTrust({
-        checks: [
-          { name: 'lint', run: 'npm run lint', timeout_s: 600 },
-          { name: 'test', run: 'npm test', timeout_s: 60 },
-        ],
-        conductor: { setup: ['npm ci'] } as never,
-        router: { command: null },
-      }),
+      commandsToTrust(
+        {
+          checks: [
+            { name: 'lint', run: 'npm run lint', timeout_s: 600 },
+            { name: 'test', run: 'npm test', timeout_s: 60 },
+          ],
+          conductor: { setup: ['npm ci'] } as never,
+          router: { command: null },
+        },
+        [],
+      ),
     ).toEqual(COMMANDS);
   });
 
   it('is empty for a board with no commands', () => {
     expect(
-      commandsToTrust({ checks: [], conductor: { setup: [] } as never, router: { command: null } }),
+      commandsToTrust(
+        { checks: [], conductor: { setup: [] } as never, router: { command: null } },
+        [],
+      ),
     ).toEqual([]);
   });
 
@@ -58,14 +64,43 @@ describe('commandsToTrust', () => {
       checks: [{ name: 'lint', run: 'npm run lint', timeout_s: 600 }],
       conductor: { setup: [] } as never,
     };
-    const without = commandsToTrust({ ...board, router: { command: null } });
-    const routed = commandsToTrust({ ...board, router: { command: 'node route.mjs' } });
+    const without = commandsToTrust({ ...board, router: { command: null } }, []);
+    const routed = commandsToTrust({ ...board, router: { command: 'node route.mjs' } }, []);
     expect(routed).toEqual([
       ...without,
       { kind: 'router', name: 'command', run: 'node route.mjs' },
     ]);
     // Setting a router asks again; a board without one keeps its old answer.
     expect(trustDigest(routed)).not.toBe(trustDigest(without));
+  });
+
+  it('lists the commands of custom agents last, by name, and no other profile', () => {
+    const board = {
+      checks: [{ name: 'lint', run: 'npm run lint', timeout_s: 600 }],
+      conductor: { setup: [] } as never,
+      router: { command: null },
+    };
+    const without = commandsToTrust(board, [{ name: 'claude', adapter: 'claude' }]);
+    const listed = commandsToTrust(board, [
+      { name: 'zed', adapter: 'custom', command: 'zed-agent {prompt}' },
+      // A command in a profile of another adapter is never run, so it is not asked about.
+      { name: 'claude', adapter: 'claude', command: 'claude --nope' },
+      { name: 'aider', adapter: 'custom', command: 'aider --yes --message {prompt}' },
+      // A custom agent without a command cannot start, so there is nothing to trust.
+      { name: 'empty', adapter: 'custom' },
+    ]);
+    expect(listed).toEqual([
+      ...without,
+      { kind: 'agent', name: 'aider', run: 'aider --yes --message {prompt}' },
+      { kind: 'agent', name: 'zed', run: 'zed-agent {prompt}' },
+    ]);
+    // A new custom agent, or a changed command, asks again.
+    expect(trustDigest(listed)).not.toBe(trustDigest(without));
+    const changed = commandsToTrust(board, [
+      { name: 'aider', adapter: 'custom', command: 'aider --yes --message {prompt} --auto' },
+      { name: 'zed', adapter: 'custom', command: 'zed-agent {prompt}' },
+    ]);
+    expect(trustDigest(changed)).not.toBe(trustDigest(listed));
   });
 });
 

@@ -123,8 +123,9 @@ publisher's package (`docs/LAUNCH-CHECKLIST.md`, step 3).
 
 **Rule.** Nothing from a repository's config runs without trust (D8).
 
-- A board can name checks (`config.checks`) and setup commands. Clara runs none of them until
-  a person on this machine has seen them and said yes, either at the prompt or with
+- A board can name checks (`config.checks`), setup commands, a router command, and the
+  command of a custom agent (`command` in an agent profile). Clara runs none of them until a
+  person on this machine has seen them and said yes, either at the prompt or with
   `clara trust --yes`.
 - The answer is stored in `CLARA_HOME/trust.json`, outside the repository, with a digest of
   the commands. If a pull or a hand edit changes any of them, Clara asks again.
@@ -138,8 +139,9 @@ publisher's package (`docs/LAUNCH-CHECKLIST.md`, step 3).
 
 **Tested by** cloning a repository whose check would leave a mark if it ran, then trying every
 command, as a person and as an agent, with and without a terminal or `--json`. The tests also
-cover a pull that changes a command, setup commands, where the answer is stored, attempts to
-get trust from the environment, and every way an agent could try to give trust.
+cover a pull that changes a command, setup commands, a custom agent's command, where the
+answer is stored, attempts to get trust from the environment, and every way an agent could try
+to give trust (`test/security/commands.test.ts`, `test/integration/custom-agent.test.ts`).
 
 **Not built.** The hosted app (M8), which will run nothing at all.
 
@@ -256,6 +258,18 @@ gets through. Checks should not print secrets.
   in the repository can edit `.clara` by hand, or run `clara` without `--as`; a person
   reviews such work in the pull request. The permission rules are Claude Code's own, which
   Clara writes and Claude Code enforces.
+- **A custom agent is only as guarded as its own flags.** The `custom` adapter starts a
+  command from the agent's profile (D-108). It is trusted like a check before it runs, and it
+  is started without a shell: its template is split into words by Clara, and whatever fills a
+  placeholder, the ticket text among it, is one argument, so no ticket can add a command or an
+  option. It still works in a worktree of its own, within the time limit, and its work reaches
+  review only through the checks. Clara cannot hold it to `guarded`: it may do anything its
+  own flags allow, and its rules can only ask it not to push. It reports no spend, so the spend
+  limit cannot stop it. It is never started as a reviewer, since nothing can make it read-only.
+- **Tested by** the template's splitting and filling, with a property test that hostile text
+  stays one word (`test/unit/conductor/custom.test.ts`), and a command run through every way a
+  run ends, untrusted, changed after trust, and as a reviewer
+  (`test/integration/custom-agent.test.ts`).
 - **A reviewer reads and changes nothing.** The board's reviewer agent (`review.reviewer`)
   runs read-only whatever its profile says: Claude Code's `dontAsk` mode, which refuses
   without asking anything its rules do not allow, and rules that allow only reading files,

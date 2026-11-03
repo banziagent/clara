@@ -362,6 +362,7 @@ export function claudeAdapter(options: ClaudeAdapterOptions = {}): AgentAdapter 
       mcp: true,
       approvalBridge: true,
       structuredOutput: true,
+      permissions: true,
     },
     async detect(env) {
       const version = await probe(command, [...prefix, '--version'], env);

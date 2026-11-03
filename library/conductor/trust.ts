@@ -1,6 +1,6 @@
 /**
  * Trust in the commands a repository's board asks Clara to run: its checks, its setup
- * commands and its router. A cloned repository is written by someone else, so none of them runs until a
+ * commands, its router and the commands of its custom agents. A cloned repository is written by someone else, so none of them runs until a
  * person on this machine has read them and said yes. The answer is kept per repository in
  * `CLARA_HOME/trust.json`, together with a digest of the commands, so a change to any of
  * them, by a pull or by hand, asks again.
@@ -9,12 +9,15 @@ import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import type { Config } from '../model/types.js';
+import type { AgentProfile, Config } from '../model/types.js';
 
 /** One command from the board's config that Clara would run on this machine. */
 export interface TrustedCommand {
-  kind: 'check' | 'setup' | 'router';
-  /** The check's name, the setup command's place in the list, or `command` for the router. */
+  kind: 'check' | 'setup' | 'router' | 'agent';
+  /**
+   * The check's name, the setup command's place in the list, `command` for the router, or
+   * the agent's name.
+   */
   name: string;
   run: string;
 }
@@ -40,9 +43,28 @@ export function claraHome(env: Record<string, string | undefined>): string {
 /** The parts of a config that hold commands. */
 export type TrustConfig = Pick<Config, 'checks' | 'conductor' | 'router'>;
 
-/** Every command of the board that needs trust before it runs, in a fixed order. */
-export function commandsToTrust(config: TrustConfig): TrustedCommand[] {
+/** The adapter whose agents run a command from their profile. */
+export const CUSTOM_ADAPTER = 'custom';
+
+/**
+ * Every command of the board that needs trust before it runs, in a fixed order. `agents` are
+ * the board's profiles: a custom agent's command runs like a check.
+ */
+export function commandsToTrust(
+  config: TrustConfig,
+  agents: Iterable<Pick<AgentProfile, 'name' | 'adapter' | 'command'>>,
+): TrustedCommand[] {
   const router = config.router.command;
+  const custom = [...agents]
+    .filter((agent) => agent.adapter === CUSTOM_ADAPTER && agent.command !== undefined)
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .map(
+      (agent): TrustedCommand => ({
+        kind: 'agent',
+        name: agent.name,
+        run: agent.command as string,
+      }),
+    );
   return [
     ...config.checks.map(
       (check): TrustedCommand => ({ kind: 'check', name: check.name, run: check.run }),
@@ -52,6 +74,8 @@ export function commandsToTrust(config: TrustConfig): TrustedCommand[] {
     ),
     // Left out when unset, so a board without a router keeps the digest it was trusted with.
     ...(router === null ? [] : [{ kind: 'router', name: 'command', run: router } as const]),
+    // Likewise left out when there are none.
+    ...custom,
   ];
 }
 

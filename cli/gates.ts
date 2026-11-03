@@ -17,6 +17,7 @@ import { fail } from '../library/errors.js';
 import { headCommit, uncommittedFiles } from '../library/git/repo.js';
 import { isAgentActor } from '../library/model/ids.js';
 import type { Config, Ticket } from '../library/model/types.js';
+import { loadBoard } from '../library/ops/load.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { pad, shown, width } from './colour.js';
 import { checkLines, plural } from './print.js';
@@ -34,8 +35,14 @@ export function checkoutOf(context: Context): string {
   return context.place.worktree ?? context.place.root;
 }
 
-async function boardConfig(context: Context): Promise<Config> {
-  return (await context.call<{ config: Config }>(op('config.get'), {})).value.config;
+/** The board's config, and every command of the board that needs trust before it runs. */
+export async function boardCommands(
+  context: Context,
+): Promise<{ config: Config; commands: TrustedCommand[] }> {
+  const config = (await context.call<{ config: Config }>(op('config.get'), {})).value.config;
+  // The profiles too: a custom agent's command is trusted with the checks.
+  const { agents } = await loadBoard(context.session().storage);
+  return { config, commands: commandsToTrust(config, agents.values()) };
 }
 
 /**
@@ -46,7 +53,11 @@ async function boardConfig(context: Context): Promise<Config> {
 function commandLines(context: Context, commands: readonly TrustedCommand[]): string[] {
   const p = context.printer.paint;
   const names = commands.map((command) =>
-    command.kind === 'check' ? command.name : command.kind === 'setup' ? `#${command.name}` : '',
+    command.kind === 'check' || command.kind === 'agent'
+      ? command.name
+      : command.kind === 'setup'
+        ? `#${command.name}`
+        : '',
   );
   const kindWidth = Math.max(...commands.map((command) => width(command.kind)));
   const nameWidth = Math.max(...names.map((name) => width(name)));
@@ -110,8 +121,7 @@ export async function ensureTrusted(
 
 export const trust: Custom = async (context, input) => {
   const p = context.printer.paint;
-  const config = await boardConfig(context);
-  const commands = commandsToTrust(config);
+  const { commands } = await boardCommands(context);
   const store = trustStore(claraHome(context.io.env));
   const root = context.place.root;
 
@@ -211,7 +221,7 @@ export const trust: Custom = async (context, input) => {
 
 export const verify: Custom = async (context, input) => {
   const p = context.printer.paint;
-  const config = await boardConfig(context);
+  const { config, commands } = await boardCommands(context);
   const ticket = (await context.call<{ ticket: Ticket }>(op('ticket.get'), { id: input.id })).value
     .ticket;
   const human = !context.globals.json && !context.globals.quiet;
@@ -247,7 +257,7 @@ export const verify: Custom = async (context, input) => {
     );
   }
 
-  await ensureTrusted(context, commandsToTrust(config));
+  await ensureTrusted(context, commands);
 
   const short = commit.slice(0, 12);
   const clock = (context.io.clock ?? systemEnv()).clock;

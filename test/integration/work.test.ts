@@ -83,7 +83,8 @@ async function board(config: Record<string, unknown> = {}): Promise<Board> {
     local: diskLocalStore(dir),
     env: systemEnv(),
   };
-  const commands = commandsToTrust((await loadBoard(session.storage)).config);
+  const loaded = await loadBoard(session.storage);
+  const commands = commandsToTrust(loaded.config, loaded.agents.values());
   trustStore(home).grant(s.dir, commands, new Date());
   const notices: WorkNotice[] = [];
 

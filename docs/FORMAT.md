@@ -701,10 +701,51 @@ You are a careful senior engineer on this project. Prefer small, tested changes.
 | `runtime` | `local` or `actions` | `local` | |
 | `max_parallel` | whole number, 1 to 32 | `1` | |
 | `permissions` | `guarded`, `auto` or `open` | `guarded` | |
+| `command` | text, 1 to 2000 characters | none | For the `custom` adapter only: the command that starts the agent. |
 
 `model` is the one field that is written as `null` rather than left out. People write agent
 profiles by hand; no operation writes them. `ticket.assign` warns when it assigns an agent that
 has no profile.
+
+### Custom agents
+
+Any agent with a command line can work tickets through the `custom` adapter. Its profile gives
+the command as a template:
+
+```markdown
+---
+name: aider
+adapter: custom
+command: aider --yes-always --message {prompt}
+---
+```
+
+| Placeholder | Filled with |
+| --- | --- |
+| `{prompt}` | The run's rules and the ticket, as one argument. |
+| `{prompt_file}` | The path of a file holding the same text, for an agent that reads its prompt from a file. |
+| `{ticket}` | The ticket's id. |
+| `{model}` | The run's model. With none, a word that is only `{model}` is left out, with the option before it, so `--model {model}` goes as a whole. |
+
+With neither `{prompt}` nor `{prompt_file}`, the text is given on stdin. The template is split
+into words as a shell would split it (`'…'` and `"…"` quote, `\` escapes), but no shell runs it:
+nothing is expanded, and whatever fills a placeholder stays one word. A placeholder Clara does
+not know is refused before anything starts.
+
+What Clara can do for a custom agent, and what it cannot:
+
+- **Trust.** The command comes from the repository, so it is one of the commands `clara trust`
+  shows, and nothing runs until a person on this machine trusts it. Changing it asks again.
+- **Permissions.** Clara cannot hold a command to `guarded` or `auto`: it does what its own
+  flags allow. It still runs in a worktree of its own, within the run's time limit, and its work
+  reaches review only through the checks.
+- **Tools.** It gets no Clara tools in its run. Its rules tell it to commit, then exit 0 when
+  done, or print one question or reason and exit with a nonzero code when not. A nonzero exit
+  blocks the ticket with its last lines.
+- **No resume, no spend.** Each attempt starts it again with the whole ticket. It reports no
+  tokens or spend, so the run's spend limit cannot stop it; the time limit can.
+- **No reviews.** A review is read-only, and a command cannot be held to that, so a custom agent
+  is never started as a reviewer.
 
 ## Saved views
 

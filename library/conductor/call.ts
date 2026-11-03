@@ -87,8 +87,8 @@ export function callAgent(options: CallOptions): Promise<CallOutcome> {
     let exited = false;
     const timers: NodeJS.Timeout[] = [];
 
-    const take = (line: string) => {
-      for (const raw of options.parse(line)) {
+    const emit = (events: readonly RunEvent[]) => {
+      for (const raw of events) {
         const event = maskDeep(raw, options.mask) as RunEvent;
         if (event.type === 'session') outcome.session = event.id;
         if (event.type === 'usage') outcome.usage = event;
@@ -96,6 +96,7 @@ export function callAgent(options: CallOptions): Promise<CallOutcome> {
         options.onEvent(event);
       }
     };
+    const take = (line: string) => emit(options.parse(line));
 
     const child = spawn(spec.command, spec.args, {
       cwd: spec.cwd,
@@ -113,6 +114,13 @@ export function callAgent(options: CallOptions): Promise<CallOutcome> {
       if (buffered !== '') take(buffered);
       buffered = '';
       outcome.stderr = options.mask(tailOf(stderr, STDERR_KEPT));
+      if (
+        options.parse.end !== undefined &&
+        outcome.startError === undefined &&
+        outcome.stoppedFor === undefined
+      ) {
+        emit(options.parse.end(outcome.exitCode, outcome.stderr));
+      }
       removeFiles();
       resolve(outcome);
     };

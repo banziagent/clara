@@ -4,7 +4,8 @@
  */
 import type { AgentAdapter } from '../adapter.js';
 import { claudeAdapter } from './claude.js';
+import { customAdapter } from './custom.js';
 
 export function builtInAdapters(): AgentAdapter[] {
-  return [claudeAdapter()];
+  return [claudeAdapter(), customAdapter()];
 }

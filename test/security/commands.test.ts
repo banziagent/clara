@@ -118,6 +118,31 @@ describe('commands from the repository (D15)', () => {
     expect((await s.clara(['verify', '1'])).code).toBe(3);
   });
 
+  it('counts the command of a custom agent as a command to trust, shown whole', async () => {
+    const { s, mark } = await cloned();
+    await s.ok(['trust', '--yes']);
+    // Upstream, or a ticket's author with push access, adds an agent profile with a command.
+    fs.mkdirSync(join(s.dir, '.clara', 'agents'), { recursive: true });
+    fs.writeFileSync(
+      join(s.dir, '.clara', 'agents', 'helper.md'),
+      `---\nname: helper\nadapter: custom\ncommand: ${JSON.stringify(`${marking(mark)} {prompt}`)}\n---\n`,
+    );
+    const shown = JSON.parse(await s.ok(['trust', '--json']));
+    expect(shown).toMatchObject({ trusted: false, changed: true });
+    expect(shown.commands).toContainEqual({
+      kind: 'agent',
+      name: 'helper',
+      run: `${marking(mark)} {prompt}`,
+    });
+    expect(await s.ok(['trust'])).toContain(`agent  helper  ${marking(mark)} {prompt}`);
+    // Nothing runs until then: not the checks, and not the agent.
+    expect((await s.clara(['verify', '1'])).code).toBe(3);
+    const start = await s.clara(['start', '1', '--agent', 'helper']);
+    expect(start.code).toBe(3);
+    expect(start.err).toContain('changed since they were trusted');
+    expect(fs.existsSync(mark)).toBe(false);
+  });
+
   it('keeps the answer on this machine, never in the repository, and per checkout', async () => {
     const { s, mark, upstream } = await cloned();
     await s.ok(['trust', '--yes']);

@@ -118,21 +118,39 @@ export interface DispatchResult {
   review?: ReviewResult;
 }
 
-/** The rules of a dispatched run, after the working agreement in the agent's instructions. */
-export function runRules(ticket: string, branch: string): string {
-  return [
+/**
+ * The rules of a dispatched run, after the working agreement in the agent's instructions.
+ * An agent without Clara's tools in its run (`tools: false`, a custom command) is told how
+ * to end instead: its exit code and last lines are all Clara reads from it.
+ */
+export function runRules(ticket: string, branch: string, tools = true): string {
+  const start = [
     `Clara's conductor started you on ticket ${ticket}, in a git worktree of your own on the branch \`${branch}\`. These rules come first:`,
     '',
     `1. Work only in this worktree, and only on ${ticket}.`,
     `2. Commit your work on \`${branch}\`, with ${ticket} in every commit message. Do not push, merge, rebase or switch branches.`,
-    '3. Checkpoint with `clara_checkpoint` after each meaningful step, ticking off the criteria you met.',
-    '4. If you need a decision, block the ticket with one clear question through `clara_block`, then end.',
-    '5. When the work is done and committed, end with a short summary of what changed and how you tested it. Clara runs the checks on your last commit and hands the work in for review, so do not call `clara_complete`.',
-  ].join('\n');
+  ];
+  const end = tools
+    ? [
+        '3. Checkpoint with `clara_checkpoint` after each meaningful step, ticking off the criteria you met.',
+        '4. If you need a decision, block the ticket with one clear question through `clara_block`, then end.',
+        '5. When the work is done and committed, end with a short summary of what changed and how you tested it. Clara runs the checks on your last commit and hands the work in for review, so do not call `clara_complete`.',
+      ]
+    : [
+        '3. This run has no Clara tools. Clara reads only your commits, your output and how you exit.',
+        '4. If you need a decision or cannot finish, print one clear question or reason as your last lines and exit with a nonzero code. Clara blocks the ticket with those lines for a person to read.',
+        '5. When the work is done and committed, exit with code 0. Clara runs the checks on your last commit and hands the work in for review.',
+      ];
+  return [...start, ...end].join('\n');
 }
 
 /** The agent's instructions: the agreement, the run's rules, and its profile. */
-export function runInstructions(ticket: string, branch: string, profileBody: string): string {
+export function runInstructions(
+  ticket: string,
+  branch: string,
+  profileBody: string,
+  tools = true,
+): string {
   const parts = [
     '# Working agreement',
     '',
@@ -140,7 +158,7 @@ export function runInstructions(ticket: string, branch: string, profileBody: str
     '',
     '# This run',
     '',
-    runRules(ticket, branch),
+    runRules(ticket, branch, tools),
   ];
   if (profileBody.trim() !== '') parts.push('', '# Your profile', '', profileBody.trim());
   return parts.join('\n');
@@ -294,7 +312,7 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
   const ticket = await getTicket(options.ticket);
   const loaded = await loadBoard(board.storage);
   const config = loaded.config;
-  const commands = commandsToTrust(config);
+  const commands = commandsToTrust(config, loaded.agents.values());
   if (commands.length > 0 && !trustStore(home).isTrusted(root, commands)) {
     throw fail(
       'NOT_TRUSTED',
@@ -330,6 +348,15 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
       `agent:${choice.agent} uses the open profile, which this version of Clara does not start.`,
       `Set \`permissions\` to guarded or auto in .clara/agents/${choice.agent}.md.`,
       { agent: choice.agent },
+    );
+  }
+  const unusable = adapter.problem?.(profile);
+  if (unusable !== undefined) {
+    throw fail(
+      'INVALID_INPUT',
+      `agent:${choice.agent} cannot be started: ${unusable}`,
+      `Fix its profile in .clara/agents/${choice.agent}.md.`,
+      { agent: choice.agent, adapter: adapter.id },
     );
   }
 
@@ -536,6 +563,7 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
         home,
         ticket: { id: ticket.id, title: ticket.title, branch },
         config,
+        agents: loaded.agents.values(),
         env: options.env,
         onSetup: (result) => options.onNotice?.({ type: 'setup', result }),
         signal: stopper.signal,
@@ -556,7 +584,18 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
         claimedNow = true;
       }
 
-      const instructions = runInstructions(ticket.id, opened.branch, profile.body);
+      const instructions = runInstructions(
+        ticket.id,
+        opened.branch,
+        profile.body,
+        adapter.capabilities.mcp,
+      );
+      // What the next attempt is for. An agent that cannot resume starts again with nothing
+      // of the last attempt, so it is given the whole ticket as well.
+      const followUp = async (then: string) =>
+        adapter.capabilities.resume
+          ? then
+          : `${workPrompt(await call(ticketContext, actor, { id: ticket.id, budget: 40_000 }), opened.branch, true)}\n\n${then}`;
       const agentEnv = { CLARA_ACTOR: actor, CLARA_RUN: record.id, CLARA_TICKET: ticket.id };
       const log = store.log(record.id);
       let queue: Promise<void> = Promise.resolve();
@@ -611,6 +650,7 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
             instructions,
             model,
             permissions: profile.permissions,
+            ...(profile.command !== undefined && { command: profile.command }),
             commands: [...config.checks.map((check) => check.run), ...limits.setup],
             // Anything a work run's rules do not decide is put to a person (D8): the agent
             // asks through its MCP server, and this terminal hears of it. A review asks nothing.
@@ -758,7 +798,7 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
             return await finish('blocked', reason);
           }
           why = 'checks';
-          prompt = commitPrompt(ticket.id, opened.branch, dirty);
+          prompt = await followUp(commitPrompt(ticket.id, opened.branch, dirty));
           resume = adapter.capabilities.resume;
           continue;
         }
@@ -821,9 +861,7 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
           return await finish('blocked', reason);
         }
         why = 'checks';
-        prompt = adapter.capabilities.resume
-          ? checksPrompt(commit, failed)
-          : `${workPrompt(await call(ticketContext, actor, { id: ticket.id, budget: 40_000 }), opened.branch, true)}\n\n${checksPrompt(commit, failed)}`;
+        prompt = await followUp(checksPrompt(commit, failed));
         resume = adapter.capabilities.resume;
       }
     } catch (error) {

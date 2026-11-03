@@ -136,6 +136,11 @@ export interface AgentProfile {
   runtime: Runtime;
   max_parallel: number;
   permissions: PermissionProfile;
+  /**
+   * For the `custom` adapter: the command that starts the agent, such as
+   * `aider --yes --message {prompt}`. Trusted like the board's checks before it runs.
+   */
+  command?: string;
   /** Extra instructions appended to every prompt for this agent. */
   body: string;
   extra?: Extra;

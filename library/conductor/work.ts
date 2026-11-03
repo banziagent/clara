@@ -348,7 +348,7 @@ export async function work(options: WorkOptions): Promise<WorkResult> {
   /** Starts what can start now. */
   const fill = async () => {
     const board = await loadBoard(session.storage);
-    const commands = commandsToTrust(board.config);
+    const commands = commandsToTrust(board.config, board.agents.values());
     if (commands.length > 0 && !trustStore(options.home).isTrusted(options.root, commands)) {
       // The person who started the loop trusted the commands; they have changed since.
       throw fail(
