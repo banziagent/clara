@@ -379,18 +379,28 @@ configured.
 
 - Clara makes no network call. The source loads none of Node's network modules. `clara serve`
   listens on 127.0.0.1 for the person's own browser and calls nothing. Programs are started
-  from five files only: two ask git about the checkout (one of them only for `user.name`), one
-  opens the person's editor, one opens their browser on `clara serve --open`, and one runs the
-  board's trusted checks.
-- git is asked only what the checkout can answer (`rev-parse`, `symbolic-ref`, `status`,
-  `config`), never anything about a remote. Pushing and pulling are the person's own git
-  commands.
+  from eleven files only, each for a reason a person chose: git, about the checkout and the
+  worktrees runs work in; the person's editor; their browser on `clara serve --open`; the
+  board's checks and router, once trusted; the agent CLIs the person installed, asked their
+  version and whether they are signed in (`clara agents`), and started in a run's worktree;
+  the `gh` they signed in to, to open an approved ticket's pull request; and on Windows,
+  `taskkill`, to stop what Clara started.
+- `clara agents` reads only whether an agent CLI is signed in. The account it is signed in
+  with is never shown, logged or kept, and a custom agent's command is never run to find out
+  whether its program is there.
+- git is asked only what the checkout can answer: about the repository, the worktrees runs
+  work in, and the branches they leave. It reaches a remote once, to push an approved ticket's
+  branch when the board lands work as a pull request, and that push is a person's approval.
+  Pulling is the person's own git command.
 - What a trusted check does is up to the person who trusted it.
 
 **Tested by** running every command, as a person and as an agent, from `init` through a
 release, with sockets, name lookups, UDP and `fetch` trapped. The trap must stay empty, and
 the test first proves the trap catches a call. A second test reads the source for network
-modules, and for the places that start programs.
+modules, for the places that start programs, and for every git command and the one push.
+`test/unit/conductor/agents.test.ts` and `test/integration/cli-agents.test.ts` check that
+the account an agent CLI is signed in with never reaches `clara agents`, text or JSON, and
+that a custom agent's command never runs there.
 
 ## Local server
 

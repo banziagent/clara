@@ -55,7 +55,14 @@ export { STOP_GRACE_MS, STOP_POLL_MS, scratchFolder } from './call.js';
 
 /** What a run does, as it does it, for whoever started it to show. Agent events are masked. */
 export type DispatchNotice =
-  | { type: 'run'; run: RunRecord; via: RouteSource; resumes: boolean }
+  | {
+      type: 'run';
+      run: RunRecord;
+      via: RouteSource;
+      resumes: boolean;
+      /** The adapter's title and whether it was never run against its real CLI (B5). */
+      adapter: { title: string; experimental: boolean };
+    }
   | { type: 'setup'; result: CheckRun }
   | { type: 'attempt'; n: number; why: AttemptReason }
   | { type: 'agent'; attempt: number; event: RunEvent }
@@ -517,7 +524,13 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
       branch,
       ...(resumable && { resumes: true }),
     });
-    options.onNotice?.({ type: 'run', run: record, via: choice.via, resumes: resumable });
+    options.onNotice?.({
+      type: 'run',
+      run: record,
+      via: choice.via,
+      resumes: resumable,
+      adapter: { title: adapter.title, experimental: adapter.experimental },
+    });
 
     const finish = async (outcome: RunOutcome, reason: string | null): Promise<DispatchResult> => {
       record = {

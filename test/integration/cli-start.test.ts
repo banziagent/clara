@@ -76,6 +76,10 @@ describe('clara start', { timeout: 120_000 }, () => {
     expect(result.err).toBe('');
     expect(result.code).toBe(0);
     expect(result.out).toContain('APP-1 goes to agent:claude (a routing rule chose it)');
+    // Until a real run of Claude Code has gone through its adapter, the run says so (B5).
+    expect(result.out).toContain(
+      "Claude Code's adapter is experimental, not tested against the real CLI.",
+    );
     expect(result.out).toContain('Attempt 1: starting');
     expect(result.out).toMatch(/· (Write|Edit|Bash)/);
     expect(result.out).toMatch(/Checks on [0-9a-f]{12}\n {2}✓ test/);

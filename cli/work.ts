@@ -5,6 +5,8 @@
  * per thing that happens, since several runs share the terminal, and stops every run on Ctrl-C.
  * With --dry-run it prints the plan instead: waves of tickets that can run together.
  */
+
+import { EXPERIMENTAL } from '../library/conductor/adapter.js';
 import { builtInAdapters } from '../library/conductor/adapters/index.js';
 import { runStore } from '../library/conductor/runs.js';
 import { claraHome, commandsToTrust } from '../library/conductor/trust.js';
@@ -314,6 +316,8 @@ export async function runWork(context: Context, input: Record<string, unknown>):
     ]);
   }
 
+  const labelled = new Set<string>();
+
   const result = await work({
     root: context.place.root,
     home: claraHome(context.io.env),
@@ -330,7 +334,16 @@ export async function runWork(context: Context, input: Record<string, unknown>):
     ...(once && { once }),
     ...(max !== undefined && { maxParallel: max }),
     onNotice(notice) {
-      if (human) context.out(noticeLines(context, notice));
+      if (!human) return;
+      context.out(noticeLines(context, notice));
+      // An adapter never run against its real CLI says so, once, the first time it starts (B5).
+      if (notice.type === 'run' && notice.notice.type === 'run') {
+        const { title, experimental } = notice.notice.adapter;
+        if (experimental && !labelled.has(title)) {
+          labelled.add(title);
+          context.out([context.printer.paint.yellow(`  ${title}'s adapter is ${EXPERIMENTAL}.`)]);
+        }
+      }
     },
   });
   ended = true;

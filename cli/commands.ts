@@ -584,6 +584,15 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara mcp', 'clara mcp --as agent:claude'],
   },
   {
+    name: 'agents',
+    group: 'Agents',
+    summary: 'Show the agents this board names and whether each can start here',
+    description:
+      "Lists the agent programs Clara can start, with whether each is installed on this machine, its version and whether it is signed in, then every agent the board names: in a profile in .clara/agents, a routing rule, a ticket's assignee or review.reviewer. For each agent it shows its adapter, its permission profile and what would stop it from starting here, such as a program that is not installed or a profile Clara cannot read. A custom agent's permissions are its own command's: Clara cannot hold it to a profile. Finding out runs only each program's version and sign-in check, and for a custom agent only looks for its program on PATH; no command from the board runs. The account an agent is signed in with is never shown or kept.",
+    uses: [],
+    examples: ['clara agents', 'clara agents --json'],
+  },
+  {
     name: 'start',
     group: 'Agents',
     summary: 'Start an agent on a ticket and see it through to review',

@@ -115,4 +115,7 @@ is written by release-please from the commit history.
     profile, such as `command: aider --message {prompt}`. The command is trusted like the
     checks, started without a shell so ticket text is always one argument, and read by its
     commits and its exit code. Clara cannot hold it to a permission profile, so it never
-    reviews.
+    reviews;
+  - `clara agents`: the agent programs on this machine, with their version and whether they
+    are signed in, and every agent the board names with what would stop it from starting.
+    An adapter never run against its real CLI says so here and in `clara start`.

@@ -72,6 +72,7 @@ Views
 Agents
   setup <agent>         Give a coding agent what it needs to work the board
   mcp                   Serve the board to a coding agent over MCP
+  agents                Show the agents this board names and whether each can start here
   start <id>            Start an agent on a ticket and see it through to review
   work                  Let agents work every ready ticket, several at once, in dependency order
   runs [ticket]         List the agent runs on this machine, newest first

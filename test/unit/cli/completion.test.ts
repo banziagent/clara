@@ -45,6 +45,7 @@ describe('completeWords at the top level', () => {
   it('offers only the words that start with what was typed', () => {
     expect(completeWords(['a'])).toEqual([
       'add',
+      'agents',
       'allow',
       'answer',
       'approve',

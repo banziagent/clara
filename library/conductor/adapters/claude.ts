@@ -354,7 +354,8 @@ export function claudeAdapter(options: ClaudeAdapterOptions = {}): AgentAdapter 
   return {
     id: 'claude',
     title: 'Claude Code',
-    experimental: false,
+    // Until a real run of Claude Code has gone through it end to end (docs/EVIDENCE/M5.md).
+    experimental: true,
     capabilities: {
       resume: true,
       stream: true,

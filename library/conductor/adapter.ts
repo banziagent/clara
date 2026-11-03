@@ -10,6 +10,9 @@
  */
 import type { AgentProfile, PermissionProfile } from '../model/types.js';
 
+/** What B5 asks every place that shows an adapter never run against its real CLI to say. */
+export const EXPERIMENTAL = 'experimental, not tested against the real CLI';
+
 /** What `detect` found on this machine. */
 export interface Detection {
   installed: boolean;

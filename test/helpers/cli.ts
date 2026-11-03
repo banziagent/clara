@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type CliIO, run } from '../../cli/run.js';
+import { customAdapter } from '../../library/conductor/adapters/custom.js';
 import { type FixedEnv, fixedEnv } from '../../library/env.js';
 import { claraFromSource, fakeClaude, fakeGh } from './agents.js';
 import { sharedTempDir, tempDir } from './tmp.js';
@@ -92,7 +93,7 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
       clock,
       gitName: () => 'Ada Lovelace',
       loginName: () => 'ada',
-      agents: () => [fakeClaude()],
+      agents: () => [fakeClaude(), customAdapter()],
       gh: fakeGh,
       self: claraFromSource,
       launch: (command, launchArgs) => {

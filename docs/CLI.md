@@ -19,7 +19,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
-- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
+- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
 
 ## Global flags
 
@@ -1139,6 +1139,21 @@ clara mcp --as agent:claude
 ```
 
 Runs `project.show`, `idea.get`, `ticket.list`, `ticket.next`, `ticket.get`, `ticket.context`, `ticket.create`, `ticket.update`, `ticket.claim`, `ticket.release`, `ticket.checkpoint`, `ticket.block`, `ticket.comment`, `ticket.complete`, `ticket.approve`, `ticket.request_changes`, `sprint.show`, `project.standup`.
+
+### clara agents
+
+Show the agents this board names and whether each can start here.
+
+```
+clara agents
+```
+
+Lists the agent programs Clara can start, with whether each is installed on this machine, its version and whether it is signed in, then every agent the board names: in a profile in .clara/agents, a routing rule, a ticket's assignee or review.reviewer. For each agent it shows its adapter, its permission profile and what would stop it from starting here, such as a program that is not installed or a profile Clara cannot read. A custom agent's permissions are its own command's: Clara cannot hold it to a profile. Finding out runs only each program's version and sign-in check, and for a custom agent only looks for its program on PATH; no command from the board runs. The account an agent is signed in with is never shown or kept.
+
+```sh
+clara agents
+clara agents --json
+```
 
 ### clara start
 

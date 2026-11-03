@@ -37,6 +37,9 @@
  *               with its opinion
  *   crash       breaks off in the middle of a line and exits 1
  *
+ * Asked `--version` or `auth status --json`, as `clara agents` asks, it answers as Claude Code
+ * does: signed in, unless `FAKE_AGENT_SIGNED_OUT` is set.
+ *
  * `FAKE_AGENT_LOG`, when set, is a file each call adds one JSON line to: the call, the mode,
  * the arguments, the prompt, the folder and Clara's variables, for tests to read back.
  */
@@ -82,6 +85,21 @@ const COST_PER_TURN = 0.01;
 function refuse(message, code = 2) {
   process.stderr.write(`error: ${message}\n`);
   process.exit(code);
+}
+
+// --- What `detect` asks: the version, and whether it is signed in -----------------------------
+
+if (process.argv[2] === '--version') {
+  process.stdout.write('9.9.9-fake (Claude Code)\n');
+  process.exit(0);
+}
+if (process.argv[2] === 'auth' && process.argv[3] === 'status') {
+  // As Claude Code answers it, with the account, which Clara must never show or keep.
+  const loggedIn = process.env.FAKE_AGENT_SIGNED_OUT === undefined;
+  process.stdout.write(
+    `${JSON.stringify({ loggedIn, authMethod: 'claude.ai', email: 'ada@example.com', orgName: "Ada's Org" })}\n`,
+  );
+  process.exit(loggedIn ? 0 : 1);
 }
 
 // --- The command line, read the way Claude Code reads it -------------------------------------

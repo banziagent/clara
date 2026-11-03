@@ -856,6 +856,12 @@ const start: Custom = async (context, input) => {
   return runStart(context, input);
 };
 
+const agents: Custom = async (context) => {
+  // Loaded when used: it carries the adapters, which no other command here needs.
+  const { runAgents } = await import('./agents.js');
+  return runAgents(context);
+};
+
 const runs: Custom = async (context, input) => {
   const { runRuns } = await import('./runs.js');
   return runRuns(context, input);
@@ -927,6 +933,7 @@ export const CUSTOM: Record<string, Custom> = {
   setup,
   mcp,
   serve,
+  agents,
   start,
   work,
   runs,
