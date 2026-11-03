@@ -21,6 +21,10 @@ export default defineConfig({
     hookTimeout: 20_000,
     // Nothing retries except browser tests, which run under Playwright (E1).
     retry: 0,
+    // The integration tests start real processes: git, the fake agent, Clara's MCP server.
+    // More than four files at once on a busy machine sends it into swap, and tests that pass
+    // in two seconds alone time out at twenty. Hosted runners have four cores, so CI changes little.
+    maxWorkers: 4,
     coverage: {
       provider: 'v8',
       include: ['library/**/*.ts'],
