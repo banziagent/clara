@@ -146,11 +146,17 @@ describe('clara work', { timeout: 180_000 }, () => {
       );
       expect(await b.status(id)).toBe('done');
     }
-    // APP-3 starts once the reviewer approved the two it waits on.
-    const out = result.out;
-    expect(out.indexOf('APP-3 goes to agent:claude')).toBeGreaterThan(
-      out.indexOf('APP-1 review by agent:critic'),
-    );
+    // APP-3 starts once the reviewer approved the two it waits on. The board's log says so: the
+    // printed lines need not, since a review run ends a moment after its approval lands.
+    const log = JSON.parse((await b.clara(['log', '--json'])).out) as {
+      events: { kind: string; ticket?: string }[];
+    };
+    const story = log.events.reverse().map((event) => `${event.kind} ${event.ticket}`);
+    const third = story.indexOf('run_started APP-3');
+    for (const id of ['APP-1', 'APP-2']) {
+      expect(story).toContain(`approved ${id}`);
+      expect(third).toBeGreaterThan(story.indexOf(`approved ${id}`));
+    }
     expect(result.out).toMatch(
       /3 runs: 3 handed in\. 3 reviews: 3 approved\. \$\d+\.\d\d in all\./,
     );
