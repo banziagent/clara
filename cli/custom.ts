@@ -886,6 +886,16 @@ const stop: Custom = async (context, input) => {
   return runStop(context, input);
 };
 
+const allow: Custom = async (context, input) => {
+  const { runAnswer } = await import('./asks.js');
+  return runAnswer(context, input, true);
+};
+
+const deny: Custom = async (context, input) => {
+  const { runAnswer } = await import('./asks.js');
+  return runAnswer(context, input, false);
+};
+
 const work: Custom = async (context, input) => {
   // Loaded when used: it carries the conductor, which no other command here needs.
   const { runWork } = await import('./work.js');
@@ -922,6 +932,8 @@ export const CUSTOM: Record<string, Custom> = {
   runs,
   logs,
   stop,
+  allow,
+  deny,
   review,
   approve,
   reject,

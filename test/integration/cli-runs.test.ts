@@ -7,7 +7,9 @@ import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { askStore } from '../../library/conductor/asks.js';
 import { runStore } from '../../library/conductor/runs.js';
+import type { Ask } from '../../library/model/ask.js';
 import type { RunRecord } from '../../library/model/run.js';
 import { diskLocalStore } from '../../library/storage/fs.js';
 import type { FakeAgentMode } from '../helpers/agents.js';
@@ -173,6 +175,51 @@ describe('clara runs, logs and stop', { timeout: 120_000 }, () => {
     const byId = await b.clara(['stop', run?.id as string]);
     expect(byId.code).toBe(1);
     expect(byId.err).toContain('has ended already: stopped.');
+  });
+
+  it('shows what a run asks, and takes a person’s answer from another terminal', async () => {
+    const b = await board();
+    const asks = askStore(diskLocalStore(join(b.s.dir, '.clara')));
+    const started = b.clara(['start', 'APP-1'], 'permission');
+    const run = await b.going('APP-1');
+    for (;;) {
+      if ((await asks.waiting(run.id)).length > 0) break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+
+    const listed = await b.clara(['runs']);
+    expect(listed.code).toBe(0);
+    expect(listed.out).toContain('Waiting for you (1)');
+    expect(listed.out).toContain('APP-1 asks Bash: curl -s https://example.com/schema.json');
+    expect(listed.out).toContain('clara allow APP-1, or clara deny APP-1 "why"');
+    const json = JSON.parse((await b.clara(['runs', '--json'])).out) as { waiting: Ask[] };
+    expect(json.waiting.map((ask) => [ask.ticket, ask.tool])).toEqual([['APP-1', 'Bash']]);
+
+    // The agent cannot answer for itself, even from its own shell.
+    const own = await b.s.clara(['allow', 'APP-1'], { env: { CLARA_ACTOR: 'agent:claude' } });
+    expect(own.code).toBe(3);
+    expect(own.err).toContain('Only a person can answer a run that asked to use a tool.');
+
+    const denied = await b.clara(['deny', 'APP-1', 'Use the fixture in test/data instead']);
+    expect(denied).toMatchObject({ code: 0, err: '' });
+    expect(denied.out).toMatch(
+      /^denied Bash: curl -s https:\/\/example\.com\/schema\.json by ada-lovelace\n$/,
+    );
+    const start = await started;
+    expect(start.code).toBe(0);
+    expect(start.out).toContain('asks Bash: curl -s https://example.com/schema.json');
+    expect(start.out).toMatch(/denied Bash: curl .* by ada-lovelace/);
+    const [answered] = await asks.list(run.id);
+    expect(answered?.answer).toMatchObject({
+      allow: false,
+      by: 'ada-lovelace',
+      note: 'Use the fixture in test/data instead',
+    });
+
+    // Nothing is left to answer.
+    const again = await b.clara(['allow', 'APP-1']);
+    expect(again.code).toBe(1);
+    expect(again.err).toContain('No question from a run on APP-1 is waiting for an answer.');
   });
 
   it('closes a run whose conductor is gone as crashed', async () => {

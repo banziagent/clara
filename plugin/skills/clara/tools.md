@@ -238,3 +238,19 @@ Reads only: annotated `readOnlyHint`.
 | `since` | string |  | How far back to look for finished work: 90m, 24h, 3d or 1w. Default 24h. |
 
 Runs `project.standup`.
+
+In a run Clara started (`clara start`, `clara work`), the server also offers `clara_permission`: the approval bridge, which your agent CLI calls when its rules do not decide whether you may use a tool. You need not call it yourself.
+
+## clara_permission
+
+Asks a person whether this run may use a tool its rules do not allow, and waits for the answer: up to ten minutes, then it is denied. Your agent CLI calls this for you when it needs to; calling it yourself only asks the same question.
+
+Leaves the board as it is: the question and its answer are kept with the run, on the machine running it.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `tool_name` | string, up to 200 characters | yes | The tool the agent wants to use, such as Bash or WebFetch. |
+| `input` | object |  | What the agent wants to do with the tool: its arguments. |
+| `tool_use_id` | string, up to 200 characters |  | The id the agent gave this use of the tool. |
+
+Runs `run.ask`.

@@ -13,7 +13,7 @@ import { PROMPTS } from '../../../mcp/prompts.js';
 import { mcpReference, typeOf } from '../../../mcp/reference.js';
 import { RESOURCES } from '../../../mcp/resources.js';
 import { advertisedInput, INSTRUCTIONS } from '../../../mcp/server.js';
-import { TOOLS } from '../../../mcp/tools.js';
+import { RUN_TOOLS, TOOLS } from '../../../mcp/tools.js';
 import { tempDir } from '../../helpers/tmp.js';
 
 const doc = mcpReference();
@@ -39,8 +39,9 @@ describe('the MCP reference', () => {
     const described = lines
       .filter((line) => line.startsWith('### clara_'))
       .map((line) => line.slice('### '.length));
-    expect(described).toEqual(TOOLS.map((tool) => tool.name));
-    for (const tool of TOOLS) {
+    // The tools of a run follow the others, under "Inside a run".
+    expect(described).toEqual([...TOOLS, ...RUN_TOOLS].map((tool) => tool.name));
+    for (const tool of [...TOOLS, ...RUN_TOOLS]) {
       const text = section(`### ${tool.name}`);
       const input = advertisedInput(tool);
       const required = new Set(input.required ?? []);
@@ -88,7 +89,8 @@ describe('the MCP reference', () => {
       .map((line) => anchor(line.replace(/^#+ /, '')));
     expect(new Set(anchors).size).toBe(anchors.length);
     const links = [...doc.matchAll(/\]\(#([^)]+)\)/g)].map((match) => match[1]);
-    expect(links.length).toBe(TOOLS.length);
+    // One to each tool in the table, and one to "Inside a run".
+    expect(links.length).toBe(TOOLS.length + 1);
     for (const link of links) expect(anchors).toContain(link);
   });
 

@@ -4,13 +4,8 @@
  */
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import {
-  dailySpend,
-  MAX_LINE,
-  processAlive,
-  reconcileRuns,
-  runStore,
-} from '../../../library/conductor/runs.js';
+import { processAlive } from '../../../library/conductor/process.js';
+import { dailySpend, MAX_LINE, reconcileRuns, runStore } from '../../../library/conductor/runs.js';
 import { type RunRecord, runKeys } from '../../../library/model/run.js';
 import { memoryLocalStore } from '../../../library/storage/memory.js';
 

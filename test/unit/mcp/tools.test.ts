@@ -10,6 +10,7 @@ import {
   type Call,
   forAgents,
   LIST_LIMIT,
+  RUN_TOOLS,
   readsOnly,
   TOOLS,
   toolInput,
@@ -28,9 +29,14 @@ function refusal(run: () => unknown): string {
 
 describe('the tools', () => {
   it('are twenty or fewer, named clara_*, each with a schema', () => {
-    expect(TOOLS.length).toBeLessThanOrEqual(20);
-    expect(new Set(TOOLS.map((tool) => tool.name)).size).toBe(TOOLS.length);
-    for (const tool of TOOLS) {
+    // D5 counts the approval bridge in its twenty, though only a dispatched run is offered it.
+    const all = [...TOOLS, ...RUN_TOOLS];
+    expect(all.length).toBeLessThanOrEqual(20);
+    expect(new Set(all.map((tool) => tool.name)).size).toBe(all.length);
+    expect(RUN_TOOLS.map((tool) => tool.name)).toEqual(['clara_permission']);
+    for (const tool of RUN_TOOLS) expect(tool.inRun).toBe(true);
+    for (const tool of TOOLS) expect(tool.inRun).toBeUndefined();
+    for (const tool of all) {
       expect(tool.name).toMatch(/^clara_[a-z_]+$/);
       expect(toolInput(tool).type).toBe('object');
       expect(tool.operations.length, tool.name).toBeGreaterThan(0);
@@ -38,7 +44,9 @@ describe('the tools', () => {
   });
 
   it('run exactly the operations offered over MCP, all of them ones an agent may call', () => {
-    const used = new Set(TOOLS.flatMap((tool) => tool.operations.map((op) => op.name)));
+    const used = new Set(
+      [...TOOLS, ...RUN_TOOLS].flatMap((tool) => tool.operations.map((op) => op.name)),
+    );
     expect(
       operationsFor('mcp')
         .map((op) => op.name)

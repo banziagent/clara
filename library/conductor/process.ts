@@ -25,6 +25,18 @@ export function signalTree(pid: number | undefined, signal: NodeJS.Signals): voi
   }
 }
 
+/** Whether a process with this id is running on this machine. */
+export function processAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM: it runs, as someone else.
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
 /** The environment without the variables that are not set. */
 export function definedEnv(
   env: Readonly<Record<string, string | undefined>>,

@@ -6,7 +6,7 @@
 
 `clara mcp` serves the board to a coding agent over the [Model Context Protocol](https://modelcontextprotocol.io), on standard input and output. The agent starts it in the repository, in any folder below it, or in a git worktree of it. Standard output carries the protocol and nothing else; anything for a person goes to standard error.
 
-It offers 16 tools, 3 resources and 4 prompts, and gives every agent the working agreement when it connects.
+It offers 16 tools (and 1 more [inside a run](#inside-a-run)), 3 resources and 4 prompts, and gives every agent the working agreement when it connects.
 
 ## Who the agent is
 
@@ -277,6 +277,26 @@ Reads only: annotated `readOnlyHint`.
 | `since` | string |  | How far back to look for finished work: 90m, 24h, 3d or 1w. Default 24h. |
 
 Runs `project.standup`.
+
+## Inside a run
+
+When `clara start` or `clara work` starts an agent, the agent's own `clara mcp` is told the run's id (`CLARA_RUN`) and offers the tools below too. Each acts for that run only: the run comes from the server, never from the model, and a call from any agent but the run's is refused.
+
+`clara_permission` is the approval bridge (D8). The agent's CLI calls it when the run's rules do not decide whether the agent may use a tool, such as a shell command outside the project's checks. Clara puts the question to a person, who answers with `clara allow` or `clara deny` on the machine running it, and the tool waits up to ten minutes for the answer before it denies. It answers in the JSON the CLI reads, never as a tool error: `{"behavior":"allow"}`, with the input given back as `updatedInput` when it is small enough, or `{"behavior":"deny","message":"..."}`, where a refusal of the board's becomes the message.
+
+### clara_permission
+
+Asks a person whether this run may use a tool its rules do not allow, and waits for the answer: up to ten minutes, then it is denied. Your agent CLI calls this for you when it needs to; calling it yourself only asks the same question.
+
+Leaves the board as it is: the question and its answer are kept with the run, on the machine running it.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `tool_name` | string, up to 200 characters | yes | The tool the agent wants to use, such as Bash or WebFetch. |
+| `input` | object |  | What the agent wants to do with the tool: its arguments. |
+| `tool_use_id` | string, up to 200 characters |  | The id the agent gave this use of the tool. |
+
+Runs `run.ask`.
 
 ## Resources
 

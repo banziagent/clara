@@ -44,9 +44,10 @@ import {
 } from './call.js';
 import type { DispatchNotice, DispatchOptions } from './dispatch.js';
 import { tailOf } from './gates.js';
+import { processAlive } from './process.js';
 import { redact } from './redact.js';
 import { agentProfile } from './route.js';
-import { dailySpend, processAlive, runStore } from './runs.js';
+import { dailySpend, runStore } from './runs.js';
 import { worktreeFolder } from './worktree.js';
 
 export interface ReviewOptions

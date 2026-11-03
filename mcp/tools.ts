@@ -20,6 +20,7 @@ import {
 import { fail } from '../library/errors.js';
 import { parseCriteria } from '../library/format/body.js';
 import { STATUSES, type Ticket } from '../library/model/types.js';
+import { runAsk } from '../library/ops/asks.js';
 import { cutText, ideaGet, ideaOpening, ticketContext } from '../library/ops/context.js';
 import type { Operation } from '../library/ops/define.js';
 import { projectShow, projectStandup } from '../library/ops/project.js';
@@ -66,6 +67,11 @@ export interface ToolSpec {
    * a ticket, a comment or a line of the log, but an edit replaces the text it is given.
    */
   replaces?: string;
+  /**
+   * Offered only by a server a dispatched run started (`CLARA_RUN`). The server fills in
+   * `run` from there before the tool sees the arguments, so a call cannot name another run.
+   */
+  inRun?: true;
   run(call: Call, args: Record<string, unknown>): Promise<string>;
 }
 
@@ -449,6 +455,51 @@ export const TOOLS: readonly ToolSpec[] = [
   sprint,
   standup,
 ];
+
+/**
+ * What updatedInput may carry back. From v2.1.86 to v2.1.206 Claude Code wanted the input
+ * back with every allow; now it may be left out, and a large one is (docs/VERIFIED.md).
+ */
+const ECHO_LIMIT = 40_000;
+
+const askFields = inputJsonSchema(runAsk).properties ?? {};
+
+/**
+ * The approval bridge (D8, D-107): the tool `--permission-prompt-tool` names in a guarded
+ * run. The agent's CLI calls it, not the model, when the run's rules do not decide whether a
+ * tool may be used, and reads the answer as JSON: allow, or deny with a message.
+ */
+const permission: ToolSpec = {
+  name: 'clara_permission',
+  title: 'Ask a person to allow a tool',
+  description:
+    'Asks a person whether this run may use a tool its rules do not allow, and waits for the answer: up to ten minutes, then it is denied. Your agent CLI calls this for you when it needs to; calling it yourself only asks the same question.',
+  operations: [runAsk],
+  input: {
+    type: 'object',
+    properties: {
+      tool_name: { ...askFields.tool_name },
+      input: { ...askFields.input },
+      tool_use_id: { ...askFields.tool_use_id },
+    },
+    required: ['tool_name'],
+  },
+  inRun: true,
+  async run(call, args) {
+    // A refusal reaches the agent's CLI as a denial too (mcp/server.ts).
+    const answer = await call(runAsk, args);
+    if (!answer.allow) {
+      return JSON.stringify({ behavior: 'deny', message: forAgents(answer.message) });
+    }
+    const input = args.input;
+    const echo =
+      typeof input === 'object' && input !== null && JSON.stringify(input).length < ECHO_LIMIT;
+    return JSON.stringify({ behavior: 'allow', ...(echo && { updatedInput: input }) });
+  },
+};
+
+/** The tools a dispatched run's server offers on top of TOOLS. */
+export const RUN_TOOLS: readonly ToolSpec[] = [permission];
 
 /** What a tool takes, as JSON Schema. */
 export function toolInput(tool: ToolSpec): JsonSchemaObject {

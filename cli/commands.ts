@@ -715,6 +715,40 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara stop 12', 'clara stop 01JD0Z6Q8X4T2V9K3M5N7P1R2S'],
   },
   {
+    name: 'allow',
+    group: 'Agents',
+    summary: 'Let an agent use a tool it asked for',
+    description:
+      "Answers yes to a question an agent asked in a guarded run, about a tool its rules do not allow, such as a command outside the board's checks. Name the ticket the run works on: the oldest question still waiting is answered, or the one --ask names. The note reaches the agent with the answer. A question no one answers in ten minutes is denied. Only a person can answer, on the machine running the run; `clara runs` shows what is waiting.",
+    args: [id, { key: 'note', rest: true, optional: true }],
+    uses: ['run.answer'],
+    flags: [
+      {
+        key: 'ask',
+        kind: 'text',
+        description: 'The question to answer, by its id, instead of the oldest still waiting.',
+      },
+    ],
+    examples: ['clara allow 12', 'clara allow 12 "Only this once"'],
+  },
+  {
+    name: 'deny',
+    group: 'Agents',
+    summary: 'Refuse a tool an agent asked for',
+    description:
+      'Answers no to a question an agent asked in a guarded run, about a tool its rules do not allow. Name the ticket the run works on: the oldest question still waiting is answered, or the one --ask names. Say why in the note: the agent reads it and does the work another way, or blocks the ticket with a question. Only a person can answer, on the machine running the run.',
+    args: [id, { key: 'note', rest: true, optional: true }],
+    uses: ['run.answer'],
+    flags: [
+      {
+        key: 'ask',
+        kind: 'text',
+        description: 'The question to answer, by its id, instead of the oldest still waiting.',
+      },
+    ],
+    examples: ['clara deny 12', 'clara deny 12 "Use the fixture in test/data instead"'],
+  },
+  {
     name: 'resume',
     group: 'Agents',
     summary: 'What you were in the middle of, with its last handoff note',

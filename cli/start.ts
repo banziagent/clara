@@ -14,6 +14,7 @@ import { isAgentActor } from '../library/model/ids.js';
 import type { AttemptReason, RunRecord } from '../library/model/run.js';
 import type { Config } from '../library/model/types.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
+import { answeredLine, askLines } from './asks.js';
 import { ensureTrusted } from './gates.js';
 import { checkLines, dollars, firstLine, indent, plural, took } from './print.js';
 import type { Context } from './run.js';
@@ -89,6 +90,10 @@ function noticeLines(context: Context, notice: DispatchNotice): string[] {
       ];
     case 'review_skipped':
       return ['', p.yellow('No second opinion.'), ...indent(notice.reason)];
+    case 'ask':
+      return askLines(context, notice.ask);
+    case 'answered':
+      return [answeredLine(context, notice.ask)];
   }
 }
 

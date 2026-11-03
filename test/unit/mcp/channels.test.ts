@@ -30,7 +30,7 @@ import {
 import { PROMPTS } from '../../../mcp/prompts.js';
 import { guideMarkdown, RESOURCES } from '../../../mcp/resources.js';
 import { INSTRUCTIONS } from '../../../mcp/server.js';
-import { TOOLS } from '../../../mcp/tools.js';
+import { RUN_TOOLS, TOOLS } from '../../../mcp/tools.js';
 import { loadHook } from '../../helpers/hook.js';
 
 const root = resolve(import.meta.dirname, '../../..');
@@ -104,7 +104,8 @@ describe('the working agreement in every channel', () => {
 });
 
 describe('the plugin', () => {
-  const tools = new Set(TOOLS.map((tool) => tool.name));
+  // A run's server has clara_permission too, and the tools reference says when it is there.
+  const tools = new Set([...TOOLS, ...RUN_TOOLS].map((tool) => tool.name));
   const uris = new Set<string>(RESOURCES.map((resource) => resource.uri));
 
   it('is the files that are committed, so the docs gate holds them to their sources', () => {

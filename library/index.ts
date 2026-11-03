@@ -180,6 +180,7 @@ export {
 } from './model/types.js';
 // Operations: every change to a board, and every read the tools share.
 export { activityInbox, activityList, activityUndo } from './ops/activity.js';
+export { runAnswer, runAsk } from './ops/asks.js';
 export { boardGet, type Card, cardOf } from './ops/board.js';
 export type { ContextPack } from './ops/context.js';
 export {

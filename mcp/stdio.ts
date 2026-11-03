@@ -9,7 +9,7 @@
 import type { Readable, Writable } from 'node:stream';
 import { StdioServerTransport, serveStdio } from '@modelcontextprotocol/server/stdio';
 import { findBoard, noBoard } from '../cli/where.js';
-import { systemEnv } from '../library/env.js';
+import { systemEnv, ULID } from '../library/env.js';
 import type { Session } from '../library/ops/engine.js';
 import { createBoardCache } from '../library/ops/load.js';
 import { diskLocalStore, diskStorage } from '../library/storage/fs.js';
@@ -49,6 +49,8 @@ export async function serveMcp(options: StdioOptions): Promise<void> {
       `clara mcp: CLARA_ACTOR is "${actor}", a person. Over MCP Clara only acts for agents, so it is not used; set it to agent:<name> to name the agent.`,
     );
   }
+  // Set by the conductor for the agent it starts (D-107); anything else is not a run's.
+  const run = ULID.test(options.env.CLARA_RUN ?? '') ? options.env.CLARA_RUN : undefined;
   const ended = new Promise<void>((resolve) => {
     options.stdin.once('end', resolve);
     options.stdin.once('close', resolve);
@@ -58,6 +60,7 @@ export async function serveMcp(options: StdioOptions): Promise<void> {
       createServer({
         session: board,
         actor,
+        run,
         onBug: (error) =>
           options.warn(
             `clara mcp: a bug: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,

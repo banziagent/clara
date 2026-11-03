@@ -13,6 +13,7 @@ import { fail } from '../library/errors.js';
 import { isAgentActor } from '../library/model/ids.js';
 import type { RunOutcome, RunRecord } from '../library/model/run.js';
 import { loadBoard } from '../library/ops/load.js';
+import { answeredLine, askLines } from './asks.js';
 import { ensureTrusted } from './gates.js';
 import { dollars, firstLine, plural, table, took } from './print.js';
 import type { Context } from './run.js';
@@ -103,6 +104,10 @@ function noticeLines(context: Context, notice: WorkNotice): string[] {
       ];
     case 'review_skipped':
       return [`${id} ${p.yellow('no second opinion')}: ${firstLine(event.reason, room)}`];
+    case 'ask':
+      return askLines(context, event.ask, `${id} `);
+    case 'answered':
+      return [answeredLine(context, event.ask, `${id} `)];
   }
 }
 

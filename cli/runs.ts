@@ -4,13 +4,17 @@
  * `.clara/.local`, which is never committed, so these see only the runs started here.
  */
 import { hostname } from 'node:os';
+import { askStore } from '../library/conductor/asks.js';
 import { reconcile } from '../library/conductor/dispatch.js';
-import { dailySpend, processAlive, type RunStore, runStore } from '../library/conductor/runs.js';
+import { processAlive } from '../library/conductor/process.js';
+import { dailySpend, type RunStore, runStore } from '../library/conductor/runs.js';
 import { ULID } from '../library/env.js';
 import { fail } from '../library/errors.js';
+import type { Ask } from '../library/model/ask.js';
 import { isTicketId, normalizeTicketId } from '../library/model/ids.js';
 import type { RunLogLine, RunOutcome, RunRecord } from '../library/model/run.js';
 import { loadBoard } from '../library/ops/load.js';
+import { askLines } from './asks.js';
 import { dollars, firstLine, indent, plural, table, took, when } from './print.js';
 import type { Context } from './run.js';
 import { WHY } from './start.js';
@@ -144,9 +148,15 @@ export async function runRuns(context: Context, input: Record<string, unknown>):
   const { config } = await loadBoard(session.storage);
   const day = dailySpend(all, now, config.conductor.daily_budget_usd);
   const shown = runs.slice(0, limit);
+  // What the agents of runs still going wait on a person for (D-107).
+  const asks = session.local === undefined ? undefined : askStore(session.local);
+  const waiting: Ask[] = [];
+  for (const run of runs.filter((one) => one.state !== 'finished')) {
+    waiting.push(...((await asks?.waiting(run.id)) ?? []));
+  }
 
   if (context.globals.json) {
-    context.json({ runs: shown, total: runs.length, day });
+    context.json({ runs: shown, total: runs.length, day, waiting });
     return 0;
   }
   if (context.globals.quiet) return 0;
@@ -179,6 +189,13 @@ export async function runRuns(context: Context, input: Record<string, unknown>):
     p.dim(
       `Agents here spent ${dollars(day.spent)} in the last 24 hours, of a ${dollars(day.ceiling)} daily ceiling.`,
     ),
+    ...(waiting.length === 0
+      ? []
+      : [
+          '',
+          p.bold(`Waiting for you (${waiting.length})`),
+          ...waiting.flatMap((ask) => askLines(context, ask, `${p.bold(ask.ticket)} `)),
+        ]),
   ]);
   return 0;
 }

@@ -11,7 +11,7 @@ import { anchor, cell, prose } from '../cli/reference.js';
 import { PROMPTS, type PromptSpec } from './prompts.js';
 import { RESOURCES } from './resources.js';
 import { ACTOR_FIELD, advertisedInput, INSTRUCTIONS } from './server.js';
-import { LIST_LIMIT, readsOnly, TOOLS, type ToolSpec } from './tools.js';
+import { LIST_LIMIT, RUN_TOOLS, readsOnly, TOOLS, type ToolSpec } from './tools.js';
 
 type Schema = Record<string, unknown>;
 
@@ -92,9 +92,11 @@ function toolSection(tool: ToolSpec, level = '###'): string[] {
     '',
     readsOnly(tool)
       ? 'Reads only: annotated `readOnlyHint`.'
-      : tool.replaces === undefined
-        ? 'Changes the board; deletes nothing.'
-        : `Changes the board and writes over ${tool.replaces}: annotated \`destructiveHint\`. It deletes no ticket, comment or event.`,
+      : tool.inRun === true
+        ? 'Leaves the board as it is: the question and its answer are kept with the run, on the machine running it.'
+        : tool.replaces === undefined
+          ? 'Changes the board; deletes nothing.'
+          : `Changes the board and writes over ${tool.replaces}: annotated \`destructiveHint\`. It deletes no ticket, comment or event.`,
     '',
     ...fieldTable(input),
     '',
@@ -138,9 +140,14 @@ export function toolsReference(): string {
     'A refusal comes back as a tool error whose text starts with its code, such as `CLAIM_DEPENDENCY:`, and says what to do next. No tool deletes a ticket, a comment or an event; `clara_update` and `clara_checkpoint` write over the text they are given.',
   ];
   for (const tool of TOOLS) lines.push('', ...toolSection(tool, '##'));
+  lines.push('', INSIDE_A_RUN);
+  for (const tool of RUN_TOOLS) lines.push('', ...toolSection(tool, '##'));
   lines.push('');
   return lines.join('\n');
 }
+
+/** What an agent in a run Clara started is offered besides (D-107). */
+const INSIDE_A_RUN = `In a run Clara started (\`clara start\`, \`clara work\`), the server also offers ${RUN_TOOLS.map((tool) => `\`${tool.name}\``).join(', ')}: the approval bridge, which your agent CLI calls when its rules do not decide whether you may use a tool. You need not call it yourself.`;
 
 /** The whole reference, ending in one line feed. */
 export function mcpReference(): string {
@@ -154,7 +161,7 @@ export function mcpReference(): string {
     '',
     '`clara mcp` serves the board to a coding agent over the [Model Context Protocol](https://modelcontextprotocol.io), on standard input and output. The agent starts it in the repository, in any folder below it, or in a git worktree of it. Standard output carries the protocol and nothing else; anything for a person goes to standard error.',
     '',
-    `It offers ${TOOLS.length} tools, ${RESOURCES.length} resources and ${PROMPTS.length} prompts, and gives every agent the working agreement when it connects.`,
+    `It offers ${TOOLS.length} tools (and ${RUN_TOOLS.length} more [inside a run](#inside-a-run)), ${RESOURCES.length} resources and ${PROMPTS.length} prompts, and gives every agent the working agreement when it connects.`,
     '',
     '## Who the agent is',
     '',
@@ -180,6 +187,16 @@ export function mcpReference(): string {
     ),
   ];
   for (const tool of TOOLS) lines.push('', ...toolSection(tool));
+
+  lines.push(
+    '',
+    '## Inside a run',
+    '',
+    "When `clara start` or `clara work` starts an agent, the agent's own `clara mcp` is told the run's id (`CLARA_RUN`) and offers the tools below too. Each acts for that run only: the run comes from the server, never from the model, and a call from any agent but the run's is refused.",
+    '',
+    '`clara_permission` is the approval bridge (D8). The agent\'s CLI calls it when the run\'s rules do not decide whether the agent may use a tool, such as a shell command outside the project\'s checks. Clara puts the question to a person, who answers with `clara allow` or `clara deny` on the machine running it, and the tool waits up to ten minutes for the answer before it denies. It answers in the JSON the CLI reads, never as a tool error: `{"behavior":"allow"}`, with the input given back as `updatedInput` when it is small enough, or `{"behavior":"deny","message":"..."}`, where a refusal of the board\'s becomes the message.',
+  );
+  for (const tool of RUN_TOOLS) lines.push('', ...toolSection(tool));
 
   lines.push(
     '',

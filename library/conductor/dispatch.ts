@@ -25,6 +25,8 @@ import {
 } from '../ops/workflow.js';
 import { checkClaim } from '../rules/claims.js';
 import type { AgentAdapter, AgentRequest, McpServerSpec, RunEvent } from './adapter.js';
+import { askStore } from './asks.js';
+import { type AskChange, watchAsks } from './bridge.js';
 import {
   afterCall,
   callAgent,
@@ -35,6 +37,7 @@ import {
   watchForStop,
 } from './call.js';
 import { type CheckRun, runChecks, tailOf } from './gates.js';
+import { processAlive } from './process.js';
 import { redact } from './redact.js';
 import { type ReviewResult, secondOpinion } from './review.js';
 import {
@@ -44,7 +47,7 @@ import {
   type RouteSource,
   routerCommand,
 } from './route.js';
-import { dailySpend, processAlive, reconcileRuns, runStore } from './runs.js';
+import { dailySpend, reconcileRuns, runStore } from './runs.js';
 import { commandsToTrust, trustStore } from './trust.js';
 import { isRunBranch, openWorktree, runBranch, worktreeFolder } from './worktree.js';
 
@@ -65,7 +68,9 @@ export type DispatchNotice =
   /** The board's reviewer agent started on the work handed in (D-106). */
   | { type: 'review'; run: RunRecord }
   /** The board names a reviewer, and it was not started: why. */
-  | { type: 'review_skipped'; reason: string };
+  | { type: 'review_skipped'; reason: string }
+  /** The agent asked a person to allow a tool its rules do not (D-107), or was answered. */
+  | AskChange;
 
 export interface DispatchOptions {
   /** The main checkout. */
@@ -275,6 +280,7 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
   const clock = board.env.clock;
   const mask = (text: string) => redact(text, options.env);
   const store = runStore(local, { env: options.env });
+  const asks = askStore(local);
   const host = options.host ?? hostname();
   const graceMs = options.graceMs ?? STOP_GRACE_MS;
   const call = async <I, O>(op: Operation<I, O>, actor: string, input: I): Promise<O> =>
@@ -606,7 +612,9 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
             model,
             permissions: profile.permissions,
             commands: [...config.checks.map((check) => check.run), ...limits.setup],
-            bridge: false,
+            // Anything a work run's rules do not decide is put to a person (D8): the agent
+            // asks through its MCP server, and this terminal hears of it. A review asks nothing.
+            bridge: true,
             limits: { maxTurns: left.turns, maxBudgetUsd: left.usd },
             mcp: options.mcp(agentEnv),
             session,
@@ -614,6 +622,7 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
           };
           const spec = resume ? adapter.resume(request, session) : adapter.start(request);
           let events = 0;
+          const watch = watchAsks(asks, record.id, (change) => options.onNotice?.(change));
           const outcome = await callAgent({
             spec,
             parse: adapter.parser({ cwd: opened.path, mask }),
@@ -635,7 +644,7 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
             deadline: startedMs + limits.max_minutes * 60_000,
             signal: stopper.signal,
             graceMs,
-          });
+          }).finally(() => watch.stop(isoSeconds(clock.now())));
           queue = queue.then(() => log.end());
           await queue;
           return { spec, outcome, events };

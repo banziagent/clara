@@ -123,6 +123,8 @@ releaseList
 releasePath
 releaseShip
 replay
+runAnswer
+runAsk
 runFinish
 runQuery
 runStart

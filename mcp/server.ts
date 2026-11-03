@@ -24,7 +24,15 @@ import type { JsonSchemaObject } from '../library/ops/schema.js';
 import { VERSION } from '../library/version.js';
 import { registerPrompts } from './prompts.js';
 import { registerResources } from './resources.js';
-import { type Call, forAgents, readsOnly, TOOLS, type ToolSpec, toolInput } from './tools.js';
+import {
+  type Call,
+  forAgents,
+  RUN_TOOLS,
+  readsOnly,
+  TOOLS,
+  type ToolSpec,
+  toolInput,
+} from './tools.js';
 
 export interface ClaraServerOptions {
   /** The board, for one tool call. It throws NO_BOARD while there is none. */
@@ -33,6 +41,11 @@ export interface ClaraServerOptions {
   actor?: string | undefined;
   /** Told of an error that is not one of Clara's refusals: a bug. */
   onBug?(error: unknown): void;
+  /**
+   * `CLARA_RUN`: the run that started this server, when a run did. Then the server offers the
+   * tools of RUN_TOOLS too, each acting for this run only.
+   */
+  run?: string | undefined;
 }
 
 /** What the server tells every agent when it connects. */
@@ -193,12 +206,23 @@ function text(content: string, isError = false): CallToolResult {
   return { content: [{ type: 'text', text: content }], ...(isError ? { isError } : {}) };
 }
 
-/** A refusal as a tool error an agent can act on: the code, what happened, what to do. */
-function refusal(error: unknown): CallToolResult {
+/** A refusal as an agent reads it: the code, what happened, what to do. */
+function refusalText(error: unknown): string {
   const refused = toClaraError(error);
   const lines = [`${refused.code}: ${forAgents(refused.message)}`];
   if (refused.hint !== '') lines.push(forAgents(refused.hint));
-  return text(visible(lines.join('\n')), true);
+  return visible(lines.join('\n'));
+}
+
+/**
+ * A refusal as a tool error an agent can act on. A run's tool answers its agent's CLI, which
+ * reads only JSON, so there a refusal is a denial with the same words (D-107).
+ */
+function refusal(tool: ToolSpec, error: unknown): CallToolResult {
+  if (tool.inRun === true) {
+    return text(JSON.stringify({ behavior: 'deny', message: refusalText(error) }));
+  }
+  return text(refusalText(error), true);
 }
 
 /** A new server for one connection. */
@@ -209,7 +233,8 @@ export function createServer(options: ClaraServerOptions): McpServer {
   );
   /** Who this connection's first call acted as; every later call acts as the same agent. */
   let pinned: string | undefined;
-  for (const tool of TOOLS) {
+  const run = options.run;
+  for (const tool of run === undefined ? TOOLS : [...TOOLS, ...RUN_TOOLS]) {
     const reads = readsOnly(tool);
     server.registerTool(
       tool.name,
@@ -233,7 +258,8 @@ export function createServer(options: ClaraServerOptions): McpServer {
       },
       async (args, context) => {
         try {
-          const { actor: asked, ...input } = args;
+          const { actor: asked, ...given } = args;
+          const input = tool.inRun === true ? { ...given, run } : given;
           const actor = resolveAgent({
             fixed: options.actor,
             asked,
@@ -251,11 +277,13 @@ export function createServer(options: ClaraServerOptions): McpServer {
             return result.value;
           };
           const answer = await tool.run(call, input);
+          // A run's tools answer the agent's CLI in JSON, which a warning would break.
+          if (tool.inRun === true) return text(answer);
           const notes = warnings.map((warning) => `Warning: ${visible(forAgents(warning))}`);
           return text(notes.length === 0 ? answer : `${answer}\n\n${notes.join('\n')}`);
         } catch (error) {
           if (!isClaraError(error)) options.onBug?.(error);
-          return refusal(error);
+          return refusal(tool, error);
         }
       },
     );

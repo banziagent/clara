@@ -19,7 +19,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
-- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`logs`](#clara-logs), [`stop`](#clara-stop), [`resume`](#clara-resume)
+- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
 
 ## Global flags
 
@@ -1246,6 +1246,48 @@ clara stop 01JD0Z6Q8X4T2V9K3M5N7P1R2S
 
 Runs `run.finish`.
 
+### clara allow
+
+Let an agent use a tool it asked for.
+
+```
+clara allow <id> [note...] [flags]
+```
+
+Answers yes to a question an agent asked in a guarded run, about a tool its rules do not allow, such as a command outside the board's checks. Name the ticket the run works on: the oldest question still waiting is answered, or the one --ask names. The note reaches the agent with the answer. A question no one answers in ten minutes is denied. Only a person can answer, on the machine running the run; `clara runs` shows what is waiting.
+
+| Flag | What it does |
+| --- | --- |
+| `--ask <text>` | The question to answer, by its id, instead of the oldest still waiting. |
+
+```sh
+clara allow 12
+clara allow 12 "Only this once"
+```
+
+Runs `run.answer`.
+
+### clara deny
+
+Refuse a tool an agent asked for.
+
+```
+clara deny <id> [note...] [flags]
+```
+
+Answers no to a question an agent asked in a guarded run, about a tool its rules do not allow. Name the ticket the run works on: the oldest question still waiting is answered, or the one --ask names. Say why in the note: the agent reads it and does the work another way, or blocks the ticket with a question. Only a person can answer, on the machine running the run.
+
+| Flag | What it does |
+| --- | --- |
+| `--ask <text>` | The question to answer, by its id, instead of the oldest still waiting. |
+
+```sh
+clara deny 12
+clara deny 12 "Use the fixture in test/data instead"
+```
+
+Runs `run.answer`.
+
 ### clara resume
 
 What you were in the middle of, with its last handoff note.
@@ -1311,6 +1353,7 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `BOARD_EXISTS` | `error` | 1 | A Clara board already exists here. |
 | `NOT_FOUND` | `error` | 1 | No such ticket, sprint, agent or file. |
 | `NO_RUN` | `error` | 1 | No run on this machine matches, or the one that does has ended. |
+| `NO_ASK` | `error` | 1 | No question from a run on this machine is waiting for that answer. |
 | `ALREADY_EXISTS` | `error` | 1 | It already exists. |
 | `PARSE_ERROR` | `error` | 1 | A file in the board could not be read. |
 | `UNSUPPORTED_VERSION` | `error` | 1 | The board was written by a newer version of Clara. |

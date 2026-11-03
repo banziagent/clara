@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`. |
-| `POST /api/ops/<name>` | Runs one of the 49 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 50 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 
 Anything else under `/api/` is 404, and any other path is a file of the web app or 404.
@@ -103,6 +103,7 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`ticket.approve`](#ticketapprove) | Approve work in review |  |
 | [`ticket.request_changes`](#ticketrequest_changes) | Send work back for changes |  |
 | [`ticket.reject`](#ticketreject) | Reject work in review |  |
+| [`run.answer`](#runanswer) | Answer a run that asked to use a tool |  |
 | [`ticket.link`](#ticketlink) | Link two tickets |  |
 | [`ticket.unlink`](#ticketunlink) | Remove a link between two tickets |  |
 | [`ticket.rank`](#ticketrank) | Reorder a ticket |  |
@@ -430,6 +431,19 @@ It takes an empty object, `{}`.
 | --- | --- | --- | --- |
 | `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
 | `note` | string, up to 20000 characters | yes | Why the work is not wanted. |
+
+### run.answer
+
+**Answer a run that asked to use a tool.** Allows or denies what the agent working a ticket asked to do: the oldest question still waiting, or the one named. Only a person may answer, on the machine running the run.
+
+`POST /api/ops/run.answer`. Changes the board. Only a person may call it, as the local server does.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string, up to 40 characters | yes | The ticket the run is working on: 12, gen-12 or GEN-12. |
+| `allow` | true or false | yes | True to let the agent go ahead, false to deny it. |
+| `ask` | string |  | The question to answer: its id, a ULID. The oldest still waiting when left out. |
+| `note` | string, up to 2000 characters |  | A word for the agent: why it is denied, or what to watch for. |
 
 ### ticket.link
 

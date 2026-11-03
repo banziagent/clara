@@ -43,7 +43,14 @@ describe('completeWords at the top level', () => {
   });
 
   it('offers only the words that start with what was typed', () => {
-    expect(completeWords(['a'])).toEqual(['add', 'answer', 'approve', 'archive', 'assign']);
+    expect(completeWords(['a'])).toEqual([
+      'add',
+      'allow',
+      'answer',
+      'approve',
+      'archive',
+      'assign',
+    ]);
     expect(completeWords(['sp'])).toEqual(['sprint']);
     expect(completeWords(['zzz'])).toEqual([]);
   });

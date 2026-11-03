@@ -3,6 +3,7 @@
  * the reference docs are all generated from it, and a test checks each door against it.
  */
 import { activityInbox, activityList, activityUndo } from './activity.js';
+import { runAnswer, runAsk } from './asks.js';
 import { boardGet } from './board.js';
 import { ideaGet, ideaUpdate, ticketContext, ticketReview } from './context.js';
 import type { Door, Operation } from './define.js';
@@ -94,6 +95,8 @@ export const OPERATIONS: readonly AnyOperation[] = [
   ticketReject,
   runStart,
   runFinish,
+  runAsk,
+  runAnswer,
   ticketLink,
   ticketUnlink,
   ticketRank,

@@ -26,6 +26,8 @@ import type { LocalStore } from '../storage/types.js';
 import type { RunEvent } from './adapter.js';
 import { HIDDEN, redact } from './redact.js';
 
+const utf8 = new TextEncoder();
+
 /** A run's raw log stops growing here; a runaway agent cannot fill the disk. */
 export const MAX_LOG_BYTES = 20 * 1024 * 1024;
 /**
@@ -97,6 +99,8 @@ export interface RunStore {
   ): Promise<string | undefined>;
   /** Gives the ticket back, when the run still has it, and forgets any request to stop it. */
   release(ticket: string, id: string): Promise<void>;
+  /** The run that has the ticket, if one does. It may have ended without giving it back. */
+  holder(ticket: string): Promise<SlotHolder | undefined>;
 }
 
 /**
@@ -223,7 +227,7 @@ export function runStore(local: LocalStore, options: RunStoreOptions = {}): RunS
           if (begin !== null && !KEY_END.test(line.slice(begin.index))) inKey = true;
         }
         const text = `${shown}\n`;
-        const bytes = Buffer.byteLength(text);
+        const bytes = utf8.encode(text).length;
         if (written + bytes > maxLogBytes) {
           full = true;
           const note = `[Clara stopped keeping this log here: it reached its limit of ${size(maxLogBytes)}.]\n`;
@@ -301,6 +305,11 @@ export function runStore(local: LocalStore, options: RunStoreOptions = {}): RunS
       }
       const held = await local.get(key);
       return held === null ? undefined : (parseHolder(held)?.run ?? 'another run');
+    },
+
+    async holder(ticket) {
+      const held = await local.get(liveKey(ticket));
+      return held === null ? undefined : parseHolder(held);
     },
 
     async release(ticket, id) {
@@ -382,18 +391,6 @@ export interface ReconcileOptions {
   /** Whether a process is running. */
   isAlive: (pid: number) => boolean;
   now: Date;
-}
-
-/** Whether a process with this id is running on this machine. */
-export function processAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    // EPERM: it runs, as someone else.
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
 }
 
 /** Whether a run is going without anyone looking after it. */

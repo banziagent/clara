@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import * as activity from '../../../library/ops/activity.js';
+import * as asks from '../../../library/ops/asks.js';
 import * as board from '../../../library/ops/board.js';
 import * as context from '../../../library/ops/context.js';
 import { DOORS } from '../../../library/ops/define.js';
@@ -18,7 +19,18 @@ function looksLikeOperation(value: unknown): boolean {
 
 describe('the operations registry', () => {
   it('lists every operation the modules define, once each', () => {
-    const modules = [activity, board, context, doctor, project, runs, sprints, tickets, workflow];
+    const modules = [
+      activity,
+      asks,
+      board,
+      context,
+      doctor,
+      project,
+      runs,
+      sprints,
+      tickets,
+      workflow,
+    ];
     const defined = modules.flatMap((module) => Object.values(module).filter(looksLikeOperation));
     expect(new Set(OPERATIONS)).toEqual(new Set(defined));
     const names = OPERATIONS.map((operation) => operation.name);
@@ -75,9 +87,13 @@ describe('the operations registry', () => {
   it('finds an operation by name, and lists what each door offers', () => {
     expect(findOperation('ticket.claim')?.title).toBe('Claim a ticket');
     expect(findOperation('ticket.delete')).toBeUndefined();
-    // Every operation but the three the library keeps to itself.
+    // Every operation but the three the library keeps to itself, and run.ask, which only an
+    // agent's CLI calls, inside a run (D-107).
     const sdk = operationsFor('sdk');
-    expect(sdk).toHaveLength(OPERATIONS.length - 3);
+    expect(sdk).toHaveLength(OPERATIONS.length - 4);
+    expect(OPERATIONS.filter((op) => op.doors.join() === 'mcp').map((op) => op.name)).toEqual([
+      'run.ask',
+    ]);
     expect(operationsFor('mcp').map((operation) => operation.name)).not.toContain('config.set');
   });
 });

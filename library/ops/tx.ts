@@ -59,7 +59,11 @@ export interface TransactionContext {
   actor: string;
   cache?: BoardCache;
   local?: LocalStore;
+  /** How an operation that waits on something waits. Tests pass one that moves a fake clock. */
+  sleep?(ms: number): Promise<void>;
 }
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 type Where = 'live' | 'archive';
 
@@ -103,6 +107,7 @@ export class Transaction {
   readonly actor: string;
   readonly actorKind: ActorKind;
   readonly local: LocalStore | undefined;
+  readonly sleep: (ms: number) => Promise<void>;
   /** The moment of the transaction, as a `Date`, an ISO timestamp and a `YYYY-MM-DD` date. */
   readonly now: Date;
   readonly ts: string;
@@ -143,6 +148,7 @@ export class Transaction {
     this.actorKind = parseActor(context.actor).kind;
     this.cache = context.cache;
     this.local = context.local;
+    this.sleep = context.sleep ?? wait;
     this.now = context.env.clock.now();
     this.ts = isoSeconds(this.now);
     this.today = isoDate(this.now);

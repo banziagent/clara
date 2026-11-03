@@ -3,10 +3,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { AgentAdapter } from '../../library/conductor/adapter.js';
 import { claudeAdapter } from '../../library/conductor/adapters/claude.js';
+import { askStore } from '../../library/conductor/asks.js';
+import { AGENT_GONE } from '../../library/conductor/bridge.js';
 import { type DispatchNotice, scratchFolder } from '../../library/conductor/dispatch.js';
 import { runStore } from '../../library/conductor/runs.js';
 import { isClaraError } from '../../library/errors.js';
 import type { RunRecord } from '../../library/model/run.js';
+import { runAnswer } from '../../library/ops/asks.js';
 import { execute, type Session } from '../../library/ops/engine.js';
 import { ticketAnswer, ticketRequestChanges } from '../../library/ops/workflow.js';
 import { AGENT, BY, endsOnce, git, repo, waitFor } from '../helpers/dispatch.js';
@@ -195,14 +198,71 @@ describe('dispatch', { timeout: 120_000 }, () => {
     await endsOnce(r, second);
   });
 
-  it('records a denied permission, and the work still goes through', async () => {
+  /** Starts the agent that asks to run curl, and answers its question as a person. */
+  async function asking(answer: { allow: boolean; note?: string }) {
     const r = await repo({ config: { routing: [{ agent: 'claude' }] } });
-    const run = await r.start('permission');
-    expect(run.outcome).toBe('review');
+    const answered: Promise<unknown>[] = [];
+    const { run } = await r.dispatched('permission', {
+      onNotice: (notice) => {
+        r.notices.push(notice);
+        if (notice.type === 'ask') {
+          answered.push(execute(runAnswer, r.session, BY, { id: 'APP-1', ...answer }));
+        }
+      },
+    });
+    await Promise.all(answered);
     const store = runStore(r.session.local as NonNullable<Session['local']>);
-    const types = (await store.events(run.id)).map((line) => line.event.type);
-    expect(types).toContain('permission_denied');
+    const events = (await store.events(run.id)).map((line) => line.event);
+    const asks = await askStore(r.session.local as NonNullable<Session['local']>).list(run.id);
+    return { r, run, events, asks };
+  }
+
+  it('puts a tool its rules do not allow to a person, and the agent does without when denied', async () => {
+    const { r, run, events, asks } = await asking({ allow: false, note: 'Use the fixture.' });
+    expect(run.outcome).toBe('review');
+    expect(events.filter((event) => event.type === 'permission_denied')).toEqual([
+      expect.objectContaining({ tool: 'Bash' }),
+    ]);
+    // The question, asked through the run's own server, and how it was answered.
+    expect(asks).toEqual([
+      expect.objectContaining({
+        run: run.id,
+        ticket: 'APP-1',
+        agent: AGENT,
+        tool: 'Bash',
+        input: JSON.stringify({ command: 'curl -s https://example.com/schema.json' }),
+        answer: expect.objectContaining({ allow: false, by: BY, note: 'Use the fixture.' }),
+      }),
+    ]);
+    // The terminal running it heard of both.
+    const told = r.notices.filter((notice) => notice.type === 'ask' || notice.type === 'answered');
+    expect(told.map((notice) => [notice.type, notice.ask.id, notice.ask.answer?.allow])).toEqual([
+      ['ask', asks[0]?.id, undefined],
+      ['answered', asks[0]?.id, false],
+    ]);
     await endsOnce(r, run);
+  });
+
+  it('lets the agent use the tool when a person allows it', async () => {
+    const { r, run, events, asks } = await asking({ allow: true });
+    expect(run.outcome).toBe('review');
+    expect(events.filter((event) => event.type === 'permission_denied')).toEqual([]);
+    expect(asks.map((ask) => ask.answer?.allow)).toEqual([true]);
+    await endsOnce(r, run);
+  });
+
+  it('denies a question no one could answer once the agent has stopped', async () => {
+    const r = await repo({
+      config: { routing: [{ agent: 'claude' }], 'conductor.max_minutes': 0.05 },
+    });
+    // No one answers, and the run's time runs out while the agent waits.
+    const run = await r.start('permission');
+    expect(run.outcome).toBe('limit');
+    const asks = await askStore(r.session.local as NonNullable<Session['local']>).list(run.id);
+    expect(asks.map((ask) => ask.answer)).toEqual([
+      expect.objectContaining({ allow: false, by: 'system', note: AGENT_GONE }),
+    ]);
+    expect(r.notices.filter((notice) => notice.type === 'answered')).toHaveLength(1);
   });
 
   it('stops an agent at the time limit with SIGINT, and blocks the ticket with the reason', async () => {

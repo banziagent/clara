@@ -31,7 +31,10 @@ export interface Session {
   cache?: BoardCache;
   /** Check every result against the operation's output schema. On in tests. */
   checkOutput?: boolean;
-  /** How the engine waits before a retry. Tests pass one that does not wait. */
+  /**
+   * How the engine waits before a retry, and an operation that waits on something waits.
+   * Tests pass one that does not wait, or one that moves a fake clock.
+   */
   sleep?(ms: number): Promise<void>;
 }
 
@@ -196,6 +199,7 @@ export async function execute<I, O>(
       actor,
       cache: session.cache,
       local: session.local,
+      sleep,
     });
     if (!operation.readOnly) await tx.followLog();
     let value = await operation.run(tx, input);
