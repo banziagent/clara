@@ -1,0 +1,16 @@
+{
+  "name": "ledger",
+  "version": "0.1.0",
+  "description": "Money in integer cents, so a bill always adds up.",
+  "type": "module",
+  "bin": {
+    "ledger": "bin/ledger.js"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

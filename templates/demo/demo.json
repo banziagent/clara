@@ -1,0 +1,271 @@
+{
+  "about": "Demo 1: the board, the people and the script behind `clara demo`. The project is in project/, and what each ticket's agent writes is in work/<ticket>/.",
+  "board": {
+    "key": "LED",
+    "name": "Ledger",
+    "lead": "mira",
+    "git": { "name": "Mira Okafor", "email": "mira@ledger.example" },
+    "first_commit": "LED-1: Parse amounts into integer cents",
+    "board_commit": "Plan the first release on a Clara board",
+    "checks": [{ "name": "test", "run": "node --test" }],
+    "settings": {
+      "review.mode": "human",
+      "review.reviewer": "sage",
+      "conductor.on_approve": "merge",
+      "conductor.max_parallel": 2
+    }
+  },
+  "agents": ["atlas", "juniper", "sage"],
+  "tickets": [
+    {
+      "id": "LED-1",
+      "title": "Parse amounts into integer cents",
+      "type": "story",
+      "priority": "p1",
+      "labels": ["money"],
+      "status": "done",
+      "description": "Every amount enters ledger as text, from a form or a CSV. Read it into a whole number of cents once, at the edge, so nothing inside ever holds a float.",
+      "criteria": [
+        "\"12.50\", \"12.5\" and \"12\" read as 1250, 1250 and 1200",
+        "Negative amounts keep their sign, and \"-0\" reads as 0",
+        "More than two decimals, a thousands separator or a currency symbol is refused, not rounded"
+      ]
+    },
+    {
+      "id": "LED-2",
+      "title": "Format cents for display",
+      "type": "story",
+      "priority": "p2",
+      "labels": ["money"],
+      "assignee": "agent:atlas",
+      "description": "The other half of LED-1: show an amount in cents the way people read it, on a receipt or at the command line.",
+      "criteria": [
+        "123450 shows as $1,234.50, with thousands grouped",
+        "A negative amount puts its sign before the symbol: -$3.07",
+        "The symbol can be changed, such as to €",
+        "A fraction of a cent is refused"
+      ],
+      "script": {
+        "calls": [
+          {
+            "steps": [
+              { "say": "Reading LED-2, and how amounts are parsed today." },
+              { "read": "src/cents.js" },
+              { "write": "src/format.js" },
+              { "write": "test/format.test.js" },
+              {
+                "say": "The whole part is grouped by thousands with one regular expression; the fraction is always two digits, padded."
+              },
+              { "commit": "LED-2: Format cents for display" },
+              { "checkpoint": { "done": [1, 2, 3, 4] } }
+            ],
+            "summary": "Added formatCents in src/format.js: 123450 shows as $1,234.50, -307 as -$3.07, the symbol can be changed, and a fraction of a cent is refused. Each case is tested in test/format.test.js."
+          }
+        ],
+        "review": "LED-2 does what it asks, and each criterion has a test of its own. One thing for a person to weigh: thousands are always grouped with commas, which suits dollars but not every locale."
+      }
+    },
+    {
+      "id": "LED-3",
+      "title": "Add amounts without floating point",
+      "type": "story",
+      "priority": "p1",
+      "labels": ["money"],
+      "assignee": "agent:juniper",
+      "description": "Totals are where floating point shows: `0.1 + 0.2` is not `0.3`. Add and take away whole cents, and refuse a total too large for JavaScript to hold exactly rather than lose a cent quietly.",
+      "criteria": [
+        "0.10 + 0.20 adds up to exactly 0.30",
+        "Any number of amounts can be added, and none adds up to 0",
+        "A fraction of a cent, or NaN, is refused",
+        "A total past Number.MAX_SAFE_INTEGER is refused"
+      ],
+      "script": {
+        "calls": [
+          {
+            "steps": [
+              {
+                "say": "Reading LED-3. Every amount is already integer cents, so adding is easy; the work is in refusing what is not."
+              },
+              { "read": "src/cents.js" },
+              { "write": "src/arithmetic.js" },
+              { "write": "test/arithmetic.test.js" },
+              {
+                "say": "The test shows 0.1 + 0.2 failing in floats first, so the reason for the module is in the suite."
+              },
+              { "commit": "LED-3: Add amounts without floating point" },
+              { "checkpoint": { "done": [1, 2, 3, 4] } }
+            ],
+            "summary": "Added addCents and subtractCents in src/arithmetic.js. They check every input is a whole number of cents and every running total is one JavaScript holds exactly, and refuse anything else. test/arithmetic.test.js covers 0.10 + 0.20, the empty sum, fractions, NaN and overflow."
+          }
+        ],
+        "review": "LED-3 is small and right. Each running total is checked, not only the last one, so an overflow part way through cannot hide. Nothing here needs a person's attention beyond the usual look."
+      }
+    },
+    {
+      "id": "LED-4",
+      "title": "Split a bill evenly",
+      "type": "story",
+      "priority": "p1",
+      "labels": ["money"],
+      "assignee": "agent:atlas",
+      "depends_on": ["LED-3"],
+      "description": "Split a bill among a number of people so the shares add up to the bill exactly. When it does not divide evenly someone pays a cent more, and who that is should be predictable, not random.",
+      "criteria": [
+        "The shares always add up to the bill",
+        "Shares differ by at most one cent",
+        "Who pays the extra cents is decided, and written down in the README",
+        "Splitting among nobody is refused"
+      ],
+      "script": {
+        "calls": [
+          {
+            "steps": [
+              {
+                "say": "Reading LED-4. It asks for the rule on extra cents to be decided, and it does not say what the rule is."
+              },
+              { "read": "src/arithmetic.js" },
+              {
+                "block": {
+                  "reason": "LED-4 asks for a decision on who pays the extra cents, and that is the lead's to make.",
+                  "question": "When a bill does not divide evenly, who pays the extra cents? I can give them to the first people in the list, one each, which is predictable and easy to check by hand, or spread them at random, which is fairer over many bills."
+                }
+              }
+            ],
+            "summary": "Blocked on a question for the lead: who pays the extra cents when a bill does not divide evenly."
+          },
+          {
+            "steps": [
+              {
+                "say": "The first people in the list pay the extra cents, one each. Writing that rule into the code, the tests and the README."
+              },
+              { "write": "src/split.js" },
+              { "write": "test/split.test.js" },
+              { "write": "README.md" },
+              {
+                "say": "The test splits totals from 0 to 999999 cents among one to seven people, and checks every split adds up to the bill."
+              },
+              { "commit": "LED-4: Split a bill evenly, extra cents to the first people" },
+              { "checkpoint": { "done": [1, 2, 3, 4] } }
+            ],
+            "summary": "Added splitEvenly and splitBill in src/split.js. Shares differ by at most a cent, the first people pay the extra cents one each, as the lead decided, and the README says so. test/split.test.js checks that the shares add up to the bill for many totals and group sizes."
+          }
+        ],
+        "review": "LED-4 follows the lead's answer exactly, and the README says it in plain words. The property test is the strongest thing here: shares add up to the bill for every total and group size it tries.",
+        "answer": "The first people in the list, one cent each. Predictable beats fair here, since people check the numbers by hand. Say so in the README."
+      }
+    },
+    {
+      "id": "LED-5",
+      "title": "Allocate an amount by ratio",
+      "type": "story",
+      "priority": "p2",
+      "labels": ["money"],
+      "assignee": "agent:juniper",
+      "depends_on": ["LED-3"],
+      "description": "Not every bill is split evenly: rent at 60/40, or tips pooled by hours worked. Divide an amount in proportion to a list of ratios so the parts add up to the total.",
+      "criteria": [
+        "Parts are in proportion: 1000 by [70, 30] is [700, 300]",
+        "The parts always add up to the total",
+        "Leftover cents go to the largest remainders, the first on a tie",
+        "Empty, zero, negative or fractional ratios are refused"
+      ],
+      "script": {
+        "calls": [
+          {
+            "steps": [
+              {
+                "say": "Reading LED-5. Writing the tests from the criteria first, then the simplest thing: round each part."
+              },
+              { "read": "src/arithmetic.js" },
+              { "write": "test/allocate.test.js", "from": "LED-5.first" },
+              { "write": "src/allocate.js", "from": "LED-5.first" },
+              { "commit": "LED-5: Allocate an amount by ratio" },
+              { "checkpoint": { "done": [1] } }
+            ],
+            "summary": "Added allocate in src/allocate.js, rounding each part to the nearest cent, with tests from the criteria in test/allocate.test.js."
+          },
+          {
+            "steps": [
+              {
+                "say": "The checks failed: rounding each part on its own loses or gains cents, so 100 by [1, 1, 1] came out as [33, 33, 33], a cent short. Using the largest remainder method instead, all in integers."
+              },
+              { "read": "src/allocate.js" },
+              { "write": "src/allocate.js" },
+              { "commit": "LED-5: Give leftover cents to the largest remainders" },
+              { "checkpoint": { "done": [1, 2, 3, 4] } }
+            ],
+            "summary": "Rewrote allocate with the largest remainder method: each part is rounded down, and the cents left over go to the parts that lost the most, the first on a tie. It is all integer arithmetic, and it refuses ratios it cannot divide by. The first version rounded each part and failed the test that the parts add up; this one passes it."
+          }
+        ],
+        "review": "LED-5's first version failed its own test, and the second fixes the cause rather than the symptom. The integer remainders are worth a second look from a person, since they are what makes ties come out the same every time."
+      }
+    },
+    {
+      "id": "LED-6",
+      "title": "Add a `ledger split` command",
+      "type": "story",
+      "priority": "p2",
+      "labels": ["cli"],
+      "assignee": "agent:atlas",
+      "depends_on": ["LED-2", "LED-4"],
+      "description": "`ledger split 100.00 3` prints what each person pays, for people who want the answer without writing code.",
+      "criteria": [
+        "`ledger split 100.00 3` prints three lines that add up to $100.00",
+        "Wrong use prints how to use it and exits 2",
+        "An amount it cannot read is refused with the reason",
+        "It is declared as a bin in package.json, and shown in the README"
+      ],
+      "script": {
+        "calls": [
+          {
+            "steps": [
+              {
+                "say": "Reading LED-6. Parsing, formatting and splitting are all merged now, so the command only joins them."
+              },
+              { "read": "src/split.js" },
+              { "read": "src/format.js" },
+              { "write": "src/cli.js" },
+              { "write": "bin/ledger.js" },
+              { "write": "test/cli.test.js" },
+              { "write": "package.json" },
+              { "write": "README.md" },
+              {
+                "say": "run() returns the exit code and the lines instead of printing them, so the tests need no process, and one test still runs the real bin."
+              },
+              { "commit": "LED-6: Add a ledger split command" },
+              { "checkpoint": { "done": [1, 2, 3, 4] } }
+            ],
+            "summary": "Added `ledger split <amount> <people>`: src/cli.js does the work and returns what to print, bin/ledger.js runs it, package.json declares the bin, and the README shows it. test/cli.test.js covers the split, wrong use, an unreadable amount, and the real command."
+          }
+        ],
+        "review": "LED-6 joins three merged pieces and adds little of its own, which is how a command should be. The usage text and exit code 2 match the criteria; a person may want to try it at a terminal once."
+      }
+    },
+    {
+      "id": "LED-7",
+      "title": "Support currencies with no minor unit, such as yen",
+      "type": "story",
+      "priority": "p3",
+      "labels": ["money"],
+      "status": "backlog",
+      "description": "JPY has no cents: ¥500 is 500, not 50000. Decide how ledger names a currency's minor unit before more code assumes it is always cents.",
+      "criteria": [
+        "The minor unit of each supported currency is written down in one place",
+        "Parsing and formatting a yen amount needs no decimals"
+      ]
+    },
+    {
+      "id": "LED-8",
+      "title": "Publish 0.1.0 to npm",
+      "type": "chore",
+      "priority": "p2",
+      "assignee": "mira",
+      "depends_on": ["LED-6"],
+      "description": "Once the split command lands: check what the package holds with `npm pack --dry-run`, then publish. A person does this one, since it cannot be undone.",
+      "criteria": [
+        "The package holds src/, bin/, the README and nothing else",
+        "0.1.0 is on npm, and `npx ledger split 10 2` works from an empty folder"
+      ]
+    }
+  ]
+}
