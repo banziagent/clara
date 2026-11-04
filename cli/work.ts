@@ -56,6 +56,8 @@ function noticeLines(context: Context, notice: WorkNotice): string[] {
           `  It starts once ${notice.on.length === 1 ? 'it is' : 'they are'}. \`clara approve ${notice.on[0]}\` lands it again after a refusal.`,
         ),
       ];
+    case 'ended':
+      return [];
     case 'idle':
       return [p.dim('Nothing to work now. Watching the board; Ctrl-C stops.')];
     case 'run':

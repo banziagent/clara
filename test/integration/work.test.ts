@@ -194,6 +194,19 @@ describe('work', { timeout: 180_000 }, () => {
     const at = (entry: string) => order.indexOf(entry);
     expect(at('start APP-4')).toBeGreaterThan(Math.max(at('end APP-1'), at('end APP-2')));
     expect(at('start APP-5')).toBeGreaterThan(at('end APP-4'));
+
+    // Each ticket's turn ends once, after its run has finished, so a caller can act on it.
+    const ended = b.notices.flatMap((notice) => (notice.type === 'ended' ? [notice.ticket] : []));
+    expect([...ended].sort()).toEqual(['APP-1', 'APP-2', 'APP-3', 'APP-4', 'APP-5']);
+    for (const id of ended) {
+      const finished = b.notices.findIndex(
+        (notice) =>
+          notice.type === 'run' && notice.ticket === id && notice.notice.type === 'finished',
+      );
+      expect(
+        b.notices.findIndex((notice) => notice.type === 'ended' && notice.ticket === id),
+      ).toBeGreaterThan(finished);
+    }
   });
 
   it('plans the same work as waves, without starting anything', async () => {

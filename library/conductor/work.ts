@@ -234,6 +234,8 @@ export type WorkNotice =
    * once; it starts once they are.
    */
   | { type: 'waiting'; ticket: string; on: string[]; base: string }
+  /** A ticket's turn is over: its run ended, and the review after it, however they ended. */
+  | { type: 'ended'; ticket: string }
   /** With `--watch`: nothing to do, so the loop waits for the board to change. */
   | { type: 'idle' };
 
@@ -380,6 +382,7 @@ export async function work(options: WorkOptions): Promise<WorkResult> {
       .catch(failed)
       .finally(() => {
         going.delete(ticket.id);
+        notify({ type: 'ended', ticket: ticket.id });
         ended += 1;
         saved();
         wake();
