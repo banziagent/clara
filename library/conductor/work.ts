@@ -317,11 +317,13 @@ export async function work(options: WorkOptions): Promise<WorkResult> {
   stop.signal.addEventListener('abort', () => wake(), { once: true });
 
   // Tickets not to try again until they change: ones skipped, and ones a run here ended. The
-  // stamp is the ticket's `updated` when set aside, read after the run, which changes it.
+  // stamp is the whole ticket when set aside, read after the run, which changes it. Its
+  // `updated` alone would miss an answer given within the second the run ended.
   const setAside = new Map<string, string>();
+  const stamp = (ticket: Ticket) => JSON.stringify(ticket);
   const setAsideNow = async (id: string) => {
     const ticket = (await loadBoard(session.storage)).tickets.get(id);
-    if (ticket !== undefined) setAside.set(id, ticket.updated);
+    if (ticket !== undefined) setAside.set(id, stamp(ticket));
   };
   // Agents that could not be started: tickets routed to them wait for another loop.
   const unavailable = new Map<string, ClaraError>();
@@ -416,7 +418,9 @@ export async function work(options: WorkOptions): Promise<WorkResult> {
     for (const { ticket } of found) {
       if (stop.signal.aborted || going.size >= most) return;
       if (options.once === true && !firstFound.has(ticket.id)) continue;
-      if (going.has(ticket.id) || setAside.get(ticket.id) === ticket.updated) continue;
+      if (going.has(ticket.id)) continue;
+      const aside = setAside.get(ticket.id);
+      if (aside !== undefined && aside === stamp(ticket)) continue;
       setAside.delete(ticket.id);
       const on = unlanded(options.root, board, ticket);
       if (on.length > 0) {
@@ -444,13 +448,13 @@ export async function work(options: WorkOptions): Promise<WorkResult> {
       } catch (error) {
         if (!isClaraError(error)) throw error;
         skip(ticket.id, error);
-        setAside.set(ticket.id, ticket.updated);
+        setAside.set(ticket.id, stamp(ticket));
         continue;
       }
       const missing = unavailable.get(choice.agent);
       if (missing !== undefined) {
         skip(ticket.id, missing);
-        setAside.set(ticket.id, ticket.updated);
+        setAside.set(ticket.id, stamp(ticket));
         continue;
       }
       const busy = [...going.values()].filter((each) => each.agent === choice.agent).length;

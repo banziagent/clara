@@ -16,7 +16,7 @@ import {
   type WorkResult,
   work,
 } from '../../library/conductor/work.js';
-import { systemEnv } from '../../library/env.js';
+import { fixedEnv, systemEnv } from '../../library/env.js';
 import { isClaraError } from '../../library/errors.js';
 import { serializeAgent } from '../../library/format/records.js';
 import { defaultAgent } from '../../library/model/defaults.js';
@@ -393,6 +393,32 @@ describe('work', { timeout: 180_000 }, () => {
     expect(result.stopped).toBe(true);
     expect(result.runs.map((run) => run.outcome)).toEqual(['stopped', 'stopped']);
     expect((await b.runs()).every((run) => run.state === 'finished')).toBe(true);
+  });
+
+  it('with watch, carries on a ticket answered within the second its run ended', async () => {
+    const b = await board();
+    await b.s.ok(['add', 'Store the sign-in tokens']);
+    const controller = new AbortController();
+    const going = b.work(
+      { signal: controller.signal, watch: true, pollMs: 100 },
+      { 'APP-1': 'block' },
+    );
+    await until(b, (notice) => notice.type === 'ended');
+    const blocked = await b.ticket('APP-1');
+    expect(blocked.status).toBe('blocked');
+    // Times on the board have whole seconds, so an answer in the same second leaves the
+    // ticket's `updated` as it was. It is a change all the same.
+    const sameSecond = { ...b.session, env: fixedEnv({ start: blocked.updated, stepMs: 0 }) };
+    await execute(ticketAnswer, sameSecond, BY, { id: 'APP-1', answer: 'Keep them for a day.' });
+    expect((await b.ticket('APP-1')).updated).toBe(blocked.updated);
+    await until(b, () => b.notices.filter((notice) => notice.type === 'ended').length === 2);
+    controller.abort();
+    const result = await going;
+    expect(result.runs.map((run) => [run.ticket, run.outcome])).toEqual([
+      ['APP-1', 'blocked'],
+      ['APP-1', 'review'],
+    ]);
+    expect((await b.ticket('APP-1')).status).toBe('done');
   });
 
   it('with watch, starts a ticket added while it waits', async () => {
