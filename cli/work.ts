@@ -49,6 +49,13 @@ function noticeLines(context: Context, notice: WorkNotice): string[] {
     }
     case 'resumed':
       return ['There is room under the daily ceiling again.'];
+    case 'waiting':
+      return [
+        `${p.bold(notice.ticket)} waits: ${notice.on.join(', ')} ${notice.on.length === 1 ? 'is' : 'are'} approved, and not merged into ${notice.base} yet.`,
+        p.dim(
+          `  It starts once ${notice.on.length === 1 ? 'it is' : 'they are'}. \`clara approve ${notice.on[0]}\` lands it again after a refusal.`,
+        ),
+      ];
     case 'idle':
       return [p.dim('Nothing to work now. Watching the board; Ctrl-C stops.')];
     case 'run':

@@ -7,9 +7,11 @@
  * can work, in waves of tickets that can run together.
  */
 import { type ClaraError, fail, isClaraError } from '../errors.js';
+import { baseCommit, branchExists, commitsAhead } from '../git/worktree.js';
 import { activeSprintOf, type Board, lookupIn } from '../model/board.js';
 import type { RunRecord } from '../model/run.js';
 import type { Ticket } from '../model/types.js';
+import { BRANCH } from '../model/values.js';
 import { loadBoard } from '../ops/load.js';
 import { compareReady } from '../rules/ready.js';
 import {
@@ -94,6 +96,30 @@ export function candidates(board: Board, runs: readonly RunRecord[]): Candidate[
     ...carry.sort(order).map((ticket) => ({ ticket, carriesOn: true })),
     ...ready.sort(order).map((ticket) => ({ ticket, carriesOn: false })),
   ];
+}
+
+/**
+ * The tickets `ticket` depends on whose approved work is not in the base branch yet (D-110).
+ * Under `on_approve: merge`, approving a ticket records it done and then merges its branch,
+ * so for a moment, or for as long as a merge is refused, it is done without its work being
+ * where a new worktree starts from. A ticket that depends on it waits until the merge, so its
+ * agent starts from the work it builds on. Only under `merge`: a pull request may be squashed,
+ * and with `none` landing is a person's own business, so in neither can Clara tell.
+ */
+export function unlanded(root: string, board: Board, ticket: Ticket): string[] {
+  if (board.config.conductor.on_approve !== 'merge') return [];
+  const from = baseCommit(root, board.config.conductor.base_branch);
+  if (from === undefined) return [];
+  const lookup = lookupIn(board);
+  return ticket.depends_on.filter((id) => {
+    const branch = lookup(id)?.branch;
+    return (
+      branch !== undefined &&
+      BRANCH.test(branch) &&
+      branchExists(root, branch) &&
+      commitsAhead(root, from, branch).length > 0
+    );
+  });
 }
 
 // ------------------------------------------------------------------------------------------
@@ -203,6 +229,11 @@ export type WorkNotice =
   | { type: 'paused'; day: DailySpend }
   /** Room again under the ceiling. */
   | { type: 'resumed' }
+  /**
+   * A ticket whose dependencies are done, but not all merged into the base branch yet. Said
+   * once; it starts once they are.
+   */
+  | { type: 'waiting'; ticket: string; on: string[]; base: string }
   /** With `--watch`: nothing to do, so the loop waits for the board to change. */
   | { type: 'idle' };
 
@@ -293,6 +324,8 @@ export async function work(options: WorkOptions): Promise<WorkResult> {
   // Agents that could not be started: tickets routed to them wait for another loop.
   const unavailable = new Map<string, ClaraError>();
   const going = new Map<string, Going>();
+  // Tickets said to wait for their dependencies' work to land, so it is said once.
+  const waiting = new Set<string>();
   let paused = false;
   let idle = false;
   // Counts runs ending, so a run that ended while the board was read is not missed.
@@ -382,6 +415,20 @@ export async function work(options: WorkOptions): Promise<WorkResult> {
       if (options.once === true && !firstFound.has(ticket.id)) continue;
       if (going.has(ticket.id) || setAside.get(ticket.id) === ticket.updated) continue;
       setAside.delete(ticket.id);
+      const on = unlanded(options.root, board, ticket);
+      if (on.length > 0) {
+        if (!waiting.has(ticket.id)) {
+          waiting.add(ticket.id);
+          notify({
+            type: 'waiting',
+            ticket: ticket.id,
+            on,
+            base: board.config.conductor.base_branch,
+          });
+        }
+        continue;
+      }
+      waiting.delete(ticket.id);
 
       let choice: RouteChoice;
       let limit: number;

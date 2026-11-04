@@ -301,6 +301,53 @@ describe('work', { timeout: 180_000 }, () => {
     expect((await b.ticket('APP-1')).status).toBe('done');
   });
 
+  it('under on_approve merge, starts a ticket once the work it depends on is merged', async () => {
+    const b = await board({ 'conductor.on_approve': 'merge' });
+    await b.s.ok(['add', 'Store the sign-in tokens']);
+    await b.s.ok(['add', 'Sign in with the stored token', '--depends-on', 'APP-1']);
+    // APP-1 is done and its branch is not merged: as between an approval and its merge, or
+    // after a merge was refused.
+    b.s.git('checkout', '-q', '-b', 'tokens');
+    writeFileSync(join(b.s.dir, 'tokens.txt'), 'stored\n');
+    b.s.git('add', 'tokens.txt');
+    b.s.git('commit', '-q', '-m', 'Store the tokens');
+    b.s.git('checkout', '-q', 'main');
+    await b.s.ok(['edit', 'APP-1', '--branch', 'tokens']);
+    await b.s.ok(['move', 'APP-1', 'done']);
+
+    const first = await b.work();
+    expect(first.runs).toEqual([]);
+    expect(b.notices).toContainEqual({
+      type: 'waiting',
+      ticket: 'APP-2',
+      on: ['APP-1'],
+      base: 'main',
+    });
+    expect((await b.ticket('APP-2')).status).toBe('todo');
+
+    b.s.git('merge', '-q', '--no-edit', 'tokens');
+    const second = await b.work();
+    expect(second.runs.map((run) => [run.ticket, run.outcome])).toEqual([['APP-2', 'review']]);
+    expect(b.notices.filter((notice) => notice.type === 'waiting')).toHaveLength(1);
+  });
+
+  it('under on_approve pr, does not wait for a pull request to merge', async () => {
+    const b = await board({ 'conductor.on_approve': 'pr' });
+    await b.s.ok(['add', 'Store the sign-in tokens']);
+    await b.s.ok(['add', 'Sign in with the stored token', '--depends-on', 'APP-1']);
+    b.s.git('checkout', '-q', '-b', 'tokens');
+    writeFileSync(join(b.s.dir, 'tokens.txt'), 'stored\n');
+    b.s.git('add', 'tokens.txt');
+    b.s.git('commit', '-q', '-m', 'Store the tokens');
+    b.s.git('checkout', '-q', 'main');
+    await b.s.ok(['edit', 'APP-1', '--branch', 'tokens']);
+    await b.s.ok(['move', 'APP-1', 'done']);
+
+    const result = await b.work();
+    expect(result.runs.map((run) => run.ticket)).toEqual(['APP-2']);
+    expect(b.notices.some((notice) => notice.type === 'waiting')).toBe(false);
+  });
+
   it('starts nothing once the daily ceiling is spent, and says so', async () => {
     const b = await board({ 'conductor.daily_budget_usd': 0 });
     await b.s.ok(['add', 'Store the sign-in tokens']);
