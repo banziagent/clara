@@ -13,7 +13,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 
 ## Commands
 
-- **Setup:** [`init`](#clara-init), [`doctor`](#clara-doctor), [`migrate`](#clara-migrate), [`config`](#clara-config), [`completion`](#clara-completion), [`trust`](#clara-trust)
+- **Setup:** [`init`](#clara-init), [`doctor`](#clara-doctor), [`migrate`](#clara-migrate), [`config`](#clara-config), [`completion`](#clara-completion), [`demo`](#clara-demo), [`trust`](#clara-trust)
 - **Tickets:** [`add`](#clara-add), [`show`](#clara-show), [`context`](#clara-context), [`list`](#clara-list), [`edit`](#clara-edit), [`move`](#clara-move), [`assign`](#clara-assign), [`claim`](#clara-claim), [`release`](#clara-release), [`block`](#clara-block), [`answer`](#clara-answer), [`comment`](#clara-comment), [`checkpoint`](#clara-checkpoint), [`complete`](#clara-complete), [`link`](#clara-link), [`unlink`](#clara-unlink), [`rank`](#clara-rank), [`archive`](#clara-archive), [`restore`](#clara-restore), [`undo`](#clara-undo), [`open`](#clara-open)
 - **Review:** [`verify`](#clara-verify), [`review`](#clara-review), [`approve`](#clara-approve), [`request-changes`](#clara-request-changes), [`reject`](#clara-reject)
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
@@ -160,6 +160,30 @@ clara completion bash >> ~/.bashrc
 echo 'source <(clara completion zsh)' >> ~/.zshrc
 clara completion fish > ~/.config/fish/completions/clara.fish
 ```
+
+### clara demo
+
+Watch scripted agents work a made-up project, labelled a simulation.
+
+```
+clara demo [flags]
+```
+
+Makes a small made-up project, Ledger, with a board, in a temporary folder, and works it with Clara’s own work loop and a scripted agent that ships with Clara: no keys, no agent CLI and no model are needed, and nothing leaves this machine. The agents claim tickets and work each in a worktree of its own, one asks its lead a question, the checks fail once and pass on the second try, and each ticket reaches review and is merged; then the checks run on the merged work. The board opens in your browser, saying on every screen that it is a simulation, and stays open until Ctrl-C. --headless prints what happens instead, as CI runs it, and exits 1 if the checks fail at the end. The folder is removed at the end, unless --keep.
+
+| Flag | What it does |
+| --- | --- |
+| `--headless` | Open no browser: print what happens, as fast as it can, and end. |
+| `--keep` | Keep the temporary folder at the end, and say how to look around it. |
+| `--port <n>` | The port for the board, or 0 for any free one. Default: 25272, or the next free. |
+
+```sh
+clara demo
+clara demo --headless
+clara demo --keep
+```
+
+Runs `project.init`, `config.set`, `ticket.create`, `ticket.move`, `ticket.claim`, `ticket.block`, `ticket.answer`, `ticket.complete`, `ticket.review`, `ticket.approve`, `run.start`, `run.finish`.
 
 ### clara trust
 

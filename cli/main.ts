@@ -3,6 +3,7 @@
  * The `clara` command. This file stays tiny on purpose: `clara --version` must answer
  * without loading the library, so everything else is imported only when it is needed.
  */
+import { fileURLToPath } from 'node:url';
 import { VERSION } from '../library/version.js';
 
 const argv = process.argv.slice(2);
@@ -55,6 +56,20 @@ if (argv.length === 1 && (argv[0] === '--version' || argv[0] === '-v' || argv[0]
         process.argv[1] as string,
       ],
     }),
+    // The demo's agent sits beside this file, built or not, and its template in the package.
+    demo: () => {
+      const agent = import.meta.url.endsWith('.ts') ? './demo-agent.ts' : './demo-agent.js';
+      return {
+        agent: {
+          command: process.execPath,
+          args: [
+            ...process.execArgv.filter((arg) => !arg.startsWith('--inspect')),
+            fileURLToPath(new URL(agent, import.meta.url)),
+          ],
+        },
+        template: fileURLToPath(new URL('../templates/demo/', import.meta.url)),
+      };
+    },
     streams: () => ({
       stdin: process.stdin,
       stdout: process.stdout,

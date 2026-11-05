@@ -191,6 +191,22 @@ describe('the demo', { timeout: 180_000 }, () => {
     }
   });
 
+  it('starts nothing when it was stopped before it began', async () => {
+    const demo = await prepareDemo(DEMO_TEMPLATE);
+    try {
+      const notices: DemoNotice[] = [];
+      const checks = await drive(demo, notices, { signal: AbortSignal.abort() });
+      expect(checks).toEqual([]);
+      expect(
+        notices.filter((notice) => notice.type === 'work' && notice.notice.type === 'run'),
+      ).toEqual([]);
+      const board = await loadBoard(demo.session.storage);
+      expect(board.tickets.get('LED-2')?.status).toBe('todo');
+    } finally {
+      demo.remove();
+    }
+  });
+
   it('says which tickets are where when it runs out of time', async () => {
     const demo = await prepareDemo(DEMO_TEMPLATE);
     try {

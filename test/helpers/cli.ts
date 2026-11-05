@@ -10,7 +10,13 @@ import { join } from 'node:path';
 import { type CliIO, run } from '../../cli/run.js';
 import { customAdapter } from '../../library/conductor/adapters/custom.js';
 import { type FixedEnv, fixedEnv } from '../../library/env.js';
-import { claraFromSource, fakeClaude, fakeGh } from './agents.js';
+import {
+  claraFromSource,
+  DEMO_TEMPLATE,
+  demoAgentFromSource,
+  fakeClaude,
+  fakeGh,
+} from './agents.js';
 import { sharedTempDir, tempDir } from './tmp.js';
 
 export interface CliResult {
@@ -96,6 +102,7 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
       agents: () => [fakeClaude(), customAdapter()],
       gh: fakeGh,
       self: claraFromSource,
+      demo: () => ({ agent: demoAgentFromSource(), template: DEMO_TEMPLATE }),
       launch: (command, launchArgs) => {
         launched.push({ command, args: launchArgs });
         return 0;

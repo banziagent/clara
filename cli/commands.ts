@@ -126,6 +126,46 @@ export const COMMANDS: readonly CommandSpec[] = [
     ],
   },
   {
+    name: 'demo',
+    group: 'Setup',
+    summary: 'Watch scripted agents work a made-up project, labelled a simulation',
+    description:
+      'Makes a small made-up project, Ledger, with a board, in a temporary folder, and works it with Clara’s own work loop and a scripted agent that ships with Clara: no keys, no agent CLI and no model are needed, and nothing leaves this machine. The agents claim tickets and work each in a worktree of its own, one asks its lead a question, the checks fail once and pass on the second try, and each ticket reaches review and is merged; then the checks run on the merged work. The board opens in your browser, saying on every screen that it is a simulation, and stays open until Ctrl-C. --headless prints what happens instead, as CI runs it, and exits 1 if the checks fail at the end. The folder is removed at the end, unless --keep.',
+    uses: [
+      'project.init',
+      'config.set',
+      'ticket.create',
+      'ticket.move',
+      'ticket.claim',
+      'ticket.block',
+      'ticket.answer',
+      'ticket.complete',
+      'ticket.review',
+      'ticket.approve',
+      'run.start',
+      'run.finish',
+    ],
+    flags: [
+      {
+        key: 'headless',
+        kind: 'switch',
+        description: 'Open no browser: print what happens, as fast as it can, and end.',
+      },
+      {
+        key: 'keep',
+        kind: 'switch',
+        description: 'Keep the temporary folder at the end, and say how to look around it.',
+      },
+      {
+        key: 'port',
+        kind: 'integer',
+        description:
+          'The port for the board, or 0 for any free one. Default: 25272, or the next free.',
+      },
+    ],
+    examples: ['clara demo', 'clara demo --headless', 'clara demo --keep'],
+  },
+  {
     name: 'trust',
     group: 'Setup',
     summary: 'Read the commands this board runs, and trust them on this machine',

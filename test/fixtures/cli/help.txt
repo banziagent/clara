@@ -10,6 +10,7 @@ Setup
   migrate               Upgrade the board format
   config [key] [value]  Show or change the board settings
   completion <shell>    Print a shell completion script for bash, zsh or fish
+  demo                  Watch scripted agents work a made-up project, labelled a simulation
   trust                 Read the commands this board runs, and trust them on this machine
 
 Tickets

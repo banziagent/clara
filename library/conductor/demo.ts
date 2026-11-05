@@ -202,7 +202,8 @@ export async function driveDemo(demo: PreparedDemo, options: DriveOptions): Prom
 
   const stop = new AbortController();
   const onAbort = () => stop.abort();
-  options.signal?.addEventListener('abort', onAbort, { once: true });
+  if (options.signal?.aborted === true) stop.abort();
+  else options.signal?.addEventListener('abort', onAbort, { once: true });
   /** The tickets whose turn the loop is taking: the lead leaves them be. */
   const going = new Set<string>();
   const landed = new Set<string>();
@@ -263,7 +264,7 @@ export async function driveDemo(demo: PreparedDemo, options: DriveOptions): Prom
         throw fail(
           'DEMO_STUCK',
           `The demo did not finish in ${Math.round((options.timeoutMs ?? 0) / 1000)} s: ${where.join(', ')}.`,
-          'Run it again with --keep, and look at the runs in the folder it names with `clara runs`.',
+          'Run it again with --keep, which keeps its folder and says how to look at its runs.',
           { tickets: where },
         );
       }

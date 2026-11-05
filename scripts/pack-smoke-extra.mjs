@@ -1,6 +1,8 @@
 // Checks on the installed package that need the library (M1): `clara/node` loads, a board
 // made through it on disk reads back the same from a second process, and the format's JSON
-// Schemas resolve as `clara/schemas/<name>.schema.json`.
+// Schemas resolve as `clara/schemas/<name>.schema.json`. Then E1's two commands: `clara
+// doctor` on that board, and `clara demo --headless`, which needs the scripted agent, its
+// template and the MCP server all to be in the package and to find each other.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -49,4 +51,15 @@ console.log(JSON.parse(readFileSync(new URL(url), 'utf8')).title);
   const title = sh(process.execPath, [schema], { cwd: project, env, shell: false });
   if (title !== 'Clara ticket') throw new Error(`${schemaName} has the title "${title}"`);
   console.log(`${schemaName} -> ${title}`);
+
+  const clara = join(project, 'node_modules', '.bin', 'clara');
+  const doctor = JSON.parse(sh(clara, ['doctor', '--json'], { cwd: project, env }));
+  if (doctor.errors !== 0) throw new Error(`clara doctor found ${JSON.stringify(doctor.findings)}`);
+  console.log(`clara doctor -> ${doctor.errors} errors, ${doctor.warnings} warnings`);
+
+  const demo = JSON.parse(sh(clara, ['demo', '--headless', '--json'], { cwd: project, env }));
+  if (!demo.simulation || !demo.passed || demo.merged !== 5 || demo.answered !== 1) {
+    throw new Error(`clara demo --headless gave ${JSON.stringify(demo)}`);
+  }
+  console.log(`clara demo --headless -> ${demo.merged} merged, checks pass`);
 }

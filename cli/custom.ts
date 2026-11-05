@@ -914,9 +914,16 @@ const serve: Custom = async (context, input) => {
   return runServe(context, input);
 };
 
+const demo: Custom = async (context, input) => {
+  // Loaded when used: it carries the conductor and the HTTP server.
+  const { runDemo } = await import('./demo.js');
+  return runDemo(context, input);
+};
+
 /** The commands that run their own code, by name. */
 export const CUSTOM: Record<string, Custom> = {
   home,
+  demo,
   init,
   doctor,
   config,

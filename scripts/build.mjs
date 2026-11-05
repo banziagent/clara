@@ -35,6 +35,8 @@ for (const entry of readdirSync(dist)) {
 /** Entry points that exist today. Later milestones add theirs here. */
 const candidates = {
   cli: 'cli/main.ts',
+  // The scripted agent of `clara demo`, which the demo starts as a process of its own.
+  'demo-agent': 'cli/demo-agent.ts',
   index: 'library/index.ts',
   node: 'library/node.ts',
   server: 'server/index.ts',

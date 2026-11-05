@@ -23,7 +23,7 @@ import { ENDED, outcomeTone, paintOutcome } from './runs.js';
 import { VIA, WHY } from './start.js';
 
 /** One line, or a few, per thing that happens. Agent text is shown, never obeyed. */
-function noticeLines(context: Context, notice: WorkNotice): string[] {
+export function noticeLines(context: Context, notice: WorkNotice): string[] {
   const p = context.printer.paint;
   const room = Math.max(20, context.printer.columns - 16);
   switch (notice.type) {

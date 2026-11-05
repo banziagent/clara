@@ -72,6 +72,8 @@ export interface CliIO {
    * it, as `clara mcp`, so the server it talks to is this version of Clara.
    */
   self?: () => { command: string; args: string[] };
+  /** How to start `clara demo`'s scripted agent, and where its template is. */
+  demo?: () => { agent: { command: string; args: string[] }; template: string };
 }
 
 export interface Globals {
