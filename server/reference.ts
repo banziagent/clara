@@ -87,7 +87,7 @@ export function restReference(): string {
     '',
     '| Route | What it does |',
     '| --- | --- |',
-    '| `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`. |',
+    '| `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. |',
     `| \`POST /api/ops/<name>\` | Runs one of the ${operations.length} [operations](#operations) below. |`,
     '| `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |',
     '',

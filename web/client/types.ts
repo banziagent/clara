@@ -67,6 +67,8 @@ export interface Following {
 export interface Session {
   actor: string;
   version: string;
+  /** Set when the board is `clara demo`'s: what the page says about it on every screen. */
+  simulation?: string;
 }
 
 export interface ClaraClient {

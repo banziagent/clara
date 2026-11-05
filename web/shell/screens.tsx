@@ -4,7 +4,7 @@
  * and what to do (docs/DESIGN.md, "Words").
  */
 import type { ComponentChildren } from 'preact';
-import { AlertIcon, LockIcon } from '../icons.js';
+import { AlertIcon, InfoIcon, LockIcon } from '../icons.js';
 import { useClara } from '../state/context.js';
 
 function Screen({
@@ -77,9 +77,18 @@ export function Banners() {
   const offline = store.connection.value === 'offline';
   const problems = store.board.value?.problems ?? [];
   const problem = store.problem.value;
-  if (!offline && problems.length === 0 && problem === undefined) return null;
+  const simulation = store.simulation.value;
+  if (!offline && problems.length === 0 && problem === undefined && simulation === undefined) {
+    return null;
+  }
   return (
     <div class="banners">
+      {simulation === undefined ? null : (
+        <p class="banner banner-simulation" role="note">
+          <InfoIcon size={14} />
+          <span>{simulation}</span>
+        </p>
+      )}
       {offline ? (
         <p class="banner" role="status">
           <AlertIcon size={14} />

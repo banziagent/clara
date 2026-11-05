@@ -134,6 +134,8 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
   const problem: Signal<BoardProblem | undefined> = signal(undefined);
   const me: Signal<string | undefined> = signal(undefined);
   const serverVersion: Signal<string | undefined> = signal(undefined);
+  /** What the server says about a simulated board, as `clara demo`'s; undefined for a real one. */
+  const simulation: Signal<string | undefined> = signal(undefined);
   const events: Signal<readonly Event[]> = signal([]);
   const toasts: Signal<readonly Toast[]> = signal([]);
   const announcement: Signal<string> = signal('');
@@ -335,6 +337,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
       (session) => {
         me.value = session.actor;
         serverVersion.value = session.version;
+        simulation.value = session.simulation;
       },
       (error: unknown) => {
         if (asRefusal(error).status === 401 || asRefusal(error).status === 403) {
@@ -446,6 +449,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     problem,
     me,
     serverVersion,
+    simulation,
     events,
     toasts,
     announcement,

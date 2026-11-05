@@ -593,6 +593,25 @@ describe('createStore', () => {
     expect(store.needsCount.value).toBe(2);
   });
 
+  it('keeps what the server says about a simulated board, and nothing for a real one', async () => {
+    const real = createStore(fakeClient().client, { setTimeout: clock().setTimeout });
+    real.start();
+    await flush();
+    expect(real.me.value).toBe('ada');
+    expect(real.simulation.value).toBeUndefined();
+
+    const fake = fakeClient();
+    fake.client.session = async () => ({
+      actor: 'mira',
+      version: '0.1.0',
+      simulation: 'This is a simulation.',
+    });
+    const demo = createStore(fake.client, { setTimeout: clock().setTimeout });
+    demo.start();
+    await flush();
+    expect(demo.simulation.value).toBe('This is a simulation.');
+  });
+
   it('shows a locked page when the session is refused', async () => {
     const fake = fakeClient();
     fake.client.session = async () => {

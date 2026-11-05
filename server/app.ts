@@ -54,6 +54,8 @@ export interface AppOptions {
   live?: (caller: Caller) => LiveBoard;
   /** The local server's guards. An app that embeds Clara brings its own instead. */
   local?: LocalGuard;
+  /** What the page says on every screen when the board is a simulation, as `clara demo`'s is. */
+  simulation?: string;
   /** Told of anything that escaped an operation and was not a ClaraError: a bug. */
   onBug?(error: unknown): void;
 }
@@ -122,7 +124,15 @@ export function createApp(options: AppOptions): Hono {
 
   api.get('/session', async (c) => {
     const caller = await options.caller(c.req.raw);
-    return c.json({ ok: true, value: { actor: caller.actor, version: VERSION } });
+    const { simulation } = options;
+    return c.json({
+      ok: true,
+      value: {
+        actor: caller.actor,
+        version: VERSION,
+        ...(simulation !== undefined && { simulation }),
+      },
+    });
   });
 
   api.post(

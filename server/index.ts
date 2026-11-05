@@ -32,6 +32,8 @@ export interface StartOptions {
   assets?: Assets;
   /** The key a browser must hold. A new random one by default. */
   key?: string;
+  /** Set by `clara demo`: the page says, on every screen, that what it shows is a simulation. */
+  simulation?: string;
   onBug?(error: unknown): void;
 }
 
@@ -58,6 +60,7 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     live: () => live,
     local: { key, port: () => port },
     ...(options.assets === undefined ? {} : { assets: options.assets }),
+    ...(options.simulation === undefined ? {} : { simulation: options.simulation }),
     ...(options.onBug === undefined ? {} : { onBug: options.onBug }),
   });
   const server = createAdaptorServer({ fetch: app.fetch });

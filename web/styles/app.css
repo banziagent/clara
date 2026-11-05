@@ -913,6 +913,15 @@ code {
   color: var(--clara-danger);
 }
 
+.banner-simulation {
+  border-bottom-color: var(--clara-border);
+  background: var(--clara-sunken);
+}
+
+.banner-simulation .icon {
+  color: var(--clara-text-2);
+}
+
 .banner-details {
   display: block;
 }

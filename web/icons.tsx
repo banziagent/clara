@@ -219,6 +219,13 @@ export const AlertIcon: Icon = (p) => (
   </Svg>
 );
 
+export const InfoIcon: Icon = (p) => (
+  <Svg {...p}>
+    <circle cx="8" cy="8" r="6" />
+    <path d="M8 7.5V11M8 5h.01" />
+  </Svg>
+);
+
 export const LockIcon: Icon = (p) => (
   <Svg {...p}>
     <rect x="3" y="7" width="10" height="7" rx="1.5" />

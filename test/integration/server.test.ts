@@ -34,6 +34,13 @@ describe('the HTTP API', () => {
     expect(session).toEqual({ ok: true, value: { actor: PERSON, version: VERSION } });
   });
 
+  it('says the board is a simulation when `clara demo` serves it', async () => {
+    const simulation = 'This is a simulation: scripted agents on a made-up project.';
+    const server = testServer(testBoard(), { simulation });
+    const session = await (await server.request('/api/session')).json();
+    expect(session).toEqual({ ok: true, value: { actor: PERSON, version: VERSION, simulation } });
+  });
+
   it('names the events a change recorded, and undoes that change by name', async () => {
     // Regression: a page's undo button took back the person's newest change, not its own.
     const board = testBoard();

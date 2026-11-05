@@ -44,7 +44,7 @@ export interface ApiAnswer {
 
 export function testServer(
   board: TestBoard,
-  options: { actor?: string; assets?: Assets } = {},
+  options: { actor?: string; assets?: Assets; simulation?: string } = {},
 ): TestServer {
   const bugs: unknown[] = [];
   const caller = { session: board.session, actor: options.actor ?? PERSON };
@@ -55,6 +55,7 @@ export function testServer(
     local: { key: KEY, port: () => PORT },
     onBug: (error) => bugs.push(error),
     ...(options.assets === undefined ? {} : { assets: options.assets }),
+    ...(options.simulation === undefined ? {} : { simulation: options.simulation }),
   });
   const request: TestServer['request'] = async (path, init = {}) => {
     const method = init.method ?? 'GET';
