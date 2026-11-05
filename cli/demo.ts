@@ -68,7 +68,8 @@ function demoLines(context: Context, demo: PreparedDemo, notice: DemoNotice): st
       return [`${p.bold(notice.ticket)} ${p.green('approved')} by ${lead}`];
     case 'landed': {
       const { landed } = notice;
-      if (landed.how !== 'merge') return [`${p.bold(notice.ticket)} not merged: ${landed.how}`];
+      if (landed.how === 'none') return [`${p.bold(notice.ticket)} not merged: ${landed.why}`];
+      if (landed.how === 'pr') return [`${p.bold(notice.ticket)} pull request at ${landed.url}`];
       return [
         `${p.bold(notice.ticket)} merged into ${landed.base} ${p.dim(`(${landed.commit.slice(0, 7)})`)}`,
       ];

@@ -16,7 +16,9 @@ import {
   prepareDemo,
 } from '../../library/conductor/demo.js';
 import { parseCriteria } from '../../library/format/body.js';
+import { execute } from '../../library/ops/engine.js';
 import { loadBoard } from '../../library/ops/load.js';
+import { ticketAnswer, ticketApprove } from '../../library/ops/workflow.js';
 import { claraMcpFromSource, DEMO_TEMPLATE, demoAgentFromSource } from '../helpers/agents.js';
 import { tempDir } from '../helpers/tmp.js';
 
@@ -167,6 +169,56 @@ describe('the demo', { timeout: 180_000 }, () => {
       // Nothing of the person's was touched: the demo's trust and worktrees are its own.
       expect(readdirSync(person)).toEqual([]);
     } finally {
+      demo.remove();
+    }
+  });
+
+  it('merges what a person approves on the board’s page, and takes their answer', async () => {
+    const demo = await prepareDemo(DEMO_TEMPLATE);
+    const stop = new AbortController();
+    // The person at the page, quicker than the scripted lead: as the server does, they act
+    // as the lead, answering the question their own way and approving each ticket in review.
+    const person = (async () => {
+      while (!stop.signal.aborted) {
+        const board = await loadBoard(demo.session.storage);
+        for (const { id, status } of board.tickets.values()) {
+          if (status === 'blocked') {
+            await execute(ticketAnswer, demo.session, demo.lead, {
+              id,
+              answer: 'Whoever is first in the list.',
+            });
+          } else if (status === 'in_review') {
+            await execute(ticketApprove, demo.session, demo.lead, { id });
+          }
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    })();
+    try {
+      const notices: DemoNotice[] = [];
+      const checks = await drive(demo, notices, { pause: 1_500 });
+      stop.abort();
+      await person;
+      expect(checks.map((check) => [check.name, check.passed])).toEqual([['test', true]]);
+      // The scripted lead neither answered nor approved; it merged what the person approved.
+      const lead = notices.filter((notice) => notice.type !== 'work');
+      expect(lead.filter((notice) => notice.type !== 'landed').map((n) => n.type)).toEqual([
+        'finished',
+      ]);
+      const landed = lead.flatMap((notice) =>
+        notice.type === 'landed' ? [[notice.ticket, notice.landed.how]] : [],
+      );
+      expect(landed.sort()).toEqual(
+        ['LED-2', 'LED-3', 'LED-4', 'LED-5', 'LED-6'].map((id) => [id, 'merge']),
+      );
+      // LED-6 builds on LED-4, which the person answered and approved: the checks above
+      // pass on main only because LED-6 waited for LED-4 to be merged, not just approved.
+      expect(git(demo.root, 'log', '--format=%s', 'main')).toContain(
+        'LED-4: Split a bill evenly, extra cents to the first people',
+      );
+    } finally {
+      stop.abort();
+      await person;
       demo.remove();
     }
   });

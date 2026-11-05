@@ -235,6 +235,7 @@ export async function driveDemo(demo: PreparedDemo, options: DriveOptions): Prom
   });
 
   const landing = { root, home, session, env, by: lead };
+  // A person on the board's page is the lead too, and may answer or approve first.
   const act = async (ticket: Ticket) => {
     const id = ticket.id;
     if (ticket.status === 'blocked') {
@@ -242,14 +243,23 @@ export async function driveDemo(demo: PreparedDemo, options: DriveOptions): Prom
       if (answer === undefined) return;
       await execute(ticketAnswer, session, lead, { id, answer });
       notify({ type: 'answered', ticket: id, answer });
-    } else if (ticket.status === 'in_review') {
+    } else if (ticket.status === 'in_review' || ticket.status === 'done') {
+      // Done and not landed: approved on the page, which does not land work yet.
       const plan = await planLanding({ ...landing, ticket: id });
-      await execute(ticketApprove, session, lead, { id });
-      notify({ type: 'approved', ticket: id });
+      if (ticket.status === 'in_review') {
+        await execute(ticketApprove, session, lead, { id });
+        notify({ type: 'approved', ticket: id });
+      }
       const done = await land({ ...landing, ticket: id }, plan);
       landed.add(id);
       notify({ type: 'landed', ticket: id, landed: done });
     }
+  };
+  /** The page got there between the lead's look and its act: the next look sees what it did. */
+  const beaten = (error: unknown) => {
+    if (isClaraError(error) && (error.code === 'ANSWER_STATUS' || error.code === 'APPROVE_STATUS'))
+      return;
+    throw error;
   };
 
   const deadline = options.timeoutMs === undefined ? undefined : Date.now() + options.timeoutMs;
@@ -275,7 +285,10 @@ export async function driveDemo(demo: PreparedDemo, options: DriveOptions): Prom
         const key = `${id}:${ticket.status}`;
         const since = seen.get(key) ?? now;
         seen.set(key, since);
-        if (now - since >= options.pause) await act(ticket);
+        // Work approved on the page has been read already: it is merged at once.
+        if (ticket.status === 'done' || now - since >= options.pause) {
+          await act(ticket).catch(beaten);
+        }
       }
       await new Promise((resolve) => setTimeout(resolve, pollMs));
     }
