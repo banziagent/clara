@@ -4,6 +4,8 @@
  * program with fixed arguments; nothing from the repository's config is run.
  */
 import { execFileSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 function git(cwd: string, args: readonly string[]): string | undefined {
   try {
@@ -57,4 +59,24 @@ export function uncommittedFiles(cwd: string): string[] | undefined {
     if (entry[0] === 'R' || entry[0] === 'C') index++;
   }
   return files;
+}
+
+/**
+ * The folders a commit in the checkout at `cwd` writes to: the checkout's own git folder, and
+ * the repository's objects, refs and logs, which a worktree shares with the main checkout. Not
+ * the hooks or the config, which hold commands git runs. Nothing outside a repository.
+ */
+export function commitFolders(cwd: string): string[] | undefined {
+  const out = git(cwd, ['rev-parse', '--absolute-git-dir', '--git-common-dir']);
+  const [own, common] = (out ?? '').split('\n').map((line) => line.trim());
+  if (own === undefined || own === '' || common === undefined || common === '') return undefined;
+  // In the main checkout git gives the shared folder relative to `cwd`; its real path is
+  // spelt as git spells the checkout's own folder, so the two compare equal.
+  let shared: string;
+  try {
+    shared = realpathSync(resolve(cwd, common));
+  } catch {
+    return undefined;
+  }
+  return [...new Set([own, ...['objects', 'refs', 'logs'].map((name) => join(shared, name))])];
 }

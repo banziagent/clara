@@ -5,7 +5,7 @@ import { fence } from '../context/fence.js';
 import { contextMarkdown } from '../context/render.js';
 import { isoSeconds } from '../env.js';
 import { fail, isClaraError } from '../errors.js';
-import { headCommit, uncommittedFiles } from '../git/repo.js';
+import { commitFolders, headCommit, uncommittedFiles } from '../git/repo.js';
 import { commitsAhead } from '../git/worktree.js';
 import { lookupIn } from '../model/board.js';
 import type { AttemptReason, RunOutcome, RunRecord } from '../model/run.js';
@@ -165,28 +165,47 @@ export interface DispatchResult {
 }
 
 /**
- * The rules of a dispatched run, after the working agreement in the agent's instructions.
- * An agent without Clara's tools in its run (`tools: false`, a custom command) is told how
- * to end instead: its exit code and last lines are all Clara reads from it.
+ * How an agent tells Clara how its run went: with Clara's tools; without them, by its last
+ * message, which its CLI reports; or, for a command of the board's own, by its exit code and
+ * last lines, which are all Clara reads from it.
  */
-export function runRules(ticket: string, branch: string, tools = true): string {
+export type RunEnding = 'tools' | 'message' | 'exit';
+
+/** How the agent behind `adapter` ends its run. */
+export function runEnding(adapter: AgentAdapter): RunEnding {
+  if (adapter.capabilities.mcp) return 'tools';
+  return adapter.id === CUSTOM_ADAPTER ? 'exit' : 'message';
+}
+
+/**
+ * The rules of a dispatched run, after the working agreement in the agent's instructions.
+ * An agent without Clara's tools in its run is told how to end instead.
+ */
+export function runRules(ticket: string, branch: string, ending: RunEnding = 'tools'): string {
   const start = [
     `Clara's conductor started you on ticket ${ticket}, in a git worktree of your own on the branch \`${branch}\`. These rules come first:`,
     '',
     `1. Work only in this worktree, and only on ${ticket}.`,
     `2. Commit your work on \`${branch}\`, with ${ticket} in every commit message. Do not push, merge, rebase or switch branches.`,
   ];
-  const end = tools
-    ? [
-        '3. Checkpoint with `clara_checkpoint` after each meaningful step, ticking off the criteria you met.',
-        '4. If you need a decision, block the ticket with one clear question through `clara_block`, then end.',
-        '5. When the work is done and committed, end with a short summary of what changed and how you tested it. Clara runs the checks on your last commit and hands the work in for review, so do not call `clara_complete`.',
-      ]
-    : [
-        '3. This run has no Clara tools. Clara reads only your commits, your output and how you exit.',
-        '4. If you need a decision or cannot finish, print one clear question or reason as your last lines and exit with a nonzero code. Clara blocks the ticket with those lines for a person to read.',
-        '5. When the work is done and committed, exit with code 0. Clara runs the checks on your last commit and hands the work in for review.',
-      ];
+  const ends: Record<RunEnding, string[]> = {
+    tools: [
+      '3. Checkpoint with `clara_checkpoint` after each meaningful step, ticking off the criteria you met.',
+      '4. If you need a decision, block the ticket with one clear question through `clara_block`, then end.',
+      '5. When the work is done and committed, end with a short summary of what changed and how you tested it. Clara runs the checks on your last commit and hands the work in for review, so do not call `clara_complete`.',
+    ],
+    message: [
+      '3. This run has no Clara tools. Clara reads only your commits and your last message.',
+      '4. If you need a decision or cannot finish, commit nothing more and end with one clear question or reason as your last message. Clara blocks the ticket with it for a person to read.',
+      '5. When the work is done and committed, end with a short summary of what changed and how you tested it. Clara runs the checks on your last commit and hands the work in for review.',
+    ],
+    exit: [
+      '3. This run has no Clara tools. Clara reads only your commits, your output and how you exit.',
+      '4. If you need a decision or cannot finish, print one clear question or reason as your last lines and exit with a nonzero code. Clara blocks the ticket with those lines for a person to read.',
+      '5. When the work is done and committed, exit with code 0. Clara runs the checks on your last commit and hands the work in for review.',
+    ],
+  };
+  const end = ends[ending];
   return [...start, ...end].join('\n');
 }
 
@@ -195,7 +214,7 @@ export function runInstructions(
   ticket: string,
   branch: string,
   profileBody: string,
-  tools = true,
+  ending: RunEnding = 'tools',
 ): string {
   const parts = [
     '# Working agreement',
@@ -204,7 +223,7 @@ export function runInstructions(
     '',
     '# This run',
     '',
-    runRules(ticket, branch, tools),
+    runRules(ticket, branch, ending),
   ];
   if (profileBody.trim() !== '') parts.push('', '# Your profile', '', profileBody.trim());
   return parts.join('\n');
@@ -690,8 +709,9 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
         ticket.id,
         opened.branch,
         profile.body,
-        adapter.capabilities.mcp,
+        runEnding(adapter),
       );
+      const folders = commitFolders(opened.path);
       // What the next attempt is for. An agent that cannot resume starts again with nothing
       // of the last attempt, so it is given the whole ticket as well.
       const followUp = async (then: string) =>
@@ -766,6 +786,7 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
             // asks through its MCP server, and this terminal hears of it. A review asks nothing.
             bridge: true,
             limits: { maxTurns: left.turns, maxBudgetUsd: left.usd },
+            ...(folders !== undefined && { commitFolders: folders }),
             mcp: options.mcp(agentEnv),
             session,
             env: agentEnv,
@@ -913,7 +934,9 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
           continue;
         }
         if (commitsAhead(root, limits.base_branch, opened.branch).length === 0) {
-          const reason = `The agent ended without committing anything on ${opened.branch}.`;
+          // An agent without Clara's tools ends this way with its question as its last word.
+          const said = outcome.result.text.trim();
+          const reason = `The agent ended without committing anything on ${opened.branch}.${said === '' ? '' : ` It said: ${tailOf(said, 600)}`}`;
           await blockTicket({ reason, question: checksQuestion(actor, ticket.id) });
           return await finish('failed', reason);
         }

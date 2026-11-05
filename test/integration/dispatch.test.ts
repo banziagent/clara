@@ -336,7 +336,9 @@ describe('dispatch', { timeout: 120_000 }, () => {
     const r = await repo({ config: { routing: [{ agent: 'claude' }] } });
     const run = await r.start('idle');
     expect(run.outcome).toBe('failed');
+    // What the agent said last is kept: one without Clara's tools asks its question this way.
     expect(run.reason).toContain('without committing anything');
+    expect(run.reason).toContain('It said: There was nothing to change.');
     expect((await r.ticket()).status).toBe('blocked');
     await endsOnce(r, run);
   });

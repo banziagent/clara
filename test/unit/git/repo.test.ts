@@ -1,8 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { currentBranch, headCommit, uncommittedFiles } from '../../../library/git/repo.js';
+import {
+  commitFolders,
+  currentBranch,
+  headCommit,
+  uncommittedFiles,
+} from '../../../library/git/repo.js';
 import { tempDir } from '../../helpers/tmp.js';
 
 function repo(): { dir: string; git: (...args: string[]) => string } {
@@ -83,5 +88,30 @@ describe('uncommittedFiles', () => {
       'src/app.ts',
       'src/new.ts',
     ]);
+  });
+});
+
+describe('commitFolders', () => {
+  it('names what a commit in a worktree writes outside it, and not the hooks or the config', () => {
+    const { dir, git } = repo();
+    writeFileSync(join(dir, 'a.txt'), 'a');
+    commitAll(git, 'first');
+    const tree = join(tempDir(), 'tree');
+    git('worktree', 'add', '-q', '-b', 'work', tree);
+    const common = join(realpathSync(dir), '.git');
+    expect(commitFolders(tree)).toEqual([
+      join(common, 'worktrees', 'tree'),
+      join(common, 'objects'),
+      join(common, 'refs'),
+      join(common, 'logs'),
+    ]);
+    // The main checkout's own git folder is the shared one.
+    expect(commitFolders(dir)).toEqual([
+      common,
+      join(common, 'objects'),
+      join(common, 'refs'),
+      join(common, 'logs'),
+    ]);
+    expect(commitFolders(tempDir())).toBeUndefined();
   });
 });

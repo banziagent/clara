@@ -103,6 +103,12 @@ export interface AgentRequest {
    */
   openConsent?: boolean;
   limits: { maxTurns: number; maxBudgetUsd: number };
+  /**
+   * The folders outside the worktree that a commit in it writes to: the worktree's own git
+   * folder and the repository's objects, refs and logs, never its hooks or config. An agent
+   * whose sandbox keeps writes to the worktree is given these as well, so it can commit.
+   */
+  commitFolders?: string[];
   mcp: McpServerSpec;
   /**
    * The session to start, chosen by Clara so the run can be resumed by id even when the
