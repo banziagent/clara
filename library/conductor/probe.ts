@@ -27,27 +27,35 @@ const WINDOWS = process.platform === 'win32';
 /** Quotes a word for cmd.exe when it holds a space. The words are never from a user. */
 const forCmd = (word: string): string => (/[\s"]/.test(word) ? `"${word}"` : word);
 
-export const probe: Probe = (command, args, env) =>
-  new Promise((done) => {
-    const defined = Object.fromEntries(
-      Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined),
-    );
-    execFile(
-      WINDOWS ? forCmd(command) : command,
-      WINDOWS ? args.map(forCmd) : [...args],
-      {
-        env: defined,
-        timeout: PROBE_TIMEOUT_MS,
-        maxBuffer: 1024 * 1024,
-        windowsHide: true,
-        shell: WINDOWS,
-        encoding: 'utf8',
-      },
-      (error, stdout) => {
-        if (error === null) return done({ code: 0, stdout });
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return done(undefined);
-        const code = typeof error.code === 'number' ? error.code : null;
-        done({ code, stdout: typeof stdout === 'string' ? stdout : '' });
-      },
-    );
-  });
+/**
+ * A probe that gives up after `timeoutMs`. Clara's own is `probe`; tests give the fake agent
+ * longer, since a full test run can load a machine enough for node to take seconds to start.
+ */
+export const probeWithin =
+  (timeoutMs: number): Probe =>
+  (command, args, env) =>
+    new Promise((done) => {
+      const defined = Object.fromEntries(
+        Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined),
+      );
+      execFile(
+        WINDOWS ? forCmd(command) : command,
+        WINDOWS ? args.map(forCmd) : [...args],
+        {
+          env: defined,
+          timeout: timeoutMs,
+          maxBuffer: 1024 * 1024,
+          windowsHide: true,
+          shell: WINDOWS,
+          encoding: 'utf8',
+        },
+        (error, stdout) => {
+          if (error === null) return done({ code: 0, stdout });
+          if ((error as NodeJS.ErrnoException).code === 'ENOENT') return done(undefined);
+          const code = typeof error.code === 'number' ? error.code : null;
+          done({ code, stdout: typeof stdout === 'string' ? stdout : '' });
+        },
+      );
+    });
+
+export const probe: Probe = probeWithin(PROBE_TIMEOUT_MS);

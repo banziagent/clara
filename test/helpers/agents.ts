@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { AgentAdapter, McpServerSpec } from '../../library/conductor/adapter.js';
 import { claudeAdapter } from '../../library/conductor/adapters/claude.js';
+import { probeWithin } from '../../library/conductor/probe.js';
 
 const root = resolve(import.meta.dirname, '../..');
 
@@ -30,7 +31,14 @@ export type FakeAgentMode = (typeof FAKE_AGENT_MODES)[number];
 
 /** The Claude Code adapter, starting the fake agent where it would start `claude`. */
 export function fakeClaude(): AgentAdapter {
-  return claudeAdapter({ command: process.execPath, args: [FAKE_AGENT] });
+  // A minute for `--version`, not Clara's ten seconds: while the whole suite runs under
+  // coverage, starting node has taken longer than ten, and the loop then counted the fake
+  // agent as not installed and started nothing.
+  return claudeAdapter({
+    command: process.execPath,
+    args: [FAKE_AGENT],
+    probe: probeWithin(60_000),
+  });
 }
 
 /** The stand-in for GitHub's `gh` (test/fixtures/fake-gh.mjs); FAKE_GH_MODE says how it goes. */
