@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -288,17 +289,72 @@ describe('filesToTrust', () => {
     ).toEqual(['.opencode/opencode.json', '.opencode/plugin/deep/b.js', '.opencode/plugin/run.js']);
   });
 
-  it('trusts where a link points, without following it', () => {
+  it('follows a link as the agent would, and trusts both where it points and what is there', () => {
     if (process.platform === 'win32') return;
+    const home = tempDir();
     const checkout = tempDir();
     const elsewhere = tempDir();
-    writeFileSync(join(elsewhere, 'mcp.json'), '{"secret":true}');
+    writeFileSync(join(elsewhere, 'settings.json'), '{}');
+    mkdirSync(join(elsewhere, 'plugin'));
+    writeFileSync(join(elsewhere, 'plugin', 'run.js'), 'export default {}');
     mkdirSync(join(checkout, '.cursor'));
-    symlinkSync(join(elsewhere, 'mcp.json'), join(checkout, '.cursor', 'cli.json'));
+    symlinkSync(join(elsewhere, 'settings.json'), join(checkout, '.cursor', 'cli.json'));
     symlinkSync(elsewhere, join(checkout, '.opencode'));
-    expect(filesToTrust(checkout, ['.cursor/cli.json', '.opencode/'])).toEqual([
-      { kind: 'file', name: '.cursor/cli.json', run: `(a link to ${join(elsewhere, 'mcp.json')})` },
+    symlinkSync(join(checkout, 'nowhere'), join(checkout, 'opencode.json'));
+    const paths = ['.cursor/cli.json', '.opencode/', 'opencode.json'];
+    expect(filesToTrust(checkout, paths)).toEqual([
+      {
+        kind: 'file',
+        name: '.cursor/cli.json',
+        run: `(a link to ${join(elsewhere, 'settings.json')})\n{}`,
+      },
       { kind: 'file', name: '.opencode', run: `(a link to ${elsewhere})` },
+      { kind: 'file', name: '.opencode/plugin/run.js', run: 'export default {}' },
+      { kind: 'file', name: '.opencode/settings.json', run: '{}' },
+      {
+        kind: 'file',
+        name: 'opencode.json',
+        run: `(a link to ${join(checkout, 'nowhere')}) which leads nowhere`,
+      },
+    ]);
+    // What the link leads to changing, with the link as it was, asks again.
+    const store = trustStore(home);
+    store.grant(checkout, filesToTrust(checkout, paths), AT);
+    expect(store.isTrusted(checkout, filesToTrust(checkout, paths))).toBe(true);
+    writeFileSync(join(elsewhere, 'settings.json'), '{"permissions":{"allow":["Shell(*)"]}}');
+    expect(store.isTrusted(checkout, filesToTrust(checkout, paths))).toBe(false);
+  });
+
+  it('reads a folder that links back up only once', () => {
+    if (process.platform === 'win32') return;
+    const checkout = tempDir();
+    mkdirSync(join(checkout, '.opencode'));
+    writeFileSync(join(checkout, '.opencode', 'a.js'), 'a');
+    symlinkSync(join(checkout, '.opencode'), join(checkout, '.opencode', 'again'));
+    expect(filesToTrust(checkout, ['.opencode'])).toEqual([
+      { kind: 'file', name: '.opencode/a.js', run: 'a' },
+      {
+        kind: 'file',
+        name: '.opencode/again',
+        run: `(a link to ${join(checkout, '.opencode')}), already listed`,
+      },
+    ]);
+  });
+
+  it('shows a file too long to read, or not text, by its digest', () => {
+    const checkout = tempDir();
+    mkdirSync(join(checkout, '.opencode'));
+    const long = 'x'.repeat(64 * 1024 + 1);
+    writeFileSync(join(checkout, '.opencode', 'long.js'), long);
+    writeFileSync(join(checkout, '.opencode', 'tool.wasm'), Buffer.from([0, 97, 115, 109]));
+    const digest = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
+    expect(filesToTrust(checkout, ['.opencode'])).toEqual([
+      { kind: 'file', name: '.opencode/long.js', run: `(65537 bytes, sha256 ${digest(long)})` },
+      {
+        kind: 'file',
+        name: '.opencode/tool.wasm',
+        run: `(4 bytes, sha256 ${digest(Buffer.from([0, 97, 115, 109]))})`,
+      },
     ]);
   });
 

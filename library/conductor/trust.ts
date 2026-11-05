@@ -84,27 +84,65 @@ export function commandsToTrust(
   ];
 }
 
+/** The most of a file shown as it is; a longer one, or one that is not text, is shown by its digest. */
+const FILE_SHOWN = 64 * 1024;
+
+/** What a file holds, as a person reads it before trusting it. */
+function fileHolds(path: string): string {
+  const bytes = fs.readFileSync(path);
+  if (bytes.length <= FILE_SHOWN && !bytes.includes(0)) {
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      // Not text: shown by its digest below.
+    }
+  }
+  return `(${bytes.length} bytes, sha256 ${createHash('sha256').update(bytes).digest('hex')})`;
+}
+
 /**
  * The files of the checkout at `checkout` that an agent loads by itself, as things to trust,
  * by path. `paths` are relative, with `/`; a folder stands for every file under it. A link is
- * not followed: where it points is what is trusted. Paths that are not there give nothing.
+ * followed, as the agent would follow it, and trusted as where it points together with what
+ * it leads to, so changing either asks again. Paths that are not there give nothing.
  */
 export function filesToTrust(checkout: string, paths: Iterable<string>): TrustedCommand[] {
   const found = new Map<string, string>();
+  // Folders already read, by their real path, so a link back up cannot go round for ever.
+  const read = new Set<string>();
   const visit = (path: string): void => {
     const full = join(checkout, ...path.split('/'));
-    let stat: fs.Stats;
+    let link: fs.Stats;
     try {
-      stat = fs.lstatSync(full);
+      link = fs.lstatSync(full);
     } catch {
       return;
     }
-    if (stat.isSymbolicLink()) found.set(path, `(a link to ${fs.readlinkSync(full)})`);
-    else if (stat.isDirectory()) {
+    const to = link.isSymbolicLink() ? `(a link to ${fs.readlinkSync(full)})` : undefined;
+    let stat: fs.Stats;
+    try {
+      stat = fs.statSync(full);
+    } catch {
+      found.set(path, `${to ?? ''} which leads nowhere`.trim());
+      return;
+    }
+    if (stat.isDirectory()) {
+      const real = fs.realpathSync(full);
+      if (read.has(real)) {
+        // A path given twice reads nothing new; a link to a folder read already is still a link.
+        if (to !== undefined) found.set(path, `${to}, already listed`);
+        return;
+      }
+      read.add(real);
+      if (to !== undefined) found.set(path, to);
       for (const name of fs.readdirSync(full)) visit(`${path}/${name}`);
-    } else if (stat.isFile()) found.set(path, fs.readFileSync(full, 'utf8'));
+    } else if (stat.isFile()) {
+      found.set(path, to === undefined ? fileHolds(full) : `${to}\n${fileHolds(full)}`);
+    } else {
+      found.set(path, `${to ?? ''} (neither a file nor a folder)`.trim());
+    }
   };
-  for (const path of new Set(paths)) visit(path.replace(/\/+$/, ''));
+  for (const path of new Set([...paths].map((path) => path.replace(/\/+$/, '')))) visit(path);
   return [...found.keys()]
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     .map((name): TrustedCommand => ({ kind: 'file', name, run: found.get(name) as string }));
