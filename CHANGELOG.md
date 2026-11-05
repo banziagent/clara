@@ -121,3 +121,14 @@ is written by release-please from the commit history.
     An adapter never run against its real CLI says so here and in `clara start`. `clara start`
     and `clara work` run the same check first, and refuse an agent that is not installed or
     not signed in before making a worktree or a run.
+  - with `conductor.on_approve: merge`, `clara work` holds a ticket back until the work it
+    depends on is merged into the base branch, not just approved, so an agent never starts
+    from a base that lacks it.
+- `clara demo`: three scripted agents work a made-up project, Ledger, with Clara's real work
+  loop, worktrees, MCP server and merge, in a temporary folder that is removed at the end.
+  One agent asks a question, one fails its checks and tries again, and the project's lead
+  answers, approves and merges until the checks pass on `main`. The board opens in a browser,
+  labelled a simulation on every screen, where you may answer and approve first; nothing of
+  yours is changed, no key is needed and no model is called. `--headless` runs it in
+  the terminal only, as CI and the packaged-install check do, and `--keep` keeps the folder
+  to look around.

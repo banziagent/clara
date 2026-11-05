@@ -45,6 +45,7 @@ accounts of its own, so there is no service to attack.
 | [Secrets in what checks print](#secrets) | Built | `library/conductor/redact.ts` | `test/security/secrets.test.ts` |
 | [Agent settings](#agent-settings) | Built | `cli/setup.ts`, `cli/config-edit.ts`, `mcp/channels.ts` | `test/integration/cli-setup.test.ts`, `test/security/launcher.test.ts` |
 | [Agents](#agents) | Built: the review gate, trust, fencing, MCP identity, what an agent may edit, and a dispatched run's worktree, permissions and limits. The daily ceiling across runs and stopping a run from another terminal. The approval bridge, where only a person answers. | `library/rules/`, `library/ops/`, `library/context/`, `mcp/server.ts`, `cli/gates.ts`, `library/conductor/` | `test/property/ops.property.test.ts`, `test/unit/context/render.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts`, `test/unit/conductor/claude.test.ts`, `test/integration/dispatch.test.ts`, `test/integration/cli-start.test.ts`, `test/integration/work.test.ts`, `test/integration/cli-work.test.ts`, `test/integration/cli-runs.test.ts`, `test/unit/ops/asks.test.ts`, `test/unit/mcp/permission.test.ts` |
+| [The demo](#the-demo) | Built | `library/conductor/demo.ts`, `library/conductor/demo-script.ts`, `cli/demo.ts`, `cli/demo-agent.ts` | `test/integration/demo.test.ts`, `test/integration/cli-demo.test.ts`, `test/security/commands.test.ts`, `test/security/privacy.test.ts`, `test/unit/conductor/demo.test.ts` |
 | [Supply chain](#supply-chain) | Built. Publishing is a person's step. | `package.json`, `package-lock.json`, `.github/workflows/` | `test/security/supply-chain.test.ts`, `scripts/pack-smoke.mjs` |
 | [Privacy](#privacy) | Built | the whole package | `test/security/privacy.test.ts` |
 | [Local server](#local-server) | Built | `server/http.ts`, `server/app.ts`, `server/index.ts`, `cli/serve.ts` | `test/security/server.test.ts`, `test/unit/server/http.test.ts`, `test/integration/server.test.ts`, `test/integration/cli-serve.test.ts` |
@@ -343,6 +344,39 @@ gets through. Checks should not print secrets.
   question. A run's time limit keeps
   counting while the agent waits.
 
+## The demo
+
+**Rule.** `clara demo` (D-111) runs agents for real, so it is held to the rules above, and it
+leaves nothing of the person's changed.
+
+- **It works in a folder of its own.** The demo's repository, its trust, its worktrees and its
+  runs are all in one `clara-demo-*` folder in the OS temporary directory, with a
+  `CLARA_HOME` of its own. The person's `CLARA_HOME` is never written, and the folder is
+  removed at the end, on Ctrl-C and on a failure, unless `--keep` asks to keep it.
+- **Its git settings are its own.** The demo's repository names its lead as the committer,
+  switches off commit signing and points hooks at an empty folder, so no signing key is asked
+  for and none of the person's hooks run in a repository they never made.
+- **It trusts only its own commands.** The demo gives trust to the checks of the board it has
+  just made from Clara's own template, in its own home. It is the one place Clara gives trust
+  without a person's yes, and it grants nothing in any other folder or home.
+- **It is labelled.** The terminal's first line, and a banner on every screen of the page,
+  say it is a simulation: scripted agents, not real ones, on a made-up project. No model is
+  called and no key is needed.
+- **The page is the person's, as the lead.** The demo's page is served like `clara serve`'s,
+  with every rule of [Local server](#local-server), and acts as the project's lead, who may
+  answer and approve before the scripted lead does.
+- **Its agent keeps to its worktree.** The scripted agent works through Clara's real MCP
+  server, as an agent, in its run's worktree. It writes only files under the project (a
+  script that names any other path is refused), commits there, and has no code that pushes
+  or reaches a remote.
+- **Tested by** making the demo with the temporary directory moved, and checking that the
+  person's `CLARA_HOME` stays empty after a full run, with the CLI and without
+  (`test/integration/demo.test.ts`, `test/integration/cli-demo.test.ts`); that the folder
+  is gone after a run, a stop and a broken template; the trust it gives, by reading the source
+  for every place trust is granted (`test/security/commands.test.ts`); the git it runs and
+  the programs it starts (`test/security/privacy.test.ts`); and a script that writes outside
+  the project (`test/unit/conductor/demo.test.ts`).
+
 ## Supply chain
 
 **Rule.** No install scripts, no native modules, a committed lockfile, actions pinned to
@@ -379,12 +413,13 @@ configured.
 
 - Clara makes no network call. The source loads none of Node's network modules. `clara serve`
   listens on 127.0.0.1 for the person's own browser and calls nothing. Programs are started
-  from eleven files only, each for a reason a person chose: git, about the checkout and the
+  from thirteen files only, each for a reason a person chose: git, about the checkout and the
   worktrees runs work in; the person's editor; their browser on `clara serve --open`; the
   board's checks and router, once trusted; the agent CLIs the person installed, asked their
   version and whether they are signed in (`clara agents`), and started in a run's worktree;
-  the `gh` they signed in to, to open an approved ticket's pull request; and on Windows,
-  `taskkill`, to stop what Clara started.
+  the `gh` they signed in to, to open an approved ticket's pull request; on Windows,
+  `taskkill`, to stop what Clara started; and for `clara demo`, git in the demo's own
+  temporary repository, and Clara's own MCP server for its scripted agent.
 - `clara agents` reads only whether an agent CLI is signed in. The account it is signed in
   with is never shown, logged or kept, and a custom agent's command is never run to find out
   whether its program is there.
