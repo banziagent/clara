@@ -173,7 +173,7 @@ describe('what the source can reach (D15)', () => {
     }
   });
 
-  it('starts programs from eleven places only, each for a reason a person chose', () => {
+  it('starts programs from thirteen places only, each for a reason a person chose', () => {
     // git answers questions about the checkout (repo.ts), and makes and removes the worktrees
     // runs work in, under CLARA_HOME, through one runner (exec.ts); the editor is VISUAL or EDITOR; the browser
     // opens only on `clara serve --open`; checks are the board's own commands, run only once
@@ -182,13 +182,18 @@ describe('what the source can reach (D15)', () => {
     // only once trusted, like the checks (route.ts); a dispatched run starts the agent CLI a
     // person installed, in the run's worktree (call.ts, the one place an agent is called); approving work opens its pull
     // request with the `gh` the person installed and signed in to (land.ts); and on Windows,
-    // `taskkill` stops a process Clara started, with everything it started (process.ts).
+    // `taskkill` stops a process Clara started, with everything it started (process.ts). And
+    // `clara demo`, which a person runs, makes its own repository in a temporary folder
+    // (demo.ts), where its scripted agent commits and talks to Clara's own MCP server, the one
+    // the run's adapter names (demo-agent.ts).
     const starters = source().filter((path) => /['"]node:child_process['"]/.test(text(path)));
     expect(starters.sort()).toEqual([
       join('cli', 'custom.ts'),
+      join('cli', 'demo-agent.ts'),
       join('cli', 'run.ts'),
       join('cli', 'serve.ts'),
       join('library', 'conductor', 'call.ts'),
+      join('library', 'conductor', 'demo.ts'),
       join('library', 'conductor', 'gates.ts'),
       join('library', 'conductor', 'land.ts'),
       join('library', 'conductor', 'probe.ts'),
@@ -243,8 +248,34 @@ describe('what the source can reach (D15)', () => {
       join('library', 'conductor', 'land.ts'),
       join('library', 'git', 'branch.ts'),
     ]);
+    // Demo 1 makes its repository in a temporary folder (demo.ts), and its scripted agent
+    // commits in its run's worktree and reads the change as a reviewer (demo-agent.ts): each
+    // starts git in one place, names its command in place but for the reviewer's read, which
+    // is `show` or `diff`, and neither reaches a remote.
+    const demo = text(join('library', 'conductor', 'demo.ts'));
+    const scripted = text(join('cli', 'demo-agent.ts'));
+    const demoAsked = [...demo.matchAll(/\bgit\(root, '([a-z-]+)'/g)].map((match) => match[1]);
+    const agentAsked = [...scripted.matchAll(/\bgit\(\[\s*'([a-z-]+)'/g)].map((match) => match[1]);
+    expect(new Set(demoAsked)).toEqual(new Set(['init', 'config', 'add', 'commit']));
+    expect(new Set(agentAsked)).toEqual(new Set(['add', 'commit']));
+    // Every call but the function itself (and, in the agent, the reviewer's read) named above.
+    expect(demo.match(/\bgit\(/g)?.length).toBe(demoAsked.length + 1);
+    expect(scripted.match(/\bgit\(/g)?.length).toBe(agentAsked.length + 2);
+    expect(scripted).toMatch(
+      /range === undefined \? \['show', '--stat', '--format=', 'HEAD'\] : \['diff', '--stat', range\]/,
+    );
+    for (const file of [demo, scripted]) {
+      expect(file.match(/execFileSync\('git'/g)).toHaveLength(1);
+      expect(file).not.toMatch(/'push'|'fetch'|'pull'|'clone'|'remote'/);
+    }
     // And git itself is started from these files only: exec.ts runs what the others name.
-    const starting = [join('git', 'repo.ts'), join('git', 'exec.ts'), join('cli', 'run.ts')];
+    const starting = [
+      join('git', 'repo.ts'),
+      join('git', 'exec.ts'),
+      join('cli', 'run.ts'),
+      join('conductor', 'demo.ts'),
+      join('cli', 'demo-agent.ts'),
+    ];
     for (const path of source()) {
       if (starting.some((end) => path.endsWith(end))) continue;
       expect(text(path), path).not.toMatch(/(?:execFile|spawn|exec)(?:Sync)?\(\s*['"]git['"]/);

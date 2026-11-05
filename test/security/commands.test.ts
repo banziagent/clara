@@ -213,4 +213,27 @@ describe('commands from the repository (D15)', () => {
     expect((await s.clara(['verify', '1', ...AGENT])).code).toBe(3);
     expect(fs.existsSync(mark)).toBe(false);
   });
+
+  it('is given in two places only: a person’s yes, and the demo to its own board', () => {
+    // The demo (D-111) trusts the checks of the board it has just made from Clara's own
+    // template, in a home of its own in a temporary folder, never the person's
+    // (test/integration/demo.test.ts and cli-demo.test.ts check that home stays empty).
+    const ROOT = join(import.meta.dirname, '..', '..');
+    const walk = (dir: string): string[] =>
+      fs.readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((entry) => {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) return walk(path);
+        return path.endsWith('.ts') ? [path] : [];
+      });
+    const granting = ['cli', 'library', 'mcp', 'server']
+      .flatMap(walk)
+      .filter((path) => /\.grant\(/.test(fs.readFileSync(join(ROOT, path), 'utf8')));
+    expect(granting.sort()).toEqual([
+      join('cli', 'gates.ts'),
+      join('library', 'conductor', 'demo.ts'),
+    ]);
+    const demo = fs.readFileSync(join(ROOT, 'library', 'conductor', 'demo.ts'), 'utf8');
+    expect(demo.match(/\.grant\(/g)).toHaveLength(1);
+    expect(demo).toMatch(/trustStore\(home\)\.grant\(root,/);
+  });
 });
