@@ -47,6 +47,18 @@ export function claraFromSource(): { command: string; args: string[] } {
   return { command: process.execPath, args: ['--import', loader, join(root, 'cli', 'main.ts')] };
 }
 
+/** Demo 1's scripted agent from source, as the `demo` adapter starts it once built. */
+export function demoAgentFromSource(): { command: string; args: string[] } {
+  const loader = pathToFileURL(join(root, 'node_modules', 'tsx', 'dist', 'loader.mjs')).href;
+  return {
+    command: process.execPath,
+    args: ['--import', loader, join(root, 'cli', 'demo-agent.ts')],
+  };
+}
+
+/** Demo 1's template, as it ships. */
+export const DEMO_TEMPLATE = join(root, 'templates', 'demo');
+
 /** `clara mcp` from source, so the server the agent reaches needs no build. */
 export function claraMcpFromSource(env: Record<string, string> = {}): McpServerSpec {
   const clara = claraFromSource();

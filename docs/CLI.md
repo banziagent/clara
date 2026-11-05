@@ -1380,4 +1380,5 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `ROUTER_FAILED` | `error` | 1 | The board's router command failed or gave an answer Clara cannot read. |
 | `AGENT_UNAVAILABLE` | `error` | 1 | The agent could not be started on this machine. |
 | `LAND_FAILED` | `error` | 1 | The work was approved, but landing it failed part way. |
+| `DEMO_STUCK` | `error` | 1 | The demo did not finish in time. |
 | `INTERNAL` | `error` | 1 | Clara hit a bug. |

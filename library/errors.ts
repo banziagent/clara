@@ -68,6 +68,7 @@ export const ERROR_CODES = {
   ROUTER_FAILED: "The board's router command failed or gave an answer Clara cannot read.",
   AGENT_UNAVAILABLE: 'The agent could not be started on this machine.',
   LAND_FAILED: 'The work was approved, but landing it failed part way.',
+  DEMO_STUCK: 'The demo did not finish in time.',
   INTERNAL: 'Clara hit a bug.',
 } as const;
 
@@ -129,6 +130,7 @@ const KIND_BY_CODE: Record<ErrorCode, ErrorKind> = {
   ROUTER_FAILED: 'error',
   AGENT_UNAVAILABLE: 'error',
   LAND_FAILED: 'error',
+  DEMO_STUCK: 'error',
   INTERNAL: 'error',
 };
 
