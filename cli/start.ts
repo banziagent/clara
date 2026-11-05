@@ -215,8 +215,9 @@ export async function runStart(context: Context, input: Record<string, unknown>)
     );
   }
 
-  const { config, commands } = await boardCommands(context);
-  if (commands.length > 0) await ensureTrusted(context, commands);
+  const { config, commands, files } = await boardCommands(context);
+  const all = [...commands, ...files];
+  if (commands.length > 0) await ensureTrusted(context, commands, all);
 
   const human = !context.globals.json && !context.globals.quiet;
   // Ctrl-C stops the run as a person stopping it: the agent is interrupted, given a moment
@@ -235,6 +236,8 @@ export async function runStart(context: Context, input: Record<string, unknown>)
     session: context.session(),
     env: context.io.env,
     adapters: context.io.agents?.() ?? builtInAdapters(),
+    // The agent's own files in the repository are asked about here, as the commands were.
+    trust: (own) => ensureTrusted(context, own, all),
     mcp: (env) => {
       const command = self();
       return { command: command.command, args: [...command.args, 'mcp'], env };

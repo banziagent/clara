@@ -9,14 +9,14 @@
 import { EXPERIMENTAL } from '../library/conductor/adapter.js';
 import { builtInAdapters } from '../library/conductor/adapters/index.js';
 import { runStore } from '../library/conductor/runs.js';
-import { claraHome, commandsToTrust } from '../library/conductor/trust.js';
+import { claraHome } from '../library/conductor/trust.js';
 import { planWork, type WorkNotice, type WorkPlan, work } from '../library/conductor/work.js';
 import { fail } from '../library/errors.js';
 import { isAgentActor } from '../library/model/ids.js';
 import type { RunOutcome, RunRecord } from '../library/model/run.js';
 import { loadBoard } from '../library/ops/load.js';
 import { answeredLine, askLines } from './asks.js';
-import { ensureTrusted } from './gates.js';
+import { boardCommands, ensureTrusted } from './gates.js';
 import { dollars, firstLine, plural, table, took } from './print.js';
 import type { Context } from './run.js';
 import { ENDED, outcomeTone, paintOutcome } from './runs.js';
@@ -301,9 +301,8 @@ export async function runWork(context: Context, input: Record<string, unknown>):
       'Run clara work from the clara command itself.',
     );
   }
-  const loaded = await loadBoard(session.storage);
-  const commands = commandsToTrust(loaded.config, loaded.agents.values());
-  if (commands.length > 0) await ensureTrusted(context, commands);
+  const { commands, files } = await boardCommands(context);
+  if (commands.length > 0) await ensureTrusted(context, commands, [...commands, ...files]);
 
   const human = !context.globals.json && !context.globals.quiet;
   const p = context.printer.paint;

@@ -192,6 +192,12 @@ export interface AgentAdapter {
   experimental: boolean;
   capabilities: Capabilities;
   /**
+   * The files of a repository this agent loads by itself that can start programs or let it do
+   * more, and that nothing Clara passes it keeps out: relative paths with `/`, a folder for
+   * everything under it. A run starts only once a person trusted what they hold (D-112).
+   */
+  projectFiles?: readonly string[];
+  /**
    * Whether the agent is installed here. An adapter whose command lives in its profile
    * (`custom`) is asked with that profile, and is never installed without one.
    */

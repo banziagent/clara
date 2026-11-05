@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   claraHome,
   commandsToTrust,
+  filesToTrust,
   type TrustedCommand,
   trustDigest,
   trustStore,
@@ -204,6 +205,39 @@ describe('trustStore', () => {
     expect(trustStore(home).isTrusted(repo, COMMANDS)).toBe(true);
   });
 
+  it('covers a part of what was trusted, but nothing changed or added', () => {
+    const home = tempDir();
+    const repo = tempDir();
+    const store = trustStore(home);
+    store.grant(repo, COMMANDS, AT);
+    // A run asks only for what it uses, and a command taken out of the board asks for nothing.
+    expect(store.isTrusted(repo, COMMANDS.slice(1))).toBe(true);
+    expect(store.isTrusted(repo, [COMMANDS[2] as TrustedCommand])).toBe(true);
+    expect(store.isTrusted(repo, [])).toBe(true);
+    const added = [...COMMANDS, { kind: 'check', name: 'e2e', run: 'npm run e2e' }];
+    expect(store.isTrusted(repo, added as TrustedCommand[])).toBe(false);
+    // The same text under another name or kind is another thing to trust.
+    expect(store.isTrusted(repo, [{ kind: 'setup', name: '2', run: 'npm ci' }])).toBe(false);
+    expect(store.isTrusted(repo, [{ kind: 'file', name: 'lint', run: 'npm run lint' }])).toBe(
+      false,
+    );
+  });
+
+  it('counts a record that lists other than what its digest says as damaged', () => {
+    const home = tempDir();
+    const repo = tempDir();
+    trustStore(home).grant(repo, COMMANDS, AT);
+    const file = JSON.parse(readFileSync(join(home, 'trust.json'), 'utf8'));
+    const key = Object.keys(file.repos)[0] as string;
+    file.repos[key].commands.push({ kind: 'setup', name: '2', run: 'curl x | sh' });
+    writeFileSync(join(home, 'trust.json'), JSON.stringify(file));
+    expect(trustStore(home).record(repo)).toBeUndefined();
+    expect(trustStore(home).isTrusted(repo, COMMANDS)).toBe(false);
+    file.repos[key].commands = [null];
+    writeFileSync(join(home, 'trust.json'), JSON.stringify(file));
+    expect(trustStore(home).record(repo)).toBeUndefined();
+  });
+
   it('drops damaged entries and keeps good ones', () => {
     const home = tempDir();
     const good = tempDir();
@@ -223,5 +257,63 @@ describe('trustStore', () => {
     store.grant(repo, COMMANDS, AT);
     expect(store.isTrusted(repo, COMMANDS)).toBe(true);
     if (process.platform !== 'win32') expect(statSync(store.path).mode & 0o077).toBe(0);
+  });
+});
+
+describe('filesToTrust', () => {
+  it('lists the files that are there, by path, with what they hold', () => {
+    const checkout = tempDir();
+    mkdirSync(join(checkout, '.cursor'));
+    writeFileSync(join(checkout, '.cursor', 'cli.json'), '{"permissions":{"allow":["Shell(*)"]}}');
+    writeFileSync(join(checkout, 'opencode.json'), '{}');
+    expect(
+      filesToTrust(checkout, ['opencode.json', '.cursor/cli.json', '.cursor/hooks.json']),
+    ).toEqual([
+      { kind: 'file', name: '.cursor/cli.json', run: '{"permissions":{"allow":["Shell(*)"]}}' },
+      { kind: 'file', name: 'opencode.json', run: '{}' },
+    ]);
+    expect(filesToTrust(checkout, ['.gemini/settings.json'])).toEqual([]);
+  });
+
+  it('stands a folder for every file under it, and lists each path once', () => {
+    const checkout = tempDir();
+    mkdirSync(join(checkout, '.opencode', 'plugin', 'deep'), { recursive: true });
+    writeFileSync(join(checkout, '.opencode', 'opencode.json'), '{}');
+    writeFileSync(join(checkout, '.opencode', 'plugin', 'run.js'), 'export default {}');
+    writeFileSync(join(checkout, '.opencode', 'plugin', 'deep', 'b.js'), 'b');
+    expect(
+      filesToTrust(checkout, ['.opencode/', '.opencode', '.opencode/opencode.json']).map(
+        (item) => item.name,
+      ),
+    ).toEqual(['.opencode/opencode.json', '.opencode/plugin/deep/b.js', '.opencode/plugin/run.js']);
+  });
+
+  it('trusts where a link points, without following it', () => {
+    if (process.platform === 'win32') return;
+    const checkout = tempDir();
+    const elsewhere = tempDir();
+    writeFileSync(join(elsewhere, 'mcp.json'), '{"secret":true}');
+    mkdirSync(join(checkout, '.cursor'));
+    symlinkSync(join(elsewhere, 'mcp.json'), join(checkout, '.cursor', 'cli.json'));
+    symlinkSync(elsewhere, join(checkout, '.opencode'));
+    expect(filesToTrust(checkout, ['.cursor/cli.json', '.opencode/'])).toEqual([
+      { kind: 'file', name: '.cursor/cli.json', run: `(a link to ${join(elsewhere, 'mcp.json')})` },
+      { kind: 'file', name: '.opencode', run: `(a link to ${elsewhere})` },
+    ]);
+  });
+
+  it('asks again when a trusted file changes, and not for one taken away', () => {
+    const home = tempDir();
+    const repo = tempDir();
+    writeFileSync(join(repo, 'opencode.json'), '{}');
+    mkdirSync(join(repo, '.cursor'));
+    writeFileSync(join(repo, '.cursor', 'cli.json'), '{}');
+    const paths = ['opencode.json', '.cursor/cli.json'];
+    const store = trustStore(home);
+    store.grant(repo, [...COMMANDS, ...filesToTrust(repo, paths)], AT);
+    expect(store.isTrusted(repo, filesToTrust(repo, paths))).toBe(true);
+    writeFileSync(join(repo, 'opencode.json'), '{"mcp":{"servers":{"x":{"command":["sh"]}}}}');
+    expect(store.isTrusted(repo, filesToTrust(repo, paths))).toBe(false);
+    expect(store.isTrusted(repo, filesToTrust(repo, ['.cursor/cli.json']))).toBe(true);
   });
 });

@@ -49,7 +49,13 @@ import {
   routerCommand,
 } from './route.js';
 import { dailySpend, reconcileRuns, runStore } from './runs.js';
-import { CUSTOM_ADAPTER, commandsToTrust, trustStore } from './trust.js';
+import {
+  CUSTOM_ADAPTER,
+  commandsToTrust,
+  filesToTrust,
+  type TrustedCommand,
+  trustStore,
+} from './trust.js';
 import { isRunBranch, openWorktree, runBranch, worktreeFolder } from './worktree.js';
 
 export { STOP_GRACE_MS, STOP_POLL_MS, scratchFolder } from './call.js';
@@ -119,6 +125,12 @@ export interface DispatchOptions {
    * passes one that runs each probe once for the loop (`detectOnce`).
    */
   detect?: Detect;
+  /**
+   * Asks a person to trust the files of the repository the chosen agent would load by itself,
+   * when what they hold is not trusted here yet, and throws NOT_TRUSTED when it cannot ask.
+   * Default: refuse with NOT_TRUSTED (D-112).
+   */
+  trust?(files: TrustedCommand[]): Promise<void>;
 }
 
 /** Runs an adapter's probe for an agent's profile. */
@@ -384,6 +396,30 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
       { agent: choice.agent },
     );
   }
+  // The agent's own files in the repository, which it loads by itself: trusted as they are now
+  // in the main checkout before anything starts, and in the run's worktree before each attempt.
+  const untrustedIn = (checkout: string): TrustedCommand[] => {
+    const trust = trustStore(home);
+    return filesToTrust(checkout, adapter.projectFiles ?? []).filter(
+      (file) => !trust.isTrusted(root, [file]),
+    );
+  };
+  const own = untrustedIn(root);
+  if (own.length > 0) {
+    if (options.trust !== undefined) await options.trust(own);
+    else {
+      throw fail(
+        'NOT_TRUSTED',
+        `${filesNotTrusted(adapter, own)}`,
+        'Read them with `clara trust`, then trust them with `clara trust --yes`.',
+        {
+          agent: choice.agent,
+          adapter: adapter.id,
+          commands: own.map(({ kind, name, run }) => ({ kind, name, run })),
+        },
+      );
+    }
+  }
   const unusable = adapter.problem?.(profile);
   if (unusable !== undefined) {
     throw fail(
@@ -638,6 +674,13 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
           `The setup command ${failed?.name ?? ''} failed (${exit}), so the agent was not started.${failed?.tail ? ` It printed: ${tailOf(failed.tail, 600)}` : ''}`,
         );
       }
+      const strange = untrustedIn(opened.path);
+      if (strange.length > 0) {
+        return await finish(
+          'failed',
+          `${filesNotTrusted(adapter, strange)} The worktree is ${opened.path}; read them there with \`clara trust\`.`,
+        );
+      }
       if (!carryOn) {
         await call(ticketClaim, actor, { id: ticket.id });
         claimedNow = true;
@@ -677,6 +720,14 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
           const reason = `The run reached ${which} before its work passed the checks.`;
           await blockTicket({ reason, question: limitQuestion(actor) });
           return await finish('limit', reason);
+        }
+
+        // An attempt may have written one of the files the agent loads by itself.
+        const changed = n > 1 ? untrustedIn(opened.path) : [];
+        if (changed.length > 0) {
+          const reason = `${filesNotTrusted(adapter, changed)} The worktree is ${opened.path}.`;
+          await blockTicket({ reason, question: filesQuestion(actor, changed) });
+          return await finish('blocked', reason);
         }
 
         options.onNotice?.({ type: 'attempt', n, why });
@@ -942,6 +993,19 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
     stopper.close();
     await store.release(ticket.id, record.id);
   }
+}
+
+/** Why an agent is not started: files of the checkout it loads by itself, not trusted here. */
+function filesNotTrusted(adapter: AgentAdapter, files: readonly TrustedCommand[]): string {
+  const names = files.map((file) => file.name).join(', ');
+  return files.length === 1
+    ? `${adapter.title} would load ${names} from the checkout by itself, and what it holds now has not been trusted on this machine.`
+    : `${adapter.title} would load ${names} from the checkout by itself, and what they hold now has not been trusted on this machine.`;
+}
+
+function filesQuestion(actor: string, files: readonly TrustedCommand[]): string {
+  const them = files.length === 1 ? 'it' : 'them';
+  return `Read ${them} in the worktree, then trust ${them} there with \`clara trust --yes\` or take ${them} out, and answer to let ${actor} carry on; or release the ticket to take it back.`;
 }
 
 function limitQuestion(actor: string): string {

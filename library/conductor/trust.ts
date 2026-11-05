@@ -1,9 +1,10 @@
 /**
  * Trust in the commands a repository's board asks Clara to run: its checks, its setup
- * commands, its router and the commands of its custom agents. A cloned repository is written by someone else, so none of them runs until a
- * person on this machine has read them and said yes. The answer is kept per repository in
- * `CLARA_HOME/trust.json`, together with a digest of the commands, so a change to any of
- * them, by a pull or by hand, asks again.
+ * commands, its router and the commands of its custom agents, and the files of the repository
+ * an agent Clara starts would load by itself (D-112). A cloned repository is written by
+ * someone else, so none of them runs until a person on this machine has read them and said
+ * yes. The answer is kept per repository in `CLARA_HOME/trust.json`, with what was trusted,
+ * so a change to any of it, by a pull or by hand, asks again.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
@@ -11,14 +12,18 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import type { AgentProfile, Config } from '../model/types.js';
 
-/** One command from the board's config that Clara would run on this machine. */
+/**
+ * One command from the board's config that Clara would run on this machine, or one file of the
+ * repository an agent would load by itself (`file`), with what it holds.
+ */
 export interface TrustedCommand {
-  kind: 'check' | 'setup' | 'router' | 'agent';
+  kind: 'check' | 'setup' | 'router' | 'agent' | 'file';
   /**
-   * The check's name, the setup command's place in the list, `command` for the router, or
-   * the agent's name.
+   * The check's name, the setup command's place in the list, `command` for the router, the
+   * agent's name, or the file's path in the repository.
    */
   name: string;
+  /** The command, or what the file holds. */
   run: string;
 }
 
@@ -79,6 +84,36 @@ export function commandsToTrust(
   ];
 }
 
+/**
+ * The files of the checkout at `checkout` that an agent loads by itself, as things to trust,
+ * by path. `paths` are relative, with `/`; a folder stands for every file under it. A link is
+ * not followed: where it points is what is trusted. Paths that are not there give nothing.
+ */
+export function filesToTrust(checkout: string, paths: Iterable<string>): TrustedCommand[] {
+  const found = new Map<string, string>();
+  const visit = (path: string): void => {
+    const full = join(checkout, ...path.split('/'));
+    let stat: fs.Stats;
+    try {
+      stat = fs.lstatSync(full);
+    } catch {
+      return;
+    }
+    if (stat.isSymbolicLink()) found.set(path, `(a link to ${fs.readlinkSync(full)})`);
+    else if (stat.isDirectory()) {
+      for (const name of fs.readdirSync(full)) visit(`${path}/${name}`);
+    } else if (stat.isFile()) found.set(path, fs.readFileSync(full, 'utf8'));
+  };
+  for (const path of new Set(paths)) visit(path.replace(/\/+$/, ''));
+  return [...found.keys()]
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    .map((name): TrustedCommand => ({ kind: 'file', name, run: found.get(name) as string }));
+}
+
+/** The same command or file, holding the same: what trust compares. */
+export const sameTrusted = (a: TrustedCommand, b: TrustedCommand): boolean =>
+  a.kind === b.kind && a.name === b.name && a.run === b.run;
+
 export function trustDigest(commands: readonly TrustedCommand[]): string {
   const canonical = JSON.stringify(commands.map(({ kind, name, run }) => [kind, name, run]));
   return createHash('sha256').update(canonical).digest('hex');
@@ -97,13 +132,24 @@ function repoKey(root: string): string {
   }
 }
 
+const isItem = (value: unknown): value is TrustedCommand => {
+  if (value === null || typeof value !== 'object') return false;
+  const item = value as Partial<TrustedCommand>;
+  return (
+    typeof item.kind === 'string' && typeof item.name === 'string' && typeof item.run === 'string'
+  );
+};
+
+/** A record as `grant` writes it: anything else, or one whose digest disagrees, is damaged. */
 function isRecord(value: unknown): value is TrustRecord {
   if (value === null || typeof value !== 'object') return false;
   const record = value as Partial<TrustRecord>;
   return (
     typeof record.digest === 'string' &&
     typeof record.trusted_at === 'string' &&
-    Array.isArray(record.commands)
+    Array.isArray(record.commands) &&
+    record.commands.every(isItem) &&
+    record.digest === trustDigest(record.commands)
   );
 }
 
@@ -112,7 +158,10 @@ export interface TrustStore {
   readonly path: string;
   /** What a person trusted for the repository at `root`, if anything. */
   record(root: string): TrustRecord | undefined;
-  /** True when a person trusted exactly these commands for the repository at `root`. */
+  /**
+   * True when a person trusted every one of these for the repository at `root`, each as it is
+   * now. Trust given to more covers a part of it: a run asks only for what it uses.
+   */
   isTrusted(root: string, commands: readonly TrustedCommand[]): boolean;
   grant(root: string, commands: readonly TrustedCommand[], at: Date): TrustRecord;
   /** Forgets the answer for `root`. True when there was one. */
@@ -152,7 +201,9 @@ export function trustStore(home: string): TrustStore {
       return load().repos[repoKey(root)];
     },
     isTrusted(root, commands) {
-      return load().repos[repoKey(root)]?.digest === trustDigest(commands);
+      const record = load().repos[repoKey(root)];
+      if (record === undefined) return false;
+      return commands.every((command) => record.commands.some((had) => sameTrusted(had, command)));
     },
     grant(root, commands, at) {
       const file = load();

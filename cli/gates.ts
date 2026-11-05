@@ -1,14 +1,18 @@
 /**
  * `clara trust` and `clara verify`: the two commands that run commands from the board's
  * config on this machine. Nothing from a repository's config runs until a person here has
- * read it and said yes (D8, D15). The answer lives under `CLARA_HOME`, never in the board,
- * so a pull cannot grant it and a change to any command asks again.
+ * read it and said yes (D8, D15), nor does an agent start while the repository holds files
+ * it would load by itself that no one here has read (D-112). The answer lives under
+ * `CLARA_HOME`, never in the board, so a pull cannot grant it and a change asks again.
  */
 
+import { builtInAdapters } from '../library/conductor/adapters/index.js';
 import { type CheckRun, runChecks } from '../library/conductor/gates.js';
 import {
   claraHome,
   commandsToTrust,
+  filesToTrust,
+  sameTrusted,
   type TrustedCommand,
   trustStore,
 } from '../library/conductor/trust.js';
@@ -35,14 +39,41 @@ export function checkoutOf(context: Context): string {
   return context.place.worktree ?? context.place.root;
 }
 
-/** The board's config, and every command of the board that needs trust before it runs. */
+/**
+ * The board's config, every command of the board that needs trust before it runs, and the
+ * files of this checkout that the agents Clara can start would load by themselves.
+ */
 export async function boardCommands(
   context: Context,
-): Promise<{ config: Config; commands: TrustedCommand[] }> {
+): Promise<{ config: Config; commands: TrustedCommand[]; files: TrustedCommand[] }> {
   const config = (await context.call<{ config: Config }>(op('config.get'), {})).value.config;
   // The profiles too: a custom agent's command is trusted with the checks.
   const { agents } = await loadBoard(context.session().storage);
-  return { config, commands: commandsToTrust(config, agents.values()) };
+  // Every agent Clara ships, and any this Clara was given, whichever a run may start.
+  const adapters = [...builtInAdapters(), ...(context.io.agents?.() ?? [])];
+  return {
+    config,
+    commands: commandsToTrust(config, agents.values()),
+    files: filesToTrust(
+      checkoutOf(context),
+      adapters.flatMap((adapter) => adapter.projectFiles ?? []),
+    ),
+  };
+}
+
+/** What a person is told before they trust these. */
+function trustHeading(items: readonly TrustedCommand[], changed: boolean): string {
+  const files = items.some((item) => item.kind === 'file');
+  const commands = items.some((item) => item.kind !== 'file');
+  if (changed) {
+    return files
+      ? 'What this board runs, or its agents load, changed since you trusted it. It is now:'
+      : 'The commands in this board changed since you trusted them. They are now:';
+  }
+  if (!files) return 'This board runs these commands on your machine:';
+  return commands
+    ? 'This board runs these commands on your machine, and agents load these files of it by themselves:'
+    : 'Agents Clara starts here load these files of the repository by themselves:';
 }
 
 /**
@@ -53,7 +84,7 @@ export async function boardCommands(
 function commandLines(context: Context, commands: readonly TrustedCommand[]): string[] {
   const p = context.printer.paint;
   const names = commands.map((command) =>
-    command.kind === 'check' || command.kind === 'agent'
+    command.kind === 'check' || command.kind === 'agent' || command.kind === 'file'
       ? command.name
       : command.kind === 'setup'
         ? `#${command.name}`
@@ -74,12 +105,14 @@ function commandLines(context: Context, commands: readonly TrustedCommand[]): st
 const yes = (answer: string | undefined) => /^\s*y(es)?\s*$/i.test(answer ?? '');
 
 /**
- * Makes sure a person trusted these commands for this repository. Asks in the terminal when
- * it can; otherwise refuses with NOT_TRUSTED and says how to trust them.
+ * Makes sure a person trusted these commands, or files, for this repository. Asks in the
+ * terminal when it can, showing and trusting `all`, everything there is to trust here, so a
+ * yes keeps what was trusted before; otherwise refuses with NOT_TRUSTED and says how.
  */
 export async function ensureTrusted(
   context: Context,
   commands: readonly TrustedCommand[],
+  all: readonly TrustedCommand[] = commands,
 ): Promise<void> {
   const store = trustStore(claraHome(context.io.env));
   const root = context.place.root;
@@ -87,27 +120,31 @@ export async function ensureTrusted(
   const changed = store.record(root) !== undefined;
   const ask = context.io.ask;
   const agent = isAgentActor(await context.actor());
+  const shownAll = [
+    ...all,
+    ...commands.filter((command) => !all.some((each) => sameTrusted(each, command))),
+  ];
   if (ask !== undefined && context.io.isTTY && !context.globals.json && !agent) {
     const p = context.printer.paint;
+    const heading = trustHeading(shownAll, changed);
     context.io.stderr(
-      `${[
-        changed
-          ? p.yellow('The commands in this board changed since you trusted them. They are now:')
-          : 'This board runs these commands on your machine:',
-        ...commandLines(context, commands),
-        '',
-      ].join('\n')}\n`,
+      `${[changed ? p.yellow(heading) : heading, ...commandLines(context, shownAll), ''].join(
+        '\n',
+      )}\n`,
     );
     if (yes(await ask('Trust them and run? [y/N] '))) {
-      store.grant(root, commands, (context.io.clock ?? systemEnv()).clock.now());
+      store.grant(root, shownAll, (context.io.clock ?? systemEnv()).clock.now());
       return;
     }
   }
+  const what = commands.every((command) => command.kind === 'file')
+    ? 'files an agent here would load by itself'
+    : 'commands in this board';
   throw fail(
     'NOT_TRUSTED',
     changed
-      ? 'The commands in this board changed since they were trusted on this machine.'
-      : 'The commands in this board have not been trusted on this machine.',
+      ? `The ${what} changed since they were trusted on this machine.`
+      : `The ${what} have not been trusted on this machine.`,
     agent
       ? 'Ask a person on this machine to read them with `clara trust` and trust them with `clara trust --yes`.'
       : 'Read them with `clara trust`, then trust them with `clara trust --yes`.',
@@ -121,7 +158,9 @@ export async function ensureTrusted(
 
 export const trust: Custom = async (context, input) => {
   const p = context.printer.paint;
-  const { commands } = await boardCommands(context);
+  const board = await boardCommands(context);
+  // The board's commands, then the files its agents load by themselves.
+  const commands = [...board.commands, ...board.files];
   const store = trustStore(claraHome(context.io.env));
   const root = context.place.root;
 
@@ -164,13 +203,8 @@ export const trust: Custom = async (context, input) => {
       !context.globals.json &&
       !agent
     ) {
-      context.out([
-        changed
-          ? p.yellow('The commands in this board changed since you trusted them. They are now:')
-          : 'This board runs these commands on your machine:',
-        ...commandLines(context, commands),
-        '',
-      ]);
+      const heading = trustHeading(commands, changed);
+      context.out([changed ? p.yellow(heading) : heading, ...commandLines(context, commands), '']);
       if (yes(await context.io.ask('Trust them? [y/N] '))) {
         store.grant(root, commands, (context.io.clock ?? systemEnv()).clock.now());
         trusted = true;
@@ -199,8 +233,14 @@ export const trust: Custom = async (context, input) => {
     ]);
     return 0;
   }
+  const run = board.commands.length;
+  const load = board.files.length;
   context.out([
-    `This board runs ${plural(commands.length, 'command')} on your machine:`,
+    load === 0
+      ? `This board runs ${plural(run, 'command')} on your machine:`
+      : run === 0
+        ? `Agents Clara starts here load ${plural(load, 'file')} of the repository by themselves:`
+        : `This board runs ${plural(run, 'command')} on your machine, and agents load ${plural(load, 'file')} of it by themselves:`,
     ...commandLines(context, commands),
     '',
     trusted

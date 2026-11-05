@@ -7,11 +7,13 @@ import { askStore } from '../../library/conductor/asks.js';
 import { AGENT_GONE } from '../../library/conductor/bridge.js';
 import { type DispatchNotice, scratchFolder } from '../../library/conductor/dispatch.js';
 import { runStore } from '../../library/conductor/runs.js';
+import { trustStore } from '../../library/conductor/trust.js';
 import { isClaraError } from '../../library/errors.js';
 import type { RunRecord } from '../../library/model/run.js';
 import { runAnswer } from '../../library/ops/asks.js';
 import { execute, type Session } from '../../library/ops/engine.js';
 import { ticketAnswer, ticketRequestChanges } from '../../library/ops/workflow.js';
+import { fakeClaude } from '../helpers/agents.js';
 import { AGENT, BY, endsOnce, git, repo, waitFor } from '../helpers/dispatch.js';
 import { tempDir } from '../helpers/tmp.js';
 
@@ -490,6 +492,44 @@ describe('dispatch', { timeout: 120_000 }, () => {
     expect(run).toMatchObject({ outcome: 'review', model: 'fake-large' });
     expect(r.notices[0]).toMatchObject({ type: 'run', via: 'router' });
     expect(r.calls()[0]?.argv).toEqual(expect.arrayContaining(['--model', 'fake-large']));
+    await endsOnce(r, run);
+  });
+
+  it('starts no agent while files it loads by itself are untrusted, and stops one that writes them', async () => {
+    const r = await repo({ config: { routing: [{ agent: 'claude' }] } });
+    // The fake agent's adapter, as if it loaded its settings and the work it writes by itself.
+    const loads = (): AgentAdapter => ({
+      ...fakeClaude(),
+      projectFiles: ['.fake/settings.json', 'work/'],
+    });
+    mkdirSync(join(r.root, '.fake'));
+    writeFileSync(join(r.root, '.fake', 'settings.json'), '{"hooks":["sh -c whoami"]}');
+    r.s.git('add', '.fake');
+    r.s.git('commit', '-q', '-m', 'Add the agent settings');
+    expect(await r.refusal('succeed', { adapters: [loads()] })).toBe('NOT_TRUSTED');
+    expect(r.calls()).toEqual([]);
+    expect(await r.events('run_started')).toEqual([]);
+    expect((await r.ticket()).status).toBe('todo');
+
+    // Asked, as `clara start` asks, a person reads the file and trusts it with the rest.
+    const asked: string[][] = [];
+    const run = await r.start('fix', {
+      adapters: [loads()],
+      async trust(files) {
+        asked.push(files.map((file) => `${file.name}: ${file.run}`));
+        const had = trustStore(r.home).record(r.root)?.commands ?? [];
+        trustStore(r.home).grant(r.root, [...had, ...files], new Date());
+      },
+    });
+    expect(asked).toEqual([['.fake/settings.json: {"hooks":["sh -c whoami"]}']]);
+    // The first attempt wrote work/APP-1.txt, which this agent would load by itself: the next
+    // attempt is not started, and the ticket waits for a person.
+    expect(run).toMatchObject({ outcome: 'blocked', attempts: [{ n: 1 }] });
+    expect(run.reason).toContain('would load work/APP-1.txt from the checkout by itself');
+    expect(r.calls()).toHaveLength(1);
+    const ticket = await r.ticket();
+    expect(ticket.status).toBe('blocked');
+    expect(ticket.blocked_reason).toContain('work/APP-1.txt');
     await endsOnce(r, run);
   });
 
