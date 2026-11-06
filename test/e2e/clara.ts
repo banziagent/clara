@@ -60,14 +60,13 @@ const clara = (folder: Folder, actor: string, args: readonly string[]) =>
 const git = (folder: Folder, args: readonly string[]) => run(folder, ME, 'git', args);
 
 /**
- * A date some days from today, as the page counts days: in this machine's time zone, which the
- * browser shares. A UTC date would be tomorrow's for part of the day, west of Greenwich.
+ * A date some days from today, as Clara counts a sprint's days: in UTC, like `clara sprint`, the
+ * burndown and the sprint view. A date in this machine's time zone is a day behind for part of
+ * the day west of Greenwich, and the sprint was then on its second day in the page, which moved
+ * its chart and its days left away from the baseline every evening.
  */
 function day(offset: number): string {
-  const at = new Date();
-  at.setDate(at.getDate() + offset);
-  const two = (n: number) => String(n).padStart(2, '0');
-  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+  return new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 }
 
 function makeFolder(prefix: string): Folder {
