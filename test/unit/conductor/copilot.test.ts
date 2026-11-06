@@ -22,7 +22,7 @@ import {
 } from '../../helpers/adapters.js';
 
 /** The value after a flag. */
-const after = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
+const valueAfter = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
 
 describe('reading copilot --silent', () => {
   it('shows each line it says, and ends with what it said', () => {
@@ -99,7 +99,7 @@ describe('the command for copilot', () => {
       agentRequest({ prompt: 'The checks failed.' }),
       'b3c0d7e2-0000-4000-8000-000000000001',
     );
-    expect(after(spec.args, '--session-id')).toBe('b3c0d7e2-0000-4000-8000-000000000001');
+    expect(valueAfter(spec.args, '--session-id')).toBe('b3c0d7e2-0000-4000-8000-000000000001');
     expect(spec.stdin).toBe('The checks failed.');
   });
 
@@ -133,7 +133,7 @@ describe('the command for copilot', () => {
   it('refuses pushing in every profile, and builds an open run only with consent', () => {
     for (const permissions of ['guarded', 'auto', 'read-only'] as const) {
       const args = copilotAdapter().start(agentRequest({ permissions })).args;
-      expect(after(args, '--deny-tool')).toContain('shell(git push:*)');
+      expect(valueAfter(args, '--deny-tool')).toContain('shell(git push:*)');
       expect(args.includes('--assisted-approval')).toBe(permissions === 'auto');
     }
     expect(() => copilotAdapter().start(agentRequest({ permissions: 'open' }))).toThrow(/consent/);
@@ -142,7 +142,7 @@ describe('the command for copilot', () => {
     ).args;
     expect(open).toContain('--allow-all');
     expect(open).not.toContain('--allow-tool');
-    expect(after(open, '--deny-tool')).toContain('shell(git push:*)');
+    expect(valueAfter(open, '--deny-tool')).toContain('shell(git push:*)');
   });
 
   it('is labelled experimental, has Clara’s tools, and asks its MCP files and skills to be trusted', async () => {
