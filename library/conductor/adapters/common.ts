@@ -4,8 +4,9 @@
  * an open run, and the probe for a version.
  */
 import { join } from 'node:path';
-import type { AgentRequest, Detection, RunEvent } from '../adapter.js';
+import type { AgentRequest, Detection, ParserContext, RunEvent } from '../adapter.js';
 import type { Probe } from '../probe.js';
+import { oneLine, shown } from '../summary.js';
 
 export type Json = Record<string, unknown>;
 
@@ -117,4 +118,74 @@ export interface AdapterOptions {
   /** Arguments put before the adapter's own, such as a script for `node`. */
   args?: readonly string[];
   probe?: Probe;
+}
+
+/** Where a tool's input names a file, in the names the agents use. */
+const PATH_KEYS = ['file_path', 'absolute_path', 'filePath', 'path', 'dir_path', 'directory'];
+/** What else says what a tool call is about, in order. */
+const WHAT_KEYS = ['pattern', 'query', 'url', 'description', 'prompt'];
+
+/**
+ * One line about a tool call for an agent whose tools Clara does not know by name: `shell: npm
+ * test` for a command, `write_file src/a.ts` for a path, else the first thing that says what
+ * it is about. Masked before it is cut, like every summary.
+ */
+export function toolLine(name: string, input: unknown, context: ParserContext): string {
+  const args = isObject(input) ? input : {};
+  const command = words(args.command) ?? words(args.cmd);
+  let line = name;
+  if (command !== undefined) {
+    const [first = ''] = command.trim().split('\n');
+    line = `${name}: ${first}`;
+  } else {
+    const path = PATH_KEYS.map((key) => words(args[key])).find((value) => value !== undefined);
+    const what = WHAT_KEYS.map((key) => words(args[key])).find((value) => value !== undefined);
+    if (path !== undefined) line = `${name} ${shown(path, context.cwd)}`;
+    else if (what !== undefined) line = `${name} ${what}`;
+  }
+  return oneLine(context.mask(line));
+}
+
+/** Whether an agent's words about a tool that failed say it was not allowed to run. */
+export const saysDenied = (text: string): boolean =>
+  /\b(denied|not allowed|disallowed|rejected|permission|approval)\b/i.test(text);
+
+/**
+ * Git commands a guarded run may use, by prefix, beside the board's own commands: reading the
+ * history and committing. Pushing is the conductor's job, after review.
+ */
+export const GIT_ALLOWED = [
+  'git status',
+  'git diff',
+  'git log',
+  'git show',
+  'git ls-files',
+  'git rev-parse',
+  'git blame',
+  'git add',
+  'git commit',
+];
+
+/** Refused in every profile, by prefix, as Claude Code's `ALWAYS_DENIED` refuses them. */
+export const GIT_DENIED = [
+  'git push',
+  'git reset --hard',
+  'git clean',
+  'git checkout -f',
+  'git checkout --force',
+  'git branch -D',
+  'git branch --delete --force',
+  'git rebase',
+  'git worktree',
+  'git filter-branch',
+  'git update-ref',
+  'gh pr create',
+  'gh pr merge',
+];
+
+/** A declared command, and each command in it when it chains several, as prefixes to allow. */
+export function commandParts(command: string): string[] {
+  const whole = command.trim();
+  const parts = whole.split(/&&|\|\||;|\|/).map((part) => part.trim());
+  return [...new Set([whole, ...parts])].filter((part) => part !== '' && !part.includes('\n'));
 }
