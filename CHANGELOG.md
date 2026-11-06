@@ -139,3 +139,10 @@ is written by release-please from the commit history.
   yours is changed, no key is needed and no model is called. `--headless` runs it in
   the terminal only, as CI and the packaged-install check do, and `--keep` keeps the folder
   to look around.
+- Reading runs and changes through operations: `run.list` and `run.get` give the runs on
+  this machine, what each agent did event by event, a page at a time so a run still going can
+  be followed, the day's spend and the questions runs wait on; `ticket.changes` gives the
+  files and diff a ticket's branch makes since it left the base branch. `clara runs` prints
+  from `run.list`. The diff is read with no diff program from git's config.
+- Approving through `clara serve` lands the work as `clara approve` does, with the same
+  refusals before anything changes; the steps are shared, in `clara/node`'s conductor.

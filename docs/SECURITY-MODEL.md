@@ -138,11 +138,26 @@ publisher's package (`docs/LAUNCH-CHECKLIST.md`, step 3).
 - Once trusted, a check runs as the person, in their shell, with a time limit (`timeout_s`,
   600 s by default). Clara keeps only the last 64 KB of what the check prints.
 
+- Reading what a ticket's branch changes, for the review room, runs `git diff` with
+  `--no-ext-diff` and `--no-textconv`, so no diff program named in git's config runs. A run's
+  worktree shares the main checkout's git config, so a program written there, by hand or by an
+  agent in a looser profile than `guarded`, would otherwise run as the person when they
+  review. The branch is checked as a branch name, which cannot start with a dash, before git
+  sees it (D-115).
+- **Limit.** Landing approved work runs `git merge` or `git push`, and git runs the hooks the
+  repository's config names for those, as it does for any git command the person runs. Clara
+  does not turn them off: a person's own hooks are theirs to keep. A guarded agent cannot
+  write git's config, since `git config` is not among the commands it may run and the file is
+  outside its worktree.
+
 **Tested by** cloning a repository whose check would leave a mark if it ran, then trying every
 command, as a person and as an agent, with and without a terminal or `--json`. The tests also
 cover a pull that changes a command, setup commands, a custom agent's command, where the
 answer is stored, attempts to get trust from the environment, and every way an agent could try
-to give trust (`test/security/commands.test.ts`, `test/integration/custom-agent.test.ts`).
+to give trust (`test/security/commands.test.ts`, `test/integration/custom-agent.test.ts`). The
+diff is read in a checkout whose config names a text conversion and an external diff that
+would each leave a mark, and neither does, while a plain `git diff` there leaves it
+(`test/integration/git-reader.test.ts`).
 
 **Not built.** The hosted app (M8), which will run nothing at all.
 
@@ -550,7 +565,8 @@ board, in this order:
   operations of the REST door. Those are everything a person can do at the command line except
   `init`, `migrate` and recording a verification, which only `clara verify` does after running
   the checks. Nothing it offers can grant trust to a board's commands (D8). That takes
-  `clara trust` at a terminal.
+  `clara trust` at a terminal. Approving there lands the work as `clara approve` does, with
+  the same refusals before anything changes (D-115, `test/integration/server-approve.test.ts`).
 - **Bugs.** An error that is not one of Clara's refusals answers 500 with no details. The
   details go to the terminal running the server.
 
