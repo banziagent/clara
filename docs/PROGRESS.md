@@ -89,8 +89,10 @@ per piece. In order:
    to a pull request or a local merge; request changes resumes the session.
 5. Done: the adapters for Claude Code, Codex, Gemini, Antigravity, Cursor, OpenCode and
    Copilot (all but Claude Code experimental, D-112), `custom` and `demo`; Demo 1 headless
-   in CI. Left: the one capped real run of Claude Code, the runs and review views in the
-   browser, and the evidence.
+   in CI; on Windows, npm-installed agents started through cmd.exe with every word escaped
+   (D-114). The one capped real run of Claude Code is prepared as `scripts/claude-smoke.mjs`
+   and is a person's step (D-113, `docs/LAUNCH-CHECKLIST.md` step 5), since it needs the
+   owner's sign-in. Left: the runs and review views in the browser, and the evidence.
 
 ## Known problems
 

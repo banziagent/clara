@@ -87,4 +87,20 @@ Clara through npx by name, so all of this waits for step 3.
 - [ ] Optionally submit it to the plugin directory. Check first with
       `claude plugin validate plugin --profile directory`.
 
+## 5. The one real Claude Code run
+
+The build may run Claude Code once for real, capped, but only on a sign-in it has, and it may
+not use yours (D-113). Until this step is done, Clara labels its Claude Code adapter
+"experimental, not tested against the real CLI".
+
+- [ ] On a machine where `claude` is installed and signed in, from a clone of the repository:
+      `npm ci --ignore-scripts && npm run build && node scripts/claude-smoke.mjs --yes`. It
+      makes a throwaway repository under the OS temporary folder, runs one small ticket
+      through `clara start`, sends it back once and starts it again. Each of the two runs is
+      capped at 12 turns, $0.40 and 10 minutes. It exits 0 when both runs reach review.
+- [ ] Paste the report it prints (also written next to the throwaway repository as
+      `report.md`) into `docs/EVIDENCE/M5.md`, and check it for anything you would not publish.
+- [ ] If it passed, set `experimental: false` in `library/conductor/adapters/claude.ts`, update
+      the Claude Code row of `docs/STATUS.md`, and run `npm run ci`.
+
 Later milestones add their steps below (Vercel, the OAuth app, GitHub Pages, release-please).
