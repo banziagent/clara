@@ -4,8 +4,8 @@
  * program with fixed arguments; nothing from the repository's config is run.
  */
 import { execFileSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdirSync, realpathSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
 function git(cwd: string, args: readonly string[]): string | undefined {
   try {
@@ -62,11 +62,15 @@ export function uncommittedFiles(cwd: string): string[] | undefined {
 }
 
 /**
- * The folders a commit in the checkout at `cwd` writes to: the checkout's own git folder, and
- * the repository's objects, refs and logs, which a worktree shares with the main checkout. Not
- * the hooks or the config, which hold commands git runs. Nothing outside a repository.
+ * The folders a commit on `branch` in the checkout at `cwd` writes to: the checkout's own git
+ * folder, the repository's objects, and the folders holding that branch's ref and its log,
+ * which a worktree shares with the main checkout. Not the rest of the refs, nor the hooks or
+ * the config. The ref and log folders are made when missing, as after `git gc` packs the ref.
+ * Nothing outside a repository, or for a branch name that would lead out of the refs.
  */
-export function commitFolders(cwd: string): string[] | undefined {
+export function commitFolders(cwd: string, branch: string): string[] | undefined {
+  const parts = branch.split('/');
+  if (parts.some((part) => part === '' || part === '.' || part === '..')) return undefined;
   const out = git(cwd, ['rev-parse', '--absolute-git-dir', '--git-common-dir']);
   const [own, common] = (out ?? '').split('\n').map((line) => line.trim());
   if (own === undefined || own === '' || common === undefined || common === '') return undefined;
@@ -78,5 +82,13 @@ export function commitFolders(cwd: string): string[] | undefined {
   } catch {
     return undefined;
   }
-  return [...new Set([own, ...['objects', 'refs', 'logs'].map((name) => join(shared, name))])];
+  const ref = dirname(join(shared, 'refs', 'heads', ...parts));
+  const log = dirname(join(shared, 'logs', 'refs', 'heads', ...parts));
+  try {
+    mkdirSync(ref, { recursive: true });
+    mkdirSync(log, { recursive: true });
+  } catch {
+    return undefined;
+  }
+  return [...new Set([own, join(shared, 'objects'), ref, log])];
 }

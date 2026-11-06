@@ -711,7 +711,7 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
         profile.body,
         runEnding(adapter),
       );
-      const folders = commitFolders(opened.path);
+      const folders = commitFolders(opened.path, opened.branch);
       // What the next attempt is for. An agent that cannot resume starts again with nothing
       // of the last attempt, so it is given the whole ticket as well.
       const followUp = async (then: string) =>

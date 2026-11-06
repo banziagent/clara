@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -92,26 +92,39 @@ describe('uncommittedFiles', () => {
 });
 
 describe('commitFolders', () => {
-  it('names what a commit in a worktree writes outside it, and not the hooks or the config', () => {
+  it('names what a commit on the branch writes outside its worktree, and no other ref', () => {
     const { dir, git } = repo();
     writeFileSync(join(dir, 'a.txt'), 'a');
     commitAll(git, 'first');
     const tree = join(tempDir(), 'tree');
-    git('worktree', 'add', '-q', '-b', 'work', tree);
+    git('worktree', 'add', '-q', '-b', 'clara/CLA-12', tree);
     const common = join(realpathSync(dir), '.git');
-    expect(commitFolders(tree)).toEqual([
+    expect(commitFolders(tree, 'clara/CLA-12')).toEqual([
       join(common, 'worktrees', 'tree'),
       join(common, 'objects'),
-      join(common, 'refs'),
-      join(common, 'logs'),
+      join(common, 'refs', 'heads', 'clara'),
+      join(common, 'logs', 'refs', 'heads', 'clara'),
     ]);
     // The main checkout's own git folder is the shared one.
-    expect(commitFolders(dir)).toEqual([
+    expect(commitFolders(dir, 'main')).toEqual([
       common,
       join(common, 'objects'),
-      join(common, 'refs'),
-      join(common, 'logs'),
+      join(common, 'refs', 'heads'),
+      join(common, 'logs', 'refs', 'heads'),
     ]);
-    expect(commitFolders(tempDir())).toBeUndefined();
+    expect(commitFolders(tempDir(), 'main')).toBeUndefined();
+    expect(commitFolders(tree, '../../config')).toBeUndefined();
+  });
+
+  it('makes the ref folders when the branch’s ref was packed away', () => {
+    const { dir, git } = repo();
+    writeFileSync(join(dir, 'a.txt'), 'a');
+    commitAll(git, 'first');
+    git('branch', 'clara/CLA-3');
+    git('pack-refs', '--all');
+    const common = join(realpathSync(dir), '.git');
+    expect(existsSync(join(common, 'refs', 'heads', 'clara'))).toBe(false);
+    expect(commitFolders(dir, 'clara/CLA-3')).toContain(join(common, 'refs', 'heads', 'clara'));
+    expect(existsSync(join(common, 'refs', 'heads', 'clara'))).toBe(true);
   });
 });
