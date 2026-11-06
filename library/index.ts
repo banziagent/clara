@@ -101,6 +101,7 @@ export { compareWithReplay, eventsUntil, replay } from './log/replay.js';
 // The model: what a board holds.
 export type { Board, TicketLookup } from './model/board.js';
 export { activeSprintOf, lookupIn } from './model/board.js';
+export type { BranchChanges, RepoReader } from './model/changes.js';
 export { defaultConfig } from './model/defaults.js';
 export {
   formatActor,
@@ -188,6 +189,7 @@ export {
   ideaGet,
   ideaUpdate,
   type TicketReview,
+  ticketChanges,
   ticketContext,
   ticketReview,
 } from './ops/context.js';
@@ -211,6 +213,7 @@ export {
 } from './ops/project.js';
 export type { AnyOperation } from './ops/registry.js';
 export { findOperation, OPERATIONS, operationsFor } from './ops/registry.js';
+export { RUN_EVENTS_PAGE, runGet, runList } from './ops/run-reads.js';
 export { runFinish, runStart } from './ops/runs.js';
 export {
   releaseCreate,

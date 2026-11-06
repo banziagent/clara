@@ -31,6 +31,7 @@ RELEASES_DIR
 RELEASE_STATUSES
 REVIEW_MODES
 RUNTIMES
+RUN_EVENTS_PAGE
 SPRINTS_DIR
 SPRINT_STATUSES
 STATUSES
@@ -126,6 +127,8 @@ replay
 runAnswer
 runAsk
 runFinish
+runGet
+runList
 runQuery
 runStart
 seededRandom
@@ -156,6 +159,7 @@ ticketApprove
 ticketArchive
 ticketAssign
 ticketBlock
+ticketChanges
 ticketCheckpoint
 ticketClaim
 ticketComment
