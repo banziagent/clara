@@ -31,7 +31,9 @@ function served(r: Repo, actor = BY, ghMode?: string) {
   });
 }
 
-describe('approving through clara serve', () => {
+// Each landing starts git several times and the fake gh, a node process, more than once: while
+// the whole suite runs under coverage, that has taken longer than the default 20 seconds.
+describe('approving through clara serve', { timeout: 60_000 }, () => {
   it('merges the work into the base checkout, and answers what it did', async () => {
     const r = await landingRepo({ onApprove: 'merge' });
     const { status, body } = await served(r).op('ticket.approve', { id: 'APP-1' });

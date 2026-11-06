@@ -32,7 +32,9 @@ async function refusal(action: Promise<unknown>): Promise<ClaraError> {
   throw new Error('expected it to be refused');
 }
 
-describe('on_approve pr', () => {
+// Landing starts git several times and the fake gh, a node process, more than once: under the
+// whole suite with coverage, a test here has taken longer than the default 20 seconds.
+describe('on_approve pr', { timeout: 60_000 }, () => {
   it('pushes the branch and opens a pull request with a body made from the ticket', async () => {
     const r = await landingRepo();
     const plan = await planLanding(r.optionsFor());
@@ -132,7 +134,7 @@ describe('on_approve pr', () => {
   });
 });
 
-describe('on_approve merge', () => {
+describe('on_approve merge', { timeout: 60_000 }, () => {
   it('merges into the clean base checkout, then removes the run worktree and branch', async () => {
     const r = await landingRepo({ onApprove: 'merge' });
     // The run's worktree, where Clara makes it.
@@ -199,7 +201,7 @@ describe('on_approve merge', () => {
   });
 });
 
-describe('nothing to land', () => {
+describe('nothing to land', { timeout: 60_000 }, () => {
   it('when the board says none, the branch is not here, or it has nothing new', async () => {
     const none = await landingRepo({ onApprove: 'none' });
     expect(await planLanding(none.optionsFor())).toEqual({
