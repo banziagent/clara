@@ -16,7 +16,7 @@ export function oneLine(text: string, max = SUMMARY_CHARS): string {
 }
 
 /** A path inside the worktree relative to it, with `/` on every system; any other as it is. */
-function shown(path: string, cwd: string): string {
+export function shown(path: string, cwd: string): string {
   if (!isAbsolute(path)) return path;
   const inside = relative(cwd, path);
   if (inside === '' || inside.startsWith('..') || isAbsolute(inside)) return path;
