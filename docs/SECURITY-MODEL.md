@@ -258,7 +258,7 @@ gets through. Checks should not print secrets.
 - **Limit.** These guards hold for an agent that works through Clara. An agent with a shell
   in the repository can edit `.clara` by hand, or run `clara` without `--as`; a person
   reviews such work in the pull request. The permission rules are Claude Code's own, which
-  Clara writes and Claude Code enforces.
+  Clara writes and Claude Code enforces; the other agents' are below.
 - **A custom agent is only as guarded as its own flags.** The `custom` adapter starts a
   command from the agent's profile (D-108). It is trusted like a check before it runs, and it
   is started without a shell: its template is split into words by Clara, and whatever fills a
@@ -271,6 +271,51 @@ gets through. Checks should not print secrets.
   stays one word (`test/unit/conductor/custom.test.ts`), and a command run through every way a
   run ends, untrusted, changed after trust, and as a reviewer
   (`test/integration/custom-agent.test.ts`).
+- **The other agents are held by their own controls.** The adapters for Codex, Gemini CLI,
+  Antigravity CLI, Cursor CLI, OpenCode and Copilot CLI are experimental: written from each
+  agent's documentation, never run against its real CLI, and labelled so wherever Clara shows
+  them (D-112). Clara gives each the strongest controls it documents, for the one run, and
+  writes nothing into the repository or the person's home. What holds each profile:
+
+  | Agent | `guarded` | `read-only` | `auto` | Pushing refused by a rule |
+  |---|---|---|---|---|
+  | Codex | `workspace-write` sandbox, no network, plus the run branch's commit folders | read-only sandbox | its reviewer (`--approve-for-me`) | no; its sandbox has no network |
+  | Gemini CLI | `auto_edit` and an admin-tier policy of Clara's (`--admin-policy`) allowing git's reads, committing and the board's commands | `plan` | held as `guarded` | yes, in every profile |
+  | Antigravity CLI | `--mode accept-edits`; commands need the person's own settings to allow them | `--mode plan` | held as `guarded` | no; a headless run refuses any command its settings do not allow |
+  | Cursor CLI | its sandbox, plus the run branch's commit folders | `--mode ask` | held as `guarded` | no; its sandbox, as Cursor documents it, keeps commands off the network |
+  | OpenCode | inline rules (`OPENCODE_CONFIG_CONTENT`) that ask about everything, then allow reading, edits in the worktree, git's reads, committing and the board's commands | reading, searching, git's reads and Clara's tools | held as `guarded` | yes, in every profile |
+  | Copilot CLI | `--allow-tool` for writing, git's reads, committing, the board's commands and Clara's tools | git's reads and Clara's tools | its reviewer (`--assisted-approval`) | yes, in every profile, `--allow-all` included |
+
+  A headless run cannot answer a question, so what a profile does not allow is refused. Only
+  Claude Code takes a turn and a spend limit: for the others only the run's time limit binds.
+  Codex, Gemini, Antigravity and OpenCode report tokens, and only OpenCode spend, so the daily
+  ceiling counts a run of the others at its spend limit while it goes and at nothing after.
+  Gemini, Antigravity and Cursor take Clara's tools only from a file in the repository, so
+  their runs have none and end with a last message, which Clara reads.
+- **An agent's own files are trusted like a check.** Each of these agents reads files of the
+  repository by itself that can start programs or allow it more: `.codex/`, `.gemini/`,
+  `.agents/mcp_config.json`, `.cursor/`, `opencode.json`, `opencode.jsonc` and `.opencode/`,
+  and Copilot's `.mcp.json`, `.github/mcp.json` and skill folders. `clara trust` lists them
+  with the board's commands, each shown whole, or by its digest past 64 KiB or when it is not
+  text; a link is shown with where it points and followed, and changing either asks again. A
+  run of the agent starts only when what they hold is trusted, in the person's checkout and
+  again in the run's worktree before each attempt: an agent that writes such a file, to allow
+  itself more next time, gets no next attempt, and the ticket waits for a person. Clara never passes the flags that would load a repository's servers without asking
+  (`--approve-mcps`, `--trust-folder`, `--skip-trust`). Rules for one of OpenCode's own agents
+  in a trusted `opencode.json` are applied after Clara's and can widen them: trusting the file
+  is trusting what it allows. Claude Code reads none of these: Clara passes it
+  `--setting-sources user` and `--strict-mcp-config`.
+- **Tested by** each adapter's command, flag by flag and profile by profile, its rules or
+  policy, its consent lock and its parser against the documented events
+  (`test/unit/conductor/codex.test.ts`, `gemini.test.ts`, `antigravity.test.ts`,
+  `cursor.test.ts`, `opencode.test.ts` and `copilot.test.ts`; OpenCode's rules are checked
+  with its last-match-wins order); a run refused until an agent's files are trusted, and one
+  stopped after an attempt that wrote such a file (`test/integration/dispatch.test.ts`); links followed and loops
+  stopped (`test/unit/conductor/trust.test.ts`); and a file put where every shipped agent
+  looks, each listed by `clara trust` (`test/security/commands.test.ts`).
+- **Limit.** Enforcement depends on each agent's own controls, as they are documented, and
+  none of them has been run here. A sandbox or a rule the agent does not apply as documented
+  is not one Clara can see. A person reviews the work in the pull request either way.
 - **A reviewer reads and changes nothing.** The board's reviewer agent (`review.reviewer`)
   runs read-only whatever its profile says: Claude Code's `dontAsk` mode, which refuses
   without asking anything its rules do not allow, and rules that allow only reading files,

@@ -63,6 +63,7 @@ Last updated during milestone **M5** (2026-11-18). M4 ended with its fresh-eyes 
 | Budgets: the page's first load under 100 KB gzipped (69.6 KB), each lazy chunk under 60 KB (Markdown, 26.8 KB) | done | the web gate (`scripts/build-web.mjs`) |
 | Running agents (D8, D-103, D-104): `clara start`, `clara work` with waves, per-agent limits and the daily ceiling, `clara runs`, `clara logs [-f]`, `clara stop`; a worktree per run, the board's checks as its gate, a blocked run resumed with its answer | done against the fake agent of E1 | `test/integration/dispatch.test.ts`, `test/integration/work.test.ts`, `test/integration/cli-start.test.ts`, `test/integration/cli-work.test.ts`, `test/integration/cli-runs.test.ts` |
 | The Claude Code adapter and its permission profiles (`guarded`, the default, and `auto`; `open` is refused) | experimental, not tested against the real CLI, and labelled so in `clara agents`, `clara start` and `clara work` | `test/unit/conductor/claude.test.ts`, and the fake agent behind it in every test above |
+| The adapters for Codex, Gemini CLI, Antigravity CLI, Cursor CLI, OpenCode and Copilot CLI (D8, D-112): each run held by the agent's own controls for that run (sandbox, mode, policy or rules), pushing refused by a rule where the agent takes one, `auto` held as `guarded` where it has no reviewer, `open` only with consent; the files each loads by itself trusted like the checks before every attempt; only the time limit binds | experimental, not tested against the real CLI, and labelled so in `clara agents`, `clara start` and `clara work` | `test/unit/conductor/codex.test.ts`, `gemini.test.ts`, `antigravity.test.ts`, `cursor.test.ts`, `opencode.test.ts`, `copilot.test.ts`; `test/integration/dispatch.test.ts`, `test/security/commands.test.ts`; `docs/VERIFIED.md` Part 2 |
 | `clara agents` (D8, D-109): the agent programs here, with version and sign-in, and every agent the board names (profiles, routing, assignees, the reviewer) with what would stop it from starting; runs only each program's version and sign-in check, never a board's command, and never shows the account; `clara start` and `clara work` run the same check and refuse before a run | done against the fake agent of E1; the probe run against the real Claude Code 2.1.327 | `test/unit/conductor/agents.test.ts`, `test/integration/cli-agents.test.ts` |
 | Custom agents (D8, D-108): any agent with a command line, from a template in its profile (`command: aider --message {prompt}`), trusted like the checks, started without a shell, read by its commits and exit code; never a reviewer. Its permissions are its own: Clara cannot enforce them | done against a scripted command | `test/unit/conductor/custom.test.ts`, `test/integration/custom-agent.test.ts`, `test/security/commands.test.ts` |
 | Review (D9, D-105): `clara review` shows what a ticket handed in; `clara approve` lands it as a pull request (pushed, opened with `gh`, its body defused) or a local merge, refusing first what would stop it; `clara reject` discards the run's branch after a yes | done against a bare remote and a fake `gh`; not yet run against GitHub | `test/integration/cli-review.test.ts`, `test/integration/land.test.ts`, `test/unit/conductor/land.test.ts`, `test/integration/branch.test.ts` |
@@ -83,7 +84,7 @@ and `clara` answers it as an unknown command or flag.
 
 | Area | Commands and features | Milestone |
 |---|---|---|
-| The conductor | The adapters for Codex, Gemini or Antigravity, Cursor, OpenCode and Copilot CLI; setup commands proposed by `init`; the runs and review views, answering the approval bridge and landing from the web, and routing and the conductor in the settings view | M5 |
+| The conductor | Setup commands proposed by `init`; the runs and review views, answering the approval bridge and landing from the web, and routing and the conductor in the settings view | M5 |
 | The brain | Planning (`idea`, `plan`, `plan apply`, and the `clara_plan_propose` and `clara_knowledge_propose` tools), playbooks, insights (`stats`, `forecast`, `scorecard`), replay (`board --at`); the replay scrubber in the activity view and the proposed plan as a tree beside the idea | M6 |
 | GitHub native | Linking commits and branches, merge means done, `sync`, `hooks install`, the GitHub Action, `github setup`, `export --static`, `badge` | M7 |
 | Hosted | GitHub storage, sign-in, hosted MCP, the Vercel deploy | M8 |
@@ -110,8 +111,10 @@ claims are reported by `clara doctor` and released by `clara doctor --fix` (rule
 - Disk storage on Linux and Windows: the platform differences are tested here through a
   stubbed platform; the real file systems are covered when hosted CI runs on Linux, macOS
   and Windows.
-- Agent CLIs other than Claude Code: not installed here, so `clara setup` for them is built
-  from their documentation (`docs/VERIFIED.md`, read 2026-11-16) and labelled experimental.
+- Agent CLIs other than Claude Code: not installed here, so `clara setup` for them and their
+  adapters are built from their documentation (`docs/VERIFIED.md`, read 2026-11-16) and
+  labelled experimental. Whether each sandbox, mode and rule holds as documented is the
+  agent's; none has been seen to.
 - A Claude Code session that calls Clara's tools through a model: the Claude Code here had no
   sign-in it could use without touching the owner's own settings. Claude Code started the
   plugin's server and listed its tools; the calls were made over the same command

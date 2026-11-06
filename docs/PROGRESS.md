@@ -78,16 +78,19 @@ one it named; all nine are fixed with a test each (D-098).
 M5, the conductor (D8, D9, the runs and review views, Demo 1), as an epic with a ticket
 per piece. In order:
 
-1. The adapter interface and the fake agent (E1), so every run is tested without spending.
-2. Dispatch: routing, a worktree under `CLARA_HOME` on `clara/<id>-<slug>`, setup commands
-   under trust, the prompt with ticket text fenced as data, the run log under `.local`, and
-   `clara work` with `--watch`, `--once` and `--dry-run`.
-3. Permission profiles (`guarded` by default), time, turn and spend limits, a daily ceiling,
-   stop, and reconciling runs a crash left behind.
-4. Gates on the exact commit and retries; review with a second-opinion agent; approve to a
-   pull request or a local merge; request changes resumes the session.
-5. The adapters: Claude Code first, with one capped real run; the others experimental;
-   `custom` and `demo`. Then the runs and review views, and Demo 1 headless in CI.
+1. Done: the adapter interface and the fake agent (E1), so every run is tested without
+   spending.
+2. Done: dispatch: routing, a worktree under `CLARA_HOME` on `clara/<id>-<slug>`, setup
+   commands under trust, the prompt with ticket text fenced as data, the run log under
+   `.local`, and `clara work` with `--watch`, `--once` and `--dry-run`.
+3. Done: permission profiles (`guarded` by default), time, turn and spend limits, a daily
+   ceiling, stop, and reconciling runs a crash left behind.
+4. Done: gates on the exact commit and retries; review with a second-opinion agent; approve
+   to a pull request or a local merge; request changes resumes the session.
+5. Done: the adapters for Claude Code, Codex, Gemini, Antigravity, Cursor, OpenCode and
+   Copilot (all but Claude Code experimental, D-112), `custom` and `demo`; Demo 1 headless
+   in CI. Left: the one capped real run of Claude Code, the runs and review views in the
+   browser, and the evidence.
 
 ## Known problems
 
@@ -111,7 +114,8 @@ per piece. In order:
 - Windows and Linux are proven only by hosted CI, which runs by hand. Results are in each
   milestone's evidence.
 - Agent CLIs other than Claude Code are not installed on the build machine, so `clara setup`
-  for them is written from each agent's documentation and labelled experimental.
+  for them and their adapters are written from each agent's documentation and labelled
+  experimental. Whether each agent's sandbox, mode and rules hold as documented is unproven.
 - The browser journeys run in Chromium only; Firefox and Safari have not been tried. The
   screenshots are compared on macOS and on Linux; the Linux baselines came from M4's hosted
   run and were looked at before they were committed. Windows has none.

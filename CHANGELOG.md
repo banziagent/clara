@@ -116,6 +116,13 @@ is written by release-please from the commit history.
     checks, started without a shell so ticket text is always one argument, and read by its
     commits and its exit code. Clara cannot hold it to a permission profile, so it never
     reviews;
+  - adapters for Codex, Gemini CLI, Antigravity CLI, Cursor CLI, OpenCode and Copilot CLI,
+    experimental and not tested against their real CLIs: each run is held by the agent's own
+    sandbox, mode, policy or rules, given for that run alone, with pushing refused by a rule
+    where the agent takes one. The files each agent loads from a repository by itself, such
+    as `.cursor/` or `opencode.json`, are shown by `clara trust` and must be trusted before
+    it runs, and again before each attempt. Profiles may name an agent by its command
+    (`agy`, `cursor-agent`);
   - `clara agents`: the agent programs on this machine, with their version and whether they
     are signed in, and every agent the board names with what would stop it from starting.
     An adapter never run against its real CLI says so here and in `clara start`. `clara start`
