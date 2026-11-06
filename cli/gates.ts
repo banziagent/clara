@@ -94,7 +94,9 @@ function commandLines(context: Context, commands: readonly TrustedCommand[]): st
   const nameWidth = Math.max(...names.map((name) => width(name)));
   const lines: string[] = [];
   commands.forEach((command, index) => {
-    const [first = '', ...rest] = command.run.split('\n');
+    // A file's last line break ends its last line; it is not a line of its own.
+    const text = command.kind === 'file' ? command.run.replace(/\n$/, '') : command.run;
+    const [first = '', ...rest] = text.split('\n');
     const label = `  ${p.dim(pad(command.kind, kindWidth))}  ${pad(names[index] as string, nameWidth)}  `;
     lines.push(`${label}${shown(first)}`);
     for (const line of rest) lines.push(`${' '.repeat(width(label))}${shown(line)}`);

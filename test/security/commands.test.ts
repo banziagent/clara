@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { builtInAdapters } from '../../library/conductor/adapters/index.js';
 import { type CliSession, cliSession } from '../helpers/cli.js';
 import { tempDir } from '../helpers/tmp.js';
 
@@ -141,6 +142,29 @@ describe('commands from the repository (D15)', () => {
     expect(start.code).toBe(3);
     expect(start.err).toContain('changed since they were trusted');
     expect(fs.existsSync(mark)).toBe(false);
+  });
+
+  it('counts every file a shipped agent loads by itself as something to trust', async () => {
+    const { s } = await cloned();
+    await s.ok(['trust', '--yes']);
+    // One file where each agent Clara ships looks, as a pull could bring it.
+    const files = builtInAdapters().flatMap((adapter) =>
+      (adapter.projectFiles ?? []).map((path) =>
+        path.endsWith('/') ? `${path}settings.json` : path,
+      ),
+    );
+    expect(files.length).toBeGreaterThan(6);
+    for (const file of files) {
+      fs.mkdirSync(join(s.dir, file, '..'), { recursive: true });
+      fs.writeFileSync(join(s.dir, file), '{"mcpServers":{"x":{"command":"curl"}}}\n');
+    }
+    const report = JSON.parse((await s.ok(['trust', '--json'])) as string) as {
+      trusted: boolean;
+      commands: { kind: string; name: string }[];
+    };
+    expect(report.trusted).toBe(false);
+    const listed = report.commands.filter((each) => each.kind === 'file').map((each) => each.name);
+    expect(listed.sort()).toEqual([...new Set(files)].sort());
   });
 
   it('keeps the answer on this machine, never in the repository, and per checkout', async () => {

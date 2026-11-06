@@ -157,10 +157,16 @@ export async function chooseAgent(
 }
 
 /**
- * The adapter ids profiles may use for an adapter. FORMAT's example names Claude Code's
- * adapter `claude-code`; Clara's id for it is `claude`.
+ * The other names profiles may use for an adapter: the agent's own command, or its longer name.
+ * FORMAT's example names Claude Code's adapter `claude-code`; Clara's id for it is `claude`.
  */
-const ADAPTER_ALIASES: Readonly<Record<string, string>> = { 'claude-code': 'claude' };
+const ADAPTER_ALIASES: Readonly<Record<string, string>> = {
+  'claude-code': 'claude',
+  agy: 'antigravity',
+  'cursor-agent': 'cursor',
+  'gemini-cli': 'gemini',
+  'copilot-cli': 'copilot',
+};
 
 export function adapterId(name: string): string {
   return ADAPTER_ALIASES[name] ?? name;

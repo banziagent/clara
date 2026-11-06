@@ -44,13 +44,21 @@ export async function runAgents(context: Context): Promise<number> {
   const programs = table(
     report.adapters.map((adapter) => [
       p.bold(adapter.id),
-      `${adapter.title}${adapter.experimental ? p.dim(` (${EXPERIMENTAL})`) : ''}`,
+      `${adapter.title}${adapter.experimental ? p.dim(' (experimental)') : ''}`,
       found(context, adapter),
     ]),
     columns,
     1,
   );
-  const lines = [p.bold('Agent programs'), ...programs.map((line) => `  ${line}`), ''];
+  // The label in full under the table, where a narrow terminal cannot cut it short (B5).
+  const note = report.adapters.some((adapter) => adapter.experimental)
+    ? [
+        p.dim(
+          `  Experimental: ${EXPERIMENTAL.replace(/^experimental, /, '')}, written from its documentation.`,
+        ),
+      ]
+    : [];
+  const lines = [p.bold('Agent programs'), ...programs.map((line) => `  ${line}`), ...note, ''];
 
   if (report.agents.length === 0) {
     context.out([
