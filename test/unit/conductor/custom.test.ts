@@ -3,7 +3,7 @@
  * and how it reads a command that prints plain text.
  */
 import { chmodSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { AgentRequest } from '../../../library/conductor/adapter.js';
@@ -210,10 +210,12 @@ describe('the command it starts', () => {
 describe('finding the program', () => {
   it('finds a program on PATH or at a path, and only one that can run', async () => {
     const dir = tempDir('clara-custom-');
-    const program = join(dir, 'my-agent');
-    writeFileSync(program, '#!/bin/sh\nexit 0\n');
+    // Windows starts only a file with one of PATHEXT's extensions, such as npm's `.cmd` scripts.
+    const windows = process.platform === 'win32';
+    const program = join(dir, windows ? 'my-agent.cmd' : 'my-agent');
+    writeFileSync(program, windows ? '@exit /b 0\r\n' : '#!/bin/sh\nexit 0\n');
     chmodSync(program, 0o755);
-    const env = { PATH: `/nowhere:${dir}` };
+    const env = { PATH: `${join(dir, 'nowhere')}${delimiter}${dir}` };
     expect(findProgram('my-agent', env)).toBe(true);
     expect(findProgram(program, {})).toBe(true);
     expect(findProgram('my-agent', { PATH: '/nowhere' })).toBe(false);

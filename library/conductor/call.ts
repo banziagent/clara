@@ -10,6 +10,7 @@ import { basename, dirname, join } from 'node:path';
 import type { RunRecord } from '../model/run.js';
 import type { LineParser, RunEvent, SpawnSpec } from './adapter.js';
 import { tailOf } from './gates.js';
+import { type Launch, launch } from './launch.js';
 import { definedEnv, signalTree } from './process.js';
 import { maskDeep, type RunStore } from './runs.js';
 import { worktreesOf } from './worktree.js';
@@ -79,6 +80,20 @@ export function callAgent(options: CallOptions): Promise<CallOutcome> {
     for (const file of spec.files) fs.rmSync(file.path, { force: true });
   };
 
+  const env = definedEnv({ ...options.env, ...spec.env });
+  let how: Launch;
+  try {
+    how = launch(spec.command, spec.args, env);
+  } catch (error) {
+    // A word Windows cannot pass to the agent's script: the agent is not started at all.
+    removeFiles();
+    return Promise.resolve({
+      exitCode: null,
+      startError: error as NodeJS.ErrnoException,
+      stderr: '',
+    });
+  }
+
   return new Promise<CallOutcome>((resolve) => {
     const outcome: CallOutcome = { exitCode: null, stderr: '' };
     let buffered = '';
@@ -98,12 +113,13 @@ export function callAgent(options: CallOptions): Promise<CallOutcome> {
     };
     const take = (line: string) => emit(options.parse(line));
 
-    const child = spawn(spec.command, spec.args, {
+    const child = spawn(how.command, how.args, {
       cwd: spec.cwd,
-      env: definedEnv({ ...options.env, ...spec.env }),
+      env,
       stdio: ['pipe', 'pipe', 'pipe'],
       detached: process.platform !== 'win32',
       windowsHide: true,
+      windowsVerbatimArguments: how.windowsVerbatimArguments === true,
     });
 
     const settle = () => {

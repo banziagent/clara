@@ -12,8 +12,7 @@
  *   through the checks, like any agent's. It never reviews, since it cannot be made read-only.
  * - It prints text, not events. Each line is shown as it comes, and a clean exit is its result.
  */
-import fs from 'node:fs';
-import { delimiter, isAbsolute, join } from 'node:path';
+import { join } from 'node:path';
 import type {
   AgentAdapter,
   AgentRequest,
@@ -22,6 +21,7 @@ import type {
   RunEvent,
   SpawnSpec,
 } from '../adapter.js';
+import { locate } from '../launch.js';
 import { CUSTOM_ADAPTER } from '../trust.js';
 
 /** The placeholders a template may use, and what fills each. */
@@ -147,25 +147,7 @@ export function findProgram(
   program: string,
   env: Readonly<Record<string, string | undefined>>,
 ): boolean {
-  const runnable = (path: string) => {
-    try {
-      fs.accessSync(path, process.platform === 'win32' ? fs.constants.F_OK : fs.constants.X_OK);
-      return fs.statSync(path).isFile();
-    } catch {
-      return false;
-    }
-  };
-  if (isAbsolute(program) || program.includes('/') || program.includes('\\')) {
-    return runnable(program);
-  }
-  const extensions =
-    process.platform === 'win32'
-      ? ['', ...(env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';').map((ext) => ext.toLowerCase())]
-      : [''];
-  return (env.PATH ?? env.Path ?? '')
-    .split(delimiter)
-    .filter((dir) => dir !== '')
-    .some((dir) => extensions.some((ext) => runnable(join(dir, program + ext))));
+  return locate(program, env) !== undefined;
 }
 
 /** Terminal escapes (colour, cursor, titles), then any other control character but a tab. */

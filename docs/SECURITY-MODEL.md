@@ -271,6 +271,18 @@ gets through. Checks should not print secrets.
   stays one word (`test/unit/conductor/custom.test.ts`), and a command run through every way a
   run ends, untrusted, changed after trust, and as a reviewer
   (`test/integration/custom-agent.test.ts`).
+- **No agent is started through a shell, on Windows either (D-114).** Windows starts an npm
+  installed agent, a `.cmd` script, only through cmd.exe. Clara finds the script on `PATH`
+  itself, never in the folder the agent runs in, which is a worktree the agent can write to.
+  It then gives cmd.exe the script's path and each word escaped for both of cmd.exe's readings
+  of it, so `&`, `|`, `%`, `!`, `^` and quotes in a word stand only for themselves. A word with
+  a line break cannot be escaped for cmd.exe, so it is refused before anything starts. The
+  probe that asks an agent for its version starts it the same way.
+- **Tested by** a property test that any word comes through both readings as itself, with
+  nothing left for cmd.exe to act on, the search order on `PATH` for each system, and on
+  Windows awkward words passed through a real `.cmd` script and the smoke script's run of a
+  `claude.cmd` (`test/unit/conductor/launch.test.ts`,
+  `test/integration/claude-smoke.test.ts`).
 - **The other agents are held by their own controls.** The adapters for Codex, Gemini CLI,
   Antigravity CLI, Cursor CLI, OpenCode and Copilot CLI are experimental: written from each
   agent's documentation, never run against its real CLI, and labelled so wherever Clara shows
