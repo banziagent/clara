@@ -28,6 +28,7 @@ import { parseTicket, serializeTicket } from '../format/ticket.js';
 import type { LoadedLog } from '../log/log.js';
 import { highestAllocated, loadLog, makeEvent, newestLoggedId } from '../log/log.js';
 import type { Board, TicketLookup } from '../model/board.js';
+import type { RepoReader } from '../model/changes.js';
 import {
   normalizeSprintId,
   normalizeTicketId,
@@ -59,6 +60,7 @@ export interface TransactionContext {
   actor: string;
   cache?: BoardCache;
   local?: LocalStore;
+  repo?: RepoReader;
   /** How an operation that waits on something waits. Tests pass one that moves a fake clock. */
   sleep?(ms: number): Promise<void>;
 }
@@ -107,6 +109,8 @@ export class Transaction {
   readonly actor: string;
   readonly actorKind: ActorKind;
   readonly local: LocalStore | undefined;
+  /** The git checkout the board lives in, where there is one. */
+  readonly repo: RepoReader | undefined;
   readonly sleep: (ms: number) => Promise<void>;
   /** The moment of the transaction, as a `Date`, an ISO timestamp and a `YYYY-MM-DD` date. */
   readonly now: Date;
@@ -148,6 +152,7 @@ export class Transaction {
     this.actorKind = parseActor(context.actor).kind;
     this.cache = context.cache;
     this.local = context.local;
+    this.repo = context.repo;
     this.sleep = context.sleep ?? wait;
     this.now = context.env.clock.now();
     this.ts = isoSeconds(this.now);

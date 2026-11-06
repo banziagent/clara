@@ -113,6 +113,10 @@ const OVERRIDES: Record<string, string> = {
   'run.finish.reason': 'Why the run ended as it did, when it did not end in review.',
   'run.answer.id': 'The ticket the run is working on: 12, gen-12 or GEN-12.',
   'run.answer.note': 'A word for the agent: why it is denied, or what to watch for.',
+  'run.list.ticket': 'Only the runs of this ticket: 12, gen-12 or GEN-12.',
+  'run.list.limit': 'At most this many runs, newest first. Default 20.',
+  'run.get.from':
+    'The first event to show, counted from 0: the next of the last answer. Default 0.',
   'ticket.list.query': 'A query, such as status:todo assignee:me. See docs/QUERY.md.',
   'ticket.next.limit': 'How many tickets to suggest, best first. Default 1.',
   'activity.list.limit': 'How many events, newest first. Default 50.',

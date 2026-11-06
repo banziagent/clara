@@ -15,7 +15,9 @@ import {
 } from '../format/body.js';
 import { IDEA_PATH } from '../format/paths.js';
 import { concerns, effectiveEvents, movedCreations } from '../log/log.js';
+import { branchChangesSchema, DIFF_CHARS } from '../model/changes.js';
 import type { Event, Ticket } from '../model/types.js';
+import { isBranchName } from '../model/values.js';
 import { unmetDependencies } from '../rules/deps.js';
 import { judgeRun } from '../rules/review.js';
 import { idIn, ticketOut } from './common.js';
@@ -470,6 +472,50 @@ export const ticketReview = defineOperation({
       });
     }
     return result;
+  },
+});
+
+export const ticketChanges = defineOperation({
+  name: 'ticket.changes',
+  title: 'Show what a ticket’s branch changes',
+  description:
+    'The files a ticket’s branch changes since it left the base branch, with the lines each adds and removes, and the diff itself, cut at 400,000 characters. The branch is the one handed in for review, or else the ticket’s own. It is read from the git checkout the board lives in, so it works where the branch is, and not in the hosted app. Read only.',
+  input: z.strictObject({ id: idIn }),
+  output: branchChangesSchema,
+  callers: PEOPLE_AND_AGENTS,
+  doors: ['rest', 'sdk'],
+  readOnly: true,
+  async run(tx, input) {
+    const ticket = tx.anyTicket(input.id);
+    const completed = ticketEvents(ticket.id, (await tx.log()).events).own.find(
+      (event) => event.kind === 'completed',
+    );
+    const named =
+      (completed === undefined ? undefined : text(completed, 'branch')) ?? ticket.branch;
+    if (named === undefined || !isBranchName(named)) {
+      throw fail(
+        'NO_CHANGES',
+        `${ticket.id} has no branch, so there are no changes to show.`,
+        'A ticket gets a branch when an agent starts on it, or when one is set with `clara edit <id> --branch <name>`.',
+        { ticket: ticket.id },
+      );
+    }
+    const base = tx.config.conductor.base_branch;
+    const changes =
+      tx.repo === undefined ? undefined : await tx.repo.changes(base, named, DIFF_CHARS);
+    if (changes === undefined) {
+      throw fail(
+        'NO_CHANGES',
+        tx.repo === undefined
+          ? `The changes on ${named} are read from git, and this board has no checkout here.`
+          : `The branch ${named} of ${ticket.id}, or the base branch ${base}, is not in this checkout.`,
+        tx.repo === undefined
+          ? 'Read them where the board is checked out, with `clara serve`, or on the pull request.'
+          : 'Fetch the branch with `git fetch`, or read the changes where the work was done.',
+        { ticket: ticket.id, branch: named },
+      );
+    }
+    return changes;
   },
 });
 

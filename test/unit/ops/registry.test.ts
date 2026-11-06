@@ -8,6 +8,7 @@ import { DOORS } from '../../../library/ops/define.js';
 import * as doctor from '../../../library/ops/doctor.js';
 import * as project from '../../../library/ops/project.js';
 import { findOperation, OPERATIONS, operationsFor } from '../../../library/ops/registry.js';
+import * as runReads from '../../../library/ops/run-reads.js';
 import * as runs from '../../../library/ops/runs.js';
 import * as sprints from '../../../library/ops/sprints.js';
 import * as tickets from '../../../library/ops/tickets.js';
@@ -26,6 +27,7 @@ describe('the operations registry', () => {
       context,
       doctor,
       project,
+      runReads,
       runs,
       sprints,
       tickets,

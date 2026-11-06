@@ -4,16 +4,16 @@
  * `.clara/.local`, which is never committed, so these see only the runs started here.
  */
 import { hostname } from 'node:os';
-import { askStore } from '../library/conductor/asks.js';
 import { reconcile } from '../library/conductor/dispatch.js';
 import { processAlive } from '../library/conductor/process.js';
-import { dailySpend, type RunStore, runStore } from '../library/conductor/runs.js';
+import { type DailySpend, type RunStore, runStore } from '../library/conductor/runs.js';
 import { ULID } from '../library/env.js';
 import { fail } from '../library/errors.js';
 import type { Ask } from '../library/model/ask.js';
 import { isTicketId, normalizeTicketId } from '../library/model/ids.js';
 import type { RunLogLine, RunOutcome, RunRecord } from '../library/model/run.js';
 import { loadBoard } from '../library/ops/load.js';
+import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { askLines } from './asks.js';
 import { dollars, firstLine, indent, plural, table, took, when } from './print.js';
 import type { Context } from './run.js';
@@ -125,18 +125,8 @@ async function findRun(
 }
 
 export async function runRuns(context: Context, input: Record<string, unknown>): Promise<number> {
-  const store = storeOf(context);
   const session = context.session();
   const now = session.env.clock.now();
-  const { runs: all, unreadable } = await store.list();
-  for (const key of unreadable)
-    context.warn(`The run record ${key} could not be read; it was left alone.`);
-  let runs = all;
-  if (typeof input.ticket === 'string') {
-    const { config } = await loadBoard(session.storage);
-    const ticket = normalizeTicketId(input.ticket, config.key);
-    runs = runs.filter((run) => run.ticket === ticket);
-  }
   const limit = input.limit === undefined ? 20 : Number(input.limit);
   if (!Number.isInteger(limit) || limit < 1) {
     throw fail(
@@ -145,23 +135,24 @@ export async function runRuns(context: Context, input: Record<string, unknown>):
       'Write --limit 50.',
     );
   }
-  const { config } = await loadBoard(session.storage);
-  const day = dailySpend(all, now, config.conductor.daily_budget_usd);
-  const shown = runs.slice(0, limit);
-  // What the agents of runs still going wait on a person for (D-107).
-  const asks = session.local === undefined ? undefined : askStore(session.local);
-  const waiting: Ask[] = [];
-  for (const run of runs.filter((one) => one.state !== 'finished')) {
-    waiting.push(...((await asks?.waiting(run.id)) ?? []));
-  }
-
+  const listed = await context.call<{
+    runs: RunRecord[];
+    total: number;
+    day: DailySpend;
+    going: number;
+    waiting: Ask[];
+  }>(findOperation('run.list') as AnyOperation, {
+    ...(typeof input.ticket === 'string' && { ticket: input.ticket }),
+    limit,
+  });
+  const { runs: shown, total, day, going, waiting } = listed.value;
   if (context.globals.json) {
-    context.json({ runs: shown, total: runs.length, day, waiting });
+    context.json({ runs: shown, total, day, waiting });
     return 0;
   }
   if (context.globals.quiet) return 0;
   const p = context.printer.paint;
-  if (runs.length === 0) {
+  if (total === 0) {
     context.out([
       typeof input.ticket === 'string'
         ? 'No runs of that ticket on this machine.'
@@ -179,13 +170,11 @@ export async function runRuns(context: Context, input: Record<string, unknown>):
     when(run.started),
     p.dim(run.id),
   ]);
-  const going = runs.filter((run) => run.state !== 'finished').length;
-  const more =
-    runs.length > shown.length ? p.dim(` (newest ${shown.length}; --limit shows more)`) : '';
+  const more = total > shown.length ? p.dim(` (newest ${shown.length}; --limit shows more)`) : '';
   context.out([
     ...table(rows, context.printer.columns, 2),
     '',
-    `${plural(runs.length, 'run')}${going > 0 ? `, ${going} going` : ''}${more}.`,
+    `${plural(total, 'run')}${going > 0 ? `, ${going} going` : ''}${more}.`,
     p.dim(
       `Agents here spent ${dollars(day.spent)} in the last 24 hours, of a ${dollars(day.ceiling)} daily ceiling.`,
     ),

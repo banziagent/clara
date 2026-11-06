@@ -15,6 +15,7 @@ import type { Readable, Writable } from 'node:stream';
 import type { AgentAdapter } from '../library/conductor/adapter.js';
 import { type Env, systemEnv } from '../library/env.js';
 import { type ClaraError, closest, fail, isClaraError, toClaraError } from '../library/errors.js';
+import { gitRepoReader } from '../library/git/reader.js';
 import { describeIssues, type SchemaIssue } from '../library/model/schemas.js';
 import { execute, type Result, type Session } from '../library/ops/engine.js';
 import { loadBoard } from '../library/ops/load.js';
@@ -204,6 +205,7 @@ function makeContext(io: CliIO, globals: Globals): Context {
       session = {
         storage: diskStorage(place.dir),
         local: diskLocalStore(place.dir),
+        repo: gitRepoReader(place.root),
         env: io.clock ?? systemEnv(),
         cache: kept.cache,
       };

@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. |
-| `POST /api/ops/<name>` | Runs one of the 50 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 53 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 
 Anything else under `/api/` is 404, and any other path is a file of the web app or 404.
@@ -88,6 +88,7 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`ticket.get`](#ticketget) | Show a ticket | yes |
 | [`ticket.context`](#ticketcontext) | Gather what a ticket needs | yes |
 | [`ticket.review`](#ticketreview) | Show what a ticket handed in | yes |
+| [`ticket.changes`](#ticketchanges) | Show what a ticket’s branch changes | yes |
 | [`ticket.list`](#ticketlist) | List tickets | yes |
 | [`ticket.next`](#ticketnext) | Find the next ticket to work on | yes |
 | [`ticket.update`](#ticketupdate) | Edit a ticket |  |
@@ -104,6 +105,8 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`ticket.request_changes`](#ticketrequest_changes) | Send work back for changes |  |
 | [`ticket.reject`](#ticketreject) | Reject work in review |  |
 | [`run.answer`](#runanswer) | Answer a run that asked to use a tool |  |
+| [`run.list`](#runlist) | List the agent runs on this machine | yes |
+| [`run.get`](#runget) | Show what an agent did in a run | yes |
 | [`ticket.link`](#ticketlink) | Link two tickets |  |
 | [`ticket.unlink`](#ticketunlink) | Remove a link between two tickets |  |
 | [`ticket.rank`](#ticketrank) | Reorder a ticket |  |
@@ -243,6 +246,16 @@ It takes an empty object, `{}`.
 **Show what a ticket handed in.** What a reviewer reads: the summary, commit, branch and pull request of the latest completion, the checks recorded on that commit, the acceptance criteria and description, and what reviewers said since. Read only; a ticket never handed in has no `handed_in`.
 
 `POST /api/ops/ticket.review`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
+
+### ticket.changes
+
+**Show what a ticket’s branch changes.** The files a ticket’s branch changes since it left the base branch, with the lines each adds and removes, and the diff itself, cut at 400,000 characters. The branch is the one handed in for review, or else the ticket’s own. It is read from the git checkout the board lives in, so it works where the branch is, and not in the hosted app. Read only.
+
+`POST /api/ops/ticket.changes`. Reads only.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -444,6 +457,28 @@ It takes an empty object, `{}`.
 | `allow` | true or false | yes | True to let the agent go ahead, false to deny it. |
 | `ask` | string |  | The question to answer: its id, a ULID. The oldest still waiting when left out. |
 | `note` | string, up to 2000 characters |  | A word for the agent: why it is denied, or what to watch for. |
+
+### run.list
+
+**List the agent runs on this machine.** The runs started on this machine, newest first, each with its ticket, state or outcome, agent, attempts, limits and spend. Also what agents here spent in the last 24 hours against conductor.daily_budget_usd, and the questions runs still going wait on a person for. Name a ticket for its runs only. Runs are kept in .clara/.local, which is never committed, so each checkout sees its own.
+
+`POST /api/ops/run.list`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `ticket` | string, up to 40 characters |  | Only the runs of this ticket: 12, gen-12 or GEN-12. |
+| `limit` | whole number from 1 to 500 |  | At most this many runs, newest first. Default 20. |
+
+### run.get
+
+**Show what an agent did in a run.** One run on this machine: its record, and what its agent did, event by event: what it said, the tools it used, what it asked and was refused, and what each attempt spent. Events come from `from` on, at most 500 at a time, and `next` is where to ask from next, so a run still going can be followed. Also the questions it waits on a person for.
+
+`POST /api/ops/run.get`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `run` | string | yes | The run: its id, a ULID. |
+| `from` | whole number from 0 to 9007199254740991 |  | The first event to show, counted from 0: the next of the last answer. Default 0. |
 
 ### ticket.link
 

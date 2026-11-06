@@ -5,7 +5,7 @@
 import { activityInbox, activityList, activityUndo } from './activity.js';
 import { runAnswer, runAsk } from './asks.js';
 import { boardGet } from './board.js';
-import { ideaGet, ideaUpdate, ticketContext, ticketReview } from './context.js';
+import { ideaGet, ideaUpdate, ticketChanges, ticketContext, ticketReview } from './context.js';
 import type { Door, Operation } from './define.js';
 import { doctorCheck, doctorFix } from './doctor.js';
 import {
@@ -19,6 +19,7 @@ import {
   viewList,
   viewSave,
 } from './project.js';
+import { runGet, runList } from './run-reads.js';
 import { runFinish, runStart } from './runs.js';
 import {
   releaseCreate,
@@ -77,6 +78,7 @@ export const OPERATIONS: readonly AnyOperation[] = [
   ticketGet,
   ticketContext,
   ticketReview,
+  ticketChanges,
   ticketList,
   ticketNext,
   ticketUpdate,
@@ -97,6 +99,8 @@ export const OPERATIONS: readonly AnyOperation[] = [
   runFinish,
   runAsk,
   runAnswer,
+  runList,
+  runGet,
   ticketLink,
   ticketUnlink,
   ticketRank,

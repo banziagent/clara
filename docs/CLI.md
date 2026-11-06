@@ -1247,6 +1247,8 @@ clara runs 12
 clara runs --json
 ```
 
+Runs `run.list`.
+
 ### clara logs
 
 Show what an agent did in a run, and follow it with -f.
@@ -1393,6 +1395,7 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `NOT_FOUND` | `error` | 1 | No such ticket, sprint, agent or file. |
 | `NO_RUN` | `error` | 1 | No run on this machine matches, or the one that does has ended. |
 | `NO_ASK` | `error` | 1 | No question from a run on this machine is waiting for that answer. |
+| `NO_CHANGES` | `error` | 1 | The ticket has no branch whose changes can be read here. |
 | `ALREADY_EXISTS` | `error` | 1 | It already exists. |
 | `PARSE_ERROR` | `error` | 1 | A file in the board could not be read. |
 | `UNSUPPORTED_VERSION` | `error` | 1 | The board was written by a newer version of Clara. |

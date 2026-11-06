@@ -719,7 +719,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     description:
       'Lists the runs started on this machine, newest first: the ticket, how the run ended or that it is still going, the agent, how long it took, what it spent, when it started and its id. Name a ticket to see only its runs. Runs are kept in .clara/.local, which is never committed, so each checkout sees its own. The last line says what agents here spent in the last 24 hours, against conductor.daily_budget_usd.',
     args: [{ key: 'ticket', optional: true }],
-    uses: [],
+    uses: ['run.list'],
     flags: [
       {
         key: 'limit',

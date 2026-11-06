@@ -21,7 +21,16 @@ export function diffStat(
   base: string,
   branch: string,
 ): { path: string; added: number; removed: number }[] | undefined {
-  const ran = git(root, ['diff', '--numstat', '--no-renames', '-z', `${base}...${branch}`, '--']);
+  const ran = git(root, [
+    'diff',
+    '--numstat',
+    '--no-renames',
+    '--no-ext-diff',
+    '--no-textconv',
+    '-z',
+    `${base}...${branch}`,
+    '--',
+  ]);
   if (!ran.ok) return undefined;
   const files: { path: string; added: number; removed: number }[] = [];
   for (const entry of ran.stdout.split('\0')) {
@@ -48,7 +57,14 @@ export function branchDiff(
   branch: string,
   limit: number,
 ): { text: string; cut: boolean } | undefined {
-  const ran = git(root, ['diff', '--no-color', '--no-ext-diff', `${base}...${branch}`, '--']);
+  const ran = git(root, [
+    'diff',
+    '--no-color',
+    '--no-ext-diff',
+    '--no-textconv',
+    `${base}...${branch}`,
+    '--',
+  ]);
   if (!ran.ok) return undefined;
   if (ran.stdout.length <= limit) return { text: ran.stdout, cut: false };
   const end = ran.stdout.lastIndexOf('\n', limit);

@@ -11,6 +11,7 @@ import type { Env } from '../env.js';
 import { fail, isClaraError } from '../errors.js';
 import { archivePath, CONFIG_PATH, ticketPath } from '../format/paths.js';
 import type { Board } from '../model/board.js';
+import type { RepoReader } from '../model/changes.js';
 import { parseActor } from '../model/ids.js';
 import { describeIssues, schemaIssues } from '../model/schemas.js';
 import type { Event, Ticket } from '../model/types.js';
@@ -27,6 +28,8 @@ export interface Session {
   env: Env;
   /** Machine-local state. Without it, undo is not available. */
   local?: LocalStore;
+  /** The git checkout the board lives in, read for review. Without it, no diff is shown. */
+  repo?: RepoReader;
   /** Keeps parsed files between operations. */
   cache?: BoardCache;
   /** Check every result against the operation's output schema. On in tests. */
@@ -199,6 +202,7 @@ export async function execute<I, O>(
       actor,
       cache: session.cache,
       local: session.local,
+      ...(session.repo === undefined ? {} : { repo: session.repo }),
       sleep,
     });
     if (!operation.readOnly) await tx.followLog();
