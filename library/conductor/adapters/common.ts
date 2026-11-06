@@ -63,9 +63,12 @@ export function pointer(request: AgentRequest): string {
   return `Your instructions and your work for this run are in the file ${promptPath(request)}. Read all of it before you do anything else, then do what it says.`;
 }
 
-/** The version a CLI prints, such as `0.48.1` in `codex-cli 0.48.1`. */
+/**
+ * The version a CLI prints, such as `0.48.1` in `codex-cli 0.48.1`, without the full stop of a
+ * sentence it ends (`version 1.0.112.`).
+ */
 export function versionIn(text: string): string | undefined {
-  return /\d+\.\d+\.\d+[\w.+-]*/.exec(text)?.[0];
+  return /\d+\.\d+\.\d+[\w.+-]*/.exec(text)?.[0].replace(/[.+-]+$/, '');
 }
 
 /**
