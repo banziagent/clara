@@ -10,6 +10,7 @@
  * and sends it in a header of its own (`KEY_HEADER`).
  */
 import { type Context, Hono } from 'hono';
+import type { ApproveAnswer } from '../library/conductor/approve.js';
 import { isClaraError } from '../library/errors.js';
 import type { Session } from '../library/ops/engine.js';
 import { execute } from '../library/ops/engine.js';
@@ -56,6 +57,12 @@ export interface AppOptions {
   local?: LocalGuard;
   /** What the page says on every screen when the board is a simulation, as `clara demo`'s is. */
   simulation?: string;
+  /**
+   * Approves a ticket in place of the plain operation, landing the work in the checkout as
+   * `clara approve` does (D-115). `clara serve` gives one; an app without a checkout, as the
+   * hosted app, runs nothing, and leaves it out to approve only.
+   */
+  approve?(caller: Caller, input: unknown): Promise<ApproveAnswer>;
   /** Told of anything that escaped an operation and was not a ClaraError: a bug. */
   onBug?(error: unknown): void;
 }
@@ -154,8 +161,11 @@ export function createApp(options: AppOptions): Hono {
       } catch {
         return refuse(c, 'BAD_JSON');
       }
-      const { session, actor } = await options.caller(c.req.raw);
-      const result = await execute(operation, session, actor, input);
+      const caller = await options.caller(c.req.raw);
+      const result =
+        operation.name === 'ticket.approve' && options.approve !== undefined
+          ? await options.approve(caller, input)
+          : await execute(operation, caller.session, caller.actor, input);
       return c.json({
         ok: true,
         value: result.value,

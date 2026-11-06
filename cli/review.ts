@@ -9,15 +9,8 @@
  * that would stop the landing is checked before the approval is recorded, so a refusal leaves
  * the ticket as it was.
  */
-import { reconcile } from '../library/conductor/dispatch.js';
-import {
-  closeTicketWorktree,
-  type Landed,
-  type LandOptions,
-  land,
-  planLanding,
-} from '../library/conductor/land.js';
-import { runStore } from '../library/conductor/runs.js';
+import { approveAndLand, refuseActiveRun as refuseRun } from '../library/conductor/approve.js';
+import { closeTicketWorktree, type Landed, type LandOptions } from '../library/conductor/land.js';
 import { claraHome } from '../library/conductor/trust.js';
 import { isRunBranch, worktreeFolder } from '../library/conductor/worktree.js';
 import { fail } from '../library/errors.js';
@@ -85,21 +78,8 @@ function changesOf(
 }
 
 /** Refuses when a run on this machine is working the ticket: its worktree is in use. */
-async function refuseActiveRun(context: Context, id: string): Promise<void> {
-  const session = context.session();
-  if (session.local === undefined) return;
-  // Runs a crash left behind end here first, so only a run still going is in the way.
-  await reconcile(session, { env: context.io.env });
-  const { runs } = await runStore(session.local, { env: context.io.env }).list();
-  const going = runs.find((run) => run.ticket === id && run.state !== 'finished');
-  if (going !== undefined) {
-    throw fail(
-      'RUN_ACTIVE',
-      `${id} has a run going on this machine: ${going.id}, of agent:${going.agent}.`,
-      `Wait for it to end, or stop it with \`clara stop ${id}\`, then try again.`,
-      { ticket: id, run: going.id },
-    );
-  }
+function refuseActiveRun(context: Context, id: string): Promise<void> {
+  return refuseRun({ session: context.session(), env: context.io.env }, id);
 }
 
 // -----------------------------------------------------------------------------------------
@@ -272,41 +252,22 @@ export async function runApprove(
 
   const review = await reviewOf(context, String(input.id));
   const id = review.ticket.id;
-  const options = landOptions(context, by, id);
-
-  if (review.ticket.status === 'done') {
-    // Approved already: approving again lands what is still to land, as after a failure.
-    const plan = await planLanding(options);
-    if (plan.how === 'none') {
-      throw fail(
-        'APPROVE_STATUS',
-        `${id} is approved already, and has nothing left to land: ${plan.why}`,
-        `See what it handed in with \`clara review ${id}\`.`,
-        { ticket: id, status: 'done' },
-      );
-    }
-    await refuseActiveRun(context, id);
-    const landed = await land(options, plan);
+  const status = review.ticket.status;
+  const { result, landed, failure } = await approveAndLand(
+    landOptions(context, by, id),
+    status,
+    () => context.call<{ ticket: Ticket }>(op('ticket.approve'), approval),
+  );
+  if (result === undefined) {
+    // Approved already, and landed now.
     if (context.globals.json) context.json({ ticket: review.ticket, landed });
-    else if (!context.globals.quiet) context.out(landedLines(context, landed));
+    else if (!context.globals.quiet && landed !== undefined) {
+      context.out(landedLines(context, landed));
+    }
     return 0;
   }
-
-  if (review.ticket.status !== 'in_review') return approveOnly(context, spec, approval);
-
-  // Everything that would stop the landing is found before the approval is recorded.
-  const plan = await planLanding(options);
-  if (plan.how !== 'none') await refuseActiveRun(context, id);
-  const result = await context.call<{ ticket: Ticket }>(op('ticket.approve'), approval);
-  let landed: Landed | undefined;
-  let failure: unknown;
-  try {
-    landed = await land(options, plan);
-  } catch (error) {
-    failure = error;
-  }
   if (context.globals.json) {
-    if (failure === undefined) context.json({ ...result.value, landed });
+    if (failure === undefined) context.json({ ...result.value, ...(landed && { landed }) });
   } else if (!context.globals.quiet || failure !== undefined) {
     context.out([
       ...readable(context, spec, input, result.value, result.changed),

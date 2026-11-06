@@ -8,111 +8,11 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { type LandOptions, land, planLanding } from '../../library/conductor/land.js';
+import { land, planLanding } from '../../library/conductor/land.js';
 import { worktreeFolder } from '../../library/conductor/worktree.js';
-import { systemEnv } from '../../library/env.js';
 import { type ClaraError, isClaraError } from '../../library/errors.js';
 import { loadLog } from '../../library/log/log.js';
-import type { Ticket } from '../../library/model/types.js';
-import { execute, type Session } from '../../library/ops/engine.js';
-import { loadBoard } from '../../library/ops/load.js';
-import { ticketCreate } from '../../library/ops/tickets.js';
-import { ticketApprove, ticketClaim, ticketComplete } from '../../library/ops/workflow.js';
-import { diskLocalStore, diskStorage } from '../../library/storage/fs.js';
-import { fakeGh } from '../helpers/agents.js';
-import { cliSession } from '../helpers/cli.js';
-import { tempDir } from '../helpers/tmp.js';
-
-const BY = 'ada-lovelace';
-const AGENT = 'agent:claude';
-const RUN_BRANCH = 'clara/APP-1-sign-in-with-a-link';
-
-interface RepoOptions {
-  onApprove?: 'pr' | 'merge' | 'none';
-  /** Give the repository a remote named origin: a bare repository next to it. */
-  remote?: boolean;
-  branch?: string;
-}
-
-async function repo(options: RepoOptions = {}) {
-  const s = cliSession({ git: true });
-  writeFileSync(join(s.dir, 'README.md'), '# app\n');
-  s.git('add', 'README.md');
-  s.git('commit', '-q', '-m', 'readme');
-  await s.ok(['init', '--yes', '--key', 'APP']);
-  if (options.onApprove !== undefined) {
-    await s.ok(['config', 'conductor.on_approve', options.onApprove]);
-  }
-  const home = tempDir('clara-land-');
-  const remote = join(home, 'remote.git');
-  if (options.remote !== false) {
-    s.git('init', '-q', '--bare', remote);
-    s.git('remote', 'add', 'origin', remote);
-  }
-  const dir = join(s.dir, '.clara');
-  const session: Session = {
-    storage: diskStorage(dir),
-    local: diskLocalStore(dir),
-    env: systemEnv(),
-  };
-  const branch = options.branch ?? RUN_BRANCH;
-
-  // The work, on its own branch, as a run leaves it.
-  s.git('switch', '-q', '-c', branch);
-  mkdirSync(join(s.dir, 'src'), { recursive: true });
-  writeFileSync(join(s.dir, 'src', 'link.ts'), 'export const TTL_MINUTES = 15;\n');
-  s.git('add', 'src');
-  s.git('commit', '-q', '-m', 'sign in with a link');
-  const commit = s.git('rev-parse', 'HEAD').trim();
-  s.git('switch', '-q', 'main');
-
-  await execute(ticketCreate, session, BY, {
-    title: 'Sign in with a link',
-    description: 'Send a link that signs the person in. Ask @octocat, who fixes #12 elsewhere.',
-    criteria: ['Links expire after 15 minutes', 'A used link cannot be used again'],
-  });
-  await execute(ticketClaim, session, AGENT, { id: 'APP-1' });
-  await execute(ticketComplete, session, AGENT, {
-    id: 'APP-1',
-    summary: 'Links expire after 15 minutes. Closes #3.',
-    commit,
-    branch,
-  });
-
-  const log = join(home, 'gh.jsonl');
-  const optionsFor = (env: Record<string, string> = {}): LandOptions => ({
-    root: s.dir,
-    home,
-    session,
-    env: { ...process.env, FAKE_GH_LOG: log, ...env },
-    by: BY,
-    ticket: 'APP-1',
-    gh: fakeGh(),
-  });
-  return {
-    s,
-    root: s.dir,
-    home,
-    remote,
-    session,
-    branch,
-    commit,
-    optionsFor,
-    async approve() {
-      await execute(ticketApprove, session, BY, { id: 'APP-1' });
-    },
-    async ticket(): Promise<Ticket> {
-      return (await loadBoard(session.storage)).tickets.get('APP-1') as Ticket;
-    },
-    calls(): { args: string[]; body: string | null; env: Record<string, string | null> }[] {
-      if (!existsSync(log)) return [];
-      return readFileSync(log, 'utf8')
-        .trim()
-        .split('\n')
-        .map((line) => JSON.parse(line));
-    },
-  };
-}
+import { AGENT, BY, landingRepo, RUN_BRANCH } from '../helpers/landing.js';
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, {
@@ -134,7 +34,7 @@ async function refusal(action: Promise<unknown>): Promise<ClaraError> {
 
 describe('on_approve pr', () => {
   it('pushes the branch and opens a pull request with a body made from the ticket', async () => {
-    const r = await repo();
+    const r = await landingRepo();
     const plan = await planLanding(r.optionsFor());
     expect(plan).toEqual({ how: 'pr', id: 'APP-1', branch: RUN_BRANCH, base: 'main', commits: 1 });
     // Planning changes nothing.
@@ -186,7 +86,7 @@ describe('on_approve pr', () => {
   });
 
   it('takes the pull request gh says is already open for the branch', async () => {
-    const r = await repo();
+    const r = await landingRepo();
     const plan = await planLanding(r.optionsFor());
     await r.approve();
     const landed = await land(r.optionsFor({ FAKE_GH_MODE: 'exists' }), plan);
@@ -195,7 +95,7 @@ describe('on_approve pr', () => {
   });
 
   it('fails with what gh said when it cannot open one, and approving again lands it', async () => {
-    const r = await repo();
+    const r = await landingRepo();
     const plan = await planLanding(r.optionsFor());
     await r.approve();
     const error = await refusal(land(r.optionsFor({ FAKE_GH_MODE: 'fail' }), plan));
@@ -209,14 +109,16 @@ describe('on_approve pr', () => {
     expect(await land(r.optionsFor(), again)).toMatchObject({ how: 'pr', existed: false });
   });
 
-  it('refuses before anything changes without a remote or a gh that starts', async () => {
-    const lonely = await repo({ remote: false });
+  it('refuses before anything changes without a remote', async () => {
+    const lonely = await landingRepo({ remote: false });
     const noRemote = await refusal(planLanding(lonely.optionsFor()));
     expect(noRemote.code).toBe('LAND_BLOCKED');
     expect(noRemote.message).toContain('no remote named origin');
     expect(noRemote.hint).toContain('conductor.on_approve merge');
+  });
 
-    const r = await repo();
+  it('refuses before anything changes without a gh that starts', async () => {
+    const r = await landingRepo();
     const broken = await refusal(planLanding(r.optionsFor({ FAKE_GH_MODE: 'broken' })));
     expect(broken.code).toBe('LAND_BLOCKED');
     expect(broken.hint).toContain('https://cli.github.com');
@@ -232,7 +134,7 @@ describe('on_approve pr', () => {
 
 describe('on_approve merge', () => {
   it('merges into the clean base checkout, then removes the run worktree and branch', async () => {
-    const r = await repo({ onApprove: 'merge' });
+    const r = await landingRepo({ onApprove: 'merge' });
     // The run's worktree, where Clara makes it.
     const tree = worktreeFolder(r.home, r.root, 'APP-1');
     mkdirSync(dirname(tree), { recursive: true });
@@ -264,14 +166,14 @@ describe('on_approve merge', () => {
   });
 
   it("keeps a branch a person named, which is theirs, not Clara's", async () => {
-    const r = await repo({ onApprove: 'merge', branch: 'feature/sign-in' });
+    const r = await landingRepo({ onApprove: 'merge', branch: 'feature/sign-in' });
     const landed = await land(r.optionsFor(), await planLanding(r.optionsFor()));
     expect(landed).toMatchObject({ how: 'merge', deleted: false });
     expect(git(r.root, 'branch', '--list', 'feature/sign-in')).toContain('feature/sign-in');
   });
 
   it('refuses a checkout on another branch, with changes, or a branch that conflicts', async () => {
-    const r = await repo({ onApprove: 'merge' });
+    const r = await landingRepo({ onApprove: 'merge' });
     r.s.git('switch', '-q', '-c', 'spike');
     const elsewhere = await refusal(planLanding(r.optionsFor()));
     expect(elsewhere.code).toBe('LAND_BLOCKED');
@@ -299,7 +201,7 @@ describe('on_approve merge', () => {
 
 describe('nothing to land', () => {
   it('when the board says none, the branch is not here, or it has nothing new', async () => {
-    const none = await repo({ onApprove: 'none' });
+    const none = await landingRepo({ onApprove: 'none' });
     expect(await planLanding(none.optionsFor())).toEqual({
       how: 'none',
       why: 'The board lands nothing on approval (conductor.on_approve).',
@@ -309,7 +211,7 @@ describe('nothing to land', () => {
       how: 'none',
     });
 
-    const r = await repo({ onApprove: 'merge' });
+    const r = await landingRepo({ onApprove: 'merge' });
     r.s.git('merge', '-q', '--ff-only', RUN_BRANCH);
     expect(await planLanding(r.optionsFor())).toEqual({
       how: 'none',
@@ -325,7 +227,7 @@ describe('nothing to land', () => {
   });
 
   it('refuses a base branch the repository does not have', async () => {
-    const r = await repo({ onApprove: 'merge' });
+    const r = await landingRepo({ onApprove: 'merge' });
     await r.s.ok(['config', 'conductor.base_branch', 'trunk']);
     const error = await refusal(planLanding(r.optionsFor()));
     expect(error.code).toBe('LAND_BLOCKED');

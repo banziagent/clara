@@ -4,7 +4,7 @@
  * page would send and see the server refuse.
  */
 import type { Hono } from 'hono';
-import { createApp } from '../../server/app.js';
+import { type AppOptions, createApp } from '../../server/app.js';
 import type { Assets } from '../../server/assets.js';
 import { KEY_HEADER } from '../../server/http.js';
 import { type LiveBoard, liveBoard } from '../../server/live.js';
@@ -43,8 +43,13 @@ export interface ApiAnswer {
 }
 
 export function testServer(
-  board: TestBoard,
-  options: { actor?: string; assets?: Assets; simulation?: string } = {},
+  board: Pick<TestBoard, 'session'>,
+  options: {
+    actor?: string;
+    assets?: Assets;
+    simulation?: string;
+    approve?: AppOptions['approve'];
+  } = {},
 ): TestServer {
   const bugs: unknown[] = [];
   const caller = { session: board.session, actor: options.actor ?? PERSON };
@@ -56,6 +61,7 @@ export function testServer(
     onBug: (error) => bugs.push(error),
     ...(options.assets === undefined ? {} : { assets: options.assets }),
     ...(options.simulation === undefined ? {} : { simulation: options.simulation }),
+    ...(options.approve === undefined ? {} : { approve: options.approve }),
   });
   const request: TestServer['request'] = async (path, init = {}) => {
     const method = init.method ?? 'GET';

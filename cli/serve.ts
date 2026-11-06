@@ -15,6 +15,8 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { landingApprover } from '../library/conductor/approve.js';
+import { claraHome } from '../library/conductor/trust.js';
 import { fail } from '../library/errors.js';
 import { isAgentActor } from '../library/model/ids.js';
 import { findWebBuild, loadAssets, startServer } from '../server/index.js';
@@ -111,6 +113,13 @@ export async function runServe(context: Context, input: Record<string, unknown>)
     actor,
     ...(port === undefined ? {} : { port }),
     ...(build === undefined ? {} : { assets: loadAssets(build) }),
+    // Approving in the review room lands the work here, as `clara approve` does (D-115).
+    approve: landingApprover({
+      root: context.place.root,
+      home: claraHome(context.io.env),
+      env: context.io.env,
+      ...(context.io.gh !== undefined && { gh: context.io.gh() }),
+    }),
     onBug: (error) =>
       context.io.stderr(
         `clara serve hit a bug, and carried on: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,

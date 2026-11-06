@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { createAdaptorServer } from '@hono/node-server';
 import type { Session } from '../library/ops/engine.js';
-import { createApp } from './app.js';
+import { type AppOptions, createApp } from './app.js';
 import type { Assets } from './assets.js';
 import { type LiveBoard, liveBoard } from './live.js';
 
@@ -34,6 +34,8 @@ export interface StartOptions {
   key?: string;
   /** Set by `clara demo`: the page says, on every screen, that what it shows is a simulation. */
   simulation?: string;
+  /** Approves in place of the plain operation, landing the work (AppOptions.approve). */
+  approve?: AppOptions['approve'];
   onBug?(error: unknown): void;
 }
 
@@ -61,6 +63,7 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     local: { key, port: () => port },
     ...(options.assets === undefined ? {} : { assets: options.assets }),
     ...(options.simulation === undefined ? {} : { simulation: options.simulation }),
+    ...(options.approve === undefined ? {} : { approve: options.approve }),
     ...(options.onBug === undefined ? {} : { onBug: options.onBug }),
   });
   const server = createAdaptorServer({ fetch: app.fetch });
