@@ -11,6 +11,7 @@ import { ULID } from '../library/env.js';
 import { fail } from '../library/errors.js';
 import type { Ask } from '../library/model/ask.js';
 import { isTicketId, normalizeTicketId } from '../library/model/ids.js';
+import { ENDED, outcomeTone } from '../library/model/outcomes.js';
 import type { RunLogLine, RunOutcome, RunRecord } from '../library/model/run.js';
 import { loadBoard } from '../library/ops/load.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
@@ -18,19 +19,6 @@ import { askLines } from './asks.js';
 import { dollars, firstLine, indent, plural, table, took, when } from './print.js';
 import type { Context } from './run.js';
 import { WHY } from './start.js';
-
-/** How a run ended, in a word or two. */
-export const ENDED: Record<RunOutcome, string> = {
-  review: 'handed in',
-  approved: 'approved',
-  changes: 'sent back',
-  commented: 'commented',
-  blocked: 'blocked',
-  failed: 'failed',
-  limit: 'stopped at a limit',
-  stopped: 'stopped',
-  crashed: 'crashed',
-};
 
 /** How often `clara logs -f` and `clara stop` look at the run again. */
 const POLL_MS = 250;
@@ -47,12 +35,6 @@ function storeOf(context: Context): RunStore {
     );
   }
   return runStore(session.local, { env: context.io.env });
-}
-
-/** Whether an outcome is the run doing its job, a person's turn, or something gone wrong. */
-export function outcomeTone(outcome: RunOutcome): 'good' | 'wait' | 'bad' {
-  if (outcome === 'review' || outcome === 'approved' || outcome === 'commented') return 'good';
-  return outcome === 'blocked' || outcome === 'stopped' || outcome === 'changes' ? 'wait' : 'bad';
 }
 
 /** An outcome's word, coloured by its tone. */

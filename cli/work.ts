@@ -13,13 +13,14 @@ import { claraHome } from '../library/conductor/trust.js';
 import { planWork, type WorkNotice, type WorkPlan, work } from '../library/conductor/work.js';
 import { fail } from '../library/errors.js';
 import { isAgentActor } from '../library/model/ids.js';
+import { ENDED, outcomeTone } from '../library/model/outcomes.js';
 import type { RunOutcome, RunRecord } from '../library/model/run.js';
 import { loadBoard } from '../library/ops/load.js';
 import { answeredLine, askLines } from './asks.js';
 import { boardCommands, ensureTrusted } from './gates.js';
 import { dollars, firstLine, plural, table, took } from './print.js';
 import type { Context } from './run.js';
-import { ENDED, outcomeTone, paintOutcome } from './runs.js';
+import { paintOutcome } from './runs.js';
 import { VIA, WHY } from './start.js';
 
 /** One line, or a few, per thing that happens. Agent text is shown, never obeyed. */
