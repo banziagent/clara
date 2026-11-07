@@ -26,6 +26,13 @@ function storage(): Storage | undefined {
 
 const kept = storage();
 const key = takeKey(location, (url) => history.replaceState(null, '', url), kept);
+
+// A new link pasted into this tab, after the server started again with a new key, changes only
+// what follows `#`, and a browser does not load a page again for that. Loading it again here
+// lets the lines above take the new key, with storage on or off.
+window.addEventListener('hashchange', () => {
+  if (location.hash.startsWith('#key=')) location.reload();
+});
 const client = httpClient({ base: new URL('./', location.href).href, key });
 const clara: Clara = {
   store: createStore(client),

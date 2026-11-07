@@ -1,7 +1,7 @@
 /**
  * The board: adding a ticket, moving one by pointer and by keyboard, the fade at an edge with
- * columns past it, and a change made in a terminal arriving on the open page without a
- * reload, without losing words being typed.
+ * columns past it, a change made in a terminal arriving on the open page without a
+ * reload, without losing words being typed, and a new link opening a tab that held an old key.
  */
 import { card, column, expect, test, ticketOnDisk, toasts } from './clara.js';
 
@@ -171,4 +171,22 @@ test('an edge with columns past it fades, and the fade follows a scroll', async 
   await page.setViewportSize({ width: 2200, height: 900 });
   await expect(scroller).not.toHaveAttribute('data-more');
   expect(await masked()).toBe('none');
+});
+
+test('a new link pasted into a tab that holds an old key opens the board', async ({
+  page,
+  board,
+}) => {
+  await board.open(page, 'board');
+  // The server started again with a new key: what this browser kept no longer opens the board.
+  await page.evaluate(() => localStorage.setItem('clara.key', 'an-old-key-from-before'));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'This page needs its key' })).toBeVisible();
+
+  // Pasting the link changes only what follows `#`, which a browser does not load again.
+  await page.evaluate((link) => {
+    location.hash = new URL(link).hash;
+  }, board.link);
+  await expect(page.locator('.connection-live')).toBeAttached();
+  await expect(page).toHaveURL(/#\/board$/);
 });
