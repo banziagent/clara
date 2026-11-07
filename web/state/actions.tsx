@@ -4,7 +4,7 @@
  * and rolls back the same way whichever door it came through.
  */
 import { HELD_STATUSES } from '../../library/rules/claims.js';
-import type { CallError, Card } from '../client/types.js';
+import type { Ask, CallError, Card, Landed } from '../client/types.js';
 import { PriorityIcon, StatusIcon } from '../icons.js';
 import {
   actorName,
@@ -99,17 +99,63 @@ export async function answerTicket(clara: Clara, card: Card, answer: string): Pr
   return !isRefusal(result);
 }
 
-/** Accepts work in review, which makes it done. An author never approves its own (D2). */
+/** What approving did, in a sentence: done, and how the work landed when it did (D-115). */
+export function approvedSaying(id: string, landed: Landed | undefined): string {
+  if (landed?.how === 'merge') return `Approved ${id} and merged it into ${landed.base}.`;
+  if (landed?.how === 'pr') {
+    return landed.existed
+      ? `Approved ${id}; its pull request was open already.`
+      : `Approved ${id} and opened a pull request.`;
+  }
+  return `Approved ${id}; it is done.`;
+}
+
+/**
+ * Accepts work in review, which makes it done; through `clara serve` it also lands the work
+ * as `conductor.on_approve` says. An author never approves its own (D2).
+ */
 export async function approveTicket(clara: Clara, card: Card): Promise<boolean> {
-  const result = await clara.store.act(
+  const result = await clara.store.act<{ landed?: Landed }>(
     'ticket.approve',
     { id: card.id },
-    {
-      optimistic: [{ id: card.id, change: { status: 'done' } }],
-      done: `Approved ${card.id}; it is done.`,
-    },
+    { optimistic: [{ id: card.id, change: { status: 'done' } }] },
   );
-  return !isRefusal(result);
+  if (isRefusal(result)) return false;
+  const landed = result.value.landed;
+  // Only a web address opens; anything else gh said stays out of the page.
+  const url = landed?.how === 'pr' && landed.url.startsWith('https://') ? landed.url : undefined;
+  clara.store.notify({
+    tone: 'info',
+    message: approvedSaying(card.id, landed),
+    ...(landed !== undefined && landed.how !== 'none' && landed.left !== undefined
+      ? { hint: landed.left }
+      : {}),
+    ...(url !== undefined
+      ? { action: { label: 'Open pull request', run: () => openOutside(url) } }
+      : {}),
+  });
+  return true;
+}
+
+/** Opens an address in a new tab that cannot reach back to this page. */
+function openOutside(url: string): void {
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+/**
+ * Allows or denies what an agent asked leave to do (D8, D-107): the run waiting on it goes on,
+ * or is told no, at once. The runs are asked again so the question leaves the page.
+ */
+export async function answerAsk(clara: Clara, ask: Ask, allow: boolean): Promise<boolean> {
+  const result = await clara.store.act('run.answer', { id: ask.ticket, allow, ask: ask.id });
+  // Answered or not: a question the run withdrew, or someone answered first, leaves the list.
+  clara.store.refreshRuns();
+  if (isRefusal(result)) return false;
+  clara.store.notify({
+    tone: 'info',
+    message: `${allow ? 'Allowed' : 'Denied'} ${actorName(ask.agent)} on ${ask.ticket}.`,
+  });
+  return true;
 }
 
 /** Sends work in review back to its holder with a note on what to change. */

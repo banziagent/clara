@@ -1,8 +1,11 @@
 /** A person's changes to a ticket: shown at once, sent as the operation, with words and undo. */
 import { afterEach, describe, expect, it } from 'vitest';
+import type { Ask, Landed } from '../../../web/client/types.js';
 import { CallError } from '../../../web/client/types.js';
 import {
+  answerAsk,
   answerTicket,
+  approvedSaying,
   approveTicket,
   assigneeChoices,
   assignees,
@@ -179,5 +182,119 @@ describe('answering, reviewing and replying', () => {
     });
     expect(await approveTicket(clara, one)).toBe(false);
     expect(clara.store.byId.value.get('CLA-1')?.status).toBe('in_review');
+  });
+});
+
+describe('approving, and where the work went', () => {
+  const pr = (url: string, existed = false): Extract<Landed, { how: 'pr' }> => ({
+    how: 'pr',
+    branch: 'clara/CLA-1',
+    url,
+    existed,
+  });
+
+  it('says what landing did, in the words `clara approve` uses', () => {
+    expect(
+      approvedSaying('CLA-1', {
+        how: 'merge',
+        branch: 'clara/CLA-1',
+        base: 'main',
+        commit: 'a1b2c3d',
+        deleted: true,
+      }),
+    ).toBe('Approved CLA-1 and merged it into main.');
+    expect(approvedSaying('CLA-1', pr('https://github.com/acme/app/pull/7'))).toBe(
+      'Approved CLA-1 and opened a pull request.',
+    );
+    expect(approvedSaying('CLA-1', pr('https://github.com/acme/app/pull/7', true))).toBe(
+      'Approved CLA-1; its pull request was open already.',
+    );
+    expect(
+      approvedSaying('CLA-1', { how: 'none', why: 'on_approve is none', expected: true }),
+    ).toBe('Approved CLA-1; it is done.');
+    expect(approvedSaying('CLA-1', undefined)).toBe('Approved CLA-1; it is done.');
+  });
+
+  async function approveWith(landed: Landed | undefined) {
+    const page = fakePage(
+      board([card('CLA-1', { status: 'in_review', assignee: 'agent:claude' })]),
+      (name) => (name === 'ticket.approve' ? (landed === undefined ? {} : { landed }) : {}),
+    );
+    stop = page.stop;
+    await flush();
+    const one = page.clara.store.byId.value.get('CLA-1');
+    if (one === undefined) throw new Error('no card');
+    expect(await approveTicket(page.clara, one)).toBe(true);
+    return page.clara.store.toasts.value.at(-1);
+  }
+
+  it('offers to open the pull request it opened, and says what was left to do', async () => {
+    const toast = await approveWith({
+      ...pr('https://github.com/acme/app/pull/7'),
+      left: 'The branch is kept until the pull request merges.',
+    });
+    expect(toast).toMatchObject({
+      message: 'Approved CLA-1 and opened a pull request.',
+      hint: 'The branch is kept until the pull request merges.',
+    });
+    expect(toast?.action?.label).toBe('Open pull request');
+  });
+
+  it('opens nothing that is not a web address, whatever gh printed', async () => {
+    for (const url of ['javascript:alert(1)', 'http://example.com/pull/7', 'see the output']) {
+      const toast = await approveWith(pr(url));
+      expect(toast?.message).toBe('Approved CLA-1 and opened a pull request.');
+      expect(toast?.action).toBeUndefined();
+      stop?.();
+    }
+  });
+
+  it('says only that it is done when nothing landed, with no hint', async () => {
+    const toast = await approveWith({ how: 'none', why: 'Run from the web.', expected: true });
+    expect(toast).toMatchObject({ message: 'Approved CLA-1; it is done.' });
+    expect(toast?.hint).toBeUndefined();
+    expect((await approveWith(undefined))?.message).toBe('Approved CLA-1; it is done.');
+  });
+});
+
+describe('answerAsk', () => {
+  const ask: Ask = {
+    v: 1,
+    id: '01JD3K5Q7Z8X2M4N6P8R0T2V4W',
+    run: '01JD3K5Q7Z8X2M4N6P8R0T2V4X',
+    ticket: 'CLA-1',
+    agent: 'agent:claude',
+    tool: 'Bash',
+    input: '{"command":"curl -s https://example.com/schema.json"}',
+    asked: '2026-11-17T12:00:00.000Z',
+    answer: null,
+  };
+
+  it('answers the one question named, says so by the agent’s name, and asks for the runs again', async () => {
+    const { clara, calls } = await setup([card('CLA-1', { status: 'in_progress' })]);
+    expect(await answerAsk(clara, ask, true)).toBe(true);
+    expect(calls.filter((c) => c.name === 'run.answer')).toEqual([
+      { name: 'run.answer', input: { id: 'CLA-1', allow: true, ask: ask.id } },
+    ]);
+    expect(clara.store.toasts.value.at(-1)?.message).toBe('Allowed claude on CLA-1.');
+    await flush();
+    expect(calls.at(-1)?.name).toBe('run.list');
+    expect(await answerAsk(clara, ask, false)).toBe(true);
+    expect(clara.store.toasts.value.at(-1)?.message).toBe('Denied claude on CLA-1.');
+  });
+
+  it('says false when the question was answered already, and still asks for the runs', async () => {
+    const page = fakePage(board([card('CLA-1', { status: 'in_progress' })]), (name) => {
+      if (name === 'run.answer') {
+        throw new CallError('NO_ASK', 'No question is waiting.', 'Someone answered it.', 409);
+      }
+      return {};
+    });
+    stop = page.stop;
+    await flush();
+    expect(await answerAsk(page.clara, ask, true)).toBe(false);
+    await flush();
+    expect(page.calls.at(-1)?.name).toBe('run.list');
+    expect(page.clara.store.toasts.value.at(-1)?.message).not.toMatch(/^Allowed/);
   });
 });

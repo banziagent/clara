@@ -24,6 +24,8 @@ export interface ReplyProps {
   onSend: (text: string) => Promise<boolean>;
   /** Shown beside the opening button while the box is closed, as an Approve button. */
   beside?: ComponentChildren;
+  /** Shown after the opening button while the box is closed, as a link to read more first. */
+  after?: ComponentChildren;
   class?: string;
 }
 
@@ -91,6 +93,7 @@ export function Reply(props: ReplyProps) {
         >
           {props.open}
         </Button>
+        {props.after}
       </div>
     );
   }

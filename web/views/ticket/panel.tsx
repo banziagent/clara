@@ -11,22 +11,14 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Card, Event, TicketDetail } from '../../client/types.js';
-import { Dialog } from '../../components/dialog.js';
 import { loadMarkdown, Markdown, setTask } from '../../components/markdown.js';
 import { Reply } from '../../components/reply.js';
+import { ReviewActions } from '../../components/review-actions.js';
 import { Button, EmptyState, Hidden, Time } from '../../components/ui.js';
-import { AlertIcon, CheckIcon, CloseIcon, StatusIcon } from '../../icons.js';
+import { AlertIcon, CloseIcon, StatusIcon } from '../../icons.js';
 import { actorName, criteriaMet, isAgent, shortDate, statusLabel } from '../../lib/format.js';
 import { criteriaOf, splitHandoff } from '../../lib/ticket-text.js';
-import {
-  answerTicket,
-  approveTicket,
-  archiveTicket,
-  rejectTicket,
-  requestChanges,
-  saveBody,
-  updateTicket,
-} from '../../state/actions.js';
+import { answerTicket, archiveTicket, saveBody, updateTicket } from '../../state/actions.js';
 import { useClara } from '../../state/context.js';
 import { isRefusal } from '../../state/store.js';
 import { useReading } from '../reading.js';
@@ -174,25 +166,8 @@ function Question({ card }: { card: Card }) {
 function Review({ card }: { card: Card }) {
   const clara = useClara();
   const me = clara.store.me.value;
-  const [approving, setApproving] = useState(false);
-  const [rejecting, setRejecting] = useState(false);
-  const [note, setNote] = useState('');
-  const [sending, setSending] = useState(false);
   const own = me !== undefined && card.assignee === me;
   const { done, total } = card.criteria;
-  const noteId = `${card.id}-reject-note`;
-
-  const reject = async () => {
-    if (note.trim() === '' || sending) return;
-    setSending(true);
-    const taken = await rejectTicket(clara, card, note.trim());
-    setSending(false);
-    if (taken) {
-      setRejecting(false);
-      setNote('');
-    }
-  };
-
   return (
     <section class="panel-callout panel-callout-review" aria-labelledby={`${card.id}-review`}>
       <h3 class="panel-callout-title" id={`${card.id}-review`}>
@@ -203,84 +178,7 @@ function Review({ card }: { card: Card }) {
         {criteriaMet(done, total)}
         {own ? ' This is your own work: approving it is recorded as a self-approval.' : null}
       </p>
-      <Reply
-        draft={`changes:${card.id}`}
-        open="Request changes"
-        label={`What to change on ${card.id}`}
-        placeholder="What to change; the holder keeps the ticket"
-        send="Request changes"
-        onSend={(text) => requestChanges(clara, card, text)}
-        beside={
-          <>
-            <Button
-              size="sm"
-              kind="primary"
-              icon={<CheckIcon size={14} />}
-              disabled={approving}
-              onClick={async () => {
-                setApproving(true);
-                await approveTicket(clara, card);
-                setApproving(false);
-              }}
-            >
-              Approve
-            </Button>
-            <Button size="sm" kind="danger" onClick={() => setRejecting(true)}>
-              Reject
-            </Button>
-          </>
-        }
-      />
-      <Dialog
-        open={rejecting}
-        title={`Reject ${card.id}`}
-        size="sm"
-        onClose={() => setRejecting(false)}
-        footer={
-          <>
-            <Button kind="quiet" onClick={() => setRejecting(false)}>
-              Cancel
-            </Button>
-            <Button
-              kind="danger-filled"
-              type="submit"
-              form={`${noteId}-form`}
-              disabled={note.trim() === '' || sending}
-            >
-              Reject ticket
-            </Button>
-          </>
-        }
-      >
-        <form
-          id={`${noteId}-form`}
-          class="form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void reject();
-          }}
-          onKeyDown={(event) => {
-            // The dialog closes itself; the panel behind it stays open.
-            if (event.key === 'Escape') event.stopPropagation();
-          }}
-        >
-          <p>
-            {card.id} goes back to todo with nobody on it, and the work in review is not merged.
-          </p>
-          <label class="field-label" for={noteId}>
-            Why
-          </label>
-          <textarea
-            id={noteId}
-            class="textarea"
-            rows={3}
-            autoFocus
-            value={note}
-            placeholder="What was wrong with it; the next person to pick it up reads this"
-            onInput={(event) => setNote(event.currentTarget.value)}
-          />
-        </form>
-      </Dialog>
+      <ReviewActions card={card} />
     </section>
   );
 }
