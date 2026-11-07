@@ -14,6 +14,8 @@ const VIEWS = [
   ['idea', 'Idea'],
   ['settings', 'Settings'],
   ['needs', /needs you/i],
+  ['review?ticket=PAY-8', 'Review'],
+  ['runs', 'Runs'],
 ] as const;
 
 /** Opens something over the board, then says what to wait for. */

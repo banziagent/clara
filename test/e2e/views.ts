@@ -57,6 +57,17 @@ export const VIEWS: readonly View[] = [
     },
   },
   {
+    route: 'review?ticket=PAY-8',
+    name: 'review',
+    ready: (page) =>
+      expect(page.locator('.diff-path')).toHaveText(['src/money.test.ts', 'src/money.ts']),
+  },
+  {
+    route: 'runs',
+    name: 'runs',
+    ready: (page) => expect(page.getByText('No agent has run here yet.')).toBeVisible(),
+  },
+  {
     route: 'settings',
     name: 'settings',
     ready: (page) => expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible(),

@@ -9,18 +9,36 @@
  * own settings: each copy has its own `CLARA_HOME` and an empty global git config.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, type Page } from '@playwright/test';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CLI = join(ROOT, 'dist', 'cli.js');
+/** E1's fake agent, which never ships: a stand-in for Claude Code that spends nothing. */
+const FAKE_AGENT = join(ROOT, 'test', 'fixtures', 'fake-agent.mjs');
 
 /** The person the server acts for, as `clara serve` was started by them. */
 export const ME = 'ada';
+
+/**
+ * The PATH Clara and git run with. On macOS, /usr/bin/git is a shim that asks xcrun where git
+ * is, and inside a Playwright worker that costs about 150 ms a call against 6 ms for git itself;
+ * landing an approval runs git a dozen times, so the real git goes first.
+ */
+const PATH = (() => {
+  const path = process.env.PATH ?? '';
+  if (process.platform !== 'darwin') return path;
+  try {
+    const git = execFileSync('xcrun', ['--find', 'git'], { encoding: 'utf8' }).trim();
+    return `${dirname(git)}${delimiter}${path}`;
+  } catch {
+    return path;
+  }
+})();
 
 interface Folder {
   root: string;
@@ -31,6 +49,7 @@ interface Folder {
 function environment(folder: Folder, actor: string): NodeJS.ProcessEnv {
   return {
     ...process.env,
+    PATH,
     CLARA_HOME: folder.home,
     CLARA_ACTOR: actor,
     NO_COLOR: '1',
@@ -108,6 +127,46 @@ const TICKETS: readonly Seed[] = [
   ['Rate-limit the refund endpoint', '--epic', 'PAY-2', '-p', 'p1', '-l', 'security', ...BACKLOG],
 ];
 
+/** The money code PAY-8's branch changes, as the plan commit leaves it. */
+const MONEY = `/** Rounds an amount in a currency's minor units to whole units of that currency. */
+export function toMinor(amount: number, digits = 2): number {
+  return Math.round(amount * 10 ** digits);
+}
+
+export function refundable(charged: number, refunded: number): number {
+  return Math.round((charged - refunded) * 100) / 100;
+}
+`;
+
+/** The same file on PAY-8's branch: one rounding rule, half to even, used everywhere. */
+const MONEY_ROUNDED = `/** Rounds half to even, as card networks settle, so totals never drift by a cent. */
+export function roundHalfEven(value: number): number {
+  const floor = Math.floor(value);
+  const rest = value - floor;
+  if (rest > 0.5) return floor + 1;
+  if (rest < 0.5) return floor;
+  return floor % 2 === 0 ? floor : floor + 1;
+}
+
+/** Rounds an amount in a currency's minor units to whole units of that currency. */
+export function toMinor(amount: number, digits = 2): number {
+  return roundHalfEven(amount * 10 ** digits);
+}
+
+export function refundable(charged: number, refunded: number): number {
+  return toMinor(charged - refunded) / 100;
+}
+`;
+
+const MONEY_TEST = `import { expect, it } from 'vitest';
+import { toMinor } from './money.js';
+
+it('rounds half to even', () => {
+  expect(toMinor(0.125)).toBe(12);
+  expect(toMinor(0.135)).toBe(14);
+});
+`;
+
 const IDEA = `# Payments
 
 Take card payments and refunds without a person in the loop for the common case.
@@ -125,7 +184,7 @@ Shops with one developer and no finance team.
 // biome-ignore format: each command kept to the lines a person would type it on.
 function seed(): Folder {
   const folder = makeFolder('clara-e2e-seed-');
-  run({ ...folder, board: folder.root }, ME, 'git', ['init', '-q', folder.board]);
+  run({ ...folder, board: folder.root }, ME, 'git', ['init', '-q', '-b', 'main', folder.board]);
   git(folder, ['config', 'user.name', 'Ada Lovelace']);
   git(folder, ['config', 'user.email', 'ada@example.invalid']);
   git(folder, ['config', 'commit.gpgsign', 'false']);
@@ -137,6 +196,8 @@ function seed(): Folder {
 
   as(ME, 'init', '--yes', '--key', 'PAY', '--name', 'Payments');
   as(ME, 'config', 'people', '["ada","bharat"]');
+  // Approved work is merged here, never sent to GitHub: the board has no remote.
+  as(ME, 'config', 'conductor.on_approve', 'merge');
   as(ME, 'sprint', 'create', 'Checkout', '--goal', 'People can pay by card',
     '--start', day(0), '--end', day(13));
   as(ME, 'sprint', 'create', 'Refunds', '--goal', 'Refunds without a support ticket',
@@ -144,6 +205,8 @@ function seed(): Folder {
   for (const [title, ...options] of TICKETS) as(ME, 'add', title, ...options);
   as(ME, 'sprint', 'start', 'S1');
   writeFileSync(join(folder.board, '.clara', 'idea.md'), IDEA);
+  mkdirSync(join(folder.board, 'src'));
+  writeFileSync(join(folder.board, 'src', 'money.ts'), MONEY);
   commit('Plan the checkout sprint');
 
   as('agent:claude', 'claim', 'PAY-3');
@@ -157,9 +220,16 @@ function seed(): Folder {
   as('agent:claude', 'claim', 'PAY-8');
   as('agent:claude', 'checkpoint', 'PAY-8', 'Rounding now uses banker’s rounding in one place',
     '--done', '1');
-  commit('Round in one place');
+  commit('Claude rounds in one place');
+  // The work itself is on the ticket's branch, as an agent's worktree leaves it.
+  git(folder, ['checkout', '-q', '-b', 'clara/PAY-8']);
+  writeFileSync(join(folder.board, 'src', 'money.ts'), MONEY_ROUNDED);
+  writeFileSync(join(folder.board, 'src', 'money.test.ts'), MONEY_TEST);
+  commit('Round money half to even, in one place');
+  git(folder, ['checkout', '-q', 'main']);
   as('agent:claude', 'complete', 'PAY-8',
-    'Currency rounding happens in one function, with a property test');
+    'Currency rounding happens in one function, with a test of the halves',
+    '--branch', 'clara/PAY-8');
   commit('Send the rounding fix for review');
   return folder;
 }
@@ -171,6 +241,15 @@ export interface Board {
   link: string;
   /** Runs the CLI in the board's folder, as a person or an agent; returns what it printed. */
   clara(args: readonly string[], as?: string): string;
+  /** Runs git in the board's folder. */
+  git(args: readonly string[]): string;
+  /**
+   * Starts an agent on a ticket with `clara start`, as the person serving the board would. The
+   * agent is E1's fake one, first on the PATH as `claude`, doing what `mode` says (see
+   * test/fixtures/fake-agent.mjs): the real adapter and conductor run, and nothing is spent.
+   * Resolves with what `clara start` printed once the run ends.
+   */
+  start(ticket: string, mode: string): Promise<{ code: number | null; out: string }>;
   /** Opens the page from the printed link, then goes to a view (`board`, `ticket/PAY-3`…). */
   open(page: Page, route?: string): Promise<void>;
 }
@@ -200,6 +279,46 @@ async function serve(folder: Folder): Promise<{ child: ChildProcess; link: strin
   return { child, link };
 }
 
+/**
+ * A folder holding `claude`, which starts the fake agent, to put first on the PATH. A shell
+ * script, as end-to-end tests run on Linux and macOS only.
+ */
+function fakeClaudeOnPath(folder: Folder): string {
+  const bin = join(folder.root, 'bin');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(
+    join(bin, 'claude'),
+    `#!/bin/sh\nexec "${process.execPath}" "${FAKE_AGENT}" "$@"\n`,
+    {
+      mode: 0o755,
+    },
+  );
+  return bin;
+}
+
+function started(folder: Folder, ticket: string, mode: string) {
+  const env = environment(folder, ME);
+  const child = spawn(process.execPath, [CLI, 'start', ticket], {
+    cwd: folder.board,
+    env: {
+      ...env,
+      PATH: `${fakeClaudeOnPath(folder)}${delimiter}${env.PATH ?? ''}`,
+      FAKE_AGENT_MODE: mode,
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let out = '';
+  const take = (chunk: Buffer) => {
+    out += chunk.toString('utf8');
+  };
+  child.stdout?.on('data', take);
+  child.stderr?.on('data', take);
+  const ended = new Promise<{ code: number | null; out: string }>((done) => {
+    child.on('exit', (code) => done({ code, out }));
+  });
+  return { child, ended };
+}
+
 function stop(child: ChildProcess): Promise<void> {
   if (child.exitCode !== null) return Promise.resolve();
   return new Promise((done) => {
@@ -222,10 +341,17 @@ export const test = base.extend<{ board: Board }, { seeded: Folder }>({
     const folder = makeFolder('clara-e2e-');
     cpSync(seeded.board, folder.board, { recursive: true });
     const { child, link } = await serve(folder);
+    const agents: ChildProcess[] = [];
     await use({
       dir: folder.board,
       link,
       clara: (args, as = ME) => clara(folder, as, args),
+      git: (args) => git(folder, args),
+      start(ticket, mode) {
+        const run = started(folder, ticket, mode);
+        agents.push(run.child);
+        return run.ended;
+      },
       async open(page, route) {
         await page.goto(link);
         // Live means the page has the board and its listeners: Preact attaches them after a
@@ -240,7 +366,8 @@ export const test = base.extend<{ board: Board }, { seeded: Folder }>({
         }
       },
     });
-    await stop(child);
+    // A run a test left going is stopped as a person would, with Ctrl-C, before its folder goes.
+    await Promise.all([...agents, child].map(stop));
     rmSync(folder.root, { recursive: true, force: true });
   },
 });

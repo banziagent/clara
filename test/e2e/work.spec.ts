@@ -22,16 +22,21 @@ test('a blocker is answered from what needs you, and the agent can go on', async
   expect(board.clara(['log', 'PAY-6'])).toContain('No: at most the charge.');
 });
 
-test('work in review is approved, and it is done', async ({ page, board }) => {
+test('work in review is approved: it is done, and its branch is merged', async ({
+  page,
+  board,
+}) => {
   await board.open(page, 'needs');
   const need = page.locator('li.need').filter({ hasText: 'PAY-8' });
   await expect(need).toContainText('Currency rounding happens in one function');
   await expect(need).toContainText('Its one acceptance criterion is met.');
   await need.getByRole('button', { name: 'Approve' }).click();
 
-  await expect(toasts(page)).toContainText('Approved PAY-8; it is done.');
+  // The board lands approved work by merging it on this machine (conductor.on_approve).
+  await expect(toasts(page)).toContainText('Approved PAY-8 and merged it into main.');
   await expect(page.locator('li.need').filter({ hasText: 'PAY-8' })).toHaveCount(0);
   expect(ticketOnDisk(board, 'PAY-8').status).toBe('done');
+  expect(board.git(['log', '--format=%s', 'main'])).toContain('Round money half to even');
 });
 
 test('work in review is sent back with a note, and its holder keeps it', async ({
