@@ -1,6 +1,7 @@
 /**
- * What needs you (SPEC D7): the questions agents are blocked on, the work waiting for your
- * review, and the comments that mention you, each answered where it stands. An answer takes
+ * What needs you (SPEC D7): what agents still going ask leave to do (D8, D-107), the questions
+ * agents are blocked on, the work waiting for your review, and the comments that mention you,
+ * each answered where it stands. An answer takes
  * one click and one text box; approving takes one click. Everything here is in the warm
  * colour's meaning (docs/DESIGN.md, "Colour"), so it is the one view drawn mostly in it.
  *
@@ -10,6 +11,7 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Card, Event } from '../../client/types.js';
+import { AskItem } from '../../components/ask.js';
 import { Reply } from '../../components/reply.js';
 import { Actor, Button, EmptyState, Hidden, Time } from '../../components/ui.js';
 import { CheckIcon, StatusIcon } from '../../icons.js';
@@ -140,6 +142,14 @@ function Review({ card }: { card: Card }) {
             Approve
           </Button>
         }
+        after={
+          <a
+            class="button button-quiet button-sm"
+            href={formatRoute({ view: 'review', params: { ticket: card.id } })}
+          >
+            Changes and checks
+          </a>
+        }
       />
     </Need>
   );
@@ -186,9 +196,11 @@ function Section({
 export function NeedsView() {
   const { store } = useClara();
   // Until the inbox first answers there is nothing to say either way.
-  if (store.inbox.value === undefined) return <div class="needs" aria-busy="true" />;
-  const { questions, reviews, mentions } = store.needs.value;
-  if (questions.length + reviews.length + mentions.length === 0) {
+  const { asks, questions, reviews, mentions } = store.needs.value;
+  if (store.inbox.value === undefined && asks.length === 0) {
+    return <div class="needs" aria-busy="true" />;
+  }
+  if (asks.length + questions.length + reviews.length + mentions.length === 0) {
     return (
       <div class="needs">
         <EmptyState
@@ -199,14 +211,19 @@ export function NeedsView() {
             </a>
           }
         >
-          Questions from blocked agents, work waiting for your review and comments that mention you
-          collect here.
+          What agents ask leave to do, questions from blocked agents, work waiting for your review
+          and comments that mention you collect here.
         </EmptyState>
       </div>
     );
   }
   return (
     <div class="needs">
+      <Section id="needs-asks" title="Agents asking" count={asks.length}>
+        {asks.map((ask) => (
+          <AskItem key={ask.id} ask={ask} />
+        ))}
+      </Section>
       <Section id="needs-questions" title="Questions" count={questions.length}>
         {questions.map((card) => (
           <Question key={card.id} card={card} />
