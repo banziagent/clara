@@ -29,6 +29,15 @@ export type ReviewRoom = z.output<typeof ticketReview.output>;
 /** What a ticket's branch changes, from the checkout the page is served from. */
 export type Changes = z.output<typeof ticketChanges.output>;
 
+/**
+ * What `clara serve` did with work a person approved (D-115), as the server adds it to
+ * `ticket.approve`'s answer; the hosted app, with no checkout to land in, adds nothing.
+ */
+export type Landed =
+  | { how: 'none'; why: string; expected: boolean }
+  | { how: 'pr'; branch: string; url: string; existed: boolean; left?: string }
+  | { how: 'merge'; branch: string; base: string; commit: string; deleted: boolean; left?: string };
+
 /** What an operation answered, as `POST /api/ops/<name>` gives it (docs/REST.md). */
 export interface Answer<T> {
   value: T;
