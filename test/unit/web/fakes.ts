@@ -59,6 +59,21 @@ export function fakePage(
           warnings: [],
         } as unknown as Answer<T>;
       }
+      if (name === 'run.list') {
+        return {
+          value: {
+            runs: [],
+            total: 0,
+            going: 0,
+            day: { ceiling: 20, spent: 0, reserved: 0, left: 20, frees: null },
+            waiting: [],
+          },
+          version: 'v1',
+          changed: false,
+          events: [],
+          warnings: [],
+        } as unknown as Answer<T>;
+      }
       if (name === 'activity.list') {
         return {
           value: { events: [] },

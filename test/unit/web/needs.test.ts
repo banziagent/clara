@@ -1,6 +1,6 @@
 /** What needs the person: the inbox, less what the live board has moved past. */
 import { describe, expect, it } from 'vitest';
-import type { Card, Event } from '../../../web/client/types.js';
+import type { Ask, Card, Event } from '../../../web/client/types.js';
 import { countNeeds, type Inbox, NOTHING_NEEDED, needsOf } from '../../../web/lib/needs.js';
 import { card } from './fakes.js';
 
@@ -8,10 +8,29 @@ const ticket = (id: string) => ({ id }) as Inbox['blocked'][number];
 const said = (ticketId: string, actor: string, ts: string, kind = 'commented'): Event =>
   ({ id: `${ticketId}-${ts}`, ts, actor, kind, ticket: ticketId, data: {} }) as Event;
 const cardsOf = (...cards: Card[]) => new Map(cards.map((one) => [one.id, one]));
+const ask = (id: string, ticketId: string, asked: string): Ask => ({
+  v: 1,
+  id,
+  run: '01JRUN000000000000000000R1',
+  ticket: ticketId,
+  agent: 'claude',
+  tool: 'Bash',
+  input: '{"command":"npm test"}',
+  asked,
+  answer: null,
+});
 
 describe('needsOf', () => {
   it('is nothing until the inbox has answered', () => {
     expect(needsOf(undefined, new Map(), [], 'ada')).toBe(NOTHING_NEEDED);
+  });
+
+  it('puts what agents ask leave to do first, oldest first, even before the inbox answers', () => {
+    const later = ask('01JASK000000000000000000A2', 'CLA-2', '2026-11-18T09:10:00.000Z');
+    const sooner = ask('01JASK000000000000000000A1', 'CLA-1', '2026-11-18T09:00:00.000Z');
+    expect(needsOf(undefined, new Map(), [], 'ada', [later, sooner]).asks).toEqual([sooner, later]);
+    const inbox: Inbox = { blocked: [], review: [], mentions: [] };
+    expect(needsOf(inbox, new Map(), [], 'ada', [later, sooner]).asks).toEqual([sooner, later]);
   });
 
   it('keeps what the board still shows as waiting, and leaves out what has moved on', () => {
@@ -65,6 +84,7 @@ describe('countNeeds', () => {
     const two = card('CLA-2', { status: 'in_review' });
     expect(
       countNeeds({
+        asks: [ask('01JASK000000000000000000A1', 'CLA-1', '2026-11-18T08:05:00.000Z')],
         questions: [one],
         reviews: [two],
         mentions: [{ card: one, event: said('CLA-1', 'bharat', '2026-11-18T08:00:00.000Z') }],

@@ -1,12 +1,13 @@
 /**
- * What needs the person at this page (SPEC D7, "Needs you"): the questions agents are blocked
- * on, the work waiting for their review, and the comments that mention them. The server's
- * `activity.inbox` says what there is; the live board says what has happened since, so an
- * answered question or an approved review leaves the list, and the header's count, at once
- * rather than when the inbox is next asked.
+ * What needs the person at this page (SPEC D7, "Needs you"): the permissions agents still
+ * going wait on (D-107), the questions agents are blocked on, the work waiting for their
+ * review, and the comments that mention them. The server's `activity.inbox` says what there
+ * is; the live board says what has happened since, so an answered question or an approved
+ * review leaves the list, and the header's count, at once rather than when the inbox is next
+ * asked. The permissions come from the runs on the machine serving the page (`run.list`).
  */
 import type { Ticket } from '../../library/model/types.js';
-import type { Card, Event } from '../client/types.js';
+import type { Ask, Card, Event } from '../client/types.js';
 
 /** What `activity.inbox` answers. */
 export interface Inbox {
@@ -16,6 +17,8 @@ export interface Inbox {
 }
 
 export interface Needs {
+  /** What agents still going ask leave to do, oldest first; each waits a few minutes at most. */
+  asks: Ask[];
   /** Blocked tickets with the question that blocks them. */
   questions: Card[];
   /** Work in review the person may approve. */
@@ -24,7 +27,7 @@ export interface Needs {
   mentions: { card: Card; event: Event }[];
 }
 
-export const NOTHING_NEEDED: Needs = { questions: [], reviews: [], mentions: [] };
+export const NOTHING_NEEDED: Needs = { asks: [], questions: [], reviews: [], mentions: [] };
 
 /**
  * The inbox as the board now stands. A ticket the board no longer shows, or has moved out of
@@ -36,8 +39,10 @@ export function needsOf(
   cards: ReadonlyMap<string, Card>,
   events: readonly Event[],
   me: string | undefined,
+  waiting: readonly Ask[] = [],
 ): Needs {
-  if (inbox === undefined) return NOTHING_NEEDED;
+  const asks = [...waiting].sort((a, b) => (a.asked < b.asked ? -1 : a.asked > b.asked ? 1 : 0));
+  if (inbox === undefined) return asks.length === 0 ? NOTHING_NEEDED : { ...NOTHING_NEEDED, asks };
   const still = (ticket: Ticket, status: Card['status']) => {
     const card = cards.get(ticket.id);
     return card !== undefined && card.status === status ? [card] : [];
@@ -55,6 +60,7 @@ export function needsOf(
     })
     .sort((a, b) => Date.parse(b.event.ts) - Date.parse(a.event.ts));
   return {
+    asks,
     questions: inbox.blocked.flatMap((ticket) => still(ticket, 'blocked')),
     reviews: inbox.review.flatMap((ticket) => still(ticket, 'in_review')),
     mentions,
@@ -64,6 +70,7 @@ export function needsOf(
 /** How many tickets need the person: each counted once, however many reasons it has. */
 export function countNeeds(needs: Needs): number {
   return new Set([
+    ...needs.asks.map((ask) => ask.ticket),
     ...needs.questions.map((card) => card.id),
     ...needs.reviews.map((card) => card.id),
     ...needs.mentions.map((mention) => mention.card.id),

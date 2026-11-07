@@ -6,6 +6,8 @@
 import type { z } from 'zod';
 import type { BoardValue, Patch } from '../../library/model/patch.js';
 import type { Event } from '../../library/model/types.js';
+import type { ticketChanges, ticketReview } from '../../library/ops/context.js';
+import type { runGet, runList } from '../../library/ops/run-reads.js';
 import type { ticketGet } from '../../library/ops/tickets.js';
 
 export type { BoardValue, Event, Patch };
@@ -14,6 +16,18 @@ export type Card = BoardValue['tickets'][number];
 export type TicketDetail = z.output<typeof ticketGet.output>;
 export type Sprint = BoardValue['sprints'][number];
 export type Config = BoardValue['config'];
+/** The runs on the machine serving the page, as `run.list` gives them (D8). */
+export type Runs = z.output<typeof runList.output>;
+export type Run = Runs['runs'][number];
+/** A permission an agent waits on a person for (D-102). */
+export type Ask = Runs['waiting'][number];
+/** One run and a page of what its agent did, as `run.get` gives it. */
+export type RunPage = z.output<typeof runGet.output>;
+export type RunLogLine = RunPage['events'][number];
+/** What a reviewer reads about a ticket handed in (D9). */
+export type ReviewRoom = z.output<typeof ticketReview.output>;
+/** What a ticket's branch changes, from the checkout the page is served from. */
+export type Changes = z.output<typeof ticketChanges.output>;
 
 /** What an operation answered, as `POST /api/ops/<name>` gives it (docs/REST.md). */
 export interface Answer<T> {

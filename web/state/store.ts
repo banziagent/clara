@@ -22,6 +22,7 @@ import {
   type Connection,
   type Event,
   type Following,
+  type Runs,
 } from '../client/types.js';
 import { eventSentence } from '../lib/events.js';
 import { countNeeds, type Inbox, type Needs, needsOf } from '../lib/needs.js';
@@ -73,6 +74,8 @@ export interface StoreOptions {
   announceMs?: number;
   /** How long the board stays still before what needs you is asked again. */
   inboxMs?: number;
+  /** How often the runs are asked again while one is going. */
+  runsMs?: number;
 }
 
 /** What the live region says about other people's and agents' changes. */
@@ -90,6 +93,8 @@ const ANNOUNCED = new Set([
 ]);
 
 const RECENT_EVENTS = 300;
+/** How many runs the page holds, newest first; the runs view says how many there are in all. */
+export const RUNS_LISTED = 50;
 
 /**
  * Two lists of events as one, newest first by id, each once, and no more than the page keeps.
@@ -128,6 +133,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
   const settleMs = options.settleMs ?? 3000;
   const announceMs = options.announceMs ?? 2000;
   const inboxMs = options.inboxMs ?? 300;
+  const runsMs = options.runsMs ?? 2000;
 
   const board: Signal<BoardValue | undefined> = signal(undefined);
   const connection: Signal<Connection> = signal('connecting');
@@ -140,6 +146,11 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
   const toasts: Signal<readonly Toast[]> = signal([]);
   const announcement: Signal<string> = signal('');
   const inbox: Signal<Inbox | undefined> = signal(undefined);
+  /**
+   * The runs on the machine serving the page (D8), with the day's spend and the permissions
+   * agents wait on; a refusal where the board keeps no runs, as in the hosted app.
+   */
+  const runs: Signal<Runs | CallError | undefined> = signal(undefined);
   /** The time, a little behind, so relative times like "4 min ago" stay true. */
   const clock: Signal<number> = signal(now());
   const overrides: Signal<ReadonlyMap<string, { change: Partial<Card>; token: number }>> = signal(
@@ -263,10 +274,48 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     }, inboxMs);
   }
 
+  // --- the runs here -------------------------------------------------------------------------
+
+  let runsTimer: unknown;
+  let runsAsked = 0;
+  /** False once the server says this board keeps no runs: it never will, so it is not asked. */
+  let keepsRuns = true;
+  /**
+   * Asks for the runs `ms` from now. A run's start and end are events on the board, so a
+   * change to the board asks again; while a run is going, what it spends and asks changes
+   * without the board changing, so it is asked every `runsMs` until none is.
+   */
+  function askRuns(ms = inboxMs): void {
+    if (!keepsRuns) return;
+    if (runsTimer !== undefined) cancel(runsTimer);
+    runsTimer = later(() => {
+      runsTimer = undefined;
+      const asked = ++runsAsked;
+      client.call<Runs>('run.list', { limit: RUNS_LISTED }).then(
+        (answer) => {
+          if (asked !== runsAsked) return;
+          runs.value = answer.value;
+          if (answer.value.going > 0 && following !== undefined) askRuns(runsMs);
+        },
+        (error: unknown) => {
+          if (asked !== runsAsked) return;
+          const refusal = asRefusal(error);
+          if (refusal.code === 'NO_RUN') keepsRuns = false;
+          // A list already shown stays: the next change to the board asks again.
+          if (!keepsRuns || runs.value === undefined || isRefusal(runs.value)) {
+            runs.value = refusal;
+          }
+        },
+      );
+    }, ms);
+  }
+
   /** What waits on the person at this page, as the board now stands (lib/needs.ts). */
-  const needs: ReadonlySignal<Needs> = computed(() =>
-    needsOf(inbox.value, byId.value, events.value, me.value),
-  );
+  const needs: ReadonlySignal<Needs> = computed(() => {
+    const here = runs.value;
+    const waiting = here === undefined || isRefusal(here) ? [] : here.waiting;
+    return needsOf(inbox.value, byId.value, events.value, me.value, waiting);
+  });
   /** How many tickets wait on the person, for the header's counter. */
   const needsCount: ReadonlySignal<number> = computed(() => countNeeds(needs.value));
 
@@ -283,6 +332,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
       settleWaiting();
     });
     askInbox();
+    askRuns();
   }
 
   function onPatch(patch: Parameters<typeof applyPatch>[1]): void {
@@ -354,6 +404,8 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     ticking = undefined;
     if (sayTimer !== undefined) cancel(sayTimer);
     if (inboxTimer !== undefined) cancel(inboxTimer);
+    if (runsTimer !== undefined) cancel(runsTimer);
+    runsTimer = undefined;
     for (const wait of waiting.splice(0)) cancel(wait.timer);
   }
 
@@ -455,6 +507,9 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     announcement,
     clock,
     inbox,
+    runs,
+    /** Asks for the runs now, as after answering what an agent asked. */
+    refreshRuns: () => askRuns(0),
     needs,
     needsCount,
     cards,
