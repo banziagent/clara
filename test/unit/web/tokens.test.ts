@@ -91,6 +91,8 @@ function rules(): [string, string, number][] {
   pairs.push(['--clara-text', '--clara-warm-tint', 7]);
   pairs.push(['--clara-danger', '--clara-danger-tint', 4.5]);
   pairs.push(['--clara-text', '--clara-danger-tint', 7]);
+  pairs.push(['--clara-success', '--clara-success-tint', 4.5]);
+  pairs.push(['--clara-text', '--clara-success-tint', 7]);
   return pairs;
 }
 

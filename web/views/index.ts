@@ -8,6 +8,8 @@ import {
   BoardIcon,
   IdeaIcon,
   NeedsIcon,
+  ReviewIcon,
+  RunsIcon,
   SettingsIcon,
   SprintIcon,
 } from '../icons.js';
@@ -17,6 +19,8 @@ import { BoardView } from './board/board.js';
 import { IdeaView } from './idea/idea.js';
 import { NeedsView } from './needs/needs.js';
 import type { ViewEntry } from './registry.js';
+import { ReviewView } from './review/review.js';
+import { RunsView } from './runs/runs.js';
 import { SettingsView } from './settings/settings.js';
 import { SprintView } from './sprint/sprint.js';
 
@@ -42,6 +46,22 @@ export const BUILT_VIEWS: readonly ViewEntry[] = [
     title: 'Sprint',
     icon: SprintIcon,
     component: SprintView,
+    filter: false,
+    listed: true,
+  },
+  {
+    name: 'review',
+    title: 'Review',
+    icon: ReviewIcon,
+    component: ReviewView,
+    filter: false,
+    listed: true,
+  },
+  {
+    name: 'runs',
+    title: 'Runs',
+    icon: RunsIcon,
+    component: RunsView,
     filter: false,
     listed: true,
   },

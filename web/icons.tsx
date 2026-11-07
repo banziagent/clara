@@ -86,6 +86,21 @@ export const NeedsIcon: Icon = (p) => (
   </Svg>
 );
 
+export const ReviewIcon: Icon = (p) => (
+  <Svg {...p}>
+    <path d="M9.5 2H4.5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V5Z" />
+    <path d="M9.5 2v3h3" />
+    <path d="m5.75 9.5 1.5 1.5 3-3.25" />
+  </Svg>
+);
+
+export const RunsIcon: Icon = (p) => (
+  <Svg {...p}>
+    <circle cx="8" cy="8" r="6" />
+    <path d="M6.75 5.75v4.5L10.25 8Z" />
+  </Svg>
+);
+
 export const SearchIcon: Icon = (p) => (
   <Svg {...p}>
     <circle cx="7" cy="7" r="4.25" />
@@ -289,6 +304,51 @@ export function StatusIcon({ status, size = 16 }: { status: string; size?: numbe
       {inner}
     </Svg>
   );
+}
+
+/**
+ * A run's state, drawn rather than coloured (docs/DESIGN.md, "Runs"): going plays, handed in
+ * ticks, waiting on a person is the warm dash, paused is two bars, and gone wrong is a cross.
+ */
+export function RunIcon({ tone, size = 16 }: { tone: string; size?: number }) {
+  const ring = <circle cx="8" cy="8" r="5.75" />;
+  switch (tone) {
+    case 'going':
+      return (
+        <Svg size={size} class="run-icon run-icon-going">
+          {ring}
+          <path d="M7 5.75v4.5L10.25 8Z" fill="currentColor" />
+        </Svg>
+      );
+    case 'good':
+      return (
+        <Svg size={size} class="run-icon run-icon-good">
+          <circle cx="8" cy="8" r="6.5" fill="currentColor" stroke="none" />
+          <path d="m5.25 8.25 1.9 1.9 3.6-4.15" stroke="var(--clara-surface)" />
+        </Svg>
+      );
+    case 'needs':
+      return (
+        <Svg size={size} class="run-icon run-icon-needs">
+          {ring}
+          <path d="M5.25 8h5.5" />
+        </Svg>
+      );
+    case 'bad':
+      return (
+        <Svg size={size} class="run-icon run-icon-bad">
+          {ring}
+          <path d="m6 6 4 4M10 6l-4 4" />
+        </Svg>
+      );
+    default:
+      return (
+        <Svg size={size} class="run-icon run-icon-quiet">
+          {ring}
+          <path d="M6.75 6v4M9.25 6v4" />
+        </Svg>
+      );
+  }
 }
 
 /** Signal bars, neutral: four for p0 down to one for p3. */

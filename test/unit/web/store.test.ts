@@ -593,6 +593,80 @@ describe('createStore', () => {
     expect(store.needsCount.value).toBe(2);
   });
 
+  it('asks for the runs with the board, again every two seconds while one is going', async () => {
+    let going = 1;
+    const fake = fakeClient({
+      'run.list': () =>
+        answer(
+          {
+            runs: [],
+            total: 1,
+            going,
+            day: { ceiling: 20, spent: 0, reserved: 0, left: 20, frees: null },
+            waiting: [],
+          },
+          'v1',
+          false,
+        ),
+    });
+    const time = clock();
+    const store = createStore(fake.client, {
+      setTimeout: time.setTimeout,
+      clearTimeout: time.clearTimeout,
+      inboxMs: 300,
+      runsMs: 2000,
+    });
+    const asked = () => fake.calls.filter((c) => c.name === 'run.list').length;
+    store.start();
+    fake.follower().board(board('v1', []));
+    time.advance(300);
+    await flush();
+    expect(asked()).toBe(1);
+    expect(store.runs.value).toMatchObject({ going: 1 });
+    time.advance(2000);
+    await flush();
+    expect(asked()).toBe(2);
+    // Once nothing is going, what runs spend and ask cannot change without the board changing.
+    going = 0;
+    time.advance(2000);
+    await flush();
+    expect(asked()).toBe(3);
+    time.advance(10_000);
+    await flush();
+    expect(asked()).toBe(3);
+    // An answer to a question asks again at once, without waiting for the board.
+    store.refreshRuns();
+    time.advance(0);
+    await flush();
+    expect(asked()).toBe(4);
+    store.stop();
+  });
+
+  it('stops asking for runs once the server says this board keeps none', async () => {
+    const fake = fakeClient({
+      'run.list': () => {
+        throw new CallError('NO_RUN', 'This board keeps no runs here.', 'Run it locally.', 404);
+      },
+    });
+    const time = clock();
+    const store = createStore(fake.client, {
+      setTimeout: time.setTimeout,
+      clearTimeout: time.clearTimeout,
+      inboxMs: 300,
+    });
+    store.start();
+    fake.follower().board(board('v1', []));
+    time.advance(300);
+    await flush();
+    expect(store.runs.value).toMatchObject({ code: 'NO_RUN' });
+    fake.follower().patch(patch('v1', 'v2', []));
+    store.refreshRuns();
+    time.advance(5000);
+    await flush();
+    expect(fake.calls.filter((c) => c.name === 'run.list')).toHaveLength(1);
+    store.stop();
+  });
+
   it('keeps what the server says about a simulated board, and nothing for a real one', async () => {
     const real = createStore(fakeClient().client, { setTimeout: clock().setTimeout });
     real.start();

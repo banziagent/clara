@@ -10,6 +10,8 @@ export const VIEWS = [
   'board',
   'backlog',
   'sprint',
+  'review',
+  'runs',
   'activity',
   'idea',
   'settings',

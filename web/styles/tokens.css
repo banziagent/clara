@@ -27,6 +27,7 @@
   --clara-danger: #b91c1c;
   --clara-danger-tint: #fef2f2;
   --clara-success: #166534;
+  --clara-success-tint: #f0fdf4;
 
   --clara-agent-1: #0f766e;
   --clara-agent-2: #0369a1;
@@ -128,6 +129,7 @@
     --clara-danger: #f87171;
     --clara-danger-tint: #2a1215;
     --clara-success: #4ade80;
+    --clara-success-tint: #0e2316;
 
     --clara-agent-1: #2dd4bf;
     --clara-agent-2: #38bdf8;
@@ -165,6 +167,7 @@
   --clara-danger: #f87171;
   --clara-danger-tint: #2a1215;
   --clara-success: #4ade80;
+  --clara-success-tint: #0e2316;
 
   --clara-agent-1: #2dd4bf;
   --clara-agent-2: #38bdf8;
