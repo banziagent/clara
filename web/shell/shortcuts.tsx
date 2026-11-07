@@ -11,6 +11,7 @@ export function Shortcuts() {
       open={ui.shortcuts.value}
       title="Keyboard shortcuts"
       size="md"
+      reading
       onClose={() => {
         ui.shortcuts.value = false;
       }}

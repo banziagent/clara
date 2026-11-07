@@ -15,6 +15,7 @@ export function Dialog({
   footer,
   size = 'md',
   label,
+  reading = false,
   class: className,
 }: {
   open: boolean;
@@ -25,6 +26,11 @@ export function Dialog({
   children: ComponentChildren;
   footer?: ComponentChildren;
   size?: 'sm' | 'md' | 'lg';
+  /**
+   * For a dialog of text with nothing to press in it, such as the shortcuts: its body takes the
+   * focus, so the arrow keys scroll it when it is taller than the screen.
+   */
+  reading?: boolean;
   class?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -75,7 +81,14 @@ export function Dialog({
               </button>
             </header>
           )}
-          <div class="dialog-body">{children}</div>
+          {reading ? (
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls must take the keyboard.
+            <section class="dialog-body" tabIndex={0} aria-label={title ?? label}>
+              {children}
+            </section>
+          ) : (
+            <div class="dialog-body">{children}</div>
+          )}
           {footer === undefined ? null : <footer class="dialog-footer">{footer}</footer>}
         </div>
       ) : null}
