@@ -120,6 +120,13 @@ if (check) {
       );
     }
   }
+  // The server checks every input; the page only shows. A library module the page imports for a
+  // constant must not bring its schemas along (C2: a third of the first load, at M5).
+  if (bundled.has('zod')) {
+    problems.push(
+      'The page bundles zod: a library module it imports defines schemas. Move what the page needs to a module without them, as library/model/ask-time.ts is.',
+    );
+  }
   // The server's policy allows no inline script or style; a page that needs one is broken.
   const html = readFileSync(join(outDir, 'index.html'), 'utf8');
   if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(html)) problems.push('index.html has an inline script.');

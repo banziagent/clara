@@ -8,8 +8,7 @@ import { z } from 'zod';
 import { ULID } from '../env.js';
 import { actorSchema, ticketIdSchema, timestampSchema } from './schemas.js';
 
-/** How long an agent waits for an answer before it is denied. */
-export const ASK_MINUTES = 10;
+export { ASK_MINUTES } from './ask-time.js';
 
 /** The most questions one run may have waiting; another is denied at once. */
 export const MAX_WAITING_ASKS = 3;
