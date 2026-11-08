@@ -392,6 +392,24 @@ export const configSet = defineOperation({
       const added = unknownSettings(config).find((setting) => !already.has(setting.name));
       if (added !== undefined) noSuchSetting(added, input.key);
     }
+    // A rule's query is otherwise first read when `clara work` chooses an agent. Only a change
+    // to the rules is held to it, so a rule broken by hand does not block every other setting.
+    if (parts[0] === 'routing') {
+      for (const [index, route] of config.routing.entries()) {
+        if (route.when === undefined || route.when.trim() === '') continue;
+        try {
+          mustParseQuery(route.when);
+        } catch (error) {
+          if (!isClaraError(error)) throw error;
+          throw fail(
+            'INVALID_QUERY',
+            `Routing rule ${index + 1} has a \`when\` that does not parse. ${error.message}`,
+            error.hint,
+            { key: input.key, rule: index + 1, when: route.when },
+          );
+        }
+      }
+    }
     if (serializeConfig(config) === serializeConfig(tx.config)) return { config: tx.config };
     tx.saveConfig(config);
     tx.emit('config_changed', {

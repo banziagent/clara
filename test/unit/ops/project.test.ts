@@ -118,6 +118,38 @@ describe('config.get and config.set', () => {
     expect(error.details).toEqual({ key: 'review.mode' });
   });
 
+  it('refuses a routing rule whose query does not parse, and only when the rules change', async () => {
+    const board = testBoard();
+    await board.run(configSet, PERSON, {
+      key: 'routing',
+      value: [{ when: 'label:docs', agent: 'claude' }, { agent: 'codex' }],
+    });
+    const error = await board.refuse(configSet, PERSON, {
+      key: 'routing',
+      value: [
+        { when: 'label:docs', agent: 'claude' },
+        { when: 'status:(', agent: 'codex' },
+      ],
+    });
+    expect(error.code).toBe('INVALID_QUERY');
+    expect(error.message).toContain('Routing rule 2');
+    expect(error.details).toMatchObject({ key: 'routing', rule: 2, when: 'status:(' });
+    expect(
+      (await board.refuse(configSet, PERSON, { key: 'routing.1.when', value: 'is:' })).code,
+    ).toBe('INVALID_QUERY');
+    // A rule broken by hand in the file holds up only changes to the rules.
+    const file = JSON.parse(board.storage.snapshot()['config.json'] as string);
+    file.routing[0].when = 'status:(';
+    await board.storage.commit(
+      [{ type: 'write', path: 'config.json', content: `${JSON.stringify(file, null, 2)}\n` }],
+      'a hand edit',
+    );
+    await board.run(configSet, PERSON, { key: 'review.mode', value: 'agent' });
+    expect(
+      (await board.refuse(configSet, PERSON, { key: 'routing.1.agent', value: 'gemini' })).code,
+    ).toBe('INVALID_QUERY');
+  });
+
   it('refuses the key and the version, prototype tricks, and names that are not settings', async () => {
     const board = testBoard();
     for (const key of [
