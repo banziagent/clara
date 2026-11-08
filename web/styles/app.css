@@ -3935,7 +3935,8 @@ code {
 /* A command reads as one piece: it moves to the next line whole. */
 .settings .settings-intro code,
 .settings .settings-help code,
-.settings .settings-trust code {
+.settings .settings-trust code,
+.settings .settings-empty code {
   white-space: nowrap;
 }
 
@@ -4182,6 +4183,125 @@ code {
   margin-top: var(--clara-space-2);
 }
 
+/* Agent runs: a group of settings with a list in it needs more room than a row's text. */
+.settings-block-spaced {
+  gap: var(--clara-space-3);
+}
+
+.settings-block-spaced > .settings-help {
+  margin-top: calc(var(--clara-space-2) * -1);
+}
+
+.settings-run-setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-2);
+  max-width: calc(var(--clara-column) * 1.5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-run-setup-item {
+  display: flex;
+  gap: var(--clara-space-2);
+  align-items: center;
+}
+
+.settings-run-setup-item > .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Routing: the rules in the order they are tried, numbered as a refusal names them. */
+.settings-routes {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-surface);
+  list-style: none;
+  counter-reset: route;
+}
+
+.settings-route {
+  display: grid;
+  grid-template-areas: "number when agent actions";
+  grid-template-columns: var(--clara-space-4) minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  gap: var(--clara-space-1) var(--clara-space-3);
+  align-items: center;
+  min-height: var(--clara-row);
+  padding: var(--clara-space-1) var(--clara-space-2) var(--clara-space-1) var(--clara-space-3);
+  counter-increment: route;
+}
+
+.settings-route::before {
+  grid-area: number;
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+  font-variant-numeric: tabular-nums;
+  content: counter(route);
+}
+
+.settings-route + .settings-route {
+  border-top: 1px solid var(--clara-border);
+}
+
+.settings-route-when {
+  grid-area: when;
+  min-width: 0;
+  font: var(--clara-text-md);
+  overflow-wrap: anywhere;
+}
+
+.settings-route-every {
+  color: var(--clara-text-2);
+}
+
+.settings-route-agent {
+  display: flex;
+  grid-area: agent;
+  gap: var(--clara-space-2);
+  align-items: center;
+  min-width: 0;
+  font: var(--clara-text-md);
+}
+
+.settings-route-agent > .settings-item-note {
+  margin-right: 0;
+}
+
+.settings-route-actions {
+  display: flex;
+  grid-area: actions;
+  gap: var(--clara-space-1);
+  justify-content: flex-end;
+}
+
+@media (pointer: coarse) {
+  .settings-route {
+    min-height: calc(var(--clara-touch) + var(--clara-space-1));
+  }
+}
+
+.settings-new-route {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clara-space-3);
+  align-items: flex-end;
+}
+
+/* The query on a line of its own, since it is the long part; the agent, model and button below. */
+.settings-new-route > .settings-grow {
+  flex-basis: 100%;
+}
+
+.settings-new-route > .field:not(.settings-grow) {
+  flex: 0 1 calc(var(--clara-column) * 0.75);
+}
+
 /* Setting up an agent. */
 .settings-setups {
   display: flex;
@@ -4243,6 +4363,18 @@ code {
   .settings-command {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+
+  .settings-route {
+    grid-template-areas:
+      "number when actions"
+      "number agent actions";
+    grid-template-columns: var(--clara-space-4) minmax(0, 1fr) auto;
+    padding-block: var(--clara-space-2);
+  }
+
+  .settings-route::before {
+    align-self: start;
   }
 }
 

@@ -150,6 +150,12 @@ export const ArrowLeftIcon: Icon = (p) => (
   </Svg>
 );
 
+export const ArrowUpIcon: Icon = (p) => (
+  <Svg {...p}>
+    <path d="M8 13V3.5M4 7.5l4-4 4 4" />
+  </Svg>
+);
+
 export const SunIcon: Icon = (p) => (
   <Svg {...p}>
     <circle cx="8" cy="8" r="2.75" />

@@ -1,15 +1,15 @@
 /**
- * Settings (SPEC D7): the board's name and people, who approves work, the checks, the limits,
- * the agent profiles, and the command that sets up each coding agent. Each field is saved by
+ * Settings (SPEC D7): the board's name and people, who approves work, the checks, how agents
+ * run and which agent takes a ticket, the limits, the agent profiles, and the command that sets
+ * up each coding agent. Each field is saved by
  * itself through `config.set` when it is left, and follows the board live, so a change made in
  * a terminal shows here at once. A removal says so in a toast that can undo it.
  *
  * Nothing here can trust a command (SPEC D8): checks run only on a machine where a person has
  * read them in a terminal and said yes, and a change made here is asked about again there.
- * Routing, notifications and the conductor are not offered: nothing reads them yet
- * (docs/STATUS.md). Only people change settings; an agent sees them read-only.
+ * Notifications are not offered: nothing sends them yet (docs/STATUS.md). Only people change
+ * settings; an agent sees them read-only.
  */
-import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { SETUP_AGENT_INFO, SETUP_AGENTS, setupCommand } from '../../../library/setup.js';
 import type { Config } from '../../client/types.js';
@@ -17,8 +17,8 @@ import { Button, Mark } from '../../components/ui.js';
 import { CloseIcon, CopyIcon, LockIcon, PlusIcon } from '../../icons.js';
 import { isAgent, statusLabel } from '../../lib/format.js';
 import { type Clara, useClara } from '../../state/context.js';
-import { isRefusal } from '../../state/store.js';
 import { InlineInput } from '../ticket/inline.js';
+import { Routing, Runs } from './conductor.js';
 import {
   type Check,
   limitStatuses,
@@ -29,22 +29,7 @@ import {
   withCheck,
   withPerson,
 } from './facts.js';
-
-/** Saves one setting, or puts it back to its default when `value` is undefined. */
-async function save(clara: Clara, key: string, value: unknown, done?: string): Promise<boolean> {
-  const input = value === undefined ? { key, unset: true } : { key, value };
-  const answer = await clara.store.act(
-    'config.set',
-    input,
-    done === undefined ? {} : { done, undo: true },
-  );
-  return !isRefusal(answer);
-}
-
-/** The settings as the board has them now, not as the page last drew them. */
-function latest(clara: Clara): Config | undefined {
-  return clara.store.board.value?.config;
-}
+import { latest, Row, Section, save, usePending } from './parts.js';
 
 async function addPerson(clara: Clara, name: string): Promise<boolean> {
   if (name === '') return true;
@@ -96,72 +81,6 @@ async function copy(clara: Clara, command: string, agent: string): Promise<void>
       hint: 'Select the command and copy it yourself.',
     });
   }
-}
-
-/**
- * A choice shown as made while the board takes it, so a switch does not flick back and forth:
- * kept until the board answers with any change to the setting, or dropped on a refusal.
- */
-function usePending<T>(value: T): [T, (next: T | undefined) => void] {
-  const [pending, setPending] = useState<{ value: T; over: T }>();
-  const shown = pending !== undefined && pending.over === value ? pending.value : value;
-  return [
-    shown,
-    (next) => setPending(next === undefined ? undefined : { value: next, over: value }),
-  ];
-}
-
-function Section({
-  id,
-  title,
-  intro,
-  children,
-}: {
-  id: string;
-  title: string;
-  intro?: ComponentChildren;
-  children: ComponentChildren;
-}) {
-  return (
-    <section class="settings-section" aria-labelledby={id}>
-      <div class="settings-section-head">
-        <h2 class="settings-heading" id={id}>
-          {title}
-        </h2>
-        {intro === undefined ? null : <p class="settings-intro">{intro}</p>}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** A setting: its name and what it does on one side, the field on the other. */
-function Row({
-  label,
-  field,
-  help,
-  children,
-}: {
-  label: string;
-  field: string;
-  help?: ComponentChildren;
-  children: ComponentChildren;
-}) {
-  return (
-    <div class="settings-row">
-      <div class="settings-row-text">
-        <label class="settings-label" for={field}>
-          {label}
-        </label>
-        {help === undefined ? null : (
-          <p class="settings-help" id={`${field}-help`}>
-            {help}
-          </p>
-        )}
-      </div>
-      <div class="settings-row-field">{children}</div>
-    </div>
-  );
 }
 
 function Review({ clara, config, locked }: { clara: Clara; config: Config; locked: boolean }) {
@@ -536,6 +455,8 @@ export function SettingsView() {
 
       <Review clara={clara} config={config} locked={locked} />
       <Checks clara={clara} config={config} locked={locked} />
+      <Runs clara={clara} config={config} locked={locked} />
+      <Routing clara={clara} config={config} locked={locked} />
       <Limits clara={clara} config={config} locked={locked} />
 
       <Section
