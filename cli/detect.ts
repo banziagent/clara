@@ -1,7 +1,8 @@
 /**
  * What `clara init` can learn about a repository without running anything in it: the checks
- * its own scripts already define, and which coding-agent CLIs are on this machine. Files are
- * read, never executed; the PATH is searched, and nothing found there is run.
+ * its own scripts already define, the commands that install what it needs, and which
+ * coding-agent CLIs are on this machine. Files are read, never executed; the PATH is searched,
+ * and nothing found there is run.
  */
 import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
@@ -93,8 +94,47 @@ export function proposeChecks(root: string): ProposedCheck[] {
   return checks;
 }
 
-/** The coding-agent CLIs Clara knows, by the command each installs. */
-export const AGENT_COMMANDS = ['claude', 'codex', 'gemini', 'opencode', 'aider', 'cursor-agent'];
+/**
+ * The commands a fresh worktree needs before its checks can pass (`conductor.setup`, D8): an
+ * install from the lockfile, in the form that refuses to change it, so an agent's run starts
+ * from what the project pinned. A project with no lockfile gets no install proposed, since
+ * installing would choose versions; one that keeps its environment elsewhere, such as Python
+ * with plain pip, gets none either, since installing there could reach outside the worktree.
+ */
+export function proposeSetup(root: string): string[] {
+  const setup: string[] = [];
+  const has = (name: string) => existsSync(join(root, name));
+  if (has('package.json')) {
+    if (has('pnpm-lock.yaml')) setup.push('pnpm install --frozen-lockfile');
+    else if (has('yarn.lock'))
+      // Yarn 2 and later keep their settings in .yarnrc.yml and renamed the flag.
+      setup.push(
+        has('.yarnrc.yml') ? 'yarn install --immutable' : 'yarn install --frozen-lockfile',
+      );
+    else if (has('bun.lock') || has('bun.lockb')) setup.push('bun install --frozen-lockfile');
+    else if (has('package-lock.json') || has('npm-shrinkwrap.json')) setup.push('npm ci');
+  }
+  if (has('Cargo.lock')) setup.push('cargo fetch --locked');
+  if (has('go.sum')) setup.push('go mod download');
+  if (has('uv.lock')) setup.push('uv sync --frozen');
+  else if (has('poetry.lock')) setup.push('poetry install --no-interaction');
+  return setup;
+}
+
+/**
+ * The coding-agent CLIs Clara knows, by the command each installs: the agents it has adapters
+ * for (D8), then Aider, which runs as a custom agent (D-108).
+ */
+export const AGENT_COMMANDS = [
+  'claude',
+  'codex',
+  'gemini',
+  'agy',
+  'cursor-agent',
+  'opencode',
+  'copilot',
+  'aider',
+];
 
 function isProgram(path: string, windows: boolean): boolean {
   try {

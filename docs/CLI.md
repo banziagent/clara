@@ -64,7 +64,7 @@ Set up a board in this repository.
 clara init [flags]
 ```
 
-Creates `.clara/` with the board settings, finds the checks your project already runs and the agent CLIs on this machine, and asks what it needs. With --yes, or with no terminal to ask in, it takes the defaults and the flags given. Commit `.clara/` to share the board.
+Creates `.clara/` with the board settings, finds the checks your project already runs, the install its lockfiles pin, which each agent run makes first in its worktree, and the agent CLIs on this machine, and asks what it needs. With --yes, or with no terminal to ask in, it takes the defaults and the flags given. Commit `.clara/` to share the board.
 
 | Flag | What it does |
 | --- | --- |

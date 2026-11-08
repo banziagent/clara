@@ -63,13 +63,14 @@ const initInput = z.strictObject({
       (checks) => new Set(checks.map((check) => check.name)).size === checks.length,
       'must have a different name for each check',
     ),
+  setup: z.array(z.string().trim().min(1).max(2000)).max(20).default([]),
 });
 
 export const projectInit = defineOperation({
   name: 'project.init',
   title: 'Set up a board',
   description:
-    'Creates `.clara/` with its settings, a `.gitignore` for the machine-local folders, and a `.gitattributes` line so the activity log merges cleanly.',
+    'Creates `.clara/` with its settings (the checks, and the setup commands a run makes in its worktree first), a `.gitignore` for the machine-local folders, and a `.gitattributes` line so the activity log merges cleanly.',
   input: initInput,
   output: z.object({ config: configOut }),
   callers: PEOPLE_AND_AGENTS,
@@ -77,9 +78,11 @@ export const projectInit = defineOperation({
   readOnly: false,
   undoable: false,
   createsBoard(input: z.infer<typeof initInput>): Config {
+    const config = defaultConfig(input.key, input.name, [...new Set(input.people)]);
     return {
-      ...defaultConfig(input.key, input.name, [...new Set(input.people)]),
+      ...config,
       checks: input.checks,
+      conductor: { ...config.conductor, setup: input.setup },
     };
   },
   run(tx) {

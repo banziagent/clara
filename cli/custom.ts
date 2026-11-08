@@ -20,7 +20,7 @@ import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { assertRealFolder } from '../library/storage/fs.js';
 import { findCommand } from './commands.js';
 import { completionScript, SHELLS } from './completion.js';
-import { findAgentCommands, proposeChecks, proposeKey } from './detect.js';
+import { findAgentCommands, proposeChecks, proposeKey, proposeSetup } from './detect.js';
 import { trust, verify } from './gates.js';
 import { readable } from './output.js';
 import {
@@ -198,6 +198,7 @@ const init: Custom = async (context, input) => {
   let key = typeof input.key === 'string' ? input.key : proposeKey(folder);
   let name = typeof input.name === 'string' ? input.name : folder;
   let checks = proposeChecks(root);
+  let setup = proposeSetup(root);
   const agents = findAgentCommands(context.io.env);
   const ask = context.io.ask;
   if (input.yes !== true && ask !== undefined && context.io.isTTY && !context.globals.json) {
@@ -213,12 +214,20 @@ const init: Custom = async (context, input) => {
       const keep = ((await ask('Use these checks? [Y/n] ')) ?? '').trim();
       if (/^(n|no)$/i.test(keep)) checks = [];
     }
+    if (setup.length > 0) {
+      context.out([
+        'Setup commands, run first in the worktree of each agent run:',
+        ...setup.map((command) => `  ${command}`),
+      ]);
+      const keep = ((await ask('Use these setup commands? [Y/n] ')) ?? '').trim();
+      if (/^(n|no)$/i.test(keep)) setup = [];
+    }
   }
   const actor = await context.actor();
   const people = actor.startsWith('agent:') ? [] : [actor];
   const result = await context.call<{ config: Config }>(
     op('project.init'),
-    { key, name, people, checks },
+    { key, name, people, checks, setup },
     { creating: true },
   );
   if (context.globals.json) {
@@ -244,6 +253,12 @@ const init: Custom = async (context, input) => {
             : p.dim(
                 'none found. Add them later with clara config checks \'[{"name":"test","run":"npm test"}]\'',
               ),
+        ],
+        [
+          '  Setup',
+          config.conductor.setup.length > 0
+            ? config.conductor.setup.join(', ')
+            : p.dim('none. Add them later with clara config conductor.setup \'["npm ci"]\''),
         ],
         [
           '  Agents',

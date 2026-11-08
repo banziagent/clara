@@ -6,6 +6,7 @@ import {
   findAgentCommands,
   proposeChecks,
   proposeKey,
+  proposeSetup,
 } from '../../../cli/detect.js';
 import { isValidKey } from '../../../library/model/ids.js';
 import { fc } from '../../helpers/property.js';
@@ -203,6 +204,58 @@ describe('proposeChecks', () => {
     write(root, 'Makefile', 'lint:\ntest:\n');
     write(root, 'go.mod', '');
     expect(proposeChecks(root).map((check) => check.name)).toEqual(['go-vet', 'go-test']);
+  });
+});
+
+describe('proposeSetup', () => {
+  it('proposes nothing for an empty folder, or a project with no lockfile', () => {
+    expect(proposeSetup(tempDir())).toEqual([]);
+    const root = tempDir();
+    write(root, 'package.json', packageJson({ test: 'vitest' }));
+    write(root, 'requirements.txt', 'flask\n');
+    expect(proposeSetup(root)).toEqual([]);
+  });
+
+  it('installs a Node project from its lockfile, in the form that will not change it', () => {
+    const cases: [string[], string][] = [
+      [['package-lock.json'], 'npm ci'],
+      [['npm-shrinkwrap.json'], 'npm ci'],
+      [['pnpm-lock.yaml'], 'pnpm install --frozen-lockfile'],
+      [['yarn.lock'], 'yarn install --frozen-lockfile'],
+      [['yarn.lock', '.yarnrc.yml'], 'yarn install --immutable'],
+      [['bun.lock'], 'bun install --frozen-lockfile'],
+      [['bun.lockb'], 'bun install --frozen-lockfile'],
+      // The lockfile of the manager the checks are run with wins, as in proposeChecks.
+      [['pnpm-lock.yaml', 'package-lock.json'], 'pnpm install --frozen-lockfile'],
+    ];
+    for (const [files, command] of cases) {
+      const root = tempDir();
+      write(root, 'package.json', packageJson({}));
+      for (const file of files) write(root, file, '');
+      expect(proposeSetup(root), files.join(', ')).toEqual([command]);
+    }
+  });
+
+  it('needs a package.json beside a Node lockfile', () => {
+    const root = tempDir();
+    write(root, 'package-lock.json', '{}');
+    expect(proposeSetup(root)).toEqual([]);
+  });
+
+  it('fetches what Rust and Go projects pinned, and syncs uv or Poetry projects', () => {
+    const root = tempDir();
+    write(root, 'Cargo.lock', '');
+    write(root, 'go.sum', '');
+    write(root, 'uv.lock', '');
+    write(root, 'poetry.lock', '');
+    expect(proposeSetup(root)).toEqual([
+      'cargo fetch --locked',
+      'go mod download',
+      'uv sync --frozen',
+    ]);
+    const poetry = tempDir();
+    write(poetry, 'poetry.lock', '');
+    expect(proposeSetup(poetry)).toEqual(['poetry install --no-interaction']);
   });
 });
 
