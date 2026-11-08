@@ -184,6 +184,11 @@ another host, or send the person somewhere other than the web.
   address, in a new tab, with no opener and no referrer. Any other link, `javascript:`,
   `data:` and `vbscript:` among them, however it is spelled, is shown as its words.
 - **Nothing loads from elsewhere.** An image is shown as a link to it.
+- **What runs bring is text.** A run's log, the summary an agent hands in, a branch's diff
+  and the command an agent asks leave to run are written by agents or by whoever wrote the
+  code they read. The page shows each as text, never as Markdown or HTML, and a log line or
+  a diff line that looks like a link is not one (`web/views/runs/`, `web/views/review/`,
+  `web/components/ask.tsx`).
 - **Checked twice.** The HTML that comes out is put through DOMPurify against a short list of
   tags and attributes, with links held to the same schemes, before it is set
   (`web/lib/markdown.ts`). A mistake in the first half still meets the second.
@@ -539,7 +544,8 @@ board, in this order:
   The link `clara serve` prints carries it after `#` (`http://127.0.0.1:25272/#key=…`), and a
   browser never sends that part of a link to any server. The page reads it, keeps it in its
   own storage, takes it out of the address bar, and sends it in an `X-Clara-Key` header with
-  every call. Every call to the API and the live updates needs that header, compared in
+  every call. A link with a new key opened in a tab that has the page already reloads it, so
+  the old key is not kept by mistake. Every call to the API and the live updates needs that header, compared in
   constant time; the key in a cookie, a query or an `Authorization` header counts for nothing.
   The page itself (its HTML, scripts and styles) needs no key, since it holds no data.
 - **Why not a cookie.** Browsers send a cookie for 127.0.0.1 to every port on it, so any other

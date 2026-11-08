@@ -61,8 +61,9 @@ neutral, two pixels with a two-pixel gap, so it shows on every surface and in bo
 | `--clara-warm-tint` | `#FFF4E5` | `#2A1A0E` | Needs you: the background of a question |
 | `--clara-warm-line` | `#FDBA74` | `#7C3A12` | Needs you: the border of a question |
 | `--clara-danger` | `#B91C1C` | `#F87171` | Failed, refused, destructive |
-| `--clara-danger-tint` | `#FEF2F2` | `#2A1215` | The background of an error |
+| `--clara-danger-tint` | `#FEF2F2` | `#2A1215` | The background of an error, and of a line a diff removes |
 | `--clara-success` | `#166534` | `#4ADE80` | A check passed, criteria met |
+| `--clara-success-tint` | `#F0FDF4` | `#0E2316` | The background of a line a diff adds |
 
 ### Agent hues
 
@@ -148,7 +149,7 @@ set in capitals.
 ## Layout
 
 - **Shell.** A sidebar on the left with the project and the views (board, backlog, sprint,
-  activity, idea, settings), and a header over the content with the view's title, its
+  review, runs, activity, idea, settings), and a header over the content with the view's title, its
   filter, the needs-you counter and a hint for the palette.
 - **Breakpoints.** At 1200 pixels and wider the sidebar is 224 wide with labels. From 768 to
   1199 it is a 56-pixel rail of icons with tooltips. Below 768 there is no sidebar: the header
@@ -158,6 +159,41 @@ set in capitals.
   so the board stays in sight. Below 1024 pixels it takes the whole screen. Its address is its
   own (`/ticket/CLA-12`), so it can be linked, reloaded and opened in a new tab.
 - **Width.** Text blocks (descriptions, the idea) are at most 72 characters wide.
+- **A list and what is chosen in it.** The runs view and the review view are a list on the
+  left, 360 wide, and the chosen run or ticket beside it, from 1024 pixels wide. Narrower,
+  the chosen one takes the whole view, with a way back to the list. What is chosen is in the
+  address (`#/runs?run=<id>`, `#/review?ticket=CLA-12`), so it can be linked and reloaded.
+
+### Runs
+
+Every agent run on the machine serving the page, newest first (SPEC D7). Above the list, one
+line: what agents spent in the last 24 hours, what runs going hold back, and what is left of
+the day's limit. A permission an agent waits on is listed first, in the warm colour, with
+Allow and Deny. A row is the ticket, the run's state in a word with its icon, the agent's
+mark, how long it took and what it spent. A run going says "Running" or "Checking"; a
+finished one says how it ended in the CLI's words ("Handed in", "Stopped at a limit"). Only
+a blocked run is warm, because its question waits on a person; failed and crashed runs are
+in the danger colour; the rest are neutral, with the tick in green for work handed in.
+
+The chosen run shows its facts (agent, model, permissions, branch, who started it, its limits
+against what it used), why it ended, each attempt and its checks, and its log: one line per
+thing the agent did, as plain text, newest at the bottom, following the run while it goes.
+Stopping a run is left to a terminal (`clara stop`), which the view says.
+
+### Review
+
+The queue is the tickets in review, oldest handed in first. The room for one ticket reads top
+to bottom as a reviewer works: who handed it in and when, on which branch and commit, and
+the pull request; the agent's summary; the acceptance criteria, each met or not; the checks
+on the commit handed in, with the end of a failed check's output; the changes, as a list of
+files with the lines each adds and removes, then the diff file by file; and what reviewers
+said before. The three actions stay at the foot of the room: Approve (primary), Request
+changes (a text box) and Reject (a confirming dialog). Approve says what landing will do, as
+the board's `conductor.on_approve` sets it.
+
+A diff is drawn in neutrals, not red and green, because neither colour means failed or
+passed here: a sign column says added or removed, added lines sit on `--clara-sunken`, and
+every line is text, never markup. A file of more than 300 changed lines starts folded.
 
 ## Components
 
@@ -256,7 +292,7 @@ new place with a short fade of its outline, and panels open without sliding.
 | `a` | Assign the focused ticket |
 | `p` | Change its priority |
 | `n` | What needs you |
-| `g` then `b`, `l`, `s`, `a`, `i`, `,` | Go to board, backlog, sprint, activity, idea, settings |
+| `g` then `b`, `l`, `s`, `r`, `u`, `a`, `i`, `,` | Go to board, backlog, sprint, review, runs, activity, idea, settings |
 | `Ctrl S` or `⌘ S` | Save the idea, on the idea view |
 
 **Moving a card by keyboard:** focus the card, `Space` to pick it up, left and right to change

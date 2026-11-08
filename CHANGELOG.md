@@ -146,3 +146,16 @@ is written by release-please from the commit history.
   from `run.list`. The diff is read with no diff program from git's config.
 - Approving through `clara serve` lands the work as `clara approve` does, with the same
   refusals before anything changes; the steps are shared, in `clara/node`'s conductor.
+- In the browser, the runs view and the review room (`g u`, `g r`). Runs shows every run on
+  this machine with its ticket, how it ended, its time and spend, and the day's spend; a run
+  opens with its log, followed while it goes. The review room has the work waiting for
+  review, oldest first, and for each its summary, criteria, checks and diff, with approve,
+  request changes and reject. "Needs you" lists what agents ask leave to do, with Allow and
+  Deny, and links work in review to its room.
+
+### Fixed
+
+- A link from `clara serve` pasted into a tab that already had the page open kept the old
+  key; the page now reloads with the new one.
+- The keyboard shortcuts list could not be scrolled with the keyboard once it was taller
+  than the window; it now takes the focus.
