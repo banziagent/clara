@@ -94,8 +94,14 @@ export function opencodeRules(request: AgentRequest): Rule[] {
     );
   }
   if (request.permissions !== 'open') rules.push(rule('external_directory', '*', 'deny'));
-  // Clara's own tools, named `<server>_<tool>`.
-  rules.push(rule('clara_*', '*', 'allow'), ...GIT_DENIED.map((git) => shell(git, 'deny')));
+  // Clara's own tools, named `<server>_<tool>`. Last, so they win: pushing and the rest, and
+  // a git command naming `--output` or a redirection, which write a file no rule looks at.
+  rules.push(
+    rule('clara_*', '*', 'allow'),
+    ...GIT_DENIED.map((git) => shell(git, 'deny')),
+    rule('shell', 'git *--output*', 'deny'),
+    rule('shell', 'git *>*', 'deny'),
+  );
   return rules;
 }
 

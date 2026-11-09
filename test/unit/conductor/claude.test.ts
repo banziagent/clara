@@ -16,6 +16,7 @@ import {
   permissionRules,
   READ_ONLY_CLARA_TOOLS,
 } from '../../../library/conductor/adapters/claude.js';
+import { refusalHook } from '../../../library/conductor/adapters/common.js';
 import type { Probe } from '../../../library/conductor/probe.js';
 import { redact } from '../../../library/conductor/redact.js';
 import { readsOnly, TOOLS } from '../../../mcp/tools.js';
@@ -270,9 +271,24 @@ describe('the command for a run', () => {
         },
       },
     });
+    // The rules, and the hook that refuses a command writing a file they cannot see.
     expect(JSON.parse(files[join(scratch, 'settings.json')] as string)).toEqual({
       permissions: permissionRules(request()),
+      hooks: {
+        PreToolUse: [
+          {
+            matcher: 'Bash',
+            hooks: [
+              {
+                type: 'command',
+                command: `${JSON.stringify(process.execPath)} ${JSON.stringify(join(scratch, 'refuse.mjs'))}`,
+              },
+            ],
+          },
+        ],
+      },
     });
+    expect(files[join(scratch, 'refuse.mjs')]).toBe(refusalHook());
     expect(files[join(scratch, 'instructions.md')]).toBe(request().instructions);
     for (const file of spec.files) expect(file.path.startsWith(scratch)).toBe(true);
   });
@@ -303,6 +319,18 @@ describe('the command for a run', () => {
     expect(() => adapter.resume(request({ permissions: 'open', openConsent: false }), 's')).toThrow(
       /consent/,
     );
+  });
+
+  it('gives every run but an open one the hook that refuses writing through a read', () => {
+    const settings = (permissions: AgentRequest['permissions']) => {
+      const spec = claudeAdapter().start(request({ permissions, openConsent: true }));
+      const file = spec.files.find((each) => each.path.endsWith('settings.json'));
+      return JSON.parse(file?.content ?? '{}');
+    };
+    for (const permissions of ['guarded', 'auto', 'read-only'] as const) {
+      expect(settings(permissions).hooks.PreToolUse[0].matcher).toBe('Bash');
+    }
+    expect(settings('open').hooks).toBeUndefined();
   });
 
   it('never gives a read-only run the bridge, and leaves it out when asked to', () => {

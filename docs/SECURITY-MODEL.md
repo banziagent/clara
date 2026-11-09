@@ -146,9 +146,9 @@ publisher's package (`docs/LAUNCH-CHECKLIST.md`, step 3).
   sees it (D-115).
 - **Limit.** Landing approved work runs `git merge` or `git push`, and git runs the hooks the
   repository's config names for those, as it does for any git command the person runs. Clara
-  does not turn them off: a person's own hooks are theirs to keep. A guarded agent cannot
-  write git's config, since `git config` is not among the commands it may run and the file is
-  outside its worktree.
+  does not turn them off: a person's own hooks are theirs to keep. A guarded agent may not run
+  `git config`, and the file is outside its worktree. The reads it may run cannot write it
+  either: git's `--output` and a redirection are refused, as the next section says.
 
 **Tested by** cloning a repository whose check would leave a mark if it ran, then trying every
 command, as a person and as an agent, with and without a terminal or `--json`. The tests also
@@ -271,10 +271,26 @@ gets through. Checks should not print secrets.
   agent gets SIGINT, then SIGTERM, then SIGKILL, by process group. Its output is kept with
   secrets masked, and only a person on this machine can start a run or trust the commands it
   runs (D-103).
+- **A read cannot write.** A rule that allows `git log` with any arguments would allow
+  `git log --output=<file>` and `git log > <file>`, which write any file the person can, as
+  the person: their shell's startup file, or git's config. A rule over the words cannot refuse
+  them however they are quoted (`--out""put`), so a Claude Code run also has a hook of Clara's,
+  written for the run, that reads each shell command as the shell does, with quotes and escapes
+  removed, and refuses before the rules are asked: any redirection but to `/dev/null` or
+  another stream, a git command naming `--output`, and a git command with `$` or a backtick
+  that could become anything. It holds in every profile but `open`, which may write anything
+  anyway. OpenCode and Gemini CLI get rules refusing a git command with `--output` or `>` in
+  it; Copilot CLI, whose rules match only the start of a command, may run `git diff`, `log`,
+  `show` and `blame` only with no arguments; Codex and Cursor are held by their sandboxes,
+  which take writes only in the worktree and the folders a commit needs.
 - **Tested by** the permission rules for each profile (`test/unit/conductor/claude.test.ts`),
   and the fake agent of E1 run through every way a run ends, a refused command among them,
   with the limits, a stop that ignores the interrupt, and an agent refused the right to start
-  a run (`test/integration/dispatch.test.ts`, `test/integration/cli-start.test.ts`).
+  a run (`test/integration/dispatch.test.ts`, `test/integration/cli-start.test.ts`). The fake
+  agent runs the hook as Claude Code does, and tries `--out""put=<file>` and `> <file>` in a
+  real shell, which write nothing (`test/integration/dispatch.test.ts`); the check is tested
+  against each way of writing them, and the hook as the program it is
+  (`test/unit/conductor/refuse.test.ts`), and the other agents' rules in their own tests.
 - **Limit.** These guards hold for an agent that works through Clara. An agent with a shell
   in the repository can edit `.clara` by hand, or run `clara` without `--as`; a person
   reviews such work in the pull request. The permission rules are Claude Code's own, which
@@ -364,10 +380,8 @@ gets through. Checks should not print secrets.
   a reviewer that is the author, and no reviewer started after the work's run wrote a file it
   would load or after the trust was taken back (`test/integration/review-agent.test.ts`); and the
   read-only rules (`test/unit/conductor/claude.test.ts`).
-- **Limit.** A rule such as `Bash(git diff *)` matches the start of a command, so a read-only
-  git command given an option that writes a file (`git diff --output=<file>`) is allowed by
-  it. The reviewer's worktree is the run's own, and the branch is what it was handed: a file
-  written there is not committed, and the next run of the author starts from the commit.
+- **Limit.** The reviewer's worktree is the run's own. It runs with the same hook as a work
+  run, so git's `--output` and redirections are refused to it too.
 - **A daily ceiling, and a stop from anywhere.** `conductor.daily_budget_usd` caps what
   agents spend on this machine over a rolling 24 hours. A run going counts its whole spend
   limit until it ends, so the runs one loop starts cannot pass the ceiling between them, and

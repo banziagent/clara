@@ -107,12 +107,14 @@ describe('the command for copilot', () => {
     expect(copilotAllowed(agentRequest())).toEqual([
       'clara',
       'shell(git status:*)',
-      'shell(git diff:*)',
-      'shell(git log:*)',
-      'shell(git show:*)',
       'shell(git ls-files:*)',
       'shell(git rev-parse:*)',
-      'shell(git blame:*)',
+      // These take --output, which writes any file, and Copilot's patterns cannot refuse it
+      // within a command: they are allowed only with no arguments.
+      'shell(git diff)',
+      'shell(git log)',
+      'shell(git show)',
+      'shell(git blame)',
       'write',
       'shell(git add:*)',
       'shell(git commit:*)',

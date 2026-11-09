@@ -77,6 +77,18 @@ function rule(prefix: string, decision: 'allow' | 'deny', priority: number): str
   ].join('\n');
 }
 
+/** A rule refusing any command that matches a regular expression, above every allow. */
+function denyMatching(pattern: string): string {
+  return [
+    '[[rule]]',
+    'toolName = "run_shell_command"',
+    `commandRegex = ${JSON.stringify(pattern)}`,
+    'decision = "deny"',
+    'priority = 900',
+    '',
+  ].join('\n');
+}
+
 /** The policy for a request: what it may run without asking, and what it may never run. */
 export function geminiPolicy(request: AgentRequest): string {
   const allowed =
@@ -89,6 +101,8 @@ export function geminiPolicy(request: AgentRequest): string {
     ...[...new Set(allowed)].map((prefix) => rule(prefix, 'allow', 100)),
     // Higher than any allow, so a command that matches both is refused.
     ...GIT_DENIED.map((prefix) => rule(prefix, 'deny', 900)),
+    // A git command naming `--output` or a redirection writes a file no prefix looks at.
+    denyMatching('^\\s*git\\b.*(--output|>)'),
   ].join('\n');
 }
 

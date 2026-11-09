@@ -186,6 +186,143 @@ export const GIT_DENIED = [
   'gh pr merge',
 ];
 
+/**
+ * The git reads that take `--output`, which writes what they print to any file the person can
+ * write. A rule that allows one of them with any arguments allows that too, so an agent whose
+ * rules cannot refuse the option gets these only with no arguments at all.
+ */
+export const GIT_READS_WITH_OUTPUT = ['git diff', 'git log', 'git show', 'git blame'];
+
+/**
+ * Why a shell command is refused in a run whatever its rules allow, or undefined. A rule that
+ * allows `git log *` lets through two ways to write any file the person can write, as the
+ * person: git's `--output`, and a redirection. No rule over the words catches them however
+ * they are quoted or split, so the words are read here as the shell reads them, with quotes
+ * and escapes removed, and the command is refused when:
+ *
+ * - it sends output to a file: any redirection but to `/dev/null` or to another stream;
+ * - a git command names `--output`, with braces and brackets taken out first;
+ * - a git command has `$` or a backtick outside single quotes, which could become anything.
+ *
+ * It uses nothing outside itself, since Claude Code's hook runs its source as it stands.
+ */
+export function refusedCommand(command: string): string | undefined {
+  const words: string[] = [];
+  let word = '';
+  let inWord = false;
+  let quote = '';
+  let expands = false;
+  let redirect = false;
+  let writes = false;
+  const finish = () => {
+    if (inWord) {
+      if (redirect && word !== '/dev/null') writes = true;
+      redirect = false;
+      words.push(word);
+    }
+    word = '';
+    inWord = false;
+  };
+  for (let i = 0; i < command.length; i += 1) {
+    const char = command.charAt(i);
+    if (quote === "'") {
+      if (char === "'") quote = '';
+      else word += char;
+      continue;
+    }
+    if (char === '\\') {
+      word += command.charAt(i + 1);
+      inWord = true;
+      i += 1;
+      continue;
+    }
+    if (quote === '"') {
+      if (char === '"') quote = '';
+      else word += char;
+      if (char === '$' || char === '`') expands = true;
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      quote = char;
+      inWord = true;
+      continue;
+    }
+    if (/\s/.test(char)) {
+      finish();
+      continue;
+    }
+    if (';&|()<>'.includes(char)) {
+      finish();
+      // An operator where the file of a redirection should be.
+      if (redirect) writes = true;
+      redirect = false;
+      let next = i + 1;
+      if (char === '<' && command.charAt(next) === '>') {
+        // `<>` opens a file for writing too.
+        redirect = true;
+        i = next;
+      } else if (char === '>') {
+        if (command.charAt(next) === '>' || command.charAt(next) === '|') next += 1;
+        if (command.charAt(next) === '&') {
+          let end = next + 1;
+          while (/[0-9-]/.test(command.charAt(end))) end += 1;
+          // `>&2` copies another stream; `>&file` writes a file.
+          if (end > next + 1) next = end;
+          else {
+            redirect = true;
+            next += 1;
+          }
+        } else redirect = true;
+        i = next - 1;
+      }
+      continue;
+    }
+    if (char === '$' || char === '`') expands = true;
+    word += char;
+    inWord = true;
+  }
+  finish();
+  if (redirect || writes) {
+    return 'It sends output to a file, which the rules cannot see. Write files with the editing tools, and send output only to /dev/null.';
+  }
+  if (!words.some((each) => each === 'git' || each.endsWith('/git'))) return undefined;
+  if (words.some((each) => each.replace(/[{}[\],]/g, '').includes('--output'))) {
+    return 'git’s --output writes to any file. Read what the command prints instead.';
+  }
+  if (expands) {
+    return 'A git command with $ or a backtick could become any command. Write it out in full.';
+  }
+  return undefined;
+}
+
+/**
+ * A program that refuses what `refusedCommand` refuses, as a Claude Code `PreToolUse` hook: it
+ * reads the tool call as JSON on standard input and exits 2, which refuses the call, with the
+ * reason on standard error. A call it cannot read is refused too.
+ */
+export function refusalHook(): string {
+  return [
+    '// Written by Clara for one run: refuses a shell command that writes a file the rules',
+    '// cannot see. See refusedCommand in Clara’s source.',
+    refusedCommand.toString(),
+    'let text = "";',
+    'process.stdin.setEncoding("utf8");',
+    'for await (const chunk of process.stdin) text += chunk;',
+    'let why;',
+    'try {',
+    '  const call = JSON.parse(text);',
+    '  if (call.tool_name === "Bash") why = refusedCommand(String(call.tool_input?.command ?? ""));',
+    '} catch {',
+    '  why = "Clara could not read this call, so it is refused.";',
+    '}',
+    'if (why !== undefined) {',
+    '  process.stderr.write("Clara refused this command. " + why + "\\n");',
+    '  process.exit(2);',
+    '}',
+    '',
+  ].join('\n');
+}
+
 /** A declared command, and each command in it when it chains several, as prefixes to allow. */
 export function commandParts(command: string): string[] {
   const whole = command.trim();

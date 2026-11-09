@@ -163,6 +163,14 @@ is written by release-please from the commit history.
 
 ### Fixed
 
+- Approving landed whatever the ticket's branch pointed at by then, so work no check or review
+  had seen could land under a passing review, and any agent could point another ticket at its
+  own branch. Approving now lands exactly the commit handed in, refuses a branch that moved
+  since, and an agent names a branch or pull request only on a ticket it holds.
+- A guarded agent could write any file the person can write through a git read its rules
+  allowed, with `git log --output=<file>` or `git log > <file>`. Claude Code runs now have a
+  hook that reads each command as the shell does and refuses both however they are quoted;
+  OpenCode, Gemini CLI and Copilot CLI get rules that refuse them.
 - The board's reviewer agent was started in a run's worktree without the trust checks a run
   makes, so it could load a file there that the work's agent had written, such as `.codex/` or
   `opencode.json`. It now starts only while the board's commands and those files are trusted;

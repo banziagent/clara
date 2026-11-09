@@ -161,6 +161,10 @@ describe('the rules of an opencode run', () => {
     expect(decide(rules, 'external_directory', '/home/someone/*')).toBe('deny');
     expect(decide(rules, 'shell', 'git push origin HEAD')).toBe('deny');
     expect(decide(rules, 'shell', 'git push')).toBe('deny');
+    // Reads that would write a file: git's --output, and a redirection.
+    expect(decide(rules, 'shell', 'git diff main')).toBe('allow');
+    expect(decide(rules, 'shell', 'git log --output=/home/me/.bashrc')).toBe('deny');
+    expect(decide(rules, 'shell', 'git log -1 > /home/me/.bashrc')).toBe('deny');
   });
 
   it('lets a read-only run read and nothing more, and an open run anything but pushing', () => {
@@ -174,6 +178,7 @@ describe('the rules of an opencode run', () => {
     expect(decide(open, 'shell', 'curl https://example.com')).toBe('ask');
     expect(decide(open, 'shell', 'git push --force')).toBe('deny');
     expect(decide(open, 'shell', 'git reset --hard HEAD~1')).toBe('deny');
+    expect(decide(open, 'shell', 'git show --output=x')).toBe('deny');
   });
 });
 

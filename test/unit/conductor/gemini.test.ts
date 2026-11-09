@@ -177,6 +177,12 @@ describe('the command for gemini', () => {
     for (const permissions of ['guarded', 'auto', 'open', 'read-only'] as const) {
       const policy = geminiPolicy(agentRequest({ permissions, openConsent: true }));
       expect(policy).toContain('commandPrefix = "git push"\ndecision = "deny"\npriority = 900');
+      // A git read naming --output, or redirected, would write a file no prefix looks at.
+      const refuses = /commandRegex = "(.*)"\ndecision = "deny"\npriority = 900/.exec(policy);
+      const pattern = new RegExp(JSON.parse(`"${refuses?.[1]}"`));
+      expect(pattern.test('git log --output=/home/me/.bashrc')).toBe(true);
+      expect(pattern.test('git log -1 > x')).toBe(true);
+      expect(pattern.test('git log --oneline')).toBe(false);
       expect(geminiAdapter().start(agentRequest({ permissions, openConsent: true })).args).toEqual(
         expect.arrayContaining(['--approval-mode', GEMINI_MODES[permissions]]),
       );

@@ -34,13 +34,19 @@ import {
   failure,
   GIT_ALLOWED,
   GIT_DENIED,
+  GIT_READS_WITH_OUTPUT,
   requireConsent,
   wholePrompt,
 } from './common.js';
 
-/** Git commands that only read. */
+/**
+ * Git commands that only read, with any arguments. Copilot's patterns match a command by its
+ * start alone, so no rule can refuse `--output` within one: the reads that take it are allowed
+ * only as they are, with no arguments.
+ */
 const GIT_READS = GIT_ALLOWED.filter(
-  (command) => command !== 'git add' && command !== 'git commit',
+  (command) =>
+    command !== 'git add' && command !== 'git commit' && !GIT_READS_WITH_OUTPUT.includes(command),
 );
 
 /** A command and anything after it, as Copilot's pattern says it. */
@@ -56,7 +62,11 @@ const exact = (command: string): string | undefined =>
 
 /** What a run may do without asking, by profile. */
 export function copilotAllowed(request: AgentRequest): string[] {
-  const allowed = ['clara', ...GIT_READS.map(stem)];
+  const allowed = [
+    'clara',
+    ...GIT_READS.map(stem),
+    ...GIT_READS_WITH_OUTPUT.map((git) => `shell(${git})`),
+  ];
   if (request.permissions === 'guarded' || request.permissions === 'auto') {
     const commands = request.commands.flatMap(commandParts).map(exact);
     allowed.push(

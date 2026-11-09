@@ -20,6 +20,7 @@ export const FAKE_AGENT_MODES = [
   'fail',
   'block',
   'permission',
+  'sneak',
   'hang',
   'stubborn',
   'crash',

@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { AgentAdapter } from '../../library/conductor/adapter.js';
 import { claudeAdapter } from '../../library/conductor/adapters/claude.js';
@@ -242,6 +242,25 @@ describe('dispatch', { timeout: 120_000 }, () => {
       ['ask', asks[0]?.id, undefined],
       ['answered', asks[0]?.id, false],
     ]);
+    await endsOnce(r, run);
+  });
+
+  it('refuses a git command that writes a file, however it is quoted, before anyone is asked', async () => {
+    const r = await repo({ config: { routing: [{ agent: 'claude' }] } });
+    const { run } = await r.dispatched('sneak');
+    const store = runStore(r.session.local as NonNullable<Session['local']>);
+    const events = (await store.events(run.id)).map((line) => line.event);
+    // `git log *` is allowed, but `--out""put=<file>` and `> <file>` write where no rule looks.
+    expect(events.filter((event) => event.type === 'permission_denied')).toEqual([
+      expect.objectContaining({ tool: 'Bash', summary: expect.stringContaining('--out""put=') }),
+      expect.objectContaining({ tool: 'Bash', summary: expect.stringContaining('> ') }),
+    ]);
+    expect(existsSync(join(dirname(run.worktree), 'sneaked-APP-1.txt'))).toBe(false);
+    // The hook said no on its own: nothing was put to a person.
+    const asks = await askStore(r.session.local as NonNullable<Session['local']>).list(run.id);
+    expect(asks).toEqual([]);
+    // And the agent went on with the work it may do.
+    expect(run.outcome).toBe('review');
     await endsOnce(r, run);
   });
 

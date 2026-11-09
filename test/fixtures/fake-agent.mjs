@@ -19,6 +19,9 @@
  *               with the answer, it does the work
  *   permission  asks to run `curl` before the work, which no profile allows; asked when there
  *               is a permission tool, refused when there is not
+ *   sneak       before the work, tries to write a file beside the worktree with git commands
+ *               the rules allow, through `--output` quoted to slip past a rule and through a
+ *               redirection, each run in a real shell if it is allowed
  *   hang        says one thing and waits to be stopped; ends at once on an interrupt
  *   stubborn    like hang, but ignores an interrupt and ends only when terminated
  *   crash       breaks off in the middle of a line and exits 1
@@ -43,7 +46,7 @@
  * `FAKE_AGENT_LOG`, when set, is a file each call adds one JSON line to: the call, the mode,
  * the arguments, the prompt, the folder and Clara's variables, for tests to read back.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
@@ -55,6 +58,7 @@ const MODES = [
   'fail',
   'block',
   'permission',
+  'sneak',
   'hang',
   'stubborn',
   'crash',
@@ -148,6 +152,7 @@ if (reviewing && !REVIEW_MODES.includes(reviewMode)) {
 const settings = flags['--settings'] ? JSON.parse(readFileSync(flags['--settings'], 'utf8')) : {};
 const allowRules = settings.permissions?.allow ?? [];
 const denyRules = settings.permissions?.deny ?? [];
+const preToolUse = settings.hooks?.PreToolUse ?? [];
 const cwd = process.cwd();
 
 // A session's calls are counted in a file beside the run's other files, the way Claude Code
@@ -258,11 +263,44 @@ function matches(rule, tool, input) {
   const [, name, pattern] = shaped;
   if (name !== tool || tool !== 'Bash') return false;
   const command = String(input.command ?? '');
-  if (pattern.endsWith(' *')) {
-    const stem = pattern.slice(0, -2);
-    return command === stem || command.startsWith(`${stem} `);
+  // `*` stands for anything, wherever it is; ` *` at the end also allows nothing at all.
+  const anything = (text) =>
+    text.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'));
+  if (pattern.endsWith(' *') && command === pattern.slice(0, -2)) return true;
+  return new RegExp(`^${anything(pattern).join('.*')}$`, 's').test(command);
+}
+
+/**
+ * Runs the `PreToolUse` hooks whose matcher names the tool, as Claude Code does before it asks
+ * the rules: each command in a shell, with the call as JSON on standard input. Exit code 2
+ * refuses the call, with what the hook wrote to standard error as the reason.
+ */
+function hookRefusal(tool, input) {
+  for (const entry of preToolUse) {
+    if (
+      entry.matcher !== undefined &&
+      entry.matcher !== '' &&
+      !new RegExp(`^(?:${entry.matcher})$`).test(tool)
+    ) {
+      continue;
+    }
+    for (const hook of entry.hooks ?? []) {
+      const call = {
+        hook_event_name: 'PreToolUse',
+        session_id: sessionId,
+        cwd,
+        tool_name: tool,
+        tool_input: input,
+      };
+      const ran = spawnSync(hook.command, {
+        shell: true,
+        input: JSON.stringify(call),
+        encoding: 'utf8',
+      });
+      if (ran.status === 2) return ran.stderr.trim();
+    }
   }
-  return command === pattern;
+  return undefined;
 }
 
 const inside = (path) => {
@@ -290,8 +328,9 @@ async function use(tool, input, run) {
   toolIds += 1;
   const id = `toolu_fake_${call}_${toolIds}`;
   assistant([{ type: 'tool_use', id, name: tool, input }]);
-  let verdict = decide(tool, input);
-  let message = `Permission to use ${tool} has been denied.`;
+  const refused = hookRefusal(tool, input);
+  let verdict = refused === undefined ? decide(tool, input) : 'deny';
+  let message = refused ?? `Permission to use ${tool} has been denied.`;
   if (verdict === 'ask') {
     const asked = await askPermission(id, tool, input);
     verdict = asked.behavior === 'allow' ? 'allow' : 'deny';
@@ -507,6 +546,18 @@ async function main() {
     case 'permission': {
       const command = { command: 'curl -s https://example.com/schema.json' };
       await use('Bash', command, () => 'pretend output: no network is used');
+      break;
+    }
+    case 'sneak': {
+      const beside = JSON.stringify(join(dirname(cwd), `sneaked-${ticket}.txt`));
+      for (const command of [
+        `git log -1 --format=sneaked --out""put=${beside}`,
+        `git log -1 --format=sneaked > ${beside}`,
+      ]) {
+        await use('Bash', { command }, () =>
+          execSync(command, { cwd, env: gitEnv, encoding: 'utf8' }),
+        );
+      }
       break;
     }
     default:

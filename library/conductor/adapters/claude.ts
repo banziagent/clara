@@ -10,7 +10,8 @@
  *   nothing, and the agent gets Clara's tools as itself for this run.
  * - `--settings` with a file of permission rules for the profile. A file rather than
  *   `--allowedTools`, because a check command can hold the spaces and commas that list splits
- *   on.
+ *   on. The file also names a hook of Clara's, written for the run, that refuses a shell
+ *   command writing a file the rules cannot see, such as `git log --output=<file>`.
  * - The working agreement goes to the system prompt; the prompt itself goes on stdin.
  * - A session id Clara chooses, so the run can be resumed even if the agent dies before
  *   saying which session it was.
@@ -32,6 +33,7 @@ import type {
 } from '../adapter.js';
 import { type Probe, probe as runProbe } from '../probe.js';
 import { oneLine, toolSummary } from '../summary.js';
+import { refusalHook } from './common.js';
 
 export interface ClaudeAdapterOptions {
   /** The command to run. Default `claude`. Tests point it at the fake agent. */
@@ -98,6 +100,8 @@ export const ALWAYS_DENIED = [
   'Bash(git worktree *)',
   'Bash(git filter-branch *)',
   'Bash(git update-ref *)',
+  // Writes what a read prints to any file; the run's hook refuses it however it is quoted.
+  'Bash(git *--output*)',
   'Bash(gh pr create *)',
   'Bash(gh pr merge *)',
 ];
@@ -144,6 +148,21 @@ export function permissionRules(request: AgentRequest): { allow: string[]; deny:
   return { allow: [...new Set(allow)], deny: [...ALWAYS_DENIED] };
 }
 
+/**
+ * The settings of a run: its permission rules, and a hook that refuses, before the rules are
+ * asked, a shell command that writes a file they cannot see (`refusedCommand`). An open run,
+ * which may write anything, has no hook.
+ */
+export function runSettings(request: AgentRequest, hook: string) {
+  const permissions = permissionRules(request);
+  if (request.permissions === 'open') return { permissions };
+  const command = `${JSON.stringify(process.execPath)} ${JSON.stringify(hook)}`;
+  return {
+    permissions,
+    hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command }] }] },
+  };
+}
+
 /** A dollar amount as the flag takes it: never zero, which Claude Code would refuse. */
 const usd = (amount: number): string => String(Math.max(0.01, Math.round(amount * 100) / 100));
 
@@ -161,6 +180,7 @@ function spawnSpec(
     mcp: join(request.scratch, 'mcp.json'),
     settings: join(request.scratch, 'settings.json'),
     instructions: join(request.scratch, 'instructions.md'),
+    hook: join(request.scratch, 'refuse.mjs'),
   };
   const args = [
     ...options.args,
@@ -211,8 +231,9 @@ function spawnSpec(
       { path: paths.mcp, content: `${JSON.stringify(mcp, null, 2)}\n` },
       {
         path: paths.settings,
-        content: `${JSON.stringify({ permissions: permissionRules(request) }, null, 2)}\n`,
+        content: `${JSON.stringify(runSettings(request, paths.hook), null, 2)}\n`,
       },
+      { path: paths.hook, content: refusalHook() },
       { path: paths.instructions, content: request.instructions },
     ],
   };
