@@ -171,6 +171,8 @@ is written by release-please from the commit history.
   allowed, with `git log --output=<file>` or `git log > <file>`. Claude Code runs now have a
   hook that reads each command as the shell does and refuses both however they are quoted;
   OpenCode, Gemini CLI and Copilot CLI get rules that refuse them.
+- A run's checks ran as the person, so `clara` called from code the agent wrote acted as the
+  person. They now run as the agent.
 - The board's reviewer agent was started in a run's worktree without the trust checks a run
   makes, so it could load a file there that the work's agent had written, such as `.codex/` or
   `opencode.json`. It now starts only while the board's commands and those files are trusted;

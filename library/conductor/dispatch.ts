@@ -956,7 +956,8 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
           options.onNotice?.({ type: 'checks', commit });
           results = await runChecks(config.checks, {
             cwd: opened.path,
-            env: { ...options.env, CLARA_TICKET: ticket.id, CLARA_COMMIT: commit },
+            // The checks run code the agent wrote, so Clara run from them acts as the agent.
+            env: { ...options.env, ...agentEnv, CLARA_COMMIT: commit },
             onResult: (result) => options.onNotice?.({ type: 'check', result }),
             signal: stopper.signal,
           });

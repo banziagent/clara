@@ -96,6 +96,15 @@ describe('dispatch', { timeout: 120_000 }, () => {
     expect(r.notices[0]).toMatchObject({ type: 'run', via: 'rule', resumes: false });
   });
 
+  it('runs the checks as the agent, since they run code the agent wrote', async () => {
+    const check = `"${process.execPath}" -e "process.exit(process.env.CLARA_ACTOR === 'agent:claude' ? 0 : 1)"`;
+    const r = await repo({
+      config: { routing: [{ agent: 'claude' }], checks: [{ name: 'actor', run: check }] },
+    });
+    const run = await r.start('succeed');
+    expect(run).toMatchObject({ state: 'finished', outcome: 'review' });
+  });
+
   it('resumes the same session with what failed, and hands in the fix', async () => {
     const r = await repo();
     await r.s.ok(['assign', 'APP-1', AGENT]);

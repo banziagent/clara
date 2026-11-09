@@ -271,6 +271,11 @@ gets through. Checks should not print secrets.
   agent gets SIGINT, then SIGTERM, then SIGKILL, by process group. Its output is kept with
   secrets masked, and only a person on this machine can start a run or trust the commands it
   runs (D-103).
+- **The checks run the agent's code as the person.** A check such as `npm test` runs what the
+  agent wrote, outside any agent's rules, with the person's rights, as CI would. Clara runs it
+  as the agent, `CLARA_ACTOR=agent:<name>`, so `clara` called from it cannot approve or trust
+  as the person; code that clears the variable is not stopped. Read the diff of work from an
+  agent you do not trust before its checks run, or run them in a container.
 - **A read cannot write.** A rule that allows `git log` with any arguments would allow
   `git log --output=<file>` and `git log > <file>`, which write any file the person can, as
   the person: their shell's startup file, or git's config. A rule over the words cannot refuse
