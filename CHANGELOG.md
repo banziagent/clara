@@ -163,6 +163,10 @@ is written by release-please from the commit history.
 
 ### Fixed
 
+- The board's reviewer agent was started in a run's worktree without the trust checks a run
+  makes, so it could load a file there that the work's agent had written, such as `.codex/` or
+  `opencode.json`. It now starts only while the board's commands and those files are trusted;
+  otherwise a person reviews the ticket.
 - `clara config routing …` accepted a rule whose `when` did not parse, and `clara work` then
   stopped on it; the rule is now refused when it is saved, naming the rule.
 - A link from `clara serve` pasted into a tab that already had the page open kept the old
