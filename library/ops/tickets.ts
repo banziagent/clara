@@ -26,6 +26,7 @@ import {
 import type { Ticket } from '../model/types.js';
 import { PRIORITIES, STATUSES, TICKET_TYPES } from '../model/types.js';
 import { unique } from '../model/values.js';
+import { holderOf } from '../rules/claims.js';
 import {
   dependents,
   findDependencyCycle,
@@ -353,6 +354,39 @@ const FIELDS = [
 ] as const;
 
 /**
+ * An agent names the branch or pull request only of a ticket it holds: those say what approving
+ * lands, so another agent's ticket, or work already in review, is left to a person.
+ */
+function agentMayPoint(
+  tx: Transaction,
+  ticket: Ticket,
+  input: { branch?: string | null | undefined; pr?: string | null | undefined },
+): void {
+  const what =
+    input.branch !== undefined && input.pr !== undefined
+      ? 'branch and pull request'
+      : input.branch !== undefined
+        ? 'branch'
+        : 'pull request';
+  if (holderOf(ticket) !== tx.actor) {
+    throw fail(
+      'NOT_HOLDER',
+      `${tx.actor} does not hold ${ticket.id}, so it cannot change the ${what} approving it lands.`,
+      `Comment on it instead with \`clara comment ${ticket.id}\`, and a person changes it.`,
+      { ticket: ticket.id, holder: holderOf(ticket) ?? null },
+    );
+  }
+  if (ticket.status === 'in_review') {
+    throw fail(
+      'PERSON_ONLY',
+      `${ticket.id} is in review, so only a person changes the ${what} approving it lands.`,
+      `Comment on it instead with \`clara comment ${ticket.id}\`. If the work changes, the review sends it back.`,
+      { ticket: ticket.id },
+    );
+  }
+}
+
+/**
  * An agent rewrites the description of a ticket it holds and is working on, and nothing else
  * of the body: once handed in, the body is what the review judges; the acceptance criteria are what its work is judged by, so a person changes them and the agent
  * ticks them with a checkpoint; the handoff note is what a checkpoint writes.
@@ -389,7 +423,7 @@ export const ticketUpdate = defineOperation({
   name: 'ticket.update',
   title: 'Edit a ticket',
   description:
-    'Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body only of a ticket it holds, and keeps its acceptance criteria and handoff note as they are. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost.',
+    'Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body only of a ticket it holds, and keeps its acceptance criteria and handoff note as they are; it names a branch or pull request only on a ticket it holds and has not handed in, since those say what approving lands. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost.',
   input: z.strictObject({
     id: idIn,
     title: titleSchema.optional(),
@@ -453,6 +487,9 @@ export const ticketUpdate = defineOperation({
     }
     set('points', input.points);
     set('due', input.due);
+    if (tx.isAgent && (input.branch !== undefined || input.pr !== undefined)) {
+      agentMayPoint(tx, ticket, input);
+    }
     set('branch', input.branch);
     set('pr', input.pr);
     if (input.body !== undefined && input.body !== ticket.body) {

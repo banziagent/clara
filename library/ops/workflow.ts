@@ -385,6 +385,8 @@ export const ticketComplete = defineOperation({
       summary: input.summary,
     };
     if (input.commit !== undefined) data.commit = input.commit;
+    // What approving lands is what was handed in, whatever the ticket names later.
+    if (next.branch !== undefined) data.branch = next.branch;
     if (input.pr !== undefined) data.pr = input.pr;
     tx.emit('completed', { ticket: ticket.id, data });
     return { ticket: next };

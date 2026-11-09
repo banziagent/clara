@@ -386,6 +386,12 @@ gets through. Checks should not print secrets.
   branch on both sides and is never forced; the merge happens only on the base branch, in a
   checkout with nothing uncommitted, and only when it merges cleanly. Rejecting deletes only
   the branch Clara made for the run, and only after a yes (D-105).
+- **What lands is what was judged.** Completing records the branch and commit handed in, and
+  approving lands that branch at that commit and nothing else: the push and the merge name
+  the commit, and a branch that has moved since it was handed in is refused before anything
+  changes, so no commit the checks and the review did not see is landed. An agent names a
+  branch or a pull request only on a ticket it holds and has not handed in, so one agent
+  cannot point another's approval at its own work.
 - **A pull request body is defused.** It is made from ticket text, and GitHub acts on what it
   reads there, so every mention gets a zero-width space after its `@`, and every closing
   keyword before an issue (`fixes #12`, `Closes: acme/app#3`, `resolves https://…`) one after
@@ -394,7 +400,9 @@ gets through. Checks should not print secrets.
   with the body on standard input, never on the command line, and what it says when it fails
   is shown with secrets masked.
 - **Tested by** the landing against a bare remote and a fake `gh` that records what it was
-  given (`test/integration/land.test.ts`, `test/integration/cli-review.test.ts`), the body and
+  given (`test/integration/land.test.ts`, `test/integration/cli-review.test.ts`), a branch
+  moved after it was handed in and a ticket pointed elsewhere (`test/integration/land.test.ts`,
+  `test/unit/ops/tickets.test.ts`, `test/unit/ops/workflow.test.ts`), the body and
   the defusing (`test/unit/conductor/land.test.ts`), the git calls themselves
   (`test/integration/branch.test.ts`), and a test that the only push in Clara is the one in
   `library/git/branch.ts`, called only from landing (`test/security/privacy.test.ts`).

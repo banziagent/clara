@@ -17,7 +17,7 @@ import { spawnSync } from 'node:child_process';
 import { fail, isClaraError } from '../errors.js';
 import { hasRemote, mergeBranch, mergeConflicts, pushBranch } from '../git/branch.js';
 import { currentBranch, uncommittedFiles } from '../git/repo.js';
-import { baseCommit, branchExists, commitsAhead, worktreeAt } from '../git/worktree.js';
+import { baseCommit, branchExists, branchTip, commitsAhead, worktreeAt } from '../git/worktree.js';
 import { BRANCH } from '../model/values.js';
 import { type TicketReview, ticketReview } from '../ops/context.js';
 import { execute, type Session } from '../ops/engine.js';
@@ -60,10 +60,15 @@ export interface LandOptions {
   gh?: Program;
 }
 
-/** The ticket's branch, the branch it lands on, and how many commits it brings. */
+/**
+ * The ticket's branch, the commit of it that lands, the branch it lands on, and how many
+ * commits it brings.
+ */
 interface Landing {
   id: string;
   branch: string;
+  /** The commit handed in, which the branch is at; only it and what it is built on land. */
+  commit: string;
   base: string;
   commits: number;
 }
@@ -144,9 +149,21 @@ export async function planLanding(options: LandOptions): Promise<LandingPlan> {
       { branch },
     );
   }
-  if (!branchExists(root, branch)) {
+  const tip = branchTip(root, branch);
+  if (tip === undefined) {
     return { how: 'none', why: `Its branch ${branch} is not in this repository.`, expected: true };
   }
+  // The checks and the review judged the commit handed in. A branch that has moved since
+  // carries work no one has judged, so approving lands nothing until it is handed in again.
+  const handedIn = review.handed_in?.commit;
+  if (handedIn !== undefined && handedIn !== tip) {
+    blocked(
+      `${branch} is at ${tip.slice(0, 12)} now, not at ${handedIn.slice(0, 12)}, the commit ${id} was handed in on and checked.`,
+      `See what changed with \`git log ${handedIn.slice(0, 12)}..${branch}\`. Send it back with \`clara request-changes ${id} "<note>"\` so the work is checked and handed in again, or put the branch back at ${handedIn.slice(0, 12)} and approve again.`,
+      { branch, commit: tip, handed_in: handedIn },
+    );
+  }
+  const commit = tip;
   const base = config.conductor.base_branch;
   const from = baseCommit(root, base);
   if (from === undefined) {
@@ -156,7 +173,7 @@ export async function planLanding(options: LandOptions): Promise<LandingPlan> {
       { base },
     );
   }
-  const commits = commitsAhead(root, from, branch).length;
+  const commits = commitsAhead(root, from, commit).length;
   if (commits === 0) {
     return { how: 'none', why: `${branch} has nothing that ${base} lacks.`, expected: true };
   }
@@ -190,7 +207,7 @@ export async function planLanding(options: LandOptions): Promise<LandingPlan> {
         { gh: gh.command },
       );
     }
-    return { how: 'pr', id, branch, base, commits };
+    return { how: 'pr', id, branch, commit, base, commits };
   }
 
   const here = currentBranch(root);
@@ -210,7 +227,7 @@ export async function planLanding(options: LandOptions): Promise<LandingPlan> {
       { files: dirty },
     );
   }
-  const conflicts = mergeConflicts(root, base, branch) ?? [];
+  const conflicts = mergeConflicts(root, base, commit) ?? [];
   if (conflicts.length > 0) {
     const shown = conflicts.slice(0, 5).join(', ');
     blocked(
@@ -219,7 +236,7 @@ export async function planLanding(options: LandOptions): Promise<LandingPlan> {
       { files: conflicts },
     );
   }
-  return { how: 'merge', id, branch, base, commits };
+  return { how: 'merge', id, branch, commit, base, commits };
 }
 
 /**
@@ -247,7 +264,7 @@ async function openPullRequest(
   again: string,
 ): Promise<Landed> {
   const { root } = options;
-  pushBranch(root, REMOTE, plan.branch);
+  pushBranch(root, REMOTE, plan.branch, plan.commit);
   const review = (await execute(ticketReview, options.session, options.by, { id: plan.id })).value;
   const gh = options.gh ?? GH;
   const ran = spawnSync(
@@ -320,6 +337,7 @@ async function mergeLocally(
     options.root,
     plan.branch,
     `Merge ${review.ticket.id}: ${review.ticket.title}`,
+    plan.commit,
   );
   await execute(ticketComment, options.session, options.by, {
     id: plan.id,

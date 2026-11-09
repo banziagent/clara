@@ -96,11 +96,17 @@ export function mergeConflicts(root: string, base: string, branch: string): stri
 
 /**
  * Merges `branch` into the branch checked out at `root`, always with a merge commit, and
- * returns that commit. A merge that stops part way is undone, so the checkout is left as it
+ * returns that commit. Given `commit`, it merges that commit of the branch and nothing the
+ * branch gained since. A merge that stops part way is undone, so the checkout is left as it
  * was, and the failure carries git's words.
  */
-export function mergeBranch(root: string, branch: string, message: string): string {
-  const ran = git(root, ['merge', '--no-ff', '--no-edit', '-m', message, branch]);
+export function mergeBranch(
+  root: string,
+  branch: string,
+  message: string,
+  commit?: string,
+): string {
+  const ran = git(root, ['merge', '--no-ff', '--no-edit', '-m', message, commit ?? branch]);
   if (!ran.ok) {
     const where = git(root, ['rev-parse', '--git-path', 'MERGE_HEAD']).stdout.trim();
     const mergeHead = where === '' || isAbsolute(where) ? where : join(root, where);
@@ -121,15 +127,21 @@ export function hasRemote(root: string, remote: string): boolean {
 }
 
 /**
- * Pushes `branch` to `remote` under the same name and makes it the branch's upstream. Never
+ * Pushes `branch` to `remote` under the same name and makes it the branch's upstream. Given
+ * `commit`, it pushes that commit as the branch, and nothing the branch gained since. Never
  * forced: a branch the remote has moved on is refused by git, and so here.
  */
-export function pushBranch(root: string, remote: string, branch: string): void {
+export function pushBranch(root: string, remote: string, branch: string, commit?: string): void {
   const ran = git(
     root,
-    ['push', '--set-upstream', remote, `refs/heads/${branch}:refs/heads/${branch}`],
+    ['push', '--set-upstream', remote, `${commit ?? `refs/heads/${branch}`}:refs/heads/${branch}`],
     { timeout: PUSH_TIMEOUT_MS },
   );
+  if (ran.ok && commit !== undefined) {
+    // Git makes no upstream for a push named by a commit. It is a convenience for the person's
+    // own `git push` later, so the push stands without it.
+    git(root, ['branch', `--set-upstream-to=${remote}/${branch}`, branch]);
+  }
   if (!ran.ok) {
     throw fail(
       'GIT_ERROR',

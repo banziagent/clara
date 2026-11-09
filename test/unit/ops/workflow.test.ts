@@ -291,6 +291,24 @@ describe('ticket.complete', () => {
     });
   });
 
+  it('records the branch handed in, which is what approving lands', async () => {
+    const board = testBoard();
+    const id = await started(board, AGENT);
+    await board.run(ticketUpdate, AGENT, { id, branch: 'clara/APP-1-sign-in' });
+    await board.run(ticketComplete, AGENT, { id, summary: 'Magic links.', commit: COMMIT });
+    expect((await board.events()).at(-1)?.data).toEqual({
+      from: 'in_progress',
+      to: 'in_review',
+      summary: 'Magic links.',
+      commit: COMMIT,
+      branch: 'clara/APP-1-sign-in',
+    });
+    // A branch named on completing wins over the one the ticket had.
+    const other = await started(board, AGENT);
+    await board.run(ticketComplete, AGENT, { id: other, summary: 'S', branch: 'feature/two' });
+    expect((await board.events()).at(-1)?.data?.branch).toBe('feature/two');
+  });
+
   it('refuses work that is not in progress, with a hint for each status', async () => {
     const board = testBoard();
     const id = await board.create('Not started');

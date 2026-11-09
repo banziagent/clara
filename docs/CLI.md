@@ -316,7 +316,7 @@ Edit a ticket.
 clara edit <id> [flags]
 ```
 
-Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body only of a ticket it holds, and keeps its acceptance criteria and handoff note as they are. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost.
+Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body only of a ticket it holds, and keeps its acceptance criteria and handoff note as they are; it names a branch or pull request only on a ticket it holds and has not handed in, since those say what approving lands. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost.
 
 | Flag | What it does |
 | --- | --- |

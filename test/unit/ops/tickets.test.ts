@@ -323,6 +323,37 @@ describe('ticket.update', () => {
     );
   });
 
+  describe('the branch and pull request an agent names', () => {
+    it('are only for a ticket the agent holds and is working on, as they say what approving lands', async () => {
+      const board = testBoard();
+      const id = await board.create('Sign-in');
+      const free = await board.refuse(ticketUpdate, AGENT, { id, branch: 'clara/APP-9-x' });
+      expect(free.code).toBe('NOT_HOLDER');
+      expect(free.message).toBe(
+        `agent:claude does not hold ${id}, so it cannot change the branch approving it lands.`,
+      );
+      await board.run(ticketClaim, OTHER_AGENT, { id });
+      const held = await board.refuse(ticketUpdate, AGENT, {
+        id,
+        pr: 'https://github.com/acme/app/pull/9',
+      });
+      expect(held.code).toBe('NOT_HOLDER');
+      expect(held.message).toContain('the pull request approving it lands');
+      expect((await board.ticket(id)).branch).toBeUndefined();
+
+      // The holder names its own, until it hands the work in.
+      await board.run(ticketUpdate, OTHER_AGENT, { id, branch: 'clara/APP-1-sign-in' });
+      expect((await board.ticket(id)).branch).toBe('clara/APP-1-sign-in');
+      await board.run(ticketMove, PERSON, { id, to: 'in_review' });
+      const late = await board.refuse(ticketUpdate, OTHER_AGENT, { id, branch: null });
+      expect(late.code).toBe('PERSON_ONLY');
+      expect(late.message).toContain('is in review');
+      // A person may.
+      await board.run(ticketUpdate, PERSON, { id, branch: 'feature/sign-in' });
+      expect((await board.ticket(id)).branch).toBe('feature/sign-in');
+    });
+  });
+
   describe('a body an agent writes', () => {
     const CRITERIA = ['A link signs you in', 'It expires'];
     const body = (description: string) =>

@@ -83,6 +83,12 @@ export function branchExists(root: string, branch: string): boolean {
   return git(root, ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]).ok;
 }
 
+/** The commit a local branch is at, or nothing when there is no such branch. */
+export function branchTip(root: string, branch: string): string | undefined {
+  const ran = git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}^{commit}`]);
+  return ran.ok ? ran.stdout.trim() : undefined;
+}
+
 /**
  * The commit a new branch starts from: the local branch `base`, or else the one fetched from
  * `origin`, so a fresh clone that only has `origin/main` still works.

@@ -131,7 +131,7 @@ Runs `ticket.create`.
 
 ### clara_update
 
-Changes the fields given and leaves the rest. `null` clears a field. Claiming, blocking and completing have their own tools, so the log says what happened in words. You rewrite the body only of a ticket you hold, and keep its acceptance criteria and handoff note as they are.
+Changes the fields given and leaves the rest. `null` clears a field. Claiming, blocking and completing have their own tools, so the log says what happened in words. You rewrite the body only of a ticket you hold, and keep its acceptance criteria and handoff note as they are; you name a branch or pull request only on a ticket you hold and have not handed in.
 
 Changes the board and writes over the value of each field it is given: annotated `destructiveHint`. It deletes no ticket, comment or event.
 

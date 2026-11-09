@@ -38,7 +38,14 @@ describe('on_approve pr', { timeout: 60_000 }, () => {
   it('pushes the branch and opens a pull request with a body made from the ticket', async () => {
     const r = await landingRepo();
     const plan = await planLanding(r.optionsFor());
-    expect(plan).toEqual({ how: 'pr', id: 'APP-1', branch: RUN_BRANCH, base: 'main', commits: 1 });
+    expect(plan).toEqual({
+      how: 'pr',
+      id: 'APP-1',
+      branch: RUN_BRANCH,
+      commit: r.commit,
+      base: 'main',
+      commits: 1,
+    });
     // Planning changes nothing.
     expect(git(r.remote, 'branch', '--list')).toBe('');
 
@@ -198,6 +205,74 @@ describe('on_approve merge', { timeout: 60_000 }, () => {
     expect(conflict.message).toContain('conflicts with main in src/link.ts');
     expect(conflict.hint).toContain('clara request-changes APP-1');
     expect(git(r.root, 'rev-parse', 'HEAD')).toBe(head);
+  });
+});
+
+/** A commit on the run's branch after the work was handed in, as another agent could make. */
+function moveOn(r: Awaited<ReturnType<typeof landingRepo>>, branch = RUN_BRANCH): string {
+  r.s.git('switch', '-q', branch);
+  writeFileSync(join(r.root, 'later.txt'), 'never checked\n');
+  r.s.git('add', 'later.txt');
+  r.s.git('commit', '-q', '-m', 'later');
+  const later = git(r.root, 'rev-parse', 'HEAD');
+  r.s.git('switch', '-q', 'main');
+  return later;
+}
+
+describe('what lands is what was handed in', { timeout: 60_000 }, () => {
+  it('refuses a branch that moved since, before anything changes', async () => {
+    const r = await landingRepo();
+    const later = moveOn(r);
+    const moved = await refusal(planLanding(r.optionsFor()));
+    expect(moved.code).toBe('LAND_BLOCKED');
+    expect(moved.message).toBe(
+      `${RUN_BRANCH} is at ${later.slice(0, 12)} now, not at ${r.commit.slice(0, 12)}, the commit APP-1 was handed in on and checked.`,
+    );
+    expect(moved.hint).toContain('clara request-changes APP-1');
+    expect(git(r.remote, 'branch', '--list')).toBe('');
+    expect(r.calls()).toEqual([]);
+
+    // Put back where it was handed in, it lands.
+    r.s.git('branch', '-f', RUN_BRANCH, r.commit);
+    expect(await planLanding(r.optionsFor())).toMatchObject({ how: 'pr', commit: r.commit });
+  });
+
+  it('lands the branch it was handed in on, whatever the ticket names later', async () => {
+    const r = await landingRepo({ onApprove: 'merge' });
+    const elsewhere = 'spike/other';
+    r.s.git('branch', elsewhere, RUN_BRANCH);
+    moveOn(r, elsewhere);
+    await r.s.ok(['edit', 'APP-1', '--branch', elsewhere]);
+    expect((await r.ticket()).branch).toBe(elsewhere);
+    expect(await planLanding(r.optionsFor())).toMatchObject({
+      how: 'merge',
+      branch: RUN_BRANCH,
+      commit: r.commit,
+    });
+  });
+
+  it('pushes the commit planned, not what the branch gained after', async () => {
+    const r = await landingRepo();
+    const plan = await planLanding(r.optionsFor());
+    moveOn(r);
+    await r.approve();
+    await land(r.optionsFor(), plan);
+    expect(git(r.remote, 'rev-parse', `refs/heads/${RUN_BRANCH}`)).toBe(r.commit);
+    // The branch follows the remote's, for a push by hand later.
+    expect(git(r.root, 'rev-parse', '--abbrev-ref', `${RUN_BRANCH}@{upstream}`)).toBe(
+      `origin/${RUN_BRANCH}`,
+    );
+  });
+
+  it('merges the commit planned, not what the branch gained after', async () => {
+    const r = await landingRepo({ onApprove: 'merge' });
+    const plan = await planLanding(r.optionsFor());
+    moveOn(r);
+    await r.approve();
+    const landed = await land(r.optionsFor(), plan);
+    if (landed.how !== 'merge') throw new Error('expected a merge');
+    expect(git(r.root, 'rev-parse', `${landed.commit}^2`)).toBe(r.commit);
+    expect(existsSync(join(r.root, 'later.txt'))).toBe(false);
   });
 });
 
