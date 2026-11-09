@@ -68,6 +68,7 @@ const FIELDS: Record<string, string> = {
   dry_run: 'Say what would change, and change nothing.',
   people: 'The people on the team.',
   checks: 'The commands that must pass before work is reviewed.',
+  setup: 'The commands a run makes first in its worktree, such as npm ci.',
   results: 'The result of each check.',
   run: 'The run: its id, a ULID.',
   tool_name: 'The tool the agent wants to use, such as Bash or WebFetch.',
