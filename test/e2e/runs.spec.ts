@@ -4,16 +4,7 @@
  * is a real one: `clara start` with the real Claude Code adapter and conductor, and E1's fake
  * agent where `claude` would be, so nothing is spent and nothing leaves this machine.
  */
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { expect, seriousViolations, test, ticketOnDisk, toasts } from './clara.js';
-
-/** The board's one check, which the run must pass to be handed in. */
-const CHECK = `import { readFileSync } from 'node:fs';
-const text = readFileSync('work/' + process.env.CLARA_TICKET + '.txt', 'utf8');
-if (text.includes('broken')) process.exit(1);
-console.log('1 passed');
-`;
+import { expect, readyForRuns, seriousViolations, test, ticketOnDisk, toasts } from './clara.js';
 
 const go = (page: import('@playwright/test').Page, hash: string) =>
   page.evaluate((next) => {
@@ -26,16 +17,7 @@ test('an agent asks, a person allows it from the page, and approves what it hand
 }) => {
   // A real run starts node three times over (Clara, the agent, Clara's MCP server).
   test.setTimeout(120_000);
-  writeFileSync(join(board.dir, 'check.mjs'), CHECK);
-  board.git(['add', 'check.mjs']);
-  board.git(['commit', '-q', '-m', 'Check the work']);
-  board.clara(['config', 'routing', JSON.stringify([{ agent: 'claude' }])]);
-  board.clara([
-    'config',
-    'checks',
-    JSON.stringify([{ name: 'test', run: `"${process.execPath}" check.mjs` }]),
-  ]);
-  board.clara(['trust', '--yes']);
+  readyForRuns(board);
   // The seed board merges approved work on this machine (conductor.on_approve).
   const run = board.start('PAY-7', 'permission');
 

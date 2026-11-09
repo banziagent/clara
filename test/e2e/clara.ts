@@ -374,6 +374,30 @@ export const test = base.extend<{ board: Board }, { seeded: Folder }>({
 
 export { expect };
 
+/** The check a run must pass to be handed in: the agent's work file must not say "broken". */
+const RUN_CHECK = `import { readFileSync } from 'node:fs';
+const text = readFileSync('work/' + process.env.CLARA_TICKET + '.txt', 'utf8');
+if (text.includes('broken')) process.exit(1);
+console.log('1 passed');
+`;
+
+/**
+ * Makes the board ready for `board.start`: one check in the repository, every ticket routed
+ * to claude, and the check trusted, as a person would in a terminal.
+ */
+export function readyForRuns(board: Board): void {
+  writeFileSync(join(board.dir, 'check.mjs'), RUN_CHECK);
+  board.git(['add', 'check.mjs']);
+  board.git(['commit', '-q', '-m', 'Check the work']);
+  board.clara(['config', 'routing', JSON.stringify([{ agent: 'claude' }])]);
+  board.clara([
+    'config',
+    'checks',
+    JSON.stringify([{ name: 'test', run: `"${process.execPath}" check.mjs` }]),
+  ]);
+  board.clara(['trust', '--yes']);
+}
+
 /** Where the page says what it did, with Undo when it can be undone. */
 export const toasts = (page: Page) => page.getByRole('region', { name: 'Notifications' });
 

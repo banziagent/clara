@@ -1,10 +1,12 @@
 /**
  * The pictures in the docs (DESIGN.md, "Screenshots"): every view, the ticket and the palette at
  * 1440, 1024 and 390 pixels wide, in light and dark, of the same payments board the journeys
- * use. Written to `docs/screenshots/<view>-<width>-<theme>.png` by `npm run screenshots`.
+ * use; then an agent's question in "needs you" and the run's log, from a real `clara start`
+ * with E1's fake agent as `claude`. Written to `docs/screenshots/<view>-<width>-<theme>.png` by
+ * `npm run screenshots`.
  */
 import { join } from 'node:path';
-import { expect, test } from './clara.js';
+import { expect, readyForRuns, test } from './clara.js';
 import { goTo, VIEWS, view } from './views.js';
 
 const OUT = join(import.meta.dirname, '..', '..', 'docs', 'screenshots');
@@ -39,6 +41,28 @@ for (const size of SIZES) {
         await page.getByRole('combobox', { name: 'Command palette' }).fill('refund');
         await expect(page.getByRole('option', { name: /Partial refunds/ })).toBeVisible();
         await page.screenshot({ path: file('palette') });
+      });
+
+      test('an agent asking leave, and its run', async ({ page, board }) => {
+        // A real run starts node three times over (Clara, the agent, Clara's MCP server).
+        test.setTimeout(120_000);
+        const file = (name: string) => join(OUT, `${name}-${size.width}-${theme}.png`);
+        readyForRuns(board);
+        const run = board.start('PAY-7', 'permission');
+        await board.open(page, 'needs');
+        const ask = page.locator('.ask').filter({ hasText: 'PAY-7' });
+        await expect(ask).toContainText('asks to use Bash', { timeout: 60_000 });
+        await page.screenshot({ path: file('ask') });
+        await ask.getByRole('button', { name: 'Allow' }).click();
+        expect((await run).code).toBe(0);
+        await page.evaluate(() => {
+          location.hash = '#/runs';
+        });
+        const row = page.locator('.run-row').filter({ hasText: 'PAY-7' });
+        await expect(row).toContainText('Handed in');
+        await row.getByRole('link').click();
+        await expect(page.getByRole('log')).toContainText('Working on PAY-7.');
+        await page.screenshot({ path: file('run') });
       });
     });
   }
