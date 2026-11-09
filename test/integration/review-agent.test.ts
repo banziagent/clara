@@ -7,9 +7,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { AgentAdapter } from '../../library/conductor/adapter.js';
 import type { DispatchOptions } from '../../library/conductor/dispatch.js';
 import { runStore } from '../../library/conductor/runs.js';
+import { trustStore } from '../../library/conductor/trust.js';
 import type { Session } from '../../library/ops/engine.js';
+import { fakeClaude } from '../helpers/agents.js';
 import { AGENT, BY, endsOnce, git, type Repo, repo } from '../helpers/dispatch.js';
 
 const REVIEWER = 'agent:critic';
@@ -207,5 +210,42 @@ describe('the reviewer agent', { timeout: 120_000 }, () => {
     expect(passed.review).toBeUndefined();
     expect(passed.ticket.status).toBe('done');
     expect(gates.calls()).toHaveLength(1);
+  });
+  it('starts no reviewer while a file of the worktree it would load by itself is untrusted', async () => {
+    const r = await reviewed('agent');
+    // The fake agent's adapter, as if it loaded the work it writes by itself: the work run
+    // writes work/APP-1.txt, which the reviewer would then load from the worktree.
+    const loads: AgentAdapter = { ...fakeClaude(), projectFiles: ['work/'] };
+    const result = await r.dispatched('succeed', {
+      ...reviewing(r, 'approve'),
+      adapters: [loads],
+    });
+    expect(result.run.outcome).toBe('review');
+    expect(result.review).toEqual({
+      skipped:
+        'Claude Code would load work/APP-1.txt from the worktree of APP-1 by itself, and what it holds now has not been trusted on this machine, so agent:critic was not started. A person reviews APP-1.',
+    });
+    expect(result.ticket.status).toBe('in_review');
+    expect(r.calls()).toHaveLength(1);
+  });
+
+  it("starts no reviewer once the board's commands are no longer trusted", async () => {
+    const r = await reviewed('agent');
+    // The person takes the trust back while the work runs.
+    const result = await r.dispatched('succeed', {
+      ...reviewing(r, 'approve'),
+      onNotice(notice) {
+        r.notices.push(notice);
+        if (notice.type === 'finished' && notice.run.purpose === 'work') {
+          trustStore(r.home).revoke(r.root);
+        }
+      },
+    });
+    expect(result.review).toEqual({
+      skipped:
+        'The commands in this board have not been trusted on this machine, so agent:critic was not started. A person reviews APP-1.',
+    });
+    expect(result.ticket.status).toBe('in_review');
+    expect(r.calls()).toHaveLength(1);
   });
 });

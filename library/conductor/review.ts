@@ -48,6 +48,7 @@ import { processAlive } from './process.js';
 import { redact } from './redact.js';
 import { agentProfile } from './route.js';
 import { dailySpend, runStore } from './runs.js';
+import { commandsToTrust, filesToTrust, trustStore } from './trust.js';
 import { worktreeFolder } from './worktree.js';
 
 export interface ReviewOptions
@@ -261,6 +262,18 @@ export async function secondOpinion(options: ReviewOptions): Promise<ReviewResul
     };
   }
 
+  // Nothing from the repository runs here without trust, as for a run (D8): the board's commands,
+  // and the files of the worktree the reviewer would load by itself (D-112). The worktree holds
+  // what the work's agent wrote, so its files are read as they are now, not as they were when
+  // that run started.
+  const trust = trustStore(home);
+  const commands = commandsToTrust(config, loaded.agents.values());
+  if (commands.length > 0 && !trust.isTrusted(root, commands)) {
+    return {
+      skipped: `The commands in this board have not been trusted on this machine, so ${actor} was not started. A person reviews ${id}.`,
+    };
+  }
+
   const limits = config.conductor;
   const { runs } = await store.list();
   const rounds = runs.filter(
@@ -285,6 +298,16 @@ export async function secondOpinion(options: ReviewOptions): Promise<ReviewResul
   if (commit === undefined || branch === undefined || headCommit(worktree) !== commit) {
     return {
       skipped: `The worktree of ${id} is not at the commit handed in, so there is nothing for ${actor} to read there. A person reviews it.`,
+    };
+  }
+  const strange = filesToTrust(worktree, adapter.projectFiles ?? []).filter(
+    (file) => !trust.isTrusted(root, [file]),
+  );
+  if (strange.length > 0) {
+    const names = strange.map((file) => file.name).join(', ');
+    const hold = strange.length === 1 ? 'what it holds' : 'what they hold';
+    return {
+      skipped: `${adapter.title} would load ${names} from the worktree of ${id} by itself, and ${hold} now has not been trusted on this machine, so ${actor} was not started. A person reviews ${id}.`,
     };
   }
 
