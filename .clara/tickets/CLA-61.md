@@ -10,7 +10,7 @@ epic: CLA-24
 depends_on: [CLA-59]
 rank: i0dd
 created: 2026-11-18T12:16:24Z
-updated: 2026-11-18T17:16:14Z
+updated: 2026-11-19T06:19:16Z
 started: 2026-11-18T16:52:02Z
 ---
 
@@ -18,10 +18,10 @@ D9's review: an optional reviewer agent reads the diff in a read-only run, and a
 
 ## Acceptance criteria
 
-- [ ] With review.reviewer set, a different agent reads the diff, ticket and criteria in a read-only run and returns its verdict through clara_review
+- [x] With review.reviewer set, a different agent reads the diff, ticket and criteria in a read-only run and returns its verdict through clara_review
 - [x] Approve opens a pull request with a body from the ticket, merges locally when the checkout is clean, or does nothing, tested with a fake gh
-- [ ] Request changes resumes the agent's session with the comments; reject releases the ticket and removes the branch after confirmation
+- [x] Request changes resumes the agent's session with the comments; reject releases the ticket and removes the branch after confirmation
 
 ## Handoff
 
-Done: ticket.review, clara review, approve landing as a pull request (fake gh, bare remote) or a local merge, reject discarding the run's worktree and branch after a yes (D-105, commits c807ac9 and db0f6e3). Left: the reviewer agent for review.reviewer (refactor callAgent into conductor/call.ts, a review mode for the fake agent, a read-only run returning its verdict through clara_review), and a test that request-changes resumes the agent's session with the note.
+Done: the second opinion (D-106): with review.reviewer set, a read-only run of a different agent after every hand-in returns its verdict through clara_review, approving or sending back in agent mode and commenting in human mode, at most conductor.max_attempts send-backs. Request changes resumes the author's session with the note (D-104); reject discards the run's worktree and branch after a yes (D-105). Approving through clara serve lands the work as clara approve does (D-115). Left: nothing; GitHub itself is M7.
