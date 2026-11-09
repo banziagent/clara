@@ -152,9 +152,19 @@ is written by release-please from the commit history.
   review, oldest first, and for each its summary, criteria, checks and diff, with approve,
   request changes and reject. "Needs you" lists what agents ask leave to do, with Allow and
   Deny, and links work in review to its room.
+- `clara init` proposes the setup commands a fresh worktree needs from the lockfiles it finds
+  (`npm ci`, `pnpm install --frozen-lockfile`, `cargo fetch --locked` and the like), asks
+  before keeping them, and proposes none where there is no lockfile. Like the checks, they run
+  only after `clara trust`.
+- In the browser's settings, *Agent runs* (the base branch, what approving does, the limits
+  on a run and the setup commands) and *Routing* (the rules in order, moved up, removed and
+  added). The page cannot trust a command, and says so; the router command is shown, not
+  offered.
 
 ### Fixed
 
+- `clara config routing …` accepted a rule whose `when` did not parse, and `clara work` then
+  stopped on it; the rule is now refused when it is saved, naming the rule.
 - A link from `clara serve` pasted into a tab that already had the page open kept the old
   key; the page now reloads with the new one.
 - The keyboard shortcuts list could not be scrolled with the keyboard once it was taller

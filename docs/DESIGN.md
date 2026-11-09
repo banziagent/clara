@@ -195,6 +195,19 @@ A diff is drawn in neutrals, not red and green, because neither colour means fai
 passed here: a sign column says added or removed, added lines sit on `--clara-sunken`, and
 every line is text, never markup. A file of more than 300 changed lines starts folded.
 
+### Settings
+
+One column of sections, each a heading, a line saying what it is for, and its controls; a
+change is saved as it is made and its notice says what changed, with Undo. The project, its
+people, review, checks, then *Agent runs* (the base branch, what approving does as three
+described choices, the limits on a run, the setup commands as an ordered list edited in
+place), then *Routing* (the rules as a numbered list in the order they are tried, each with
+its query or "Every ticket", the agent's mark and name, and move up and remove; a form below
+adds one), then limits and automations, the agent profiles, and the copy-paste setup for
+each agent. Where a
+command runs only after `clara trust`, a note with a lock says so: the page shows commands
+and never grants trust (D8). On a phone a rule's query and agent stack beside its number.
+
 ## Components
 
 Each component has a default, hover, active, focus, disabled and, where it applies, selected
