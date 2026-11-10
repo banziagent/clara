@@ -1,6 +1,6 @@
 /**
  * Replaying the log. Running every event from the first reproduces the status, assignee,
- * sprint and points of every ticket (C4.5). The board at any past moment, the burndown and
+ * sprint and points of every ticket (C4.5), and its title as far as the log records it. The board at any past moment, the burndown and
  * the cycle-time numbers all come from here, and `clara doctor` compares the result with the
  * files to find changes that were made behind Clara's back.
  *
@@ -10,6 +10,7 @@
  *   assignee   the new assignee, or null when it was cleared
  *   sprint     the new sprint, or null when it was cleared
  *   points     the new estimate, or null when it was cleared
+ *   title      the new title (`created` names it, and `updated` when it changed)
  *
  * `created` and `renumbered` start a ticket from `status`, `assignee`, `sprint` and
  * `points`. A `renumbered` event names the `created` event it replaces in `event`, and that
@@ -42,6 +43,11 @@ export interface ReplayedTicket {
   assignee?: string;
   sprint?: string;
   points?: number;
+  /**
+   * The title as the log last named it. A title edited by hand in the file is not in the
+   * log, so the board at a past moment shows the one the log knew.
+   */
+  title?: string;
   archived: boolean;
   /** When the ticket was created, and when its latest event happened. */
   created: string;
@@ -70,6 +76,10 @@ function setPoints(ticket: ReplayedTicket, data: Record<string, unknown>): void 
   else delete ticket.points;
 }
 
+function setTitle(ticket: ReplayedTicket, data: Record<string, unknown>): void {
+  if (typeof data.title === 'string' && data.title !== '') ticket.title = data.title;
+}
+
 function start(event: Event, id: string): ReplayedTicket {
   const data = event.data ?? {};
   const ticket: ReplayedTicket = {
@@ -82,6 +92,7 @@ function start(event: Event, id: string): ReplayedTicket {
   setText(ticket, 'assignee', data);
   setText(ticket, 'sprint', data);
   setPoints(ticket, data);
+  setTitle(ticket, data);
   return ticket;
 }
 
@@ -131,6 +142,7 @@ function apply(tickets: Map<string, ReplayedTicket>, event: Event, replaced: Rea
   setText(ticket, 'assignee', data);
   setText(ticket, 'sprint', data);
   setPoints(ticket, data);
+  setTitle(ticket, data);
   if (event.kind === 'archived') ticket.archived = true;
   else if (event.kind === 'restored') ticket.archived = false;
   ticket.updated = event.ts;

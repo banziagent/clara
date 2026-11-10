@@ -43,6 +43,7 @@ describe('replay', () => {
       assignee: 'sherwin',
       sprint: 'S1',
       points: 3,
+      title: 'Add email sign-in',
       archived: false,
       created: created.ts,
       updated: created.ts,
@@ -55,6 +56,17 @@ describe('replay', () => {
     expect(ticket).not.toHaveProperty('assignee');
     expect(ticket).not.toHaveProperty('sprint');
     expect(ticket).not.toHaveProperty('points');
+  });
+
+  it('names a ticket as the log last did', () => {
+    const events = [
+      on('GEN-1', 'created', { title: 'Add email sign-in' }),
+      on('GEN-1', 'updated', { fields: ['title'], title: 'Sign in with an emailed link' }),
+      on('GEN-1', 'updated', { fields: ['priority'] }),
+      on('GEN-1', 'updated', { fields: ['title'], title: '' }),
+    ];
+    expect(state(events.slice(0, 1)).title).toBe('Add email sign-in');
+    expect(state(events).title).toBe('Sign in with an emailed link');
   });
 
   it('follows a ticket through claim, review and approval', () => {
