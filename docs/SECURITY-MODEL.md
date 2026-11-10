@@ -268,7 +268,8 @@ gets through. Checks should not print secrets.
   changes and `gh pr create` or `merge`, and the `open` profile is not started at all. The
   ticket text in the prompt is fenced, and the run's own rules tell the agent not to push and
   to stop when done. Each run has a limit on minutes, turns and spend; at the time limit the
-  agent gets SIGINT, then SIGTERM, then SIGKILL, by process group. Its output is kept with
+  agent gets SIGINT, then SIGTERM, then SIGKILL, by process group, and so do the run's checks
+  when they are still going. Its output is kept with
   secrets masked, and only a person on this machine can start a run or trust the commands it
   runs (D-103).
 - **The checks run the agent's code as the person.** A check such as `npm test` runs what the

@@ -325,6 +325,26 @@ describe('dispatch', { timeout: 120_000 }, () => {
     await endsOnce(r, run);
   });
 
+  it('stops the checks at the run’s time limit too, and blocks the ticket with the reason', async () => {
+    const slow = `"${process.execPath}" -e "setTimeout(() => {}, 120000)"`;
+    const r = await repo({
+      config: {
+        routing: [{ agent: 'claude' }],
+        'conductor.max_minutes': 0.15,
+        checks: [{ name: 'slow', run: slow, timeout_s: 600 }],
+      },
+    });
+    const began = Date.now();
+    const run = await r.start('succeed');
+    expect(Date.now() - began).toBeLessThan(60_000);
+    expect(run.outcome).toBe('limit');
+    expect(run.reason).toBe(
+      'The run reached its time limit of 0.15 minutes while its checks ran, so they were stopped.',
+    );
+    expect((await r.ticket()).status).toBe('blocked');
+    await endsOnce(r, run);
+  });
+
   it('terminates an agent that ignores the interrupt', async () => {
     const r = await repo({
       config: { routing: [{ agent: 'claude' }], 'conductor.max_minutes': 0.05 },

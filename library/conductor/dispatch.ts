@@ -957,15 +957,24 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
           record = { ...record, state: 'checking' };
           await store.save(record);
           options.onNotice?.({ type: 'checks', commit });
+          // The checks count against the run's time limit as the agent does.
+          const late = AbortSignal.timeout(
+            Math.max(1, startedMs + limits.max_minutes * 60_000 - Date.now()),
+          );
           results = await runChecks(config.checks, {
             cwd: opened.path,
             // The checks run code the agent wrote, so Clara run from them acts as the agent.
             env: { ...options.env, ...agentEnv, CLARA_COMMIT: commit },
             onResult: (result) => options.onNotice?.({ type: 'check', result }),
-            signal: stopper.signal,
+            signal: AbortSignal.any([stopper.signal, late]),
           });
           // Checks cut short say nothing about the work, so they are not recorded.
           if (stopper.signal.aborted) return await finish('stopped', stopper.why());
+          if (late.aborted) {
+            const reason = `The run reached its time limit of ${minutes(limits.max_minutes)} while its checks ran, so they were stopped.`;
+            await blockTicket({ reason, question: limitQuestion(actor) });
+            return await finish('limit', reason);
+          }
           await call(verifyRecord, actor, { id: ticket.id, commit, results });
         }
         const ended = record.attempts.at(-1) as RunRecord['attempts'][number];

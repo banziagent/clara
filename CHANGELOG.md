@@ -174,6 +174,8 @@ is written by release-please from the commit history.
 - In a clone with only `origin/<base>`, a run that committed was taken for one that had not,
   and the reviewer agent was told to read a diff git could not show. Both now use the base the
   worktree started from, and a Copilot CLI reviewer may run that diff exactly.
+- A run's checks could go on past the run's time limit, each up to its own `timeout_s`. They
+  now stop at the limit, and the ticket is blocked with the reason.
 - A run's checks ran as the person, so `clara` called from code the agent wrote acted as the
   person. They now run as the agent.
 - The board's reviewer agent was started in a run's worktree without the trust checks a run
