@@ -64,9 +64,13 @@ export function uncommittedFiles(cwd: string): string[] | undefined {
 /**
  * The folders a commit on `branch` in the checkout at `cwd` writes to: the checkout's own git
  * folder, the repository's objects, and the folders holding that branch's ref and its log,
- * which a worktree shares with the main checkout. Not the rest of the refs, nor the hooks or
- * the config. The ref and log folders are made when missing, as after `git gc` packs the ref.
- * Nothing outside a repository, or for a branch name that would lead out of the refs.
+ * which a worktree shares with the main checkout. For `clara/APP-1-x` that is
+ * `refs/heads/clara`, so every other run branch is in reach too: landing checks the tip
+ * against the commit that was handed in for that reason. Not the rest of the refs, nor the
+ * hooks or the config directly. The checkout's own folder holds `commondir`, which could point
+ * git at another config, so `worktreeChanged` is asked before git runs there again. The ref
+ * and log folders are made when missing, as after `git gc` packs the ref. Nothing outside a
+ * repository, or for a branch name that would lead out of the refs.
  */
 export function commitFolders(cwd: string, branch: string): string[] | undefined {
   const parts = branch.split('/');

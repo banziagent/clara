@@ -11,8 +11,10 @@
  *   agent writes in the worktree and runs any command there, without the network. A worktree's
  *   commits are written to the repository's git folder, outside it, so the folders a commit on
  *   the run's branch needs are added to what it may write (`commitFolders`): its objects, and
- *   the folder of the branch's ref, which it shares only with other runs' `clara/` branches.
- *   Never the other refs, the hooks or the config. `read-only` is Codex's read-only sandbox,
+ *   the folder of the branch's ref, which it shares only with other runs' `clara/` branches
+ *   (landing checks the tip against the commit handed in). Never the other refs, the hooks or
+ *   the config; the worktree's git files are checked before Clara runs git there again
+ *   (`worktreeChanged`). `read-only` is Codex's read-only sandbox,
  *   `auto` its own reviewer (`--approve-for-me`), and `open` turns the sandbox off.
  * - Codex has no turn or spend limit, and reports no spend: only the run's time limit binds.
  * - It reads `.codex/` in a project it trusts, which can start servers and allow commands, so
