@@ -386,7 +386,9 @@ describe('permission rules', () => {
   });
 
   it('lets a read-only run read, and use only the Clara tools that read or review', () => {
-    const { allow } = permissionRules(request({ permissions: 'read-only' }));
+    const { allow, deny } = permissionRules(request({ permissions: 'read-only' }));
+    // Refused outright, so an allow in the person's own settings cannot open them.
+    expect(deny).toEqual([...ALWAYS_DENIED, 'Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
     expect(allow).not.toContain('mcp__clara');
     expect(allow).not.toContain('Bash(git add *)');
     expect(allow).not.toContain('Bash(npm test)');

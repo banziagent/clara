@@ -107,6 +107,13 @@ export const ALWAYS_DENIED = [
 ];
 
 /**
+ * Refused in a read-only run as well. Claude Code also loads the person's own settings, and a
+ * refusal wins over an allow from anywhere, so a reviewer cannot edit even where the person
+ * allows themselves to without asking.
+ */
+export const READ_ONLY_DENIED = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
+
+/**
  * Rules allowing one declared command, and each command in it when it chains several, since
  * Claude Code checks each part of `a && b` on its own. A part a rule cannot state exactly is
  * left out: `*` is a wildcard in a rule, and brackets end one early. The agent then asks the
@@ -145,7 +152,9 @@ export function permissionRules(request: AgentRequest): { allow: string[]; deny:
     default:
       allow = [ourTools];
   }
-  return { allow: [...new Set(allow)], deny: [...ALWAYS_DENIED] };
+  const deny =
+    request.permissions === 'read-only' ? [...ALWAYS_DENIED, ...READ_ONLY_DENIED] : ALWAYS_DENIED;
+  return { allow: [...new Set(allow)], deny: [...deny] };
 }
 
 /**

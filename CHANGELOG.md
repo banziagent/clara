@@ -176,6 +176,8 @@ is written by release-please from the commit history.
   worktree started from, and a Copilot CLI reviewer may run that diff exactly.
 - A run's checks could go on past the run's time limit, each up to its own `timeout_s`. They
   now stop at the limit, and the ticket is blocked with the reason.
+- The reviewer agent could edit files where the person's own Claude Code settings allow
+  editing without asking; a read-only run now refuses the editing tools outright.
 - A run's checks ran as the person, so `clara` called from code the agent wrote acted as the
   person. They now run as the agent.
 - The board's reviewer agent was started in a run's worktree without the trust checks a run

@@ -300,7 +300,10 @@ gets through. Checks should not print secrets.
 - **Limit.** These guards hold for an agent that works through Clara. An agent with a shell
   in the repository can edit `.clara` by hand, or run `clara` without `--as`; a person
   reviews such work in the pull request. The permission rules are Claude Code's own, which
-  Clara writes and Claude Code enforces; the other agents' are below.
+  Clara writes and Claude Code enforces; the other agents' are below. Claude Code also loads
+  the person's own `~/.claude/settings.json`, so what the person allows themselves without
+  asking, a guarded run may do too, and their own hooks run. Clara's refusals hold whatever
+  it allows, since a refusal wins, and a read-only run is refused the editing tools outright.
 - **A custom agent is only as guarded as its own flags.** The `custom` adapter starts a
   command from the agent's profile (D-108). It is trusted like a check before it runs, and it
   is started without a shell: its template is split into words by Clara, and whatever fills a
