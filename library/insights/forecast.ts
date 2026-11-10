@@ -52,6 +52,12 @@ export interface ForecastPoint {
   date: string | null;
 }
 
+/** The share of trials, to two decimals, that finished by the end of a date. */
+export interface ForecastChance {
+  date: string;
+  chance: number;
+}
+
 export type Forecast =
   | {
       remaining: number;
@@ -62,6 +68,8 @@ export type Forecast =
       p50: ForecastPoint;
       p80: ForecastPoint;
       p95: ForecastPoint;
+      /** Given a date to ask about, such as a sprint's end. */
+      by?: ForecastChance;
     }
   | { remaining: number; history_days: number; done_in_history: number; cannot: string };
 
@@ -72,6 +80,8 @@ export interface ForecastOptions {
   now: Date;
   trials?: number;
   seed?: number;
+  /** A date, `YYYY-MM-DD`, to give the chance of finishing by the end of. */
+  by?: string;
 }
 
 export function forecast(options: ForecastOptions): Forecast {
@@ -108,5 +118,14 @@ export function forecast(options: ForecastOptions): Forecast {
     if (!Number.isFinite(days)) return { days: null, date: null };
     return { days: days - 1, date: dateOf(today + (days - 1) * DAY) };
   };
-  return { ...base, trials, seed, p50: point(50), p80: point(80), p95: point(95) };
+  const result = { ...base, trials, seed, p50: point(50), p80: point(80), p95: point(95) };
+  if (options.by === undefined) return result;
+  // A trial that took `d` days finished on today + d - 1, so by the end of the date when
+  // `d - 1` is at most the days from today to it. A date already past gives no chance.
+  const daysTo = Math.round((Date.parse(`${options.by}T00:00:00Z`) - today) / DAY);
+  const finished = finishes.filter((days) => days - 1 <= daysTo).length;
+  return {
+    ...result,
+    by: { date: options.by, chance: Math.round((finished / trials) * 100) / 100 },
+  };
 }

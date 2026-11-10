@@ -310,6 +310,24 @@ describe('forecast', () => {
     expect(forecast({ daily, remaining: 12, now, seed: 7, trials: 2000 })).toEqual(before);
   });
 
+  it('gives the chance of finishing by a date, such as a sprint’s end', () => {
+    // Three a day for three: done today at the earliest, on the 12th at the latest.
+    const steady = { daily: [1, 1, 1], remaining: 3, now };
+    expect(forecast({ ...steady, by: '2026-11-12' })).toMatchObject({
+      by: { date: '2026-11-12', chance: 1 },
+    });
+    expect(forecast({ ...steady, by: '2026-11-11' })).toMatchObject({
+      by: { date: '2026-11-11', chance: 0 },
+    });
+    // A day past gives no chance; half the days finish one, so one ticket today is a coin toss.
+    expect(forecast({ ...steady, by: '2026-11-01' })).toMatchObject({ by: { chance: 0 } });
+    const coin = forecast({ daily: [0, 1], remaining: 1, now, seed: 3, by: '2026-11-10' });
+    if (!('by' in coin) || coin.by === undefined) throw new Error('a date was asked about');
+    expect(coin.by.chance).toBeGreaterThan(0.45);
+    expect(coin.by.chance).toBeLessThan(0.55);
+    expect(forecast(steady)).not.toHaveProperty('by');
+  });
+
   it('says why it cannot forecast with nothing left or no pace', () => {
     expect(forecast({ daily: [1, 2], remaining: 0, now })).toEqual({
       remaining: 0,
