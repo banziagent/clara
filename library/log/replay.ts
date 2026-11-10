@@ -164,9 +164,7 @@ export interface Replayer {
  */
 export function replayer(events: readonly Event[]): Replayer {
   const tickets = new Map<string, ReplayedTicket>();
-  const effective = effectiveEvents(events)
-    .map((event, index) => ({ event, index, time: Date.parse(event.ts) }))
-    .sort((a, b) => a.time - b.time || a.index - b.index);
+  const effective = inTimeOrder(events);
   const replaced = replacedCreations(effective.map((entry) => entry.event));
   let next = 0;
   return {
@@ -178,6 +176,38 @@ export function replayer(events: readonly Event[]): Replayer {
       return tickets;
     },
   };
+}
+
+/**
+ * Replays the log one event at a time, in time order, and calls `visit` after each with the
+ * event, its time in milliseconds, the status its ticket had just before it (none for an event
+ * that starts the ticket or names none) and every ticket as it is after it. How long each
+ * ticket spent in each status is read from here.
+ */
+export function replayEach(
+  events: readonly Event[],
+  visit: (
+    event: Event,
+    time: number,
+    before: Status | undefined,
+    tickets: ReadonlyMap<string, ReplayedTicket>,
+  ) => void,
+): void {
+  const tickets = new Map<string, ReplayedTicket>();
+  const effective = inTimeOrder(events);
+  const replaced = replacedCreations(effective.map((entry) => entry.event));
+  for (const { event, time } of effective) {
+    const before = event.ticket === undefined ? undefined : tickets.get(event.ticket)?.status;
+    apply(tickets, event, replaced);
+    visit(event, time, before, tickets);
+  }
+}
+
+/** The events an undo left standing, oldest first; events at the same moment keep their order. */
+function inTimeOrder(events: readonly Event[]): { event: Event; time: number }[] {
+  return effectiveEvents(events)
+    .map((event, index) => ({ event, index, time: Date.parse(event.ts) }))
+    .sort((a, b) => a.time - b.time || a.index - b.index);
 }
 
 /** The events up to and including a moment, for `replay` to show the board as it was then. */
