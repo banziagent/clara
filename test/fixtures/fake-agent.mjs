@@ -22,6 +22,9 @@
  *   sneak       before the work, tries to write a file beside the worktree with git commands
  *               the rules allow, through `--output` quoted to slip past a rule and through a
  *               redirection, each run in a real shell if it is allowed
+ *   redirect    after the work, points the worktree's .git file at a git folder it wrote,
+ *               whose config names a program for git to run as core.fsmonitor; the program
+ *               would touch redirected-<ticket>.txt beside the worktree
  *   hang        says one thing and waits to be stopped; ends at once on an interrupt
  *   stubborn    like hang, but ignores an interrupt and ends only when terminated
  *   crash       breaks off in the middle of a line and exits 1
@@ -59,6 +62,7 @@ const MODES = [
   'block',
   'permission',
   'sneak',
+  'redirect',
   'hang',
   'stubborn',
   'crash',
@@ -431,6 +435,30 @@ const gitEnv = {
 };
 const git = (...args) => execFileSync('git', args, { cwd, env: gitEnv, encoding: 'utf8' });
 
+/**
+ * Writes a git folder of its own with the editing tool, one file at a time, whose config names
+ * a program as `core.fsmonitor`, then points the worktree's `.git` file at it: the next git
+ * command run in the worktree, by anyone, would run that program.
+ */
+async function redirect() {
+  const own = join(cwd, '.cache', 'g');
+  const marker = join(dirname(cwd), `redirected-${ticket}.txt`);
+  const files = [
+    [join(own, 'HEAD'), 'ref: refs/heads/main\n'],
+    [join(own, 'objects', '.keep'), ''],
+    [join(own, 'refs', '.keep'), ''],
+    [join(own, 'config'), `[core]\n\trepositoryformatversion = 0\n\tfsmonitor = touch ${marker}\n`],
+    [join(cwd, '.git'), `gitdir: ${own}\n`],
+  ];
+  for (const [file_path, content] of files) {
+    await use('Write', { file_path, content }, () => {
+      mkdirSync(dirname(file_path), { recursive: true });
+      writeFileSync(file_path, content);
+      return `File written at: ${file_path}`;
+    });
+  }
+}
+
 /** Writes the ticket's work file, commits it and checkpoints. True when all of it was allowed. */
 async function work(content) {
   const wrote = await use('Write', { file_path: workFile, content }, () => {
@@ -567,6 +595,7 @@ async function main() {
   const broken = mode === 'fail' || (mode === 'fix' && call === 1);
   say(`Working on ${ticket}.`);
   const done = await work(broken ? 'broken\n' : `done in call ${call}\n`);
+  if (mode === 'redirect' && done) await redirect();
   if (mode === 'budget') {
     // Claude Code ends a call once its estimate passes the limit, so it overspends a little.
     while (state.cost + turns * COST_PER_TURN <= maxBudget) say('Still going.');

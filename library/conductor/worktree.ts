@@ -21,6 +21,7 @@ import {
   pruneWorktrees,
   removeWorktree,
   samePath,
+  worktreeChanged,
 } from '../git/worktree.js';
 import { slugify } from '../model/ids.js';
 import type { AgentProfile, Ticket } from '../model/types.js';
@@ -124,6 +125,14 @@ export async function openWorktree(options: OpenWorktreeOptions): Promise<Opened
         'GIT_ERROR',
         `The worktree for ${ticket.id} at ${path} is not on one of its branches.`,
         `Switch it back to its clara/${ticket.id}-… branch, or remove it with \`git worktree remove ${path}\`.`,
+      );
+    }
+    const moved = worktreeChanged(root, path);
+    if (moved !== undefined) {
+      throw fail(
+        'GIT_ERROR',
+        `The git files of ${ticket.id}'s worktree at ${path} are not as git made them, so Clara runs nothing there. ${moved}`,
+        `Look at it by hand, then remove it with \`git worktree remove --force ${path}\` and start again.`,
       );
     }
     return { path, branch: known.branch, created: false, setup: [], ready: true };

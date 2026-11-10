@@ -74,6 +74,49 @@ export function samePath(a: string, b: string): boolean {
     : x === y;
 }
 
+/**
+ * Why the git files of the worktree at `path` are no longer as git made them, or undefined.
+ * The `.git` file in a worktree says where its git folder is, and an agent can write it, as it
+ * can write anything in the worktree. Pointed at a folder of its own, the next git command run
+ * there would load that folder's config, and a config can name a program for git to run, such
+ * as `core.fsmonitor`, outside every rule the agent was given. So before Clara runs git in a
+ * worktree an agent worked in, the `.git` file must name one of the repository's own worktree
+ * folders, that folder must name the worktree back and the repository as its own, and it must
+ * hold no config of its own.
+ */
+export function worktreeChanged(root: string, path: string): string | undefined {
+  const common = git(root, ['rev-parse', '--git-common-dir']);
+  if (!common.ok) return `git cannot read the repository at ${root}: ${said(common)}`;
+  const shared = realPath(resolve(root, common.stdout.trim()));
+  const pointer = join(path, '.git');
+  let own: string;
+  try {
+    if (!fs.lstatSync(pointer).isFile()) return `${pointer} is not the file git made.`;
+    const named = /^gitdir: (.+)\n?$/.exec(fs.readFileSync(pointer, 'utf8'));
+    if (named?.[1] === undefined) return `${pointer} does not name a git folder as git writes it.`;
+    own = realPath(resolve(path, named[1]));
+  } catch {
+    return `${pointer} cannot be read.`;
+  }
+  if (!samePath(dirname(own), join(shared, 'worktrees'))) {
+    return `${pointer} names ${own}, which is not one of the repository's worktree folders.`;
+  }
+  try {
+    const back = fs.readFileSync(join(own, 'gitdir'), 'utf8').trim();
+    const commondir = fs.readFileSync(join(own, 'commondir'), 'utf8').trim();
+    if (!samePath(back, pointer)) return `${own} names another worktree than ${path}.`;
+    if (!samePath(resolve(own, commondir), shared)) {
+      return `${own} names another repository than ${shared}.`;
+    }
+  } catch {
+    return `The git folder ${own} of the worktree is not whole.`;
+  }
+  if (fs.existsSync(join(own, 'config.worktree'))) {
+    return `${own} has a config of its own, which git made for no worktree of Clara's.`;
+  }
+  return undefined;
+}
+
 /** The worktree at `path`, if git knows one there. */
 export function worktreeAt(root: string, path: string): Worktree | undefined {
   return listWorktrees(root).find((tree) => samePath(tree.path, path));
@@ -99,6 +142,17 @@ export function baseCommit(root: string, base: string): string | undefined {
     if (ran.ok) return ran.stdout.trim();
   }
   return undefined;
+}
+
+/**
+ * The name to give git for the base branch in a command a person or an agent reads: `base`
+ * when it is a local branch, else `origin/<base>` when only that was fetched, as `baseCommit`
+ * looks for it.
+ */
+export function baseName(root: string, base: string): string {
+  if (branchExists(root, base)) return base;
+  const remote = git(root, ['show-ref', '--verify', '--quiet', `refs/remotes/origin/${base}`]);
+  return remote.ok ? `origin/${base}` : base;
 }
 
 /**
@@ -144,17 +198,6 @@ export function pruneWorktrees(root: string): void {
 }
 
 /** Deletes `branch`, merged or not. A branch that is not there is already deleted. */
-/**
- * The name to give git for the base branch in a command a person or an agent reads: `base`
- * when it is a local branch, else `origin/<base>` when only that was fetched, as `baseCommit`
- * looks for it.
- */
-export function baseName(root: string, base: string): string {
-  if (branchExists(root, base)) return base;
-  const remote = git(root, ['show-ref', '--verify', '--quiet', `refs/remotes/origin/${base}`]);
-  return remote.ok ? `origin/${base}` : base;
-}
-
 export function deleteBranch(root: string, branch: string): void {
   if (!branchExists(root, branch)) return;
   const ran = git(root, ['branch', '--quiet', '-D', branch]);

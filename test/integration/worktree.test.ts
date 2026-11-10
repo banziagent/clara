@@ -32,6 +32,7 @@ import {
   listWorktrees,
   samePath,
   worktreeAt,
+  worktreeChanged,
 } from '../../library/git/worktree.js';
 import { makeConfig } from '../helpers/factory.js';
 import { removeDir, sharedTempDir, tempDir } from '../helpers/tmp.js';
@@ -425,6 +426,79 @@ describe('closing a worktree', () => {
     expect(listWorktrees(root).map((tree) => tree.main)).toEqual([true]);
     // What is gone is already gone.
     closeWorktree({ root, path: opened.path, branch: opened.branch, deleteBranch: true });
+  });
+});
+
+describe('a worktree’s git files, which an agent working in it could change', () => {
+  async function opened() {
+    const made = repo();
+    const tree = await openWorktree({
+      root: made.root,
+      home: made.home,
+      ticket: TICKET,
+      config: config(),
+      agents: [],
+      env: ENV,
+    });
+    const own = git(tree.path, 'rev-parse', '--absolute-git-dir');
+    return { ...made, path: tree.path, own };
+  }
+
+  it('are as git made them after it is opened', async () => {
+    const { root, path } = await opened();
+    expect(worktreeChanged(root, path)).toBeUndefined();
+  });
+
+  it('are refused when .git names a git folder of the agent’s, and no git runs there', async () => {
+    const { root, home, path, dir } = await opened();
+    // A git folder of its own, whose config names a program that `git status` would run.
+    const fake = join(path, '.cache', 'g');
+    const marker = join(dir, 'ran.txt');
+    mkdirSync(join(fake, 'objects'), { recursive: true });
+    mkdirSync(join(fake, 'refs'), { recursive: true });
+    writeFileSync(join(fake, 'HEAD'), 'ref: refs/heads/main\n');
+    writeFileSync(
+      join(fake, 'config'),
+      `[core]\n\trepositoryformatversion = 0\n\tfsmonitor = touch ${marker}\n`,
+    );
+    writeFileSync(join(path, '.git'), `gitdir: ${fake}\n`);
+    expect(worktreeChanged(root, path)).toMatch(
+      /\.git names .*\.cache\/g, which is not one of the repository's worktree folders\.$/,
+    );
+    const error = await refusal(
+      openWorktree({ root, home, ticket: TICKET, config: config(), agents: [], env: ENV }),
+    );
+    expect(error.code).toBe('GIT_ERROR');
+    expect(error.message).toMatch(
+      /^The git files of APP-1's worktree at .* are not as git made them/,
+    );
+    expect(error.hint).toContain('git worktree remove --force');
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it('are refused when .git is a folder, or does not name a git folder as git writes it', async () => {
+    const { root, path } = await opened();
+    writeFileSync(join(path, '.git'), 'gitdir:\n');
+    expect(worktreeChanged(root, path)).toMatch(/does not name a git folder as git writes it\.$/);
+    rmSync(join(path, '.git'));
+    mkdirSync(join(path, '.git'));
+    expect(worktreeChanged(root, path)).toMatch(/is not the file git made\.$/);
+  });
+
+  it('are refused when the worktree’s own git folder names another repository or worktree', async () => {
+    const { root, path, own, dir } = await opened();
+    const commondir = readFileSync(join(own, 'commondir'), 'utf8');
+    writeFileSync(join(own, 'commondir'), `${dir}\n`);
+    expect(worktreeChanged(root, path)).toMatch(/names another repository than /);
+    writeFileSync(join(own, 'commondir'), commondir);
+    writeFileSync(join(own, 'gitdir'), `${join(dir, 'elsewhere', '.git')}\n`);
+    expect(worktreeChanged(root, path)).toMatch(/names another worktree than /);
+  });
+
+  it('are refused when the worktree’s git folder has a config of its own', async () => {
+    const { root, path, own } = await opened();
+    writeFileSync(join(own, 'config.worktree'), '[core]\n\tfsmonitor = true\n');
+    expect(worktreeChanged(root, path)).toMatch(/has a config of its own/);
   });
 });
 

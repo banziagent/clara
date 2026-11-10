@@ -282,6 +282,20 @@ describe('dispatch', { timeout: 120_000 }, () => {
     await endsOnce(r, run);
   });
 
+  it('runs no git in a worktree whose .git file the agent pointed at a git folder of its own', async () => {
+    const r = await repo({ config: { routing: [{ agent: 'claude' }] } });
+    const { run } = await r.dispatched('redirect');
+    // The agent may write anywhere in its worktree, so it could; the config it wrote names a
+    // program that git runs on `git status`, and Clara's gates would have run it as the person.
+    expect(run.outcome).toBe('failed');
+    expect(run.reason).toMatch(
+      /^The git files of the worktree were changed during the run, so Clara ran nothing more there\. .*\.git names .*\.cache\/g, which is not one of the repository's worktree folders\.$/,
+    );
+    expect(existsSync(join(dirname(run.worktree), 'redirected-APP-1.txt'))).toBe(false);
+    expect((await r.ticket()).status).toBe('blocked');
+    await endsOnce(r, run);
+  });
+
   it('lets the agent use the tool when a person allows it', async () => {
     const { r, run, events, asks } = await asking({ allow: true });
     expect(run.outcome).toBe('review');

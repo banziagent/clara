@@ -242,6 +242,32 @@ describe('the reviewer agent', { timeout: 120_000 }, () => {
     expect(r.calls()).toHaveLength(1);
   });
 
+  it('starts no reviewer in a worktree whose git files were changed after the run', async () => {
+    const r = await reviewed('agent');
+    // Something the agent left going points .git at a git folder of its own once the run ends.
+    let planted = '';
+    const result = await r.dispatched('succeed', {
+      ...reviewing(r, 'approve'),
+      onNotice(notice) {
+        r.notices.push(notice);
+        if (notice.type === 'finished' && notice.run.purpose === 'work') {
+          planted = join(notice.run.worktree, '.cache', 'g');
+          mkdirSync(planted, { recursive: true });
+          writeFileSync(join(notice.run.worktree, '.git'), `gitdir: ${planted}\n`);
+        }
+      },
+    });
+    expect(result.run.outcome).toBe('review');
+    expect(result.review).toEqual({
+      skipped: expect.stringMatching(
+        /^The git files of APP-1's worktree are not as git made them, so agent:critic was not started there\. A person reviews it\. .*\.git names .*\.cache\/g, /,
+      ),
+    });
+    expect(planted).not.toBe('');
+    expect(result.ticket.status).toBe('in_review');
+    expect(r.calls()).toHaveLength(1);
+  });
+
   it("starts no reviewer once the board's commands are no longer trusted", async () => {
     const r = await reviewed('agent');
     // The person takes the trust back while the work runs.

@@ -180,6 +180,10 @@ is written by release-please from the commit history.
   editing without asking; a read-only run now refuses the editing tools outright.
 - A run's checks ran as the person, so `clara` called from code the agent wrote acted as the
   person. They now run as the agent.
+- An agent could point its worktree's `.git` file at a git folder of its own whose config names
+  a program, such as `core.fsmonitor`, and Clara's next git command there ran it as the
+  person. Clara now checks a worktree's git files before it runs git there after an agent;
+  when they changed, the run fails, or a person reviews the ticket.
 - The board's reviewer agent was started in a run's worktree without the trust checks a run
   makes, so it could load a file there that the work's agent had written, such as `.codex/` or
   `opencode.json`. It now starts only while the board's commands and those files are trusted;

@@ -16,6 +16,7 @@
  * a person, so two agents never pass work between them for ever.
  */
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { agreementMarkdown } from '../context/agreement.js';
 import { fence } from '../context/fence.js';
@@ -23,7 +24,7 @@ import { isoSeconds } from '../env.js';
 import { isClaraError } from '../errors.js';
 import { diffStat } from '../git/branch.js';
 import { headCommit } from '../git/repo.js';
-import { baseName } from '../git/worktree.js';
+import { baseName, worktreeChanged } from '../git/worktree.js';
 import type { RunOutcome, RunRecord } from '../model/run.js';
 import type { Ticket } from '../model/types.js';
 import { type TicketReview, ticketReview } from '../ops/context.js';
@@ -296,6 +297,12 @@ export async function secondOpinion(options: ReviewOptions): Promise<ReviewResul
   const commit = review.handed_in?.commit;
   const branch = review.handed_in?.branch;
   const worktree = worktreeFolder(home, root, id);
+  const moved = existsSync(worktree) ? worktreeChanged(root, worktree) : undefined;
+  if (moved !== undefined) {
+    return {
+      skipped: `The git files of ${id}'s worktree are not as git made them, so ${actor} was not started there. A person reviews it. ${moved}`,
+    };
+  }
   if (commit === undefined || branch === undefined || headCommit(worktree) !== commit) {
     return {
       skipped: `The worktree of ${id} is not at the commit handed in, so there is nothing for ${actor} to read there. A person reviews it.`,

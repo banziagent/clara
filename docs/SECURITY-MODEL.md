@@ -44,7 +44,7 @@ accounts of its own, so there is no service to attack.
 | [Content](#content) | Built | `cli/colour.ts`, `web/lib/markdown-html.ts`, `web/lib/markdown.ts`, `server/http.ts` | `test/security/terminal.test.ts`, `test/unit/web/markdown.test.ts`, `test/e2e/markdown.spec.ts` |
 | [Secrets in what checks print](#secrets) | Built | `library/conductor/redact.ts` | `test/security/secrets.test.ts` |
 | [Agent settings](#agent-settings) | Built | `cli/setup.ts`, `cli/config-edit.ts`, `mcp/channels.ts` | `test/integration/cli-setup.test.ts`, `test/security/launcher.test.ts` |
-| [Agents](#agents) | Built: the review gate, trust, fencing, MCP identity, what an agent may edit, and a dispatched run's worktree, permissions and limits. The daily ceiling across runs and stopping a run from another terminal. The approval bridge, where only a person answers. | `library/rules/`, `library/ops/`, `library/context/`, `mcp/server.ts`, `cli/gates.ts`, `library/conductor/` | `test/property/ops.property.test.ts`, `test/unit/context/render.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts`, `test/unit/conductor/claude.test.ts`, `test/integration/dispatch.test.ts`, `test/integration/cli-start.test.ts`, `test/integration/work.test.ts`, `test/integration/cli-work.test.ts`, `test/integration/cli-runs.test.ts`, `test/unit/ops/asks.test.ts`, `test/unit/mcp/permission.test.ts` |
+| [Agents](#agents) | Built: the review gate, trust, fencing, MCP identity, what an agent may edit, and a dispatched run's worktree, permissions and limits. The daily ceiling across runs and stopping a run from another terminal. The approval bridge, where only a person answers. | `library/rules/`, `library/ops/`, `library/context/`, `mcp/server.ts`, `cli/gates.ts`, `library/conductor/` | `test/property/ops.property.test.ts`, `test/unit/context/render.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts`, `test/unit/conductor/claude.test.ts`, `test/integration/dispatch.test.ts`, `test/integration/cli-start.test.ts`, `test/integration/work.test.ts`, `test/integration/cli-work.test.ts`, `test/integration/cli-runs.test.ts`, `test/unit/ops/asks.test.ts`, `test/unit/mcp/permission.test.ts`, `test/integration/review-agent.test.ts`, `test/integration/worktree.test.ts` |
 | [The demo](#the-demo) | Built | `library/conductor/demo.ts`, `library/conductor/demo-script.ts`, `cli/demo.ts`, `cli/demo-agent.ts` | `test/integration/demo.test.ts`, `test/integration/cli-demo.test.ts`, `test/security/commands.test.ts`, `test/security/privacy.test.ts`, `test/unit/conductor/demo.test.ts` |
 | [Supply chain](#supply-chain) | Built. Publishing is a person's step. | `package.json`, `package-lock.json`, `.github/workflows/` | `test/security/supply-chain.test.ts`, `scripts/pack-smoke.mjs` |
 | [Privacy](#privacy) | Built | the whole package | `test/security/privacy.test.ts` |
@@ -149,6 +149,25 @@ publisher's package (`docs/LAUNCH-CHECKLIST.md`, step 3).
   does not turn them off: a person's own hooks are theirs to keep. A guarded agent may not run
   `git config`, and the file is outside its worktree. The reads it may run cannot write it
   either: git's `--output` and a redirection are refused, as the next section says.
+- **A worktree's git files are checked before git runs there again.** A worktree's `.git` is a
+  file that names its git folder. An agent that can write in its worktree can point it at a
+  folder of its own, whose config names a program for git to run, such as `core.fsmonitor`,
+  which `git status` runs. Before Clara runs git in a run's worktree after an agent, to read
+  what it left uncommitted, to open the worktree again or to start the reviewer, it checks
+  that `.git` names one of the repository's own worktree folders, that the folder names that
+  worktree and that repository back, and that it has no config of its own. When one of these
+  does not hold, no git runs there: the run fails and the ticket is blocked, the worktree is
+  not opened again, or a person reviews the ticket.
+- **Tested by** the fake agent pointing `.git` at a git folder it wrote, whose program would
+  leave a mark: the run fails, the ticket is blocked and there is no mark
+  (`test/integration/dispatch.test.ts`); no reviewer started when the files change after the
+  run (`test/integration/review-agent.test.ts`); and each way the files can change, with a
+  worktree that is not opened again (`test/integration/worktree.test.ts`).
+- **Limit.** The check is made just before git runs, so a program the agent left running could
+  change the files in between. The board's checks run code the agent wrote in any case, as
+  the agent. git reads `config.worktree` only when the repository turns on
+  `extensions.worktreeConfig`; Clara refuses the file either way. git still runs the hooks and
+  filters the person's own config names.
 
 **Tested by** cloning a repository whose check would leave a mark if it ran, then trying every
 command, as a person and as an agent, with and without a terminal or `--json`. The tests also

@@ -6,7 +6,7 @@ import { contextMarkdown } from '../context/render.js';
 import { isoSeconds } from '../env.js';
 import { fail, isClaraError } from '../errors.js';
 import { commitFolders, headCommit, uncommittedFiles } from '../git/repo.js';
-import { baseCommit, commitsAhead } from '../git/worktree.js';
+import { baseCommit, commitsAhead, worktreeChanged } from '../git/worktree.js';
 import { lookupIn } from '../model/board.js';
 import type { AttemptReason, RunOutcome, RunRecord } from '../model/run.js';
 import type { AgentProfile, Ticket } from '../model/types.js';
@@ -921,6 +921,16 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
         }
 
         // ---- The gates ----------------------------------------------------------------------
+        // Before git runs in the worktree again, which the agent could have pointed elsewhere.
+        const moved = worktreeChanged(root, opened.path);
+        if (moved !== undefined) {
+          const reason = `The git files of the worktree were changed during the run, so Clara ran nothing more there. ${moved}`;
+          await blockTicket({
+            reason,
+            question: `Look at ${opened.path} by hand before git runs there again, then release ${ticket.id} to take it back.`,
+          });
+          return await finish('failed', reason);
+        }
         const dirty = uncommittedFiles(opened.path) ?? [];
         if (dirty.length > 0) {
           if (n >= limits.max_attempts) {
