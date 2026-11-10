@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { refusalHook, refusedCommand } from '../../../library/conductor/adapters/common.js';
 import { tempDir } from '../../helpers/tmp.js';
@@ -86,6 +87,33 @@ describe('refusalHook: the program Claude Code runs before each tool call', () =
     expect(run(JSON.stringify(git)).status).toBe(0);
     const read = { tool_name: 'Read', tool_input: { file_path: '/x > y' } };
     expect(run(JSON.stringify(read)).status).toBe(0);
+  });
+
+  it('works when Clara runs from source, compiled by tsx with its function names kept', () => {
+    const folder = tempDir('clara-hook-tsx-');
+    const common = pathToFileURL(join(process.cwd(), 'library/conductor/adapters/common.ts')).href;
+    const writer = join(folder, 'write.ts');
+    writeFileSync(
+      writer,
+      `import { refusalHook } from ${JSON.stringify(common)};\nprocess.stdout.write(refusalHook());\n`,
+    );
+    const loader = pathToFileURL(join(process.cwd(), 'node_modules/tsx/dist/loader.mjs')).href;
+    const made = spawnSync(process.execPath, ['--import', loader, writer], {
+      encoding: 'utf8',
+      timeout: 60_000,
+    });
+    expect(made.status, made.stderr).toBe(0);
+    expect(made.stdout).toContain('__name(');
+    const file = join(folder, 'refuse.mjs');
+    writeFileSync(file, made.stdout);
+    const run = (command: string) =>
+      spawnSync(process.execPath, [file], {
+        input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }),
+        encoding: 'utf8',
+        timeout: 20_000,
+      });
+    expect(run('git add work/APP-1.txt').status).toBe(0);
+    expect(run('git log --output=x').status).toBe(2);
   });
 
   it('refuses a call it cannot read', () => {

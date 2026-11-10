@@ -304,6 +304,9 @@ export function refusalHook(): string {
   return [
     '// Written by Clara for one run: refuses a shell command that writes a file the rules',
     '// cannot see. See refusedCommand in Clara’s source.',
+    // A compiler that keeps function names, as tsx does when Clara runs from source, wraps the
+    // inner functions in a helper of this name, which the hook would otherwise lack.
+    'const __name = (value) => value;',
     refusedCommand.toString(),
     'let text = "";',
     'process.stdin.setEncoding("utf8");',
