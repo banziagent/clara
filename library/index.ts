@@ -198,6 +198,7 @@ export { DOORS } from './ops/define.js';
 export { doctorCheck, doctorFix } from './ops/doctor.js';
 export type { Result, Session } from './ops/engine.js';
 export { execute } from './ops/engine.js';
+export { boardAt, insightsFlow, insightsForecast, insightsScorecard } from './ops/insights.js';
 export type { BoardCache } from './ops/load.js';
 export { createBoardCache, loadBoard } from './ops/load.js';
 export {

@@ -8,6 +8,7 @@ import { boardGet } from './board.js';
 import { ideaGet, ideaUpdate, ticketChanges, ticketContext, ticketReview } from './context.js';
 import type { Door, Operation } from './define.js';
 import { doctorCheck, doctorFix } from './doctor.js';
+import { boardAt, insightsFlow, insightsForecast, insightsScorecard } from './insights.js';
 import {
   configGet,
   configSet,
@@ -72,6 +73,7 @@ export const OPERATIONS: readonly AnyOperation[] = [
   ideaGet,
   ideaUpdate,
   boardGet,
+  boardAt,
   configGet,
   configSet,
   ticketCreate,
@@ -116,6 +118,9 @@ export const OPERATIONS: readonly AnyOperation[] = [
   releaseCreate,
   releaseShip,
   releaseList,
+  insightsFlow,
+  insightsForecast,
+  insightsScorecard,
   viewList,
   viewSave,
   viewDelete,

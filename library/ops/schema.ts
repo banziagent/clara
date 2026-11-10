@@ -125,6 +125,20 @@ const OVERRIDES: Record<string, string> = {
     'How much board text to gather, in characters (about four to a token). Default 16000.',
   'project.standup.since':
     'How far back to look for finished work: 90m, 24h, 3d or 1w. Default 24h.',
+  'insights.flow.days': 'How many days to look back over, today included. Default 28.',
+  'insights.forecast.sprint':
+    'The sprint whose work is left: 3 or S3. Default: the active sprint, unless a query is given.',
+  'insights.forecast.query':
+    'Only the open tickets this query matches, such as epic:GEN-4. See docs/QUERY.md.',
+  'insights.forecast.history_days':
+    'How many past days, today included, the pace is drawn from. Default 28.',
+  'insights.forecast.trials': 'How many futures to simulate, 100 to 100000. Default 10000.',
+  'insights.forecast.seed':
+    'The seed of the random draws: the same log, seed and day give the same dates. Default 1.',
+  'insights.scorecard.since':
+    'Only hand-ins and runs this recent: 90m, 24h, 3d or 1w. Default: all of them.',
+  'board.at.at':
+    'The moment: a date, meaning the end of that day in UTC, or a time with a zone, such as 2026-11-12T15:00:00Z.',
 };
 
 /** The description of one input field of an operation. */

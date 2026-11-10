@@ -6,6 +6,7 @@ import * as board from '../../../library/ops/board.js';
 import * as context from '../../../library/ops/context.js';
 import { DOORS } from '../../../library/ops/define.js';
 import * as doctor from '../../../library/ops/doctor.js';
+import * as insights from '../../../library/ops/insights.js';
 import * as project from '../../../library/ops/project.js';
 import { findOperation, OPERATIONS, operationsFor } from '../../../library/ops/registry.js';
 import * as runReads from '../../../library/ops/run-reads.js';
@@ -26,6 +27,7 @@ describe('the operations registry', () => {
       board,
       context,
       doctor,
+      insights,
       project,
       runReads,
       runs,

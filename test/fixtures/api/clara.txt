@@ -51,6 +51,7 @@ agreementMarkdown
 applyMigration
 applyPatch
 archivePath
+boardAt
 boardGet
 cardOf
 closest
@@ -80,6 +81,9 @@ getSection
 highestAllocated
 ideaGet
 ideaUpdate
+insightsFlow
+insightsForecast
+insightsScorecard
 isAgentActor
 isAgentName
 isClaraError
