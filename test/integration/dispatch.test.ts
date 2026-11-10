@@ -341,19 +341,22 @@ describe('dispatch', { timeout: 120_000 }, () => {
 
   it('stops the checks at the run’s time limit too, and blocks the ticket with the reason', async () => {
     const slow = `"${process.execPath}" -e "setTimeout(() => {}, 120000)"`;
+    // The limit counts from the start of the run, so it must outlast the worktree and the
+    // agent even on a loaded machine (a full coverage run took the agent past nine seconds);
+    // the check alone would sleep two minutes, and its own timeout is ten.
     const r = await repo({
       config: {
         routing: [{ agent: 'claude' }],
-        'conductor.max_minutes': 0.15,
+        'conductor.max_minutes': 0.5,
         checks: [{ name: 'slow', run: slow, timeout_s: 600 }],
       },
     });
     const began = Date.now();
     const run = await r.start('succeed');
-    expect(Date.now() - began).toBeLessThan(60_000);
+    expect(Date.now() - began).toBeLessThan(90_000);
     expect(run.outcome).toBe('limit');
     expect(run.reason).toBe(
-      'The run reached its time limit of 0.15 minutes while its checks ran, so they were stopped.',
+      'The run reached its time limit of 0.5 minutes while its checks ran, so they were stopped.',
     );
     expect((await r.ticket()).status).toBe('blocked');
     await endsOnce(r, run);
