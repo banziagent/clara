@@ -103,6 +103,19 @@ describe('the reviewer agent', { timeout: 120_000 }, () => {
     expect(r.notices.map((notice) => notice.type)).toContain('review');
   });
 
+  it('reads the diff against origin’s base in a clone with no local base branch', async () => {
+    const r = await reviewed('agent');
+    r.s.git('checkout', '-q', '-b', 'elsewhere');
+    r.s.git('update-ref', 'refs/remotes/origin/main', 'main');
+    r.s.git('branch', '-q', '-D', 'main');
+    const result = await r.dispatched('succeed', reviewing(r, 'approve'));
+    expect(result.run.outcome).toBe('review');
+    const [, call] = r.calls();
+    expect(call?.prompt).toContain('git diff origin/main...clara/APP-1-store-the-sign-in-tokens');
+    expect(call?.prompt).toContain('work/APP-1.txt');
+    expect((await r.ticket()).status).toBe('done');
+  });
+
   it('sends the work back, and the author carries on its own session with the note', async () => {
     const r = await reviewed('agent');
     const first = await r.dispatched('succeed', reviewing(r, 'changes'));

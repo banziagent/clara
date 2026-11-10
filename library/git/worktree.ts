@@ -144,6 +144,17 @@ export function pruneWorktrees(root: string): void {
 }
 
 /** Deletes `branch`, merged or not. A branch that is not there is already deleted. */
+/**
+ * The name to give git for the base branch in a command a person or an agent reads: `base`
+ * when it is a local branch, else `origin/<base>` when only that was fetched, as `baseCommit`
+ * looks for it.
+ */
+export function baseName(root: string, base: string): string {
+  if (branchExists(root, base)) return base;
+  const remote = git(root, ['show-ref', '--verify', '--quiet', `refs/remotes/origin/${base}`]);
+  return remote.ok ? `origin/${base}` : base;
+}
+
 export function deleteBranch(root: string, branch: string): void {
   if (!branchExists(root, branch)) return;
   const ran = git(root, ['branch', '--quiet', '-D', branch]);

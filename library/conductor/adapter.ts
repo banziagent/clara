@@ -110,6 +110,12 @@ export interface AgentRequest {
    * writes to the worktree is given these as well, so it can commit.
    */
   commitFolders?: string[];
+  /**
+   * Commands that only read, which the run's prompt tells the agent to run as they are, such
+   * as the reviewer's `git diff <base>...<branch>`. An agent whose rules can only allow a
+   * git read with no arguments, or with any, is allowed these exactly.
+   */
+  reads?: readonly string[];
   mcp: McpServerSpec;
   /**
    * The session to start, chosen by Clara so the run can be resumed by id even when the

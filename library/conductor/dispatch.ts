@@ -6,7 +6,7 @@ import { contextMarkdown } from '../context/render.js';
 import { isoSeconds } from '../env.js';
 import { fail, isClaraError } from '../errors.js';
 import { commitFolders, headCommit, uncommittedFiles } from '../git/repo.js';
-import { commitsAhead } from '../git/worktree.js';
+import { baseCommit, commitsAhead } from '../git/worktree.js';
 import { lookupIn } from '../model/board.js';
 import type { AttemptReason, RunOutcome, RunRecord } from '../model/run.js';
 import type { AgentProfile, Ticket } from '../model/types.js';
@@ -933,7 +933,10 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
           resume = adapter.capabilities.resume;
           continue;
         }
-        if (commitsAhead(root, limits.base_branch, opened.branch).length === 0) {
+        // The base as the worktree was started from it, so a clone with only `origin/<base>`
+        // counts the agent's commits too.
+        const from = baseCommit(root, limits.base_branch) ?? limits.base_branch;
+        if (commitsAhead(root, from, opened.branch).length === 0) {
           // An agent without Clara's tools ends this way with its question as its last word.
           const said = outcome.result.text.trim();
           const reason = `The agent ended without committing anything on ${opened.branch}.${said === '' ? '' : ` It said: ${tailOf(said, 600)}`}`;

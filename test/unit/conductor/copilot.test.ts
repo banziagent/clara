@@ -126,6 +126,12 @@ describe('the command for copilot', () => {
     const readOnly = copilotAllowed(agentRequest({ permissions: 'read-only' }));
     expect(readOnly).not.toContain('write');
     expect(readOnly).not.toContain('shell(git commit:*)');
+    // The diff a reviewer is told to read, exactly, as `git diff` takes no arguments here.
+    const reviewer = copilotAllowed(
+      agentRequest({ permissions: 'read-only', reads: ['git diff main...clara/APP-1-x'] }),
+    );
+    expect(reviewer).toContain('shell(git diff main...clara/APP-1-x)');
+    expect(reviewer).not.toContain('shell(git diff:*)');
     // A command Copilot's list cannot hold is left out, and so refused.
     expect(copilotAllowed(agentRequest({ commands: ['node -e "f(1, 2)"'] }))).not.toContain(
       'shell(node -e "f(1, 2)")',

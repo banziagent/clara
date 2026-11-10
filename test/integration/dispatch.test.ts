@@ -96,6 +96,15 @@ describe('dispatch', { timeout: 120_000 }, () => {
     expect(r.notices[0]).toMatchObject({ type: 'run', via: 'rule', resumes: false });
   });
 
+  it('counts the agent’s commits from origin’s base in a clone with no local base branch', async () => {
+    const r = await repo({ config: { routing: [{ agent: 'claude' }] } });
+    r.s.git('checkout', '-q', '-b', 'elsewhere');
+    r.s.git('update-ref', 'refs/remotes/origin/main', 'main');
+    r.s.git('branch', '-q', '-D', 'main');
+    const run = await r.start('succeed');
+    expect(run).toMatchObject({ state: 'finished', outcome: 'review', reason: null });
+  });
+
   it('runs the checks as the agent, since they run code the agent wrote', async () => {
     const check = `"${process.execPath}" -e "process.exit(process.env.CLARA_ACTOR === 'agent:claude' ? 0 : 1)"`;
     const r = await repo({

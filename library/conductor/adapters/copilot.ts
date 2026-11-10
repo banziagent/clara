@@ -66,6 +66,7 @@ export function copilotAllowed(request: AgentRequest): string[] {
     'clara',
     ...GIT_READS.map(stem),
     ...GIT_READS_WITH_OUTPUT.map((git) => `shell(${git})`),
+    ...(request.reads ?? []).flatMap((read) => exact(read) ?? []),
   ];
   if (request.permissions === 'guarded' || request.permissions === 'auto') {
     const commands = request.commands.flatMap(commandParts).map(exact);

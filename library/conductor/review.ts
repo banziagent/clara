@@ -23,6 +23,7 @@ import { isoSeconds } from '../env.js';
 import { isClaraError } from '../errors.js';
 import { diffStat } from '../git/branch.js';
 import { headCommit } from '../git/repo.js';
+import { baseName } from '../git/worktree.js';
 import type { RunOutcome, RunRecord } from '../model/run.js';
 import type { Ticket } from '../model/types.js';
 import { type TicketReview, ticketReview } from '../ops/context.js';
@@ -415,23 +416,20 @@ export async function secondOpinion(options: ReviewOptions): Promise<ReviewResul
       await store.save(record);
 
       const agentEnv = { CLARA_ACTOR: actor, CLARA_RUN: record.id, CLARA_TICKET: id };
+      // `origin/<base>` in a clone with no local base branch, so the diff it is told to read
+      // is one git can show.
+      const base = baseName(root, limits.base_branch);
       const request: AgentRequest = {
         run: record.id,
         ticket: id,
         cwd: worktree,
         scratch: scratchFolder(home, root, session),
-        prompt: reviewPrompt(
-          review,
-          { base: limits.base_branch, branch, commit },
-          diffStat(root, limits.base_branch, branch),
-        ),
-        instructions: reviewInstructions(
-          { ticket: id, author, branch, base: limits.base_branch, mode },
-          profile.body,
-        ),
+        prompt: reviewPrompt(review, { base, branch, commit }, diffStat(root, base, branch)),
+        instructions: reviewInstructions({ ticket: id, author, branch, base, mode }, profile.body),
         model: record.model,
         permissions: 'read-only',
         commands: [],
+        reads: [`git diff ${base}...${branch}`],
         bridge: false,
         limits: { maxTurns: limits.max_turns, maxBudgetUsd: budget },
         mcp: options.mcp(agentEnv),
