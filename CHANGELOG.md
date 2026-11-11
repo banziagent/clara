@@ -160,6 +160,18 @@ is written by release-please from the commit history.
   on a run and the setup commands) and *Routing* (the rules in order, moved up, removed and
   added). The page cannot trust a command, and says so; the router command is shown, not
   offered.
+- Insights read from the activity log, with no model call (D11, D-118): `clara stats` gives
+  what was done, its points and pace, cycle time, lead time and time in review and blocked
+  as median, 85% and 95%, the flow of tickets through each status by day, and the velocity
+  of closed sprints; `clara forecast` runs a seeded Monte Carlo over recent daily throughput
+  for the active sprint, a `--sprint`, or any query such as `epic:GEN-4`, and gives the dates
+  it is 50%, 80% and 95% likely to be done by and the chance of finishing by the sprint's
+  end, the same dates for the same log, seed and day; `clara scorecard` scores each agent
+  and model by work finished, first-pass approval, time, runs and spend, and `--export`
+  writes each hand-in as a line of JSON for a model router to learn from.
+- `clara board --at <when>`: the board as it stood at a past moment, replayed from the log,
+  each ticket with the status, title, assignee and points it had then. The same reading is
+  `board.at` over REST and the SDK.
 
 ### Fixed
 
