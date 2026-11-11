@@ -126,7 +126,8 @@ function problemWith(words: readonly string[]): string | undefined {
   const flags = commandFlags(found.spec);
   for (const word of found.rest) {
     if (word === '--') break;
-    if (!word.startsWith('-') || /^-\d/.test(word)) continue;
+    // A lone `-` is a value, standard input (`--from -`), and so is a negative number.
+    if (!word.startsWith('-') || word === '-' || /^-\d/.test(word)) continue;
     const name = word.replace(/=.*$/, '');
     const known = name.startsWith('--')
       ? flags.some(
@@ -170,6 +171,8 @@ describe('hints that name a clara command (CLA-11)', () => {
     expect(problemWith(wordsOf('help sprint begin'))).toBe('Unknown command "sprint begin".');
     expect(problemWith(wordsOf('doctor --repair'))).toBe('`clara doctor` has no flag --repair.');
     expect(problemWith(wordsOf('list --no-archived'))).toBeUndefined();
+    expect(problemWith(wordsOf('idea --from -'))).toBeUndefined();
+    expect(problemWith(wordsOf('plan asks an agent'))).toBe('Unknown command "plan asks".');
     expect(problemWith(wordsOf('list --no-view'))).toBe('`clara list` has no flag --no-view.');
     expect(problemWith(wordsOf('add <title> -x 3'))).toBe('`clara add` has no flag -x.');
     // Commands the brief names for later milestones (docs/STATUS.md, "Not built").
