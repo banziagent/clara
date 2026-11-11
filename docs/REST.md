@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. |
-| `POST /api/ops/<name>` | Runs one of the 53 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 57 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 
 Anything else under `/api/` is 404, and any other path is a file of the web app or 404.
@@ -82,6 +82,7 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`idea.get`](#ideaget) | Read the idea | yes |
 | [`idea.update`](#ideaupdate) | Write the idea |  |
 | [`board.get`](#boardget) | Read the whole board | yes |
+| [`board.at`](#boardat) | Show the board at a past moment | yes |
 | [`config.get`](#configget) | Show the settings | yes |
 | [`config.set`](#configset) | Change a setting |  |
 | [`ticket.create`](#ticketcreate) | Create a ticket |  |
@@ -122,6 +123,9 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`release.create`](#releasecreate) | Plan a release |  |
 | [`release.ship`](#releaseship) | Ship a release |  |
 | [`release.list`](#releaselist) | List releases | yes |
+| [`insights.flow`](#insightsflow) | Measure how work flows | yes |
+| [`insights.forecast`](#insightsforecast) | Forecast when work will be done | yes |
+| [`insights.scorecard`](#insightsscorecard) | Score each agent and model | yes |
 | [`view.list`](#viewlist) | List saved views | yes |
 | [`view.save`](#viewsave) | Save a view |  |
 | [`view.delete`](#viewdelete) | Delete a view |  |
@@ -175,6 +179,16 @@ It takes an empty object, `{}`.
 `POST /api/ops/board.get`. Reads only.
 
 It takes an empty object, `{}`.
+
+### board.at
+
+**Show the board at a past moment.** Replays the log up to a moment and returns every ticket that existed then and was not archived: its status, title, assignee, sprint and points as they were. A date alone means the end of that day, in UTC. Also the first and last moments the log covers, the range there is to look back over.
+
+`POST /api/ops/board.at`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `at` | string | yes | The moment: a date, meaning the end of that day in UTC, or a time with a zone, such as 2026-11-12T15:00:00Z. |
 
 ### config.get
 
@@ -643,6 +657,40 @@ It takes an empty object, `{}`.
 `POST /api/ops/release.list`. Reads only.
 
 It takes an empty object, `{}`.
+
+### insights.flow
+
+**Measure how work flows.** How work moved over recent days, read from the log: tickets and points done, done a week, cycle time (first in progress to done) and lead time (created to done), time in review and blocked, each as the 50th, 85th and 95th percentile in days; the work in progress now; the velocity of closed sprints; and the tickets in each status at the end of each day.
+
+`POST /api/ops/insights.flow`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `days` | whole number from 1 to 366 |  | How many days to look back over, today included. Default 28. |
+
+### insights.forecast
+
+**Forecast when work will be done.** When the work left is likely to be done, from a Monte Carlo simulation over the tickets done each day of recent history: the dates by which 50, 80 and 95 percent of simulated futures finished. The work is a sprint, the open tickets a query matches, or both; without either, the active sprint, else every open ticket outside the backlog. Epics are not counted as work. A sprint with an end date also gets the chance of finishing by it. The random draws are seeded, so the same log, seed and day give the same dates.
+
+`POST /api/ops/insights.forecast`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `sprint` | string, up to 12 characters |  | The sprint whose work is left: 3 or S3. Default: the active sprint, unless a query is given. |
+| `query` | string, up to 500 characters |  | Only the open tickets this query matches, such as epic:GEN-4. See docs/QUERY.md. |
+| `history_days` | whole number from 1 to 366 |  | How many past days, today included, the pace is drawn from. Default 28. |
+| `trials` | whole number from 100 to 100000 |  | How many futures to simulate, 100 to 100000. Default 10000. |
+| `seed` | whole number from 0 to 4294967295 |  | The seed of the random draws: the same log, seed and day give the same dates. Default 1. |
+
+### insights.scorecard
+
+**Score each agent and model.** How each agent did, per agent and model, read from the log: work handed in and finished, the share approved the first time it was judged, average hours from the claim to the approved hand-in, runs and their spend, spend per finished ticket and per point. Also every hand-in with its verdict, the outcome-labelled rows a model router can learn from. Only agents are scored.
+
+`POST /api/ops/insights.scorecard`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `since` | string |  | Only hand-ins and runs this recent: 90m, 24h, 3d or 1w. Default: all of them. |
 
 ### view.list
 

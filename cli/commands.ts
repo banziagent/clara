@@ -420,10 +420,23 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Flow',
     summary: 'Show the board in columns',
     description:
-      'Prints one column per status with its tickets in rank order, and only the first ten of backlog and done. A query narrows it, the same as for `clara list`.',
-    uses: ['ticket.list'],
+      'Prints one column per status with its tickets in rank order, and only the first ten of backlog and done. A query narrows it, the same as for `clara list`. With --at, the board as it stood at a past moment, replayed from the log: each ticket with its status, title, assignee and points then, in number order.',
+    uses: ['ticket.list', 'board.at'],
     args: [{ key: 'query', rest: true, optional: true }],
-    examples: ['clara board', 'clara board sprint:active', 'clara board label:auth'],
+    flags: [
+      {
+        key: 'at',
+        kind: 'text',
+        description:
+          'Show the board at a past moment: a date, meaning the end of that day in UTC, or a time such as 2026-11-12T15:00:00Z.',
+      },
+    ],
+    examples: [
+      'clara board',
+      'clara board sprint:active',
+      'clara board label:auth',
+      'clara board --at 2026-11-12',
+    ],
   },
   { name: 'inbox', group: 'Flow', op: 'activity.inbox', examples: ['clara inbox'] },
   {
@@ -441,6 +454,25 @@ export const COMMANDS: readonly CommandSpec[] = [
       },
     ],
     examples: ['clara standup', 'clara standup --since 3d'],
+  },
+  {
+    name: 'stats',
+    group: 'Flow',
+    op: 'insights.flow',
+    summary: 'How work flowed: done, cycle time, lead time, velocity',
+    examples: ['clara stats', 'clara stats --days 90', 'clara stats --json'],
+  },
+  {
+    name: 'forecast',
+    group: 'Flow',
+    op: 'insights.forecast',
+    args: [{ key: 'query', rest: true, optional: true }],
+    examples: [
+      'clara forecast',
+      'clara forecast --sprint 4',
+      'clara forecast epic:GEN-4',
+      'clara forecast --seed 7 --history-days 14',
+    ],
   },
   {
     name: 'log',
@@ -728,6 +760,25 @@ export const COMMANDS: readonly CommandSpec[] = [
       },
     ],
     examples: ['clara runs', 'clara runs 12', 'clara runs --json'],
+  },
+  {
+    name: 'scorecard',
+    group: 'Agents',
+    op: 'insights.scorecard',
+    summary: 'How each agent and model did: finished, first-pass rate, time and spend',
+    flags: [
+      {
+        key: 'export',
+        kind: 'switch',
+        description:
+          'Print every hand-in as a line of JSON, with its verdict, model, time and spend, for a model router to learn from.',
+      },
+    ],
+    examples: [
+      'clara scorecard',
+      'clara scorecard --since 2w',
+      'clara scorecard --export > hand-ins.jsonl',
+    ],
   },
   {
     name: 'logs',

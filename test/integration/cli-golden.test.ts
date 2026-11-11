@@ -72,6 +72,10 @@ describe('a board in the middle of a week', () => {
     ['release-show', ['release', 'show', 'v0.3.0']],
     ['standup', ['standup']],
     ['search', ['search', 'sign-in']],
+    ['stats', ['stats']],
+    ['forecast', ['forecast']],
+    ['scorecard', ['scorecard']],
+    ['board-at', ['board', '--at', '2026-11-16']],
   ])('%s', async (name, args) => {
     await expect(await s.ok(args)).toMatchFileSnapshot(golden(name));
   });

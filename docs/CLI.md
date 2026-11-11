@@ -16,10 +16,10 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Setup:** [`init`](#clara-init), [`doctor`](#clara-doctor), [`migrate`](#clara-migrate), [`config`](#clara-config), [`completion`](#clara-completion), [`demo`](#clara-demo), [`trust`](#clara-trust)
 - **Tickets:** [`add`](#clara-add), [`show`](#clara-show), [`context`](#clara-context), [`list`](#clara-list), [`edit`](#clara-edit), [`move`](#clara-move), [`assign`](#clara-assign), [`claim`](#clara-claim), [`release`](#clara-release), [`block`](#clara-block), [`answer`](#clara-answer), [`comment`](#clara-comment), [`checkpoint`](#clara-checkpoint), [`complete`](#clara-complete), [`link`](#clara-link), [`unlink`](#clara-unlink), [`rank`](#clara-rank), [`archive`](#clara-archive), [`restore`](#clara-restore), [`undo`](#clara-undo), [`open`](#clara-open)
 - **Review:** [`verify`](#clara-verify), [`review`](#clara-review), [`approve`](#clara-approve), [`request-changes`](#clara-request-changes), [`reject`](#clara-reject)
-- **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
+- **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`stats`](#clara-stats), [`forecast`](#clara-forecast), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
-- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
+- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`scorecard`](#clara-scorecard), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
 
 ## Global flags
 
@@ -750,18 +750,23 @@ Runs `ticket.next`.
 Show the board in columns.
 
 ```
-clara board [query...]
+clara board [query...] [flags]
 ```
 
-Prints one column per status with its tickets in rank order, and only the first ten of backlog and done. A query narrows it, the same as for `clara list`.
+Prints one column per status with its tickets in rank order, and only the first ten of backlog and done. A query narrows it, the same as for `clara list`. With --at, the board as it stood at a past moment, replayed from the log: each ticket with its status, title, assignee and points then, in number order.
+
+| Flag | What it does |
+| --- | --- |
+| `--at <text>` | Show the board at a past moment: a date, meaning the end of that day in UTC, or a time such as 2026-11-12T15:00:00Z. |
 
 ```sh
 clara board
 clara board sprint:active
 clara board label:auth
+clara board --at 2026-11-12
 ```
 
-Runs `ticket.list`.
+Runs `ticket.list`, `board.at`.
 
 ### clara inbox
 
@@ -799,6 +804,54 @@ clara standup --since 3d
 ```
 
 Runs `project.standup`.
+
+### clara stats
+
+How work flowed: done, cycle time, lead time, velocity.
+
+```
+clara stats [flags]
+```
+
+How work moved over recent days, read from the log: tickets and points done, done a week, cycle time (first in progress to done) and lead time (created to done), time in review and blocked, each as the 50th, 85th and 95th percentile in days; the work in progress now; the velocity of closed sprints; and the tickets in each status at the end of each day.
+
+| Flag | What it does |
+| --- | --- |
+| `--days <n>` | How many days to look back over, today included. Default 28. |
+
+```sh
+clara stats
+clara stats --days 90
+clara stats --json
+```
+
+Runs `insights.flow`.
+
+### clara forecast
+
+Forecast when work will be done.
+
+```
+clara forecast [query...] [flags]
+```
+
+When the work left is likely to be done, from a Monte Carlo simulation over the tickets done each day of recent history: the dates by which 50, 80 and 95 percent of simulated futures finished. The work is a sprint, the open tickets a query matches, or both; without either, the active sprint, else every open ticket outside the backlog. Epics are not counted as work. A sprint with an end date also gets the chance of finishing by it. The random draws are seeded, so the same log, seed and day give the same dates.
+
+| Flag | What it does |
+| --- | --- |
+| `--sprint <text>` | The sprint whose work is left: 3 or S3. Default: the active sprint, unless a query is given. |
+| `--history-days <n>` | How many past days, today included, the pace is drawn from. Default 28. |
+| `--trials <n>` | How many futures to simulate, 100 to 100000. Default 10000. |
+| `--seed <n>` | The seed of the random draws: the same log, seed and day give the same dates. Default 1. |
+
+```sh
+clara forecast
+clara forecast --sprint 4
+clara forecast epic:GEN-4
+clara forecast --seed 7 --history-days 14
+```
+
+Runs `insights.forecast`.
 
 ### clara log
 
@@ -1248,6 +1301,29 @@ clara runs --json
 ```
 
 Runs `run.list`.
+
+### clara scorecard
+
+How each agent and model did: finished, first-pass rate, time and spend.
+
+```
+clara scorecard [flags]
+```
+
+How each agent did, per agent and model, read from the log: work handed in and finished, the share approved the first time it was judged, average hours from the claim to the approved hand-in, runs and their spend, spend per finished ticket and per point. Also every hand-in with its verdict, the outcome-labelled rows a model router can learn from. Only agents are scored.
+
+| Flag | What it does |
+| --- | --- |
+| `--since <text>` | Only hand-ins and runs this recent: 90m, 24h, 3d or 1w. Default: all of them. |
+| `--export` | Print every hand-in as a line of JSON, with its verdict, model, time and spend, for a model router to learn from. |
+
+```sh
+clara scorecard
+clara scorecard --since 2w
+clara scorecard --export > hand-ins.jsonl
+```
+
+Runs `insights.scorecard`.
 
 ### clara logs
 

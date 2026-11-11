@@ -22,6 +22,7 @@ import { findCommand } from './commands.js';
 import { completionScript, SHELLS } from './completion.js';
 import { findAgentCommands, proposeChecks, proposeKey, proposeSetup } from './detect.js';
 import { trust, verify } from './gates.js';
+import { forecast, pastBoard, scorecard, stats } from './insights.js';
 import { readable } from './output.js';
 import {
   colourPriority,
@@ -595,6 +596,7 @@ function boardRows(pr: Printer, tickets: readonly Ticket[]): string[] {
 }
 
 const board: Custom = async (context, input) => {
+  if (input.at !== undefined) return pastBoard(context, input);
   const query = typeof input.query === 'string' ? input.query : '';
   const result = await listOf(context, query === '' ? 'sort:rank' : query);
   const columns = STATUSES.map((status) => ({
@@ -948,6 +950,9 @@ export const CUSTOM: Record<string, Custom> = {
   search,
   board,
   standup,
+  stats,
+  forecast,
+  scorecard,
   resume,
   'release show': releaseShow,
   trust,

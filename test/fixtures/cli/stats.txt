@@ -1,0 +1,10 @@
+Flow over the last 28 days, 2026-10-20 to 2026-11-16
+
+1 ticket done, 3 points, 0.3 a week. 2 in progress, blocked or in review now.
+
+              median  85%  95%
+  Cycle time  0d      0d   0d   1 ticket
+  Lead time   0d      0d   0d   1 ticket
+  In review   0d      0d   0d   1 ticket
+  Blocked     0d      0d   0d   1 ticket
+  Cycle time runs from first in progress to done, lead time from created to done. 85% of tickets took no longer than the 85% column.

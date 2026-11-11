@@ -173,6 +173,7 @@ describe('editing and undo', () => {
       ['next'],
       ['inbox'],
       ['standup'],
+      ['forecast'],
       ['sprint', 'list'],
       ['sprint', 'show', '1'],
       ['release', 'list'],

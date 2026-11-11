@@ -1,0 +1,18 @@
+The board at 2026-11-16 23:59 UTC, replayed from the log
+
+backlog (0)
+
+todo (2)
+  WEB-4  Show a friendly page for a used link    1 point
+  WEB-5  Dark mode for the settings page
+
+in progress (0)
+
+blocked (1)
+  WEB-2  Expire sign-in links after 15 minutes  agent:claude  2 points
+
+in review (1)
+  WEB-3  Rate-limit sign-in attempts per address  ada-lovelace
+
+done (1)
+  WEB-1  Send sign-in links by email  agent:claude  3 points

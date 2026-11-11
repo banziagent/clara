@@ -1,0 +1,6 @@
+Agents and models, all time
+
+                             finished  first pass     avg time  runs  spend  a ticket  a point
+  agent:claude  own session  1 of 1    100% (1 of 1)  0h        0     -      -         -
+
+First pass: approved the first time it was judged. Spend is what the runs Clara started reported; work an agent did in its own session has none to read, so it shows -. --export writes each hand-in as a line of JSON.
