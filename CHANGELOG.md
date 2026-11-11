@@ -180,6 +180,16 @@ is written by release-please from the commit history.
 - `clara board --at <when>`: the board as it stood at a past moment, replayed from the log,
   each ticket with the status, title, assignee and points it had then. The same reading is
   `board.at` over REST and the SDK.
+- Planning (D10, D-120): `clara plan` starts an agent, read-only, with the idea, the board
+  and the accepted notes, and asks it for a plan of epics, stories with acceptance criteria,
+  sizes, labels and dependencies, suggested sprints, risks and open questions. The plan is
+  kept on this machine; `clara plan show` prints it as a tree with anything that stops it,
+  `clara plan edit` changes or leaves out any item, and `clara plan apply` puts it on the
+  board as one change, which one `clara undo` takes back. `clara plan --update` compares the
+  idea with the board and proposes additions, changes and the tickets now obsolete. A plan
+  run counts toward the daily spend ceiling, and its agent can propose a plan but change
+  nothing. In an agent's own session the plan skill proposes through `clara_plan_propose`,
+  the eighteenth MCP tool. `clara idea` prints the idea, and `--from` saves a file as it.
 
 ### Fixed
 

@@ -915,3 +915,43 @@ In the CLI the five are `clara docs list|show|propose|accept|reject`, in a new *
 **Why.** D10 asks for this: short notes, proposed by agents, drafts until a person accepts them, and relevance from "explicit links, labels, epics and file overlap. No embeddings and no model call." Weights in a fixed order make the choice explainable: "names GEN-12" is a reason a person can check, and the same board always gives the same pack. An agent writes a playbook after finding out the hard way how something works. It is the only knowledge operation the agent needs during its work, so it is the only one on MCP, keeping the tool list at twenty or fewer (D5). A person accepts, because a note joins every future agent's context, and ticket text is hostile (D15). Recording the touched files on the hand-in, rather than reading git when the pack is built, gives every clone and the hosted app the same answer. The log is shared and the checkout is not. Rejecting removes the file because a draft nobody wants is noise in a folder people read, and git history keeps its text.
 
 **Rejected.** Embeddings or a model call to choose notes (D10 forbids both). Letting agents accept notes (a stranger's ticket text could then write itself into every future context). Reading the touched files from git at pack time (the hosted app has no checkout, and two clones would build different packs). One folder for both kinds (the spec's layout puts decisions under `docs/` with specs and retros). A `status: rejected` kept in the folder (the log already says what was rejected and why). Top-level `clara accept` (it collides with reviewing a ticket).
+
+
+### D-120. Plans: proposed by a read-only agent, kept on the machine, applied as one change the log can take back
+
+**What.** A plan is a JSON file in `.clara/.local/plans/<id>.json` (`docs/FORMAT.md`). It holds a summary, epics, and stories, each with a title, type, description, acceptance criteria, points, priority, labels, epic, what it waits for and a suggested sprint. It also holds the suggested sprints, changes to tickets already on the board, tickets the idea no longer needs (each with a reason), risks and open questions. Epics and stories carry refs of the plan's own (`E1`, `S1`), which can never be taken for a ticket id, so they can name each other before any of them exists. A story's `epic` and `depends_on` take either a ref or the id of a ticket on the board.
+
+Six operations:
+- `plan.propose` checks the plan against the board. A plan with problems is refused with every problem as a sentence that says what to change (`PLAN_PROBLEMS`), and nothing is saved. Unknown tickets, epics that are not epics, items left out that others need, circles of dependencies, sprints the plan does not suggest, and changes that change nothing are all problems. People and agents can propose, through MCP, REST and the SDK. Over MCP it is `clara_plan_propose`, the eighteenth tool.
+- `plan.show` and `plan.list` read, for people and agents, but not over MCP. A plan is named by any start of its id; with none, the newest in review is meant.
+- `plan.edit`, `plan.discard` and `plan.apply` are a person's.
+  - `plan.edit` changes the fields one kind of item has, or leaves the item out with `skip`. The edit is saved even when it leaves problems, and the problems come back with it, because a plan in review is the person's to finish.
+  - `plan.apply` checks again. Then it creates the sprints that hold kept stories (none with `sprints: false`), the epics, the stories in an order where each comes after the plan stories it waits for, the changes (a new description becomes the ticket's opening, criteria and labels are added), and archives the obsolete tickets. New tickets go to `todo`, or `backlog` when asked. `plan_applied` is the last event, naming everything. It is one storage commit, so one undo takes all of it back.
+
+The plan file is written after the board's commit, and the log decides a plan's standing. A plan whose every `plan_applied` was undone reads as in review again, and can be applied again. A plan with a `plan_applied` that stands is refused, whatever its file says.
+
+`clara plan` runs the planner (`library/conductor/planner.ts`):
+- It starts one agent in the repository's main checkout, read-only whatever its profile says. The agent gets the idea and the tickets fenced as data, the accepted notes, and a guide to the plan's shape.
+- The agent is the one named with `--agent`, else the agent of the board's catch-all routing rule, else `claude`. An adapter that cannot be held to read-only is refused.
+- Its MCP server starts with `CLARA_PLAN_RUN` and offers only the tools that read, and `clara_plan_propose`. A read-only request now names the Clara tools that change something which the run is for (`claraWrites`), so Claude Code's allow list holds exactly the tools that read and that one. The reviewer gets `clara_review` the same way, which replaces a special case in the Claude adapter.
+- The run has a record in `.local/plan-runs/<id>.json` and holds `live/plan`, so one goes at a time on a machine. It counts toward `conductor.daily_budget_usd`, stops at the conductor's limits, and is closed as crashed by reconciling when its process is gone.
+- An agent that proposes twice has proposed its last plan; the earlier ones from that run are discarded.
+- `--update` asks the agent to compare the idea with the board: what to add, what to change, and what is obsolete.
+
+At the terminal:
+- The editable tree of D10 is `clara plan show`, which prints the plan as a tree with every problem, together with `clara plan edit <ref>`.
+- `clara plan` is both a command and a group: `plan show|edit|apply|discard|list`.
+- `plan.propose` is not at the CLI door: at the terminal a person asks an agent for a plan, and a person with a plan in mind writes tickets.
+- `clara idea` prints the idea, and `--from <file>` (or `-` for standard input) saves a file as the idea.
+
+The plan skill and the `plan` prompt now propose through `clara_plan_propose` instead of creating tickets. The fake planner suggests only sprints it fills, and `plan.apply` creates only the sprints that hold kept stories.
+
+**Why.** D10 asks for exactly this: a read-only run, a structured plan saved locally and reviewed as an editable tree, applied in one commit, a living plan through `--update`, and the plan skill through `clara_plan_propose`. D1 puts "plans in review" in `.local`: a draft is one person's until applied, and its tickets travel then. Refs exist because a plan is a graph of things not yet created. Every problem in one refusal lets an agent fix its plan in one round instead of one problem at a time. The log decides standing because undo restores the board's files, not `.local`, and the log is the one record that knows the plan was taken back. Holding the planner to read-only at the server, not only through the agent's own controls, is defence in depth: the idea and ticket text are hostile (D15), and a planner that could create tickets would let them fill the board. A plan run spends the owner's money like any run, so it counts toward the same ceiling. A sprint with no stories is noise on the board.
+
+**Rejected.**
+- Committing plans to `.clara/plans/`: every clone would get every draft, and D1 puts them in `.local`.
+- A git commit made by the CLI: Clara never commits in the main checkout. "One commit" is one storage commit and one undo step, as for every operation.
+- Letting the planner call `clara_create`: D10 has a person review before anything reaches the board.
+- A full-screen tree editor in the terminal: it needs a runtime dependency or a hand-rolled TUI, is hard to test, and cannot be scripted. `show` and `edit` are both scriptable.
+- Rewriting the plan file on undo: undo writes only the board's files, and a second record of standing would drift.
+- A model call inside Clara to plan: Clara holds no AI, so an agent plans.
