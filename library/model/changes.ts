@@ -38,7 +38,8 @@ export type BranchChanges = z.infer<typeof branchChangesSchema>;
 export interface RepoReader {
   /**
    * What `branch` changes since it left `base`, or undefined when this checkout cannot tell:
-   * the branch is not here, the base is not, or git is missing.
+   * the branch is not here, the base is not, or git is missing. With a `limit` of 0 only the
+   * files are read, and the diff is left empty.
    */
   changes(base: string, branch: string, limit: number): Promise<BranchChanges | undefined>;
 }

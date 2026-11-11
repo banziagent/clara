@@ -16,9 +16,13 @@ export function gitRepoReader(root: string): RepoReader {
         if (from === undefined) return undefined;
         const files = diffStat(root, from, branch);
         if (files === undefined) return undefined;
-        // A diff too big for git's output to be read whole is shown as cut, with nothing in it:
-        // the files and their counts still say what changed.
-        const diff = branchDiff(root, from, branch, limit) ?? { text: '', cut: true };
+        // A limit of 0 asks for the files alone, so the diff is not read at all. A diff too big
+        // for git's output to be read whole is shown as cut, with nothing in it: the files and
+        // their counts still say what changed.
+        const diff =
+          limit === 0
+            ? { text: '', cut: files.length > 0 }
+            : (branchDiff(root, from, branch, limit) ?? { text: '', cut: true });
         return { base, branch, files, diff };
       } catch {
         // Not a git repository, or git is not there.

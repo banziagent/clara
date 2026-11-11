@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { serializeConfig } from '../../../library/format/config.js';
+import type { RepoReader } from '../../../library/model/changes.js';
 import {
   cutText,
   ideaGet,
@@ -7,6 +8,7 @@ import {
   ticketContext,
   ticketReview,
 } from '../../../library/ops/context.js';
+import { knowledgeAccept, knowledgePropose } from '../../../library/ops/knowledge.js';
 import { configSet, projectStandup } from '../../../library/ops/project.js';
 import { ticketLink, ticketList } from '../../../library/ops/tickets.js';
 import {
@@ -308,6 +310,151 @@ describe('ticket.context', () => {
     expect((await board.refuse(ticketContext, AGENT, { id: '1', budget: 10 })).code).toBe(
       'INVALID_INPUT',
     );
+  });
+});
+
+describe('ticket.context: what the project learned', () => {
+  /** A board with these files in `.clara` beside its config. */
+  function seeded(files: Record<string, string>): TestBoard {
+    return testBoard({}, { files: { 'config.json': serializeConfig(makeConfig()), ...files } });
+  }
+
+  /** A checkout that knows one branch, which changed these files. */
+  function repoWith(branch: string, paths: string[]): RepoReader {
+    return {
+      async changes(base, asked) {
+        if (asked !== branch) return undefined;
+        const files = paths.map((path) => ({ path, added: 3, removed: 1 }));
+        return { base, branch, files, diff: { text: '', cut: false } };
+      },
+    };
+  }
+
+  it('carries the accepted notes that bear on the ticket, says why, and leaves drafts out', async () => {
+    const board = seeded({
+      'playbooks/send-sign-in-mail.md':
+        '# Send sign-in mail\n\nUse the outbox; never call the provider inline.\n',
+      'docs/decisions/billing-in-cents.md': '# Money is whole cents\n\nNo floats.\n',
+      'docs/conventions.md': '# Conventions\n\nTests sit next to the code they test.\n',
+    });
+    const id = await board.create('Add email sign-in', { labels: ['auth'] });
+    const decision = await board.run(knowledgePropose, AGENT, {
+      kind: 'decision',
+      title: 'Sign-in links last fifteen minutes',
+      body: 'Long enough to switch to the mail app, short enough that a forwarded link is dead.',
+      tickets: [id],
+    });
+    await board.run(knowledgeAccept, PERSON, { kind: 'decision', name: decision.value.note.name });
+    await board.run(knowledgePropose, AGENT, {
+      kind: 'playbook',
+      title: 'Seed the auth tables',
+      body: 'Run `npm run seed:auth`.',
+      labels: ['auth'],
+    });
+    await board.storage.commit(
+      [
+        {
+          type: 'write',
+          path: 'playbooks/auth-errors.md',
+          content:
+            '---\ntitle: Auth errors\nlabels: [auth]\n---\nAnswer 401 with a code, never a stack.\n',
+        },
+      ],
+      'Write a playbook',
+    );
+
+    const pack = await context(board, id);
+    expect(pack.knowledge).toEqual([
+      {
+        kind: 'decision',
+        name: 'sign-in-links-last-fifteen-minutes',
+        title: 'Sign-in links last fifteen minutes',
+        why: [`names ${id}`],
+        text: 'Long enough to switch to the mail app, short enough that a forwarded link is dead.',
+      },
+      {
+        kind: 'playbook',
+        name: 'auth-errors',
+        title: 'Auth errors',
+        why: ['label auth'],
+        text: 'Answer 401 with a code, never a stack.',
+      },
+    ]);
+    expect(pack.conventions).toBe('# Conventions\n\nTests sit next to the code they test.');
+    expect(pack.omitted).toEqual([]);
+  });
+
+  it('lists the files each dependency changed, and finds the notes about them', async () => {
+    const board = seeded({
+      'playbooks/token-storage.md':
+        '---\ntitle: Token storage\nfiles: [src/auth/]\n---\nHash before you store.\n',
+    });
+    const branch = 'clara/GEN-1-store-sign-in-tokens';
+    board.session.repo = repoWith(branch, ['src/auth/tokens.ts', 'migrations/0007_tokens.sql']);
+    const store = await board.create('Store sign-in tokens');
+    await board.run(ticketClaim, OTHER_AGENT, { id: store });
+    await board.run(ticketComplete, OTHER_AGENT, {
+      id: store,
+      summary: 'Tokens live in the sessions table, hashed.',
+      commit: COMMIT,
+      branch,
+    });
+    const handedIn = (await board.events()).find((event) => event.kind === 'completed');
+    expect(handedIn?.data?.files).toEqual(['src/auth/tokens.ts', 'migrations/0007_tokens.sql']);
+    await board.run(ticketApprove, PERSON, { id: store });
+
+    const id = await board.create('Add email sign-in', { depends_on: [store] });
+    const pack = await context(board, id);
+    expect(pack.dependencies[0]?.files).toEqual([
+      'src/auth/tokens.ts',
+      'migrations/0007_tokens.sql',
+    ]);
+    expect(pack.knowledge.map(({ name, why }) => ({ name, why }))).toEqual([
+      { name: 'token-storage', why: ['src/auth/'] },
+    ]);
+  });
+
+  it('records no files when the checkout cannot read the branch', async () => {
+    const board = testBoard();
+    board.session.repo = repoWith('clara/elsewhere', ['src/a.ts']);
+    const id = await board.create('Store sign-in tokens');
+    await board.run(ticketClaim, AGENT, { id });
+    await board.run(ticketComplete, AGENT, { id, summary: 'Done.', branch: 'clara/GEN-1-tokens' });
+    const handedIn = (await board.events()).find((event) => event.kind === 'completed');
+    expect(handedIn?.data).not.toHaveProperty('files');
+  });
+
+  it('keeps the five most relevant notes, and counts the rest', async () => {
+    const files: Record<string, string> = {};
+    for (const n of [1, 2, 3, 4, 5, 6, 7]) {
+      files[`playbooks/auth-${n}.md`] = `---\ntitle: Auth ${n}\nlabels: [auth]\n---\nStep ${n}.\n`;
+    }
+    const board = seeded(files);
+    const id = await board.create('Add email sign-in', { labels: ['auth'] });
+    const pack = await context(board, id);
+    expect(pack.knowledge.map((note) => note.name)).toEqual([
+      'auth-1',
+      'auth-2',
+      'auth-3',
+      'auth-4',
+      'auth-5',
+    ]);
+    expect(pack.omitted).toEqual(['2 less relevant playbooks and decisions']);
+  });
+
+  it('cuts a long note to its share, and stays within the budget', async () => {
+    const step = 'Run the migration, then check the sessions table has the new column. ';
+    const board = seeded({
+      'playbooks/migrations.md': `---\ntitle: Migrations\nlabels: [db]\n---\n${step.repeat(60)}\n`,
+      'docs/conventions.md': step.repeat(40),
+    });
+    const id = await board.create('Add the sessions table', { labels: ['db'] });
+    const pack = await context(board, id, 4_000);
+    expect(pack.size).toBeLessThanOrEqual(4_000);
+    const [note] = pack.knowledge;
+    expect(note?.text.length).toBeLessThanOrEqual(2_000);
+    expect(note?.text.endsWith('\n[…]')).toBe(true);
+    expect(pack.omitted).toContain('the rest of the playbook migrations');
   });
 });
 

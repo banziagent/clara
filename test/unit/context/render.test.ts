@@ -32,6 +32,7 @@ function pack(overrides: Partial<ContextPack> = {}): ContextPack {
     ],
     waiting_for: [],
     dependencies: [],
+    knowledge: [],
     related: [],
     review_notes: [],
     answers: [],
@@ -144,8 +145,19 @@ describe('contextMarkdown', () => {
             status: 'done',
             summary: 'Tokens live in the sessions table.',
             commit: '3f9c2a1',
+            files: ['src/auth/tokens.ts', 'migrations/0007_tokens.sql'],
           },
         ],
+        knowledge: [
+          {
+            kind: 'decision',
+            name: 'tokens-are-hashed',
+            title: 'Sign-in tokens are stored hashed',
+            why: ['names GEN-1', 'src/auth/'],
+            text: 'Store the SHA-256 of a token, never the token.',
+          },
+        ],
+        conventions: 'Every change comes with a test.',
         epic: {
           id: 'GEN-1',
           title: 'Passwordless sign-in',
@@ -175,6 +187,8 @@ describe('contextMarkdown', () => {
       '## Answered questions',
       '## What it builds on',
       '## Epic GEN-1: Passwordless sign-in',
+      '## Playbooks and decisions',
+      '## Conventions',
       '## The idea',
       '## Recent comments',
       '## Related',
@@ -184,6 +198,11 @@ describe('contextMarkdown', () => {
       '1. [x] Links expire after 15 minutes\n2. [ ] A used link cannot be used again',
     );
     expect(text).toContain('- GEN-9 [done] task: Store sign-in tokens (commit 3f9c2a1)');
+    expect(text).toContain('- src/auth/tokens.ts\n- migrations/0007_tokens.sql');
+    expect(text).toContain('### Decision: Sign-in tokens are stored hashed');
+    expect(text).toContain('Here because: names GEN-1, src/auth/.');
+    const decision = fenced(text).find((line) => line.includes('Store the SHA-256'));
+    expect(decision).toBe('Store the SHA-256 of a token, never the token.');
     expect(text).toContain('review note by sherwin, 2026-11-17 10:00 UTC');
     expect(text).toContain('Question: How long?\nAnswer: Fifteen minutes.');
     expect(text).toContain('- GEN-30 [todo] task: Magic links on mobile (related)');

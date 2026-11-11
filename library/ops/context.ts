@@ -1,9 +1,11 @@
 /**
  * What an agent reads before it starts: the idea, and a ticket's context pack (D10). The
- * pack is assembled from the board alone, by explicit links, the epic and the activity log,
- * within a size budget measured in characters. No embeddings and no model call.
+ * pack is assembled from the board alone, by explicit links, the epic, labels, the files work
+ * touched and the activity log, within a size budget measured in characters. No embeddings
+ * and no model call.
  */
 import { z } from 'zod';
+import { relevantNotes } from '../context/notes.js';
 import { fail } from '../errors.js';
 import {
   CRITERIA_TITLE,
@@ -13,15 +15,17 @@ import {
   preamble,
   setSection,
 } from '../format/body.js';
-import { IDEA_PATH } from '../format/paths.js';
+import { CONVENTIONS_PATH, IDEA_PATH } from '../format/paths.js';
 import { concerns, effectiveEvents, movedCreations } from '../log/log.js';
 import { branchChangesSchema, DIFF_CHARS } from '../model/changes.js';
 import type { Event, Ticket } from '../model/types.js';
+import { NOTE_KINDS } from '../model/types.js';
 import { isBranchName } from '../model/values.js';
 import { unmetDependencies } from '../rules/deps.js';
 import { judgeRun } from '../rules/review.js';
 import { idIn, ticketOut } from './common.js';
 import { defineOperation } from './define.js';
+import { readNotes } from './knowledge.js';
 import type { Transaction } from './tx.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
@@ -105,6 +109,12 @@ const SHARE = { handoff: 0.25, description: 0.5 } as const;
 const IDEA_CAP = 1_500;
 const EPIC_CAP = 1_000;
 const SUMMARY_CAP = 1_200;
+const CONVENTIONS_CAP = 1_500;
+const NOTE_CAP = 2_000;
+// The playbooks and decisions a pack carries at most, the most relevant first.
+const NOTES = 5;
+// The files a dependency changed that are listed; the rest are counted.
+const DEPENDENCY_FILES = 40;
 const COMMENTS = 20;
 // Below this, a cut text says too little to be worth its marker.
 const SMALLEST_PIECE = 200;
@@ -220,8 +230,26 @@ const contextOutput = z.object({
       summary: z.string().optional(),
       commit: z.string().optional(),
       pr: z.string().optional(),
+      /** The files its branch changed, as its hand-in recorded them. */
+      files: z.array(z.string()).optional(),
     }),
   ),
+  /**
+   * The accepted playbooks and decisions that bear on the ticket, most relevant first, with
+   * why each was chosen: it names the ticket, its epic, parent or a dependency, shares a label,
+   * or covers a file the work touched.
+   */
+  knowledge: z.array(
+    z.object({
+      kind: z.enum(NOTE_KINDS),
+      name: z.string(),
+      title: z.string(),
+      why: z.array(z.string()),
+      text: z.string(),
+    }),
+  ),
+  /** How the project works, from `docs/conventions.md`. */
+  conventions: z.string().optional(),
   related: z.array(brief.extend({ link: z.enum(['relates', 'duplicates']) })),
   review_notes: z.array(note),
   answers: z.array(
@@ -245,7 +273,7 @@ export const ticketContext = defineOperation({
   name: 'ticket.context',
   title: 'Gather what a ticket needs',
   description:
-    'Everything worth reading before starting a ticket, within a size budget in characters: the ticket, its criteria and handoff note, open review notes, answered questions, what each dependency delivered, the epic, the opening of the idea, recent comments and the checks. Built from links, the epic and the activity log; nothing is guessed. When something does not fit, `omitted` says what was left out.',
+    'Everything worth reading before starting a ticket, within a size budget in characters: the ticket, its criteria and handoff note, open review notes, answered questions, what each dependency delivered and which files it changed, the epic, the accepted playbooks and decisions that bear on it, the conventions, the opening of the idea, recent comments and the checks. Built from links, the epic, labels, the files work touched and the activity log; nothing is guessed. When something does not fit, `omitted` says what was left out.',
   input: z.strictObject({
     id: idIn,
     budget: z.number().int().min(2_000).max(200_000).default(DEFAULT_CONTEXT_BUDGET),
@@ -287,12 +315,22 @@ export const ticketContext = defineOperation({
     );
 
     // Then the neighbours: what this work builds on, and why it exists.
-    const dependencies = dependencyReports(tx, ticket, events.all).map(({ summary, ...report }) => {
+    const reports = dependencyReports(tx, ticket, events.all);
+    const dependencies = reports.map(({ summary, files, ...report }) => {
+      const shown: ContextPack['dependencies'][number] = report;
       const kept =
         summary === undefined
           ? undefined
           : budget.take(summary, `the summary of ${report.id}`, SUMMARY_CAP);
-      return kept === undefined ? report : { ...report, summary: kept };
+      if (kept !== undefined) shown.summary = kept;
+      const listed = budget.some(
+        files ?? [],
+        (path) => path.length + 1,
+        (count) => `${pluralise(count, 'more file', 'more files')} ${report.id} changed`,
+        DEPENDENCY_FILES,
+      );
+      if (listed.length > 0) shown.files = listed;
+      return shown;
     });
     const epicTicket = ticket.epic === undefined ? undefined : tx.findTicket(ticket.epic);
     let epic: ContextPack['epic'];
@@ -304,6 +342,39 @@ export const ticketContext = defineOperation({
       );
       epic = { ...briefOf(epicTicket), description: epicText ?? '' };
     }
+
+    // What the project learned: the notes a person accepted that bear on this work, matched
+    // by what the board states and by the files this ticket and its dependencies touched.
+    const touched = [...filesOf(lastCompletion(events)), ...reports.flatMap((r) => r.files ?? [])];
+    const relevant = relevantNotes(await readNotes(tx), {
+      ticket,
+      dependencies: ticket.depends_on,
+      files: touched,
+    });
+    const knowledge: ContextPack['knowledge'] = [];
+    for (const [at, found] of relevant.entries()) {
+      if (knowledge.length === NOTES) {
+        const more = relevant.length - at;
+        budget.omitted.push(
+          pluralise(
+            more,
+            'less relevant playbook or decision',
+            'less relevant playbooks and decisions',
+          ),
+        );
+        break;
+      }
+      const { kind, name, title, body } = found.note;
+      const kept = budget.take(body, `the ${kind} ${name}`, NOTE_CAP);
+      if (kept !== undefined) knowledge.push({ kind, name, title, why: found.why, text: kept });
+    }
+    const conventionsFile = await tx.storage.read(CONVENTIONS_PATH);
+    const conventionsText = conventionsFile?.content.trim() ?? '';
+    const conventions =
+      conventionsText === ''
+        ? undefined
+        : budget.take(conventionsText, 'the conventions', CONVENTIONS_CAP);
+
     const ideaFile = await tx.storage.read(IDEA_PATH);
     const opening = ideaFile === null ? '' : ideaOpening(ideaFile.content);
     const idea = opening === '' ? undefined : budget.take(opening, 'the idea', IDEA_CAP);
@@ -333,6 +404,7 @@ export const ticketContext = defineOperation({
       criteria,
       waiting_for: unmetDependencies(ticket, tx.lookup),
       dependencies,
+      knowledge,
       related,
       review_notes: reviewNotes.reverse(),
       answers: answers.reverse(),
@@ -343,6 +415,7 @@ export const ticketContext = defineOperation({
       budget: input.budget,
     };
     if (handoff !== undefined) pack.handoff = handoff;
+    if (conventions !== undefined) pack.conventions = conventions;
     if (idea !== undefined) pack.idea = idea;
     if (epic !== undefined) pack.epic = epic;
     if (parentTicket !== undefined) pack.parent = briefOf(parentTicket);
@@ -603,11 +676,24 @@ function dependencyReports(
       const summary = text(completion, 'summary');
       const commit = text(completion, 'commit');
       const pr = text(completion, 'pr');
+      const files = filesOf(completion);
       if (summary !== undefined) report.summary = summary;
       if (commit !== undefined) report.commit = commit;
       if (pr !== undefined) report.pr = pr;
+      if (files.length > 0) report.files = files;
     }
     reports.push(report);
   }
   return reports;
+}
+
+/** The ticket's latest hand-in, if it was handed in before and sent back since. */
+function lastCompletion(events: TicketEvents): Event | undefined {
+  return events.own.find((event) => event.kind === 'completed');
+}
+
+/** The files a hand-in recorded its branch changed (`completed` events, D-119). */
+function filesOf(event: Event | undefined): string[] {
+  const files = event?.data?.files;
+  return Array.isArray(files) ? files.filter((path) => typeof path === 'string') : [];
 }
