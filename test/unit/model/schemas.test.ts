@@ -230,6 +230,7 @@ describe('published JSON Schemas', () => {
       'agent',
       'config',
       'event',
+      'note',
       'release',
       'sprint',
       'ticket',

@@ -74,7 +74,12 @@ export {
   agentPath,
   archivePath,
   CONFIG_PATH,
+  CONVENTIONS_PATH,
+  DECISIONS_DIR,
   IDEA_PATH,
+  noteDir,
+  notePath,
+  PLAYBOOKS_DIR,
   RELEASES_DIR,
   releasePath,
   SPRINTS_DIR,
@@ -86,9 +91,11 @@ export {
 } from './format/paths.js';
 export {
   parseAgent,
+  parseNote,
   parseRelease,
   parseSprint,
   serializeAgent,
+  serializeNote,
   serializeRelease,
   serializeSprint,
 } from './format/records.js';
@@ -144,6 +151,9 @@ export type {
   EventKind,
   Extra,
   FileProblem,
+  Note,
+  NoteKind,
+  NoteStatus,
   NotifyFormat,
   NotifyTarget,
   OnApprove,
@@ -168,6 +178,8 @@ export type {
 } from './model/types.js';
 export {
   EVENT_KINDS,
+  NOTE_KINDS,
+  NOTE_STATUSES,
   NOTIFY_FORMATS,
   ON_APPROVE,
   PERMISSION_PROFILES,
@@ -199,6 +211,13 @@ export { doctorCheck, doctorFix } from './ops/doctor.js';
 export type { Result, Session } from './ops/engine.js';
 export { execute } from './ops/engine.js';
 export { boardAt, insightsFlow, insightsForecast, insightsScorecard } from './ops/insights.js';
+export {
+  knowledgeAccept,
+  knowledgeGet,
+  knowledgeList,
+  knowledgePropose,
+  knowledgeReject,
+} from './ops/knowledge.js';
 export type { BoardCache } from './ops/load.js';
 export { createBoardCache, loadBoard } from './ops/load.js';
 export {

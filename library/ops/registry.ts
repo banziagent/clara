@@ -10,6 +10,13 @@ import type { Door, Operation } from './define.js';
 import { doctorCheck, doctorFix } from './doctor.js';
 import { boardAt, insightsFlow, insightsForecast, insightsScorecard } from './insights.js';
 import {
+  knowledgeAccept,
+  knowledgeGet,
+  knowledgeList,
+  knowledgePropose,
+  knowledgeReject,
+} from './knowledge.js';
+import {
   configGet,
   configSet,
   projectInit,
@@ -121,6 +128,11 @@ export const OPERATIONS: readonly AnyOperation[] = [
   insightsFlow,
   insightsForecast,
   insightsScorecard,
+  knowledgeList,
+  knowledgeGet,
+  knowledgePropose,
+  knowledgeAccept,
+  knowledgeReject,
   viewList,
   viewSave,
   viewDelete,

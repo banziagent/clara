@@ -10,6 +10,10 @@ export const RELEASES_DIR = 'releases';
 export const AGENTS_DIR = 'agents';
 export const VIEWS_DIR = 'views';
 export const ACTIVITY_DIR = 'activity';
+export const PLAYBOOKS_DIR = 'playbooks';
+export const DECISIONS_DIR = 'docs/decisions';
+/** How the project works: one free Markdown file every context pack opens with. */
+export const CONVENTIONS_PATH = 'docs/conventions.md';
 
 export function ticketPath(id: string): string {
   return `${TICKETS_DIR}/${id}.md`;
@@ -33,6 +37,15 @@ export function agentPath(name: string): string {
 
 export function viewPath(name: string): string {
   return `${VIEWS_DIR}/${name}.json`;
+}
+
+/** The folder each kind of note lives in. */
+export function noteDir(kind: 'playbook' | 'decision'): string {
+  return kind === 'playbook' ? PLAYBOOKS_DIR : DECISIONS_DIR;
+}
+
+export function notePath(kind: 'playbook' | 'decision', name: string): string {
+  return `${noteDir(kind)}/${name}.md`;
 }
 
 /**

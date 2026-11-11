@@ -51,6 +51,7 @@ export const ERROR_CODES = {
   STALE_EDIT: 'The text changed since the edit began, so saving would lose that change.',
   LAND_BLOCKED: 'The approved work cannot be landed as the board says, as things stand.',
   CONFIRM_NEEDED: 'This discards work, so it needs a yes first.',
+  NOTE_STATUS: 'Only a draft playbook or decision can be rejected.',
   // error: something is missing or broken
   NO_BOARD: 'There is no Clara board here.',
   BOARD_EXISTS: 'A Clara board already exists here.',
@@ -115,6 +116,7 @@ const KIND_BY_CODE: Record<ErrorCode, ErrorKind> = {
   STALE_EDIT: 'refused',
   LAND_BLOCKED: 'refused',
   CONFIRM_NEEDED: 'refused',
+  NOTE_STATUS: 'refused',
   NO_BOARD: 'error',
   BOARD_EXISTS: 'error',
   NOT_FOUND: 'error',

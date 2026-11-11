@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { ClaraError } from '../../../library/errors.js';
 import {
   parseAgent,
+  parseNote,
   parseRelease,
   parseSprint,
   serializeAgent,
+  serializeNote,
   serializeRelease,
   serializeSprint,
 } from '../../../library/format/records.js';
@@ -154,5 +156,86 @@ describe('agent profiles', () => {
     );
     expect(error.code).toBe('PARSE_ERROR');
     expect(error.message).toContain('permissions:');
+  });
+});
+
+describe('playbooks and decisions', () => {
+  const DECISION = [
+    '---',
+    'title: Sign-in tokens are stored hashed',
+    'status: accepted',
+    'labels: [auth]',
+    'tickets: [GEN-4]',
+    'files: [src/auth/]',
+    'proposed_by: agent:claude',
+    'created: 2026-11-18T10:02:11Z',
+    'accepted: 2026-11-18T16:40:03Z',
+    'accepted_by: sherwin',
+    '---',
+    '',
+    'Only the SHA-256 of a sign-in token is kept, so a copy of the table signs nobody in.',
+    '',
+  ].join('\n');
+
+  it('reads a decision, and writes it back without changing a byte', () => {
+    const note = parseNote(DECISION, 'decision', 'tokens-are-hashed');
+    expect(note).toEqual({
+      kind: 'decision',
+      name: 'tokens-are-hashed',
+      title: 'Sign-in tokens are stored hashed',
+      status: 'accepted',
+      labels: ['auth'],
+      tickets: ['GEN-4'],
+      files: ['src/auth/'],
+      proposed_by: 'agent:claude',
+      created: '2026-11-18T10:02:11Z',
+      accepted: '2026-11-18T16:40:03Z',
+      accepted_by: 'sherwin',
+      body: 'Only the SHA-256 of a sign-in token is kept, so a copy of the table signs nobody in.',
+    });
+    expect(serializeNote(note)).toBe(DECISION);
+  });
+
+  it('reads a note a person wrote with no front matter as accepted, titled by its heading', () => {
+    const note = parseNote(
+      '# Running the migrations\r\n\r\nRun `npm run migrate` first.\r\n',
+      'playbook',
+      'migrations',
+    );
+    expect(note).toEqual({
+      kind: 'playbook',
+      name: 'migrations',
+      title: 'Running the migrations',
+      status: 'accepted',
+      labels: [],
+      tickets: [],
+      files: [],
+      body: '# Running the migrations\n\nRun `npm run migrate` first.',
+    });
+    expect(parseNote('Run the migrations first.\n', 'playbook', 'run-the_migrations').title).toBe(
+      'Run the migrations',
+    );
+  });
+
+  it('writes a draft with only what it has, and keeps keys it does not know', () => {
+    const note = parseNote(
+      '---\ntitle: Seed the test database\nstatus: draft\nowner: platform\n---\nRun the seed.\n',
+      'playbook',
+      'seed',
+    );
+    expect(note).toMatchObject({ status: 'draft', labels: [], extra: { owner: 'platform' } });
+    expect(serializeNote(note)).toBe(
+      '---\ntitle: Seed the test database\nstatus: draft\nowner: platform\n---\n\nRun the seed.\n',
+    );
+  });
+
+  it('refuses a path that reaches outside the repository', () => {
+    for (const path of ['../secrets/', '/etc/passwd', 'src/../../x', 'src\\email.ts']) {
+      const error = caught(() =>
+        parseNote(`---\ntitle: Paths\nfiles: ['${path}']\n---\n`, 'playbook', 'paths'),
+      );
+      expect(error.code, path).toBe('PARSE_ERROR');
+      expect(error.message, path).toContain('files');
+    }
   });
 });

@@ -3,8 +3,10 @@ AGENTS_DIR
 ARCHIVE_DIR
 BOARD_PARTS
 CONFIG_PATH
+CONVENTIONS_PATH
 CRITERIA_TITLE
 ClaraError
+DECISIONS_DIR
 DEFAULT_CONTEXT_BUDGET
 DOORS
 ERROR_CODES
@@ -16,11 +18,14 @@ IDEA_PATH
 MAX_QUERY_DEPTH
 MAX_QUERY_LENGTH
 MIGRATIONS
+NOTE_KINDS
+NOTE_STATUSES
 NOTIFY_FORMATS
 ON_APPROVE
 OPERATIONS
 PACKAGE_NAME
 PERMISSION_PROFILES
+PLAYBOOKS_DIR
 PRIORITIES
 QUERY_FIELDS
 QUERY_FLAGS
@@ -97,6 +102,11 @@ isoDate
 isoSeconds
 jsonSchemas
 kindOf
+knowledgeAccept
+knowledgeGet
+knowledgeList
+knowledgePropose
+knowledgeReject
 loadBoard
 loadLog
 logPathFor
@@ -106,6 +116,8 @@ memoryStorage
 mustParseQuery
 normalizeSprintId
 normalizeTicketId
+noteDir
+notePath
 oneLine
 operationsFor
 parseActor
@@ -113,6 +125,7 @@ parseAgent
 parseConfig
 parseCriteria
 parseLog
+parseNote
 parseQuery
 parseRelease
 parseSprint
@@ -139,6 +152,7 @@ seededRandom
 serializeAgent
 serializeConfig
 serializeEvent
+serializeNote
 serializeRelease
 serializeSprint
 serializeTicket

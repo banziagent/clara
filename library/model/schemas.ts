@@ -15,6 +15,7 @@ import type {
   AgentProfile,
   Config,
   Event,
+  Note,
   Release,
   Sprint,
   Ticket,
@@ -22,6 +23,7 @@ import type {
   View,
 } from './types.js';
 import {
+  NOTE_STATUSES,
   NOTIFY_FORMATS,
   ON_APPROVE,
   PERMISSION_PROFILES,
@@ -202,6 +204,38 @@ const releaseShape = {
 export const releaseFrontSchema = z.object(releaseShape);
 export type ReleaseFront = Omit<Release, 'body' | 'extra'>;
 
+/**
+ * A path in the repository a note is about: a file, a folder ending in `/`, or a pattern where
+ * `*` stands for any part of one name and `**` for any number of folders. Relative, with no
+ * `..` and no backslash.
+ */
+export const pathPatternSchema = z
+  .string()
+  .min(1, 'must not be empty')
+  .max(200, 'must be at most 200 characters')
+  .regex(
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is refused
+    /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[^\\\0-\x1f\x7f]+$/,
+    'must be a path inside the repository, such as src/email/ or src/**/*.test.ts, with no .. and no backslash',
+  );
+
+const noteShape = {
+  title: titleSchema,
+  // A person who writes a note by hand has accepted it; what agents propose is written as a
+  // draft by the operation.
+  status: z.enum(NOTE_STATUSES).default('accepted'),
+  labels: z.array(labelSchema).max(20).default([]),
+  tickets: z.array(ticketIdSchema).max(50).default([]),
+  files: z.array(pathPatternSchema).max(50).default([]),
+  proposed_by: actorSchema.optional(),
+  created: timestampSchema.optional(),
+  accepted: timestampSchema.optional(),
+  accepted_by: actorSchema.optional(),
+};
+
+export const noteFrontSchema = z.object(noteShape);
+export type NoteFront = Omit<Note, 'kind' | 'name' | 'body' | 'extra'>;
+
 const agentShape = {
   name: agentNameSchema,
   adapter: slugSchema,
@@ -375,6 +409,7 @@ export type SchemaProofs = [
   Assert<Same<z.output<z.ZodObject<typeof linksShape>>, TicketLinks>>,
   Assert<Same<z.output<typeof sprintFrontSchema>, SprintFront>>,
   Assert<Same<z.output<typeof releaseFrontSchema>, ReleaseFront>>,
+  Assert<Same<z.output<typeof noteFrontSchema>, NoteFront>>,
   Assert<Same<z.output<typeof agentFrontSchema>, AgentFront>>,
   Assert<Same<z.output<typeof viewSchema>, ViewFront>>,
   Assert<Same<z.output<typeof eventSchema>, Omit<Event, 'kind'> & { kind: string }>>,
@@ -385,6 +420,7 @@ export type SchemaProofs = [
 export const TICKET_KEYS = Object.keys(ticketShape) as (keyof typeof ticketShape)[];
 export const SPRINT_KEYS = Object.keys(sprintShape) as (keyof typeof sprintShape)[];
 export const RELEASE_KEYS = Object.keys(releaseShape) as (keyof typeof releaseShape)[];
+export const NOTE_KEYS = Object.keys(noteShape) as (keyof typeof noteShape)[];
 export const AGENT_KEYS = Object.keys(agentShape) as (keyof typeof agentShape)[];
 export const VIEW_KEYS = Object.keys(viewShape) as (keyof typeof viewShape)[];
 export const CONFIG_KEYS = Object.keys(configShape) as (keyof typeof configShape)[];
@@ -442,6 +478,10 @@ const SCHEMA_TITLES = {
   sprint: ['Clara sprint', 'The front matter of `.clara/sprints/<ID>.md`.'],
   release: ['Clara release', 'The front matter of `.clara/releases/<ID>.md`.'],
   agent: ['Clara agent profile', 'The front matter of `.clara/agents/<name>.md`.'],
+  note: [
+    'Clara note',
+    'The front matter of a playbook, `.clara/playbooks/<name>.md`, or a decision, `.clara/docs/decisions/<name>.md`.',
+  ],
   view: ['Clara saved view', '`.clara/views/<name>.json`: a named query and how to show it.'],
   event: ['Clara activity event', 'One line of `.clara/activity/<YYYY-MM>.jsonl`.'],
 } as const;
@@ -465,6 +505,7 @@ export function jsonSchemas(): Record<keyof typeof SCHEMA_TITLES, Record<string,
     sprint: z.toJSONSchema(z.looseObject(sprintShape), options),
     release: z.toJSONSchema(z.looseObject(releaseShape), options),
     agent: z.toJSONSchema(z.looseObject(agentShape), options),
+    note: z.toJSONSchema(z.looseObject(noteShape), options),
     view: z.toJSONSchema(z.looseObject(viewShape), options),
     event: z.toJSONSchema(eventSchema, options),
   };
@@ -480,6 +521,7 @@ export function jsonSchemas(): Record<keyof typeof SCHEMA_TITLES, Record<string,
     sprint: titled('sprint', true),
     release: titled('release', true),
     agent: titled('agent', true),
+    note: titled('note', true),
     view: titled('view'),
     event: titled('event'),
   };

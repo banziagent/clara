@@ -21,6 +21,13 @@ export type SprintStatus = (typeof SPRINT_STATUSES)[number];
 export const RELEASE_STATUSES = ['planned', 'released'] as const;
 export type ReleaseStatus = (typeof RELEASE_STATUSES)[number];
 
+/** The notes agents learn from (D10): how-to playbooks and the decisions a project made. */
+export const NOTE_KINDS = ['playbook', 'decision'] as const;
+export type NoteKind = (typeof NOTE_KINDS)[number];
+/** A draft waits for a person; only an accepted note reaches an agent's context pack. */
+export const NOTE_STATUSES = ['draft', 'accepted'] as const;
+export type NoteStatus = (typeof NOTE_STATUSES)[number];
+
 export const REVIEW_MODES = ['human', 'agent', 'gates'] as const;
 export type ReviewMode = (typeof REVIEW_MODES)[number];
 
@@ -124,6 +131,29 @@ export interface Release {
   released?: string;
   created: string;
   /** Notes, and the changelog written when the release ships. */
+  body: string;
+  extra?: Extra;
+}
+
+/**
+ * A playbook (`playbooks/<name>.md`) or a decision (`docs/decisions/<name>.md`). A file a
+ * person wrote with no front matter reads as accepted, titled by its first heading.
+ */
+export interface Note {
+  kind: NoteKind;
+  /** The file name without extension, such as `send-email`. */
+  name: string;
+  title: string;
+  status: NoteStatus;
+  labels: string[];
+  /** Tickets and epics the note is about. */
+  tickets: string[];
+  /** Paths in the repository it is about: a file, a folder ending in `/`, or a pattern with `*`. */
+  files: string[];
+  proposed_by?: string;
+  created?: string;
+  accepted?: string;
+  accepted_by?: string;
   body: string;
   extra?: Extra;
 }
@@ -277,6 +307,7 @@ export const EVENT_KINDS = [
   'doc_saved',
   'knowledge_proposed',
   'knowledge_accepted',
+  'knowledge_rejected',
   'plan_applied',
   'imported',
   'renumbered',

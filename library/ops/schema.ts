@@ -139,6 +139,28 @@ const OVERRIDES: Record<string, string> = {
     'Only hand-ins and runs this recent: 90m, 24h, 3d or 1w. Default: all of them.',
   'board.at.at':
     'The moment: a date, meaning the end of that day in UTC, or a time with a zone, such as 2026-11-12T15:00:00Z.',
+  'knowledge.list.kind': 'Only playbooks, or only decisions. Default: both.',
+  'knowledge.list.status': 'Only drafts, or only accepted notes. Default: both.',
+  'knowledge.get.kind': 'playbook or decision.',
+  'knowledge.get.name': 'The file name without .md, such as send-email.',
+  'knowledge.propose.kind':
+    'playbook: how to do something in this project. decision: a choice that was made, and why.',
+  'knowledge.propose.title': 'One line saying what the note is about.',
+  'knowledge.propose.body':
+    'The note, in Markdown. Short and specific: what to do or what was decided, and why.',
+  'knowledge.propose.name':
+    'The file name without .md: letters, digits, dots, dashes and underscores. Default: made from the title.',
+  'knowledge.propose.labels':
+    'Labels it bears on: tickets with one of them get the note in their context.',
+  'knowledge.propose.tickets':
+    'Tickets and epics it is about, and the work under them: 12, gen-12 or GEN-12.',
+  'knowledge.propose.files':
+    'Paths in the repository it is about: a file, a folder ending in /, or a pattern with * and **, such as src/**/*.test.ts.',
+  'knowledge.accept.kind': 'playbook or decision.',
+  'knowledge.accept.name': 'The file name without .md, such as send-email.',
+  'knowledge.reject.kind': 'playbook or decision.',
+  'knowledge.reject.name': 'The file name without .md, such as send-email.',
+  'knowledge.reject.reason': 'Why it is not wanted, for the log.',
 };
 
 /** The description of one input field of an operation. */
