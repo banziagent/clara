@@ -167,6 +167,9 @@ export function statusOf(error: ClaraError): number {
   switch (error.code) {
     case 'NOT_FOUND':
     case 'NO_BOARD':
+    case 'NO_RUN':
+    case 'NO_ASK':
+    case 'NO_PLAN':
       return 404;
     case 'PERSON_ONLY':
     case 'AGENT_ONLY':

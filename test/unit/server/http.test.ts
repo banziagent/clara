@@ -128,6 +128,10 @@ describe('the other rules', () => {
     expect(status('INVALID_INPUT')).toBe(400);
     expect(status('NOT_FOUND')).toBe(404);
     expect(status('NO_BOARD')).toBe(404);
+    // A run, a question or a plan that is not there is missing, not a fault in the server.
+    expect(status('NO_RUN')).toBe(404);
+    expect(status('NO_ASK')).toBe(404);
+    expect(status('NO_PLAN')).toBe(404);
     expect(status('PERSON_ONLY')).toBe(403);
     expect(status('APPROVE_SELF')).toBe(409);
     expect(status('STALE_EDIT')).toBe(409);
