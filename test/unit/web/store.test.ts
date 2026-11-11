@@ -251,6 +251,54 @@ describe('createStore', () => {
     expect(store.byId.value.get('CLA-1')?.status).toBe('todo');
   });
 
+  it('makes a second change to a setting on top of the first while the board catches up', async () => {
+    let version = 1;
+    const fake = fakeClient({
+      'config.set': (input) => {
+        version += 1;
+        return answer({ config: { conductor: { setup: input.value } } }, `v${version}`);
+      },
+    });
+    const time = clock();
+    const store = createStore(fake.client, {
+      setTimeout: time.setTimeout,
+      clearTimeout: time.clearTimeout,
+    });
+    store.start();
+    const settings = (setup: string[]) =>
+      ({ conductor: { setup } }) as unknown as BoardValue['config'];
+    fake.follower().board({ ...board('v1', []), config: settings([]) });
+    await store.act('config.set', { key: 'conductor.setup', value: ['npm ci'] });
+    // The board has not shown v2 yet: a change made now is made to what was saved.
+    expect(store.config.value?.conductor.setup).toEqual(['npm ci']);
+    await store.act('config.set', { key: 'conductor.setup', value: ['npm ci', 'npm run build'] });
+    fake.follower().board({ ...board('v2', []), config: settings(['npm ci']) });
+    expect(store.config.value?.conductor.setup).toEqual(['npm ci', 'npm run build']);
+    fake.follower().board({ ...board('v3', []), config: settings(['npm ci', 'npm run build']) });
+    expect(store.config.value).toBe(store.board.value?.config);
+    // Later changes by anyone show as the board has them.
+    fake.follower().board({ ...board('v4', []), config: settings([]) });
+    expect(store.config.value?.conductor.setup).toEqual([]);
+  });
+
+  it('lets saved settings go when the board never shows their version', async () => {
+    const fake = fakeClient({
+      'config.set': (input) => answer({ config: { conductor: { setup: input.value } } }, 'v9'),
+    });
+    const time = clock();
+    const store = createStore(fake.client, {
+      setTimeout: time.setTimeout,
+      clearTimeout: time.clearTimeout,
+      settleMs: 1000,
+    });
+    store.start();
+    fake.follower().board(board('v1', []));
+    await store.act('config.set', { key: 'conductor.setup', value: ['npm ci'] });
+    expect(store.config.value?.conductor.setup).toEqual(['npm ci']);
+    time.advance(1000);
+    expect(store.config.value).toBe(store.board.value?.config);
+  });
+
   it('lifts a change at once when the patch came before the answer', async () => {
     let release: () => void = () => {};
     const fake = fakeClient({

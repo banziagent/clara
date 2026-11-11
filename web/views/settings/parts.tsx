@@ -25,9 +25,12 @@ export async function save(
   return !isRefusal(answer);
 }
 
-/** The settings as the board has them now, not as the page last drew them. */
+/**
+ * The settings as the board has them now, with any change this page saved that the board does
+ * not show yet: not as the page last drew them.
+ */
 export function latest(clara: Clara): Config | undefined {
-  return clara.store.board.value?.config;
+  return clara.store.config.value;
 }
 
 /**

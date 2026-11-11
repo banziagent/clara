@@ -19,6 +19,7 @@ import {
   CallError,
   type Card,
   type ClaraClient,
+  type Config,
   type Connection,
   type Event,
   type Following,
@@ -224,6 +225,12 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
   let nextToken = 1;
   const waiting: { token: number; version: string; timer: unknown }[] = [];
   const recentVersions: string[] = [];
+  /**
+   * The settings a `config.set` answered with, kept like a card's change until the board shows
+   * them. A setting such as the setup commands is a list saved whole, so a second change made
+   * before the board caught up would otherwise be made to the old list and drop the first.
+   */
+  const savedConfig: Signal<{ config: Config; token: number } | undefined> = signal(undefined);
 
   function lay(changes: readonly CardChange[], token: number): void {
     const next = new Map(overrides.value);
@@ -238,6 +245,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
       cancel(waiting[index]?.timer);
       waiting.splice(index, 1);
     }
+    if (savedConfig.value?.token === token) savedConfig.value = undefined;
     if (![...overrides.value.values()].some((over) => over.token === token)) return;
     const next = new Map(overrides.value);
     for (const [id, over] of next) if (over.token === token) next.delete(id);
@@ -466,6 +474,13 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
       }
     }
     const changed = answers.filter((answer) => answer.changed);
+    const settings = steps.findLastIndex(
+      (step, at) => step.name === 'config.set' && answers[at]?.changed,
+    );
+    if (settings !== -1) {
+      const value = answers[settings]?.value as { config?: Config } | undefined;
+      if (value?.config !== undefined) savedConfig.value = { config: value.config, token };
+    }
     const latest = changed.at(-1);
     if (latest === undefined || recentVersions.includes(latest.version)) lift(token);
     else {
@@ -498,6 +513,11 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
   return {
     board,
     connection,
+    /**
+     * The board's settings, or the ones a change made on this page was answered with while
+     * the board catches up: what a change to a setting is made to.
+     */
+    config: computed(() => savedConfig.value?.config ?? board.value?.config),
     problem,
     me,
     serverVersion,
