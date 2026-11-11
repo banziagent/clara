@@ -351,6 +351,17 @@ describe('eventText', () => {
       'rejected the draft playbook: "Run migrations"',
     ],
     ['knowledge_proposed', { kind: 'spell' }, 'proposed a note'],
+    [
+      'plan_applied',
+      { plan: 'P', created: ['GEN-4', 'GEN-5'], changed: ['GEN-1'], archived: ['GEN-3'] },
+      'applied a plan: 2 new tickets, 1 changed, 1 archived',
+    ],
+    [
+      'plan_applied',
+      { created: ['GEN-4'], changed: [], archived: 'x' },
+      'applied a plan: 1 new ticket',
+    ],
+    ['plan_applied', undefined, 'applied a plan'],
     ['claimed', undefined, 'claimed'],
     ['board_created', undefined, 'board created'],
     ['config_changed', { key: 'x' }, 'config changed'],
