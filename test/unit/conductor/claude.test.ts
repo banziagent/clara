@@ -17,7 +17,7 @@ import {
   READ_ONLY_CLARA_TOOLS,
 } from '../../../library/conductor/adapters/claude.js';
 import { refusalHook } from '../../../library/conductor/adapters/common.js';
-import type { Probe } from '../../../library/conductor/probe.js';
+import { type Probe, probeWithin } from '../../../library/conductor/probe.js';
 import { redact } from '../../../library/conductor/redact.js';
 import { readsOnly, TOOLS } from '../../../mcp/tools.js';
 import { tempDir } from '../../helpers/tmp.js';
@@ -473,7 +473,10 @@ describe('finding Claude Code', () => {
     });
   });
 
-  it('runs a real command to find out', async () => {
+  // Node itself answers here, and a full test run under coverage can load a machine enough for
+  // it to take seconds to start, so the probe waits longer than Clara's own ten seconds, as the
+  // fake agent's does (test/helpers/agents.ts).
+  it('runs a real command to find out', { timeout: 150_000 }, async () => {
     const dir = tempDir('clara-claude-');
     const script = join(dir, 'claude.mjs');
     writeFileSync(
@@ -486,13 +489,14 @@ describe('finding Claude Code', () => {
       ].join('\n'),
     );
     chmodSync(script, 0o755);
-    const adapter = claudeAdapter({ command: process.execPath, args: [script] });
+    const probe = probeWithin(60_000);
+    const adapter = claudeAdapter({ command: process.execPath, args: [script], probe });
     expect(await adapter.detect({ ...process.env, SIGNED_IN: '1' })).toEqual({
       installed: true,
       version: '2.1.327',
       signedIn: true,
     });
-    const missing = claudeAdapter({ command: join(dir, 'no-such-agent') });
+    const missing = claudeAdapter({ command: join(dir, 'no-such-agent'), probe });
     expect((await missing.detect(process.env)).installed).toBe(false);
   });
 });
