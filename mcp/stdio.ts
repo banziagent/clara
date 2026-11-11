@@ -10,6 +10,7 @@ import type { Readable, Writable } from 'node:stream';
 import { StdioServerTransport, serveStdio } from '@modelcontextprotocol/server/stdio';
 import { findBoard, noBoard } from '../cli/where.js';
 import { systemEnv, ULID } from '../library/env.js';
+import { gitRepoReader } from '../library/git/reader.js';
 import type { Session } from '../library/ops/engine.js';
 import { createBoardCache } from '../library/ops/load.js';
 import { diskLocalStore, diskStorage } from '../library/storage/fs.js';
@@ -37,6 +38,8 @@ export async function serveMcp(options: StdioOptions): Promise<void> {
     session = {
       storage: diskStorage(place.dir),
       local: diskLocalStore(place.dir),
+      // What a hand-in changed is read from the checkout and kept in the log (D-119).
+      repo: gitRepoReader(place.root),
       env: systemEnv(),
       cache: createBoardCache(),
     };

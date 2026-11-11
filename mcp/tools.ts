@@ -23,6 +23,7 @@ import { STATUSES, type Ticket } from '../library/model/types.js';
 import { runAsk } from '../library/ops/asks.js';
 import { cutText, ideaGet, ideaOpening, ticketContext } from '../library/ops/context.js';
 import type { Operation } from '../library/ops/define.js';
+import { knowledgePropose } from '../library/ops/knowledge.js';
 import { projectShow, projectStandup } from '../library/ops/project.js';
 import type { AnyOperation } from '../library/ops/registry.js';
 import { inputJsonSchema, type JsonSchemaObject } from '../library/ops/schema.js';
@@ -243,7 +244,7 @@ const get = plain('clara_get', ticketGet, ticketView);
 
 const context = plain('clara_context', ticketContext, (value) => contextMarkdown(value), {
   description:
-    'Everything worth reading before starting a ticket, within a size budget: its acceptance criteria, the handoff note, open review notes, answered questions, what each dependency delivered, the epic, the opening of the idea, recent comments and the checks. Read it before you write code.',
+    'Everything worth reading before starting a ticket, within a size budget: its acceptance criteria, the handoff note, open review notes, answered questions, what each dependency delivered and which files it changed, the epic, the playbooks and decisions people accepted that bear on it, the conventions, the opening of the idea, recent comments and the checks. Read it before you write code.',
 });
 
 const create = plain(
@@ -395,6 +396,20 @@ const review: ToolSpec = {
   },
 };
 
+const knowledge = plain(
+  'clara_knowledge_propose',
+  knowledgePropose,
+  (value) =>
+    [
+      `Proposed the ${value.note.kind} "${oneLine(value.note.title)}" as a draft, in .clara/${value.note.path}.`,
+      'A person accepts it before it reaches any context pack; until then nothing changes for other agents.',
+    ].join('\n'),
+  {
+    description:
+      'Proposes a short note for this project, as a draft a person accepts or rejects: a playbook, how to do something here that you had to work out, or a decision, a choice made and why. Propose one when you learned something the next agent would otherwise have to learn again; not for what the code or its comments already say. Name the tickets, labels and paths it is about, so it reaches the agents whose work it bears on.',
+  },
+);
+
 const sprint = plain('clara_sprint', sprintShow, (value) => {
   const { sprint: s } = value;
   const window = [s.start, s.end].filter((day) => day !== undefined).join(' to ');
@@ -452,6 +467,7 @@ export const TOOLS: readonly ToolSpec[] = [
   comment,
   complete,
   review,
+  knowledge,
   sprint,
   standup,
 ];

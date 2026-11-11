@@ -67,11 +67,12 @@ export interface ResourceOptions {
 const LOOP = [
   '`clara_project` shows where things stand and what you hold. `clara_next` suggests the best ready ticket.',
   '`clara_claim` it. If the claim is refused, pick another.',
-  '`clara_context` gathers everything worth reading first: the criteria, the handoff note, review notes, answers, what its dependencies delivered.',
+  '`clara_context` gathers everything worth reading first: the criteria, the handoff note, review notes, answers, what its dependencies delivered, and the playbooks and decisions people accepted for this kind of work.',
   'Work in small commits with the ticket id in each message. After each meaningful step, `clara_checkpoint` with a handoff note another session could continue from, and the criteria you have met.',
   'When only a person can decide, `clara_block` with one clear question, and stop work on that ticket. `clara_context` shows the answer once it comes.',
   "When every criterion is met, run the board's checks with `clara verify <id>` in the repository, then `clara_complete` with a summary of what changed and how it was tested, and the commit. A person, or the checks, approves it.",
   'Found more work on the way? `clara_create` a ticket for it instead of doing it quietly.',
+  "Worked out something the next agent would have to work out again, such as how to run this project's migrations, or made a choice others should keep to? `clara_knowledge_propose` it as a short playbook or decision. A person accepts it before it reaches anyone.",
 ];
 
 /** The guide: the loop, the agreement, and every tool in a line. */

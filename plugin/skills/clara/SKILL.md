@@ -13,11 +13,12 @@ Clara is the project board for this repository: tickets, sprints and reviews, ke
 
 1. `clara_project` shows where things stand and what you hold. `clara_next` suggests the best ready ticket.
 2. `clara_claim` it. If the claim is refused, pick another.
-3. `clara_context` gathers everything worth reading first: the criteria, the handoff note, review notes, answers, what its dependencies delivered.
+3. `clara_context` gathers everything worth reading first: the criteria, the handoff note, review notes, answers, what its dependencies delivered, and the playbooks and decisions people accepted for this kind of work.
 4. Work in small commits with the ticket id in each message. After each meaningful step, `clara_checkpoint` with a handoff note another session could continue from, and the criteria you have met.
 5. When only a person can decide, `clara_block` with one clear question, and stop work on that ticket. `clara_context` shows the answer once it comes.
 6. When every criterion is met, run the board's checks with `clara verify <id>` in the repository, then `clara_complete` with a summary of what changed and how it was tested, and the commit. A person, or the checks, approves it.
 7. Found more work on the way? `clara_create` a ticket for it instead of doing it quietly.
+8. Worked out something the next agent would have to work out again, such as how to run this project's migrations, or made a choice others should keep to? `clara_knowledge_propose` it as a short playbook or decision. A person accepts it before it reaches anyone.
 
 ## The working agreement
 
@@ -48,6 +49,7 @@ Clara is the project board for this repository: tickets, sprints and reviews, ke
 - `clara_comment`: Comment on a ticket.
 - `clara_complete`: Send a ticket to review.
 - `clara_review`: Review work.
+- `clara_knowledge_propose`: Propose a playbook or decision.
 - `clara_sprint`: Show a sprint.
 - `clara_standup`: Report what moved.
 

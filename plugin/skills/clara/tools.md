@@ -53,7 +53,7 @@ Runs `ticket.get`.
 
 ## clara_context
 
-Everything worth reading before starting a ticket, within a size budget: its acceptance criteria, the handoff note, open review notes, answered questions, what each dependency delivered, the epic, the opening of the idea, recent comments and the checks. Read it before you write code.
+Everything worth reading before starting a ticket, within a size budget: its acceptance criteria, the handoff note, open review notes, answered questions, what each dependency delivered and which files it changed, the epic, the playbooks and decisions people accepted that bear on it, the conventions, the opening of the idea, recent comments and the checks. Read it before you write code.
 
 Reads only: annotated `readOnlyHint`.
 
@@ -214,6 +214,24 @@ Changes the board; deletes nothing.
 | `note` | string, up to 4000 characters |  | For request_changes, what must change, so the next attempt gets it right. For approve, a note for the log. |
 
 Runs `ticket.approve`, `ticket.request_changes`.
+
+## clara_knowledge_propose
+
+Proposes a short note for this project, as a draft a person accepts or rejects: a playbook, how to do something here that you had to work out, or a decision, a choice made and why. Propose one when you learned something the next agent would otherwise have to learn again; not for what the code or its comments already say. Name the tickets, labels and paths it is about, so it reaches the agents whose work it bears on.
+
+Changes the board; deletes nothing.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `kind` | one of `playbook`, `decision` | yes | playbook: how to do something in this project. decision: a choice that was made, and why. |
+| `title` | string, up to 200 characters | yes | One line saying what the note is about. |
+| `body` | string, up to 20000 characters | yes | The note, in Markdown. Short and specific: what to do or what was decided, and why. |
+| `name` | string |  | The file name without .md: letters, digits, dots, dashes and underscores. Default: made from the title. |
+| `labels` | list of strings; up to 20 |  | Labels it bears on: tickets with one of them get the note in their context. |
+| `tickets` | list of strings, up to 40 characters; up to 50 |  | Tickets and epics it is about, and the work under them: 12, gen-12 or GEN-12. |
+| `files` | list of strings, up to 200 characters; up to 50 |  | Paths in the repository it is about: a file, a folder ending in /, or a pattern with * and **, such as src/**/*.test.ts. |
+
+Runs `knowledge.propose`.
 
 ## clara_sprint
 
