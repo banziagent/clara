@@ -46,7 +46,18 @@ export interface ClaraServerOptions {
    * tools of RUN_TOOLS too, each acting for this run only.
    */
   run?: string | undefined;
+  /**
+   * `CLARA_PLAN_RUN`: the plan run that started this server (D-120). Then the server offers
+   * only the tools that read, and `clara_plan_propose`: a planner proposes, and changes
+   * nothing on the board, whatever its agent's own controls allow.
+   */
+  planRun?: string | undefined;
 }
+
+/** The tools a plan run's server offers. */
+export const PLAN_RUN_TOOLS: readonly string[] = TOOLS.filter(
+  (tool) => readsOnly(tool) || tool.name === 'clara_plan_propose',
+).map((tool) => tool.name);
 
 /** What the server tells every agent when it connects. */
 export const INSTRUCTIONS = [
@@ -234,7 +245,13 @@ export function createServer(options: ClaraServerOptions): McpServer {
   /** Who this connection's first call acted as; every later call acts as the same agent. */
   let pinned: string | undefined;
   const run = options.run;
-  for (const tool of run === undefined ? TOOLS : [...TOOLS, ...RUN_TOOLS]) {
+  const offered =
+    options.planRun !== undefined
+      ? TOOLS.filter((tool) => PLAN_RUN_TOOLS.includes(tool.name))
+      : run === undefined
+        ? TOOLS
+        : [...TOOLS, ...RUN_TOOLS];
+  for (const tool of offered) {
     const reads = readsOnly(tool);
     server.registerTool(
       tool.name,

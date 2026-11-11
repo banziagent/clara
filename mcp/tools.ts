@@ -24,6 +24,7 @@ import { runAsk } from '../library/ops/asks.js';
 import { cutText, ideaGet, ideaOpening, ticketContext } from '../library/ops/context.js';
 import type { Operation } from '../library/ops/define.js';
 import { knowledgePropose } from '../library/ops/knowledge.js';
+import { planPropose } from '../library/ops/plan.js';
 import { projectShow, projectStandup } from '../library/ops/project.js';
 import type { AnyOperation } from '../library/ops/registry.js';
 import { inputJsonSchema, type JsonSchemaObject } from '../library/ops/schema.js';
@@ -410,6 +411,31 @@ const knowledge = plain(
   },
 );
 
+const plan = plain(
+  'clara_plan_propose',
+  planPropose,
+  (value) => {
+    const { plan: p } = value;
+    const parts = [
+      count(p.epics.length, 'epic'),
+      count(p.stories.length, 'story', 'stories'),
+      ...(p.changes.length > 0 ? [count(p.changes.length, 'change')] : []),
+      ...(p.obsolete.length > 0 ? [`${count(p.obsolete.length, 'ticket')} marked obsolete`] : []),
+    ];
+    return [
+      `Proposed plan ${p.id}: ${parts.join(', ')}.`,
+      'Nothing is on the board yet. A person reviews it, edits it and applies it with `clara plan apply`; do not create its tickets yourself.',
+      ...(p.questions.length > 0
+        ? [`They will see your ${count(p.questions.length, 'open question')} with it.`]
+        : []),
+    ].join('\n');
+  },
+  {
+    description:
+      'Proposes a plan for this project, for a person to review, edit and apply: epics, and stories with acceptance criteria, sizes, labels and dependencies, a suggested sprint split, risks and open questions. Nothing reaches the board until a person applies it, in one commit. Read the idea (`clara://idea`) and the tickets already there first, and plan only what is not on the board; with the idea partly built, also give changes to tickets there and the tickets it no longer needs. Give each new epic and story a short ref of your own (E1, S1) so stories can name their epic and what they wait for. Keep stories to one working session, 1 to 5 points. A plan with a problem is refused with every problem listed: fix them all and propose it again.',
+  },
+);
+
 const sprint = plain('clara_sprint', sprintShow, (value) => {
   const { sprint: s } = value;
   const window = [s.start, s.end].filter((day) => day !== undefined).join(' to ');
@@ -468,6 +494,7 @@ export const TOOLS: readonly ToolSpec[] = [
   complete,
   review,
   knowledge,
+  plan,
   sprint,
   standup,
 ];

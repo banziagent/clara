@@ -372,6 +372,22 @@ export function mcpConformance(name: string, harness: McpHarness): void {
           tickets: ['GEN-1'],
         }),
       ).toContain('as a draft, in .clara/playbooks/');
+      const proposed = await ok('clara_plan_propose', {
+        summary: 'Builds the account page on top of sign-in.',
+        epics: [{ ref: 'E1', title: 'Accounts' }],
+        stories: [
+          {
+            ref: 'S1',
+            title: 'Show the account page',
+            epic: 'E1',
+            points: 2,
+            depends_on: ['GEN-1'],
+            criteria: ['A signed-in person sees their email on /account'],
+          },
+        ],
+      });
+      expect(proposed).toMatch(/^Proposed plan [0-9A-Z]{26}: 1 epic, 1 story/);
+      expect(proposed).toContain('do not create its tickets yourself');
       const called = new Set(
         mcp.recorder.sent.flatMap((message) =>
           'method' in message && message.method === 'tools/call'

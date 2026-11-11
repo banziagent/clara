@@ -1,5 +1,5 @@
 ---
-description: "Turn a goal, or the next part of the idea, into small tickets with acceptance criteria, agreed with you before any is created."
+description: "Turn a goal, or the next part of the idea, into a plan of epics and small stories with acceptance criteria, proposed for you to review, edit and apply."
 argument-hint: "[goal]"
 disable-model-invocation: true
 ---
@@ -8,9 +8,18 @@ disable-model-invocation: true
 
 Help me plan work on this project. What to plan for, if I said: "$ARGUMENTS". If that is empty, plan the next part of the idea.
 
-1. Read `clara://idea` and call `clara_project`, then `clara_list` with `is:open`, so you know what the project is for and what is already planned. Do not plan work that is already on the board.
-2. Propose stories small enough for one working session each, 1 to 5 points. Give each a title that starts with a verb, two to five acceptance criteria a reviewer can check, and the tickets it depends on. Put them under an epic when there are more than three.
-3. Show me the plan as a list, and wait. Change it as I ask.
-4. When I agree, create each ticket with `clara_create`, in the backlog, with its criteria, epic and dependencies. I decide when they are ready.
+1. Read `clara://idea` and call `clara_project`, then `clara_list` with `is:open`, so you know what the project is for and what is already planned.
+2. Shape the plan this way:
 
-Do not start any of the work.
+   - Group the work into a few epics, the big pieces of the idea, and put each story under one.
+   - Keep each story to one working session for one agent: 1 to 5 points. Split anything bigger.
+   - Give each story a title that starts with a verb, and two to five acceptance criteria a reviewer can check without asking you.
+   - Say what each story waits for in `depends_on`, only where it really cannot start before the other is done, so the rest can go at once.
+   - Suggest sprints of about two weeks, in the order the work should land, and put each story in one.
+   - Name the risks you see and the questions a person must answer, rather than guessing.
+   - Do not plan work that is already on the board. Propose changes to the tickets the idea has moved past, and name the ones it no longer needs, each with its reason.
+
+3. Propose it with `clara_plan_propose`. If it is refused, fix every problem it lists and propose it again.
+4. Then tell me in a few lines what you proposed, the risks, and the questions I need to answer. I review, edit and apply it with `clara plan show`, `clara plan edit` and `clara plan apply`.
+
+Do not create tickets yourself, and do not start any of the work.

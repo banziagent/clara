@@ -233,6 +233,25 @@ Changes the board; deletes nothing.
 
 Runs `knowledge.propose`.
 
+## clara_plan_propose
+
+Proposes a plan for this project, for a person to review, edit and apply: epics, and stories with acceptance criteria, sizes, labels and dependencies, a suggested sprint split, risks and open questions. Nothing reaches the board until a person applies it, in one commit. Read the idea (`clara://idea`) and the tickets already there first, and plan only what is not on the board; with the idea partly built, also give changes to tickets there and the tickets it no longer needs. Give each new epic and story a short ref of your own (E1, S1) so stories can name their epic and what they wait for. Keep stories to one working session, 1 to 5 points. A plan with a problem is refused with every problem listed: fix them all and propose it again.
+
+Changes the board; deletes nothing.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `summary` | string, up to 2000 characters | yes | A paragraph: what the plan builds, and in what order. |
+| `epics` | list of object; up to 20 |  | New epics: each with a ref of your own (E1), a title, a description and labels. |
+| `stories` | list of object; up to 150 |  | New stories: each with a ref (S1), a title starting with a verb, a description, acceptance criteria, points, priority, labels, its epic, what it depends on and its sprint. |
+| `sprints` | list of object; up to 12 |  | The suggested sprints, in order, each with a name and a goal; a story names one by its number, from 1. |
+| `changes` | list of object; up to 100 |  | Changes to tickets on the board: a new title or description, criteria and labels to add, new points, and why. |
+| `obsolete` | list of object; up to 100 |  | Tickets on the board the idea no longer needs, each with why. |
+| `risks` | list of strings, up to 1000 characters; up to 30 |  | What could go wrong, one sentence each. |
+| `questions` | list of strings, up to 1000 characters; up to 30 |  | What a person must decide, one question each. |
+
+Runs `plan.propose`.
+
 ## clara_sprint
 
 A sprint and its tickets in board order. Without an id, the active sprint.

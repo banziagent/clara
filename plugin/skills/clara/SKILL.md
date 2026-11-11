@@ -50,6 +50,7 @@ Clara is the project board for this repository: tickets, sprints and reviews, ke
 - `clara_complete`: Send a ticket to review.
 - `clara_review`: Review work.
 - `clara_knowledge_propose`: Propose a playbook or decision.
+- `clara_plan_propose`: Propose a plan.
 - `clara_sprint`: Show a sprint.
 - `clara_standup`: Report what moved.
 

@@ -54,6 +54,9 @@ export async function serveMcp(options: StdioOptions): Promise<void> {
   }
   // Set by the conductor for the agent it starts (D-107); anything else is not a run's.
   const run = ULID.test(options.env.CLARA_RUN ?? '') ? options.env.CLARA_RUN : undefined;
+  const planRun = ULID.test(options.env.CLARA_PLAN_RUN ?? '')
+    ? options.env.CLARA_PLAN_RUN
+    : undefined;
   const ended = new Promise<void>((resolve) => {
     options.stdin.once('end', resolve);
     options.stdin.once('close', resolve);
@@ -64,6 +67,7 @@ export async function serveMcp(options: StdioOptions): Promise<void> {
         session: board,
         actor,
         run,
+        planRun,
         onBug: (error) =>
           options.warn(
             `clara mcp: a bug: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,

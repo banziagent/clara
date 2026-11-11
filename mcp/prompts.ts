@@ -6,6 +6,7 @@
  */
 import type { GetPromptResult, McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { PLAN_GUIDE } from '../library/context/plan-guide.js';
 import { oneLine } from '../library/context/render.js';
 
 export interface PromptSpec {
@@ -32,7 +33,7 @@ export const PROMPTS: readonly PromptSpec[] = [
     name: 'plan',
     title: 'Plan work',
     description:
-      'Turn a goal, or the next part of the idea, into small tickets with acceptance criteria, agreed with you before any is created.',
+      'Turn a goal, or the next part of the idea, into a plan of epics and small stories with acceptance criteria, proposed for you to review, edit and apply.',
     args: z.object({
       goal: z
         .string()
@@ -48,13 +49,16 @@ export const PROMPTS: readonly PromptSpec[] = [
           : `Help me plan this: ${goal}`,
         '',
         steps([
-          'Read `clara://idea` and call `clara_project`, then `clara_list` with `is:open`, so you know what the project is for and what is already planned. Do not plan work that is already on the board.',
-          'Propose stories small enough for one working session each, 1 to 5 points. Give each a title that starts with a verb, two to five acceptance criteria a reviewer can check, and the tickets it depends on. Put them under an epic when there are more than three.',
-          'Show me the plan as a list, and wait. Change it as I ask.',
-          'When I agree, create each ticket with `clara_create`, in the backlog, with its criteria, epic and dependencies. I decide when they are ready.',
+          'Read `clara://idea` and call `clara_project`, then `clara_list` with `is:open`, so you know what the project is for and what is already planned.',
+          'Shape the plan this way:',
         ]),
         '',
-        'Do not start any of the work.',
+        ...PLAN_GUIDE.map((line) => `   - ${line}`),
+        '',
+        '3. Propose it with `clara_plan_propose`. If it is refused, fix every problem it lists and propose it again.',
+        '4. Then tell me in a few lines what you proposed, the risks, and the questions I need to answer. I review, edit and apply it with `clara plan show`, `clara plan edit` and `clara plan apply`.',
+        '',
+        'Do not create tickets yourself, and do not start any of the work.',
       ].join('\n');
     },
   },
