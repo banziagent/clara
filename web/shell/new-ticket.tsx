@@ -6,6 +6,7 @@ import { useState } from 'preact/hooks';
 import { Dialog } from '../components/dialog.js';
 import { Button, Field } from '../components/ui.js';
 import { PRIORITIES, priorityLabel, statusLabel } from '../lib/format.js';
+import { typedCriteria } from '../lib/ticket-text.js';
 import { useClara } from '../state/context.js';
 import { isRefusal } from '../state/store.js';
 import type { NewTicket } from '../state/ui.js';
@@ -19,14 +20,6 @@ const TYPE_LABELS: Record<(typeof TYPES)[number], string> = {
   spike: 'Spike',
   epic: 'Epic',
 };
-
-/** The criteria as typed, one per line, without blank lines or list marks. */
-export function criteriaOf(text: string): string[] {
-  return text
-    .split('\n')
-    .map((line) => line.replace(/^\s*(?:[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)?/, '').trim())
-    .filter((line) => line !== '');
-}
 
 function Form({ start, onDone }: { start: NewTicket; onDone(): void }) {
   const clara = useClara();
@@ -55,7 +48,7 @@ function Form({ start, onDone }: { start: NewTicket; onDone(): void }) {
         priority,
         status,
         description,
-        criteria: criteriaOf(criteria),
+        criteria: typedCriteria(criteria),
         ...(start.sprint === undefined ? {} : { sprint: start.sprint }),
       },
       { quiet: true },

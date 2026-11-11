@@ -37,3 +37,11 @@ export function criteriaOf(body: string): { done: number; total: number } {
   const criteria = parseCriteria(body);
   return { done: criteria.filter((item) => item.done).length, total: criteria.length };
 }
+
+/** Criteria as a person types them, one per line, without blank lines or list marks. */
+export function typedCriteria(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.replace(/^\s*(?:[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)?/, '').trim())
+    .filter((line) => line !== '');
+}
