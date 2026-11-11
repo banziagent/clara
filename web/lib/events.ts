@@ -3,7 +3,7 @@
  * a card and the live region say it. The CLI says the same things (`cli/print.ts`).
  */
 import type { Card, Event } from '../client/types.js';
-import { actorName, statusLabel } from './format.js';
+import { actorName, plural, statusLabel } from './format.js';
 
 function firstLine(text: string, max: number): string {
   const line = text.split(/\r\n|\r|\n/, 1)[0] ?? '';
@@ -132,6 +132,8 @@ export function eventText(event: Event, max = 80, quote = true): string {
       return `accepted the ${noteKind(text('kind'))}${quoted(text('title'))}`;
     case 'knowledge_rejected':
       return `rejected the draft ${noteKind(text('kind'))}${quoted(text('title'))}`;
+    case 'plan_applied':
+      return `applied a plan${planned(data)}`;
     case 'undone': {
       const tickets = Array.isArray(data.tickets)
         ? (data.tickets as unknown[]).filter((id): id is string => typeof id === 'string')
@@ -168,6 +170,17 @@ export function eventNote(event: Event): string | undefined {
     default:
       return undefined;
   }
+}
+
+/** What a `plan_applied` event did: ": 4 new tickets, 1 changed, 1 archived". */
+function planned(data: Record<string, unknown>): string {
+  const many = (key: string) => (Array.isArray(data[key]) ? (data[key] as unknown[]).length : 0);
+  const parts = [
+    many('created') > 0 ? plural(many('created'), 'new ticket') : '',
+    many('changed') > 0 ? `${many('changed')} changed` : '',
+    many('archived') > 0 ? `${many('archived')} archived` : '',
+  ].filter((part) => part !== '');
+  return parts.length === 0 ? '' : `: ${parts.join(', ')}`;
 }
 
 /** The kind a playbook or decision event names; an unknown one reads as a note. */

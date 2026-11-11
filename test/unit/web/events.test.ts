@@ -284,4 +284,19 @@ describe('eventParts', () => {
     expect(eventText(rejected, 80, false)).toBe('rejected the draft playbook');
     expect(eventNote(rejected)).toBe('The README says it.');
   });
+
+  it('says what applying a plan put on the board', () => {
+    const applied = event(
+      'plan_applied',
+      { plan: 'P', created: ['CLA-4', 'CLA-5'], changed: ['CLA-1'], archived: ['CLA-3'] },
+      'ada',
+      null,
+    );
+    expect(eventText(applied)).toBe('applied a plan: 2 new tickets, 1 changed, 1 archived');
+    expect(eventSentence(applied)).toBe('ada applied a plan: 2 new tickets, 1 changed, 1 archived');
+    expect(eventText(event('plan_applied', { created: ['CLA-4'] }, 'ada', null))).toBe(
+      'applied a plan: 1 new ticket',
+    );
+    expect(eventText(event('plan_applied', {}, 'ada', null))).toBe('applied a plan');
+  });
 });
