@@ -69,7 +69,10 @@ const GIT_READS = ['status', 'diff', 'log', 'show', 'ls-files', 'rev-parse', 'bl
 /** The tools that only read files. They need no rule in most modes; `dontAsk` wants one. */
 const FILE_READS = ['Read', 'Glob', 'Grep'];
 
-/** Clara's tools a reviewer may use: the ones that only read, and `clara_review`. */
+/**
+ * Clara's tools a read-only run may use: the ones that only read. The request adds the one it
+ * is for (`claraWrites`): `clara_review` for a reviewer, `clara_plan_propose` for a planner.
+ */
 export const READ_ONLY_CLARA_TOOLS = [
   'clara_project',
   'clara_next',
@@ -78,7 +81,6 @@ export const READ_ONLY_CLARA_TOOLS = [
   'clara_context',
   'clara_sprint',
   'clara_standup',
-  'clara_review',
 ] as const;
 
 /**
@@ -146,7 +148,9 @@ export function permissionRules(request: AgentRequest): { allow: string[]; deny:
       allow = [
         ...FILE_READS,
         ...GIT_READS,
-        ...READ_ONLY_CLARA_TOOLS.map((tool) => `${ourTools}__${tool}`),
+        ...[...READ_ONLY_CLARA_TOOLS, ...(request.claraWrites ?? [])].map(
+          (tool) => `${ourTools}__${tool}`,
+        ),
       ];
       break;
     default:

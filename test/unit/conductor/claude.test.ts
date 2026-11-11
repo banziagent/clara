@@ -385,8 +385,10 @@ describe('permission rules', () => {
     expect(permissionRules(request({ permissions: 'open' })).allow).toEqual(['mcp__clara']);
   });
 
-  it('lets a read-only run read, and use only the Clara tools that read or review', () => {
-    const { allow, deny } = permissionRules(request({ permissions: 'read-only' }));
+  it('lets a read-only run read, and use only the Clara tools that read and the one it is for', () => {
+    const { allow, deny } = permissionRules(
+      request({ permissions: 'read-only', claraWrites: ['clara_review'] }),
+    );
     // Refused outright, so an allow in the person's own settings cannot open them.
     expect(deny).toEqual([...ALWAYS_DENIED, 'Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
     expect(allow).not.toContain('mcp__clara');
@@ -394,15 +396,25 @@ describe('permission rules', () => {
     expect(allow).not.toContain('Bash(npm test)');
     expect(allow).toContain('Bash(git diff *)');
     expect(allow).toContain('mcp__clara__clara_review');
+    expect(allow).not.toContain('mcp__clara__clara_plan_propose');
+    // A planner may propose a plan and may not review; a run that names none may do neither.
+    const planner = permissionRules(
+      request({ permissions: 'read-only', claraWrites: ['clara_plan_propose'] }),
+    ).allow;
+    expect(planner).toContain('mcp__clara__clara_plan_propose');
+    expect(planner).not.toContain('mcp__clara__clara_review');
+    const bare = permissionRules(request({ permissions: 'read-only' })).allow;
+    expect(bare.filter((rule) => rule.startsWith('mcp__clara__'))).toEqual(
+      READ_ONLY_CLARA_TOOLS.map((tool) => `mcp__clara__${tool}`),
+    );
   });
 
-  it('names real Clara tools for reviewers, every one read-only but the review', () => {
+  it('names real Clara tools for read-only runs, every one of them only reading', () => {
     const tools = new Map(TOOLS.map((tool) => [tool.name, tool]));
     for (const name of READ_ONLY_CLARA_TOOLS) {
       const tool = tools.get(name);
       expect(tool, name).toBeDefined();
-      if (name !== 'clara_review')
-        expect(readsOnly(tool as (typeof TOOLS)[number]), name).toBe(true);
+      expect(readsOnly(tool as (typeof TOOLS)[number]), name).toBe(true);
     }
   });
 

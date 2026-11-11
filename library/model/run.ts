@@ -172,6 +172,62 @@ export const runKeys = (id: string) => ({
 /** Names the run working a ticket on this machine, so two can never start at once. */
 export const liveKey = (ticket: string) => `live/${ticket}`;
 
+/**
+ * How a plan run ended (D-120):
+ * - `proposed`: the agent proposed a plan, which waits for a person.
+ * - `none`: the agent ended without proposing one; its last words say why.
+ * - `failed`, `limit`, `stopped`, `crashed`: as for any run.
+ */
+export const PLAN_RUN_OUTCOMES = [
+  'proposed',
+  'none',
+  'failed',
+  'limit',
+  'stopped',
+  'crashed',
+] as const;
+export type PlanRunOutcome = (typeof PLAN_RUN_OUTCOMES)[number];
+
+/**
+ * A plan run: one read-only agent run in the repository that proposes a plan (`clara plan`).
+ * It works no ticket and has no branch or worktree, so it is a record of its own, in
+ * `.clara/.local/plan-runs/<id>.json`; its events and output sit beside a run's, under
+ * `runs/`. What it spends counts towards the day's ceiling with every other run's. The board
+ * gets no event for it: the plan is local until a person applies it, and `plan_applied` then
+ * says so.
+ */
+export const planRunSchema = z.strictObject({
+  v: z.literal(1),
+  id: z.string().regex(ULID, 'must be a ULID'),
+  purpose: z.literal('plan'),
+  /** True for `clara plan --update`: the idea held against the tickets already there. */
+  update: z.boolean(),
+  agent: agentNameSchema,
+  adapter: z.string().min(1).max(40),
+  model: z.string().min(1).max(200).nullable(),
+  by: actorSchema,
+  session: z.string().min(1).max(200).nullable(),
+  state: z.enum(['running', 'finished']),
+  outcome: z.enum(PLAN_RUN_OUTCOMES).nullable(),
+  reason: z.string().max(2000).nullable(),
+  /** The plan it proposed, once it has. */
+  plan: z.string().regex(ULID).nullable(),
+  started: timestampSchema,
+  ended: timestampSchema.nullable(),
+  host: z.string().max(255),
+  conductor_pid: z.number().int().min(0),
+  agent_pid: z.number().int().min(0).nullable(),
+  usage: z.strictObject(usageShape),
+  limits: runShape.limits,
+  events: count,
+});
+export type PlanRunRecord = z.infer<typeof planRunSchema>;
+
+export const PLAN_RUNS_PREFIX = 'plan-runs';
+export const planRunKey = (id: string) => `${PLAN_RUNS_PREFIX}/${id}.json`;
+/** The slot a plan run holds, so two never go at once on one machine; never a ticket's. */
+export const PLAN_SLOT = 'plan';
+
 /** A run record from its JSON, or `undefined` when it cannot be read as one. */
 export function parseRunRecord(text: string): RunRecord | undefined {
   try {

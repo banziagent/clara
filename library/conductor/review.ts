@@ -286,7 +286,7 @@ export async function secondOpinion(options: ReviewOptions): Promise<ReviewResul
       skipped: `${actor} has sent ${id} back ${rounds === 1 ? 'once' : `${rounds} times`}, the most conductor.max_attempts allows, so a person reviews it now.`,
     };
   }
-  const day = dailySpend(runs, clock.now(), limits.daily_budget_usd);
+  const day = dailySpend(await store.spending(), clock.now(), limits.daily_budget_usd);
   if (day.left < 0.01) {
     return {
       skipped: `Agents on this machine have spent the daily ceiling of $${day.ceiling.toFixed(2)}, so ${actor} was not started. A person reviews ${id}.`,
@@ -437,6 +437,7 @@ export async function secondOpinion(options: ReviewOptions): Promise<ReviewResul
         permissions: 'read-only',
         commands: [],
         reads: [`git diff ${base}...${branch}`],
+        claraWrites: ['clara_review'],
         bridge: false,
         limits: { maxTurns: limits.max_turns, maxBudgetUsd: budget },
         mcp: options.mcp(agentEnv),

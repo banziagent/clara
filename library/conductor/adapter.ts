@@ -116,6 +116,13 @@ export interface AgentRequest {
    * git read with no arguments, or with any, is allowed these exactly.
    */
   reads?: readonly string[];
+  /**
+   * In a read-only run, the Clara tools that change something which the run is for, by name:
+   * `clara_review` for a reviewer, `clara_plan_propose` for a planner. Every other Clara tool
+   * it may call only reads. An agent Clara cannot hold to a list of tools is held to
+   * read-only by its own controls, and Clara's server refuses what its caller may not do.
+   */
+  claraWrites?: readonly string[];
   mcp: McpServerSpec;
   /**
    * The session to start, chosen by Clara so the run can be resumed by id even when the

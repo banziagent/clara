@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { processAlive } from '../../../library/conductor/process.js';
 import { dailySpend, MAX_LINE, reconcileRuns, runStore } from '../../../library/conductor/runs.js';
-import { type RunRecord, runKeys } from '../../../library/model/run.js';
+import { type PlanRunRecord, type RunRecord, runKeys } from '../../../library/model/run.js';
 import { memoryLocalStore } from '../../../library/storage/memory.js';
 
 const RUN = '01J9ZK3V0QF3M7S9W2X4Y6Z8A0';
@@ -14,6 +14,34 @@ const LATER = '01J9ZK3V0QF3M7S9W2X4Y6Z8B0';
 const SECRET = 'sk-test-0123456789abcdefghij';
 const ENV = { DEPLOY_TOKEN: SECRET, HOME: '/home/dev' };
 const NOW = new Date('2026-11-18T10:00:00.400Z');
+
+/** A plan run (D-120): no ticket, no worktree, the plan it proposed once it has. */
+function planRecord(change: Partial<PlanRunRecord> = {}): PlanRunRecord {
+  return {
+    v: 1,
+    id: LATER,
+    purpose: 'plan',
+    update: false,
+    agent: 'claude',
+    adapter: 'claude',
+    model: null,
+    by: 'sherwin',
+    session: null,
+    state: 'running',
+    outcome: null,
+    reason: null,
+    plan: null,
+    started: '2026-11-18T09:30:00Z',
+    ended: null,
+    host: 'laptop',
+    conductor_pid: 4242,
+    agent_pid: 4244,
+    usage: { cost_usd: 0.4, input_tokens: 900, output_tokens: 300, turns: 4 },
+    limits: { max_minutes: 15, max_turns: 30, max_budget_usd: 2 },
+    events: 0,
+    ...change,
+  };
+}
 
 function record(change: Partial<RunRecord> = {}): RunRecord {
   return {
@@ -102,6 +130,38 @@ describe('run records', () => {
       'runs/01J9ZK3V0QF3M7S9W2X4Y6Z8C0.json',
       'runs/01J9ZK3V0QF3M7S9W2X4Y6Z8D0.json',
     ]);
+  });
+});
+
+describe('plan run records', () => {
+  it('are kept apart from work runs, read back, and listed newest first', async () => {
+    const store = runStore(memoryLocalStore());
+    await store.save(record());
+    await store.savePlanRun(planRecord());
+    await store.savePlanRun(planRecord({ id: '01J9ZK3V0QF3M7S9W2X4Y6Z8C0', update: true }));
+    expect((await store.list()).runs.map((run) => run.id)).toEqual([RUN]);
+    expect((await store.planRuns()).map((run) => [run.id, run.update])).toEqual([
+      ['01J9ZK3V0QF3M7S9W2X4Y6Z8C0', true],
+      [LATER, false],
+    ]);
+    expect(await store.getPlanRun(LATER)).toEqual(planRecord());
+    expect(await store.getPlanRun(RUN)).toBeUndefined();
+  });
+
+  it('refuse a record that is not valid', async () => {
+    const store = runStore(memoryLocalStore());
+    await expect(store.savePlanRun(planRecord({ agent: 'Not An Agent' }))).rejects.toThrow();
+    expect(await store.planRuns()).toEqual([]);
+  });
+
+  it('count against the daily ceiling with the work runs', async () => {
+    const store = runStore(memoryLocalStore());
+    await store.save(record({ state: 'finished', ended: '2026-11-18T09:20:00Z' }));
+    await store.savePlanRun(planRecord());
+    const spending = await store.spending();
+    expect(spending).toHaveLength(2);
+    // The plan run going holds its whole limit; the work run that ended, what it spent.
+    expect(dailySpend(spending, NOW, 10)).toMatchObject({ spent: 0.2, reserved: 2, left: 7.8 });
   });
 });
 
@@ -299,6 +359,24 @@ describe('runs a crash left behind', () => {
     expect(run?.reason).toBe(
       'Clara stopped while the run was running its checks, so how the work went is not known. Its agent may still be running as process 7000.',
     );
+  });
+
+  it('close a plan run whose conductor is gone, so it no longer holds the ceiling', async () => {
+    const store = await seeded();
+    await store.savePlanRun(planRecord());
+    await store.savePlanRun(planRecord({ id: '01J9ZK3V0QF3M7S9W2X4Y6Z8C0', conductor_pid: 7000 }));
+    await store.savePlanRun(planRecord({ id: '01J9ZK3V0QF3M7S9W2X4Y6Z8D0', host: 'build-box' }));
+    // Plan runs have no ticket to say so on, so only work runs come back.
+    expect(await reconcileRuns(store, options)).toEqual([]);
+    expect(await store.getPlanRun(LATER)).toMatchObject({
+      state: 'finished',
+      outcome: 'crashed',
+      ended: '2026-11-18T10:00:00Z',
+      agent_pid: null,
+      reason: 'Clara stopped while the plan run was going, so it proposed nothing Clara saw.',
+    });
+    expect((await store.getPlanRun('01J9ZK3V0QF3M7S9W2X4Y6Z8C0'))?.state).toBe('running');
+    expect((await store.getPlanRun('01J9ZK3V0QF3M7S9W2X4Y6Z8D0'))?.state).toBe('running');
   });
 
   it('leave alone runs that are looked after, finished or on another machine', async () => {

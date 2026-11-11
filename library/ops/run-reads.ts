@@ -99,7 +99,11 @@ export const runList = defineOperation({
       runs: runs.slice(0, input.limit),
       total: runs.length,
       going: going.length,
-      day: dailySpend(all, tx.now, tx.config.conductor.daily_budget_usd),
+      day: dailySpend(
+        [...all, ...(await store.runs.planRuns())],
+        tx.now,
+        tx.config.conductor.daily_budget_usd,
+      ),
       waiting,
     };
   },

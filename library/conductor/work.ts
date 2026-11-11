@@ -462,7 +462,7 @@ export async function work(options: WorkOptions): Promise<WorkResult> {
 
       // The day's ceiling, measured afresh, with every run started so far.
       const day = dailySpend(
-        await listRuns(),
+        store === undefined ? [] : await store.spending(),
         session.env.clock.now(),
         board.config.conductor.daily_budget_usd,
       );

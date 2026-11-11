@@ -13,9 +13,14 @@
  * down, is found by `reconcileRuns` the next time runs start, and closed as `crashed`.
  */
 import { isoSeconds } from '../env.js';
+import { fail } from '../errors.js';
 import {
   liveKey,
+  PLAN_RUNS_PREFIX,
+  type PlanRunRecord,
   parseRunRecord,
+  planRunKey,
+  planRunSchema,
   RUNS_PREFIX,
   type RunLogLine,
   type RunRecord,
@@ -78,6 +83,16 @@ export interface RunStore {
   save(record: RunRecord): Promise<void>;
   get(id: string): Promise<RunRecord | undefined>;
   list(): Promise<RunList>;
+  /** Writes a plan run's record (D-120), which must be valid. */
+  savePlanRun(record: PlanRunRecord): Promise<void>;
+  getPlanRun(id: string): Promise<PlanRunRecord | undefined>;
+  /** Every plan run that can be read, newest first. */
+  planRuns(): Promise<PlanRunRecord[]>;
+  /**
+   * What every run on this machine spent and may still spend, plan runs with work and review
+   * runs, for `dailySpend`.
+   */
+  spending(): Promise<Spending[]>;
   /** Adds one of the run's events, masked. */
   addEvent(id: string, attempt: number, event: RunEvent, at: Date): Promise<void>;
   events(id: string): Promise<RunLogLine[]>;
@@ -124,6 +139,15 @@ function parseHolder(text: string): SlotHolder | undefined {
   }
 }
 
+function parsePlanRun(text: string): PlanRunRecord | undefined {
+  try {
+    const parsed = planRunSchema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Who asked for a run to stop, and when. */
 export interface StopRequest {
   by: string;
@@ -154,7 +178,7 @@ export function runStore(local: LocalStore, options: RunStoreOptions = {}): RunS
   const mask = (text: string) => redact(text, env);
   const maxLogBytes = options.maxLogBytes ?? MAX_LOG_BYTES;
 
-  return {
+  const store: RunStore = {
     async save(record) {
       const valid = runRecordSchema.parse(record);
       await local.set(runKeys(valid.id).record, `${JSON.stringify(valid, null, 2)}\n`);
@@ -178,6 +202,31 @@ export function runStore(local: LocalStore, options: RunStoreOptions = {}): RunS
       // Ids are ULIDs: in order of time as text.
       runs.sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
       return { runs, unreadable };
+    },
+
+    async savePlanRun(record) {
+      const valid = planRunSchema.parse(record);
+      await local.set(planRunKey(valid.id), `${JSON.stringify(valid, null, 2)}\n`);
+    },
+
+    async getPlanRun(id) {
+      const text = await local.get(planRunKey(id));
+      return text === null ? undefined : parsePlanRun(text);
+    },
+
+    async planRuns() {
+      const found: PlanRunRecord[] = [];
+      for (const key of await local.keys(PLAN_RUNS_PREFIX)) {
+        if (!key.endsWith('.json')) continue;
+        const text = await local.get(key);
+        const record = text === null ? undefined : parsePlanRun(text);
+        if (record !== undefined && planRunKey(record.id) === key) found.push(record);
+      }
+      return found.sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+    },
+
+    async spending() {
+      return [...(await store.list()).runs, ...(await store.planRuns())];
     },
 
     async addEvent(id, attempt, event, at) {
@@ -319,6 +368,7 @@ export function runStore(local: LocalStore, options: RunStoreOptions = {}): RunS
       await local.set(runKeys(id).stop, null);
     },
   };
+  return store;
 }
 
 // ------------------------------------------------------------------------------------------
@@ -345,12 +395,30 @@ export interface DailySpend {
 
 const cents = (amount: number) => Math.round(amount * 100) / 100;
 
+/** Refuses a new run with DAILY_LIMIT when the day's ceiling leaves it less than a cent. */
+export function mustHaveDayLeft(day: DailySpend): void {
+  if (day.left >= 0.01) return;
+  const when =
+    day.frees !== null
+      ? `New runs can start from ${day.frees}, as that spending ages out of the last 24 hours`
+      : 'New runs can start as the runs going now end';
+  throw fail(
+    'DAILY_LIMIT',
+    `Agents on this machine have spent $${day.spent.toFixed(2)} in the last 24 hours${day.reserved > 0 ? `, and the runs going may spend $${day.reserved.toFixed(2)} more` : ''}: the ceiling is $${day.ceiling.toFixed(2)} a day.`,
+    `${when}, or raise conductor.daily_budget_usd in .clara/config.json.`,
+    { spent: day.spent, reserved: day.reserved, ceiling: day.ceiling, frees: day.frees },
+  );
+}
+
+/** What `dailySpend` reads of a run: a work, review or plan run alike. */
+export type Spending = Pick<RunRecord, 'state' | 'started' | 'ended' | 'usage' | 'limits'>;
+
 /**
  * What agents spent on this machine in the last 24 hours, against the daily ceiling. A run
  * going reserves its whole spend limit, so runs started at once can never pass the ceiling
  * together; once it ends, only what it spent counts.
  */
-export function dailySpend(runs: readonly RunRecord[], now: Date, ceiling: number): DailySpend {
+export function dailySpend(runs: readonly Spending[], now: Date, ceiling: number): DailySpend {
   const from = now.getTime() - DAY_MS;
   let spent = 0;
   let reserved = 0;
@@ -430,6 +498,19 @@ export async function reconcileRuns(
     };
     await store.save(next);
     closed.push(next);
+  }
+  // A plan run has no ticket to say so on; closing it frees what it held of the day's ceiling.
+  for (const run of await store.planRuns()) {
+    if (run.state === 'finished' || run.host !== options.host) continue;
+    if (options.isAlive(run.conductor_pid)) continue;
+    await store.savePlanRun({
+      ...run,
+      state: 'finished',
+      outcome: 'crashed',
+      reason: 'Clara stopped while the plan run was going, so it proposed nothing Clara saw.',
+      ended: at,
+      agent_pid: null,
+    });
   }
   return closed;
 }

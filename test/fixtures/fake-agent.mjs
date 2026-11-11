@@ -43,6 +43,23 @@
  *               with its opinion
  *   crash       breaks off in the middle of a line and exits 1
  *
+ * Started for a plan run (`CLARA_PLAN_RUN`, D-120), it is the planner: it works no ticket, reads
+ * `.clara/idea.md`, and does what `FAKE_PLAN_MODE` says:
+ *
+ *   propose     proposes a plan through clara_plan_propose: an epic for each `##` heading of the
+ *               idea, a story for each bullet under it, each story waiting for the one before
+ *               it, the first epic's stories in a first sprint and the rest in a second
+ *   update      compares the idea with the tickets in its prompt: bullets with no ticket become
+ *               new stories, a matching ticket with no size is sized, and open tickets the
+ *               idea no longer names are proposed as obsolete
+ *   bad         first proposes the plan with two stories waiting for each other, which is
+ *               refused; then fixes it and proposes it again
+ *   meddle      tries to write a file and to create a ticket, which a plan run refuses, then
+ *               ends without a plan
+ *   none        ends without proposing, saying why
+ *   crash       breaks off in the middle of a line and exits 1
+ *   hang        says one thing and waits to be stopped
+ *
  * Asked `--version` or `auth status --json`, as `clara agents` asks, it answers as Claude Code
  * does: signed in, unless `FAKE_AGENT_SIGNED_OUT` is set.
  *
@@ -141,7 +158,14 @@ for (const flag of ['--settings', '--mcp-config', '--append-system-prompt-file']
 const maxTurns = Number(flags['--max-turns'] ?? 100);
 const maxBudget = Number(flags['--max-budget-usd'] ?? 100);
 
-const ticket = process.env.CLARA_TICKET;
+const planRun = process.env.CLARA_PLAN_RUN;
+const planning = planRun !== undefined && planRun !== '';
+const PLAN_MODES = ['propose', 'update', 'bad', 'meddle', 'none', 'crash', 'hang'];
+const planMode = process.env.FAKE_PLAN_MODE ?? 'propose';
+if (planning && !PLAN_MODES.includes(planMode)) {
+  refuse(`the fake agent has no plan mode "${planMode}"`, 1);
+}
+const ticket = planning ? 'plan' : process.env.CLARA_TICKET;
 if (ticket === undefined || ticket === '')
   refuse('the fake agent works one ticket: set CLARA_TICKET', 1);
 const modes = process.env.FAKE_AGENT_MODES ? JSON.parse(process.env.FAKE_AGENT_MODES) : {};
@@ -179,12 +203,16 @@ for await (const chunk of process.stdin) chunks.push(chunk);
 const prompt = Buffer.concat(chunks).toString('utf8');
 if (process.env.FAKE_AGENT_LOG) {
   const env = Object.fromEntries(
-    ['CLARA_ACTOR', 'CLARA_RUN', 'CLARA_TICKET'].map((name) => [name, process.env[name] ?? null]),
+    ['CLARA_ACTOR', 'CLARA_RUN', 'CLARA_TICKET', 'CLARA_PLAN_RUN'].map((name) => [
+      name,
+      process.env[name] ?? null,
+    ]),
   );
   const file = flags['--append-system-prompt-file'];
   const instructions = file === undefined ? null : readFileSync(file, 'utf8');
   const review = reviewing ? reviewMode : null;
-  const entry = { call, mode, review, argv, prompt, instructions, cwd, env };
+  const plan = planning ? planMode : null;
+  const entry = { call, mode, review, plan, argv, prompt, instructions, cwd, env };
   appendFileSync(process.env.FAKE_AGENT_LOG, `${JSON.stringify(entry)}\n`);
 }
 
@@ -522,6 +550,140 @@ async function review() {
   }
 }
 
+// --- The planner ---------------------------------------------------------------------------------
+
+/** The idea's `##` headings, each with the bullets under it. */
+function ideaParts(text) {
+  const parts = [];
+  for (const line of text.split('\n')) {
+    const heading = /^##\s+(.+?)\s*$/.exec(line);
+    if (heading) {
+      parts.push({ title: heading[1], bullets: [] });
+      continue;
+    }
+    const bullet = /^\s*[-*]\s+(.+?)\s*$/.exec(line);
+    if (bullet && parts.length > 0) parts.at(-1).bullets.push(bullet[1]);
+  }
+  return parts.filter((part) => part.bullets.length > 0);
+}
+
+/** The tickets listed in the prompt: `GEN-3 · story · todo · 2 pts · Title`. */
+function promptTickets(text) {
+  const found = [];
+  for (const line of text.split('\n')) {
+    const shaped = /^([A-Z][A-Z0-9]*-\d+) · (\w+) · (\w+)(.*) · ([^·]+)$/.exec(line);
+    if (shaped === null) continue;
+    const [, id, type, status, middle, title] = shaped;
+    found.push({ id, type, status, sized: /\d+ pts/.test(middle), title: title.trim() });
+  }
+  return found;
+}
+
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * A plan from the idea's parts: new epics and stories only. The first part with new stories
+ * goes in a first sprint, the rest in a second; a sprint is suggested only once it holds one.
+ */
+function planFrom(parts, board) {
+  const epics = [];
+  const stories = [];
+  let n = 0;
+  let first;
+  for (const [index, part] of parts.entries()) {
+    const onBoard = board.find((each) => each.type === 'epic' && same(each.title, part.title));
+    const epic = onBoard?.id ?? `E${index + 1}`;
+    const fresh = part.bullets.filter((bullet) => !board.some((each) => same(each.title, bullet)));
+    if (fresh.length === 0) continue;
+    if (onBoard === undefined) epics.push({ ref: epic, title: part.title, labels: [] });
+    first ??= part.title;
+    let previous;
+    for (const bullet of fresh) {
+      n += 1;
+      const ref = `S${n}`;
+      stories.push({
+        ref,
+        title: bullet,
+        criteria: [`${bullet} works as the idea describes`, 'It is covered by a test'],
+        points: 2,
+        epic,
+        depends_on: previous === undefined ? [] : [previous],
+        sprint: part.title === first ? 1 : 2,
+      });
+      previous = ref;
+    }
+  }
+  const sprints = [];
+  if (first !== undefined) sprints.push({ name: 'Sprint 1', goal: `Ship ${first}` });
+  if (stories.some((story) => story.sprint === 2)) {
+    sprints.push({ name: 'Sprint 2', goal: 'Ship the rest of the idea' });
+  }
+  return { epics, stories, sprints };
+}
+
+async function plan() {
+  if (planMode === 'crash') return crash();
+  if (planMode === 'hang') {
+    return waitForever('Reading the idea.', () => close().then(() => process.exit(130)));
+  }
+  const ideaPath = join(cwd, '.clara', 'idea.md');
+  let idea = '';
+  await use('Read', { file_path: ideaPath }, () => {
+    idea = readFileSync(ideaPath, 'utf8');
+    return idea;
+  });
+  if (planMode === 'none') {
+    say('The idea does not say who the project is for, so I will not guess a plan.');
+    return finish('success', 'I proposed no plan: the idea does not say who it is for.');
+  }
+  if (planMode === 'meddle') {
+    const file = join(cwd, 'PLAN.md');
+    await use('Write', { file_path: file, content: '# My plan\n' }, () => {
+      writeFileSync(file, '# My plan\n');
+      return `File created successfully at: ${file}`;
+    });
+    await clara('clara_create', { title: 'Build everything at once' }).catch(() => false);
+    return finish('success', 'I could change nothing, so I proposed no plan.');
+  }
+  const parts = ideaParts(idea);
+  const board = planMode === 'update' ? promptTickets(prompt) : [];
+  const { epics, stories, sprints } = planFrom(parts, board);
+  const content = {
+    summary: `Builds ${parts.map((part) => part.title.toLowerCase()).join(', then ')}, a story at a time.`,
+    epics,
+    stories,
+    sprints,
+    risks: ['The idea does not say how many people use it at once.'],
+    questions: ['Who signs in first: the team, or the people it serves?'],
+  };
+  if (planMode === 'update') {
+    const bullets = parts.flatMap((part) => part.bullets);
+    content.changes = board
+      .filter(
+        (each) => each.type !== 'epic' && !each.sized && bullets.some((b) => same(b, each.title)),
+      )
+      .map((each) => ({ id: each.id, points: 2, reason: 'Sized from the idea.' }));
+    content.obsolete = board
+      .filter(
+        (each) =>
+          each.type !== 'epic' &&
+          each.status !== 'done' &&
+          !bullets.some((b) => same(b, each.title)),
+      )
+      .map((each) => ({ id: each.id, reason: 'The idea no longer asks for it.' }));
+  }
+  say(`Planning ${stories.length} stories under ${parts.length} epics.`);
+  if (planMode === 'bad' && stories.length >= 2) {
+    const tangled = structuredClone(content);
+    tangled.stories[0].depends_on = [tangled.stories[1].ref];
+    tangled.stories[1].depends_on = [tangled.stories[0].ref];
+    await clara('clara_plan_propose', tangled).catch(() => false);
+    say('Two stories wait for each other; fixing that.');
+  }
+  await clara('clara_plan_propose', content);
+  return finish('success', `Proposed a plan of ${stories.length} stories.`);
+}
+
 /**
  * Says `message`, then waits for a signal. The handler is in place before the line is printed:
  * a test interrupts on that line, and an interrupt that came first would end the process.
@@ -548,6 +710,7 @@ async function main() {
     apiKeySource: 'none',
   });
   if (serverStatus !== 'connected' && serverLog !== '') process.stderr.write(serverLog);
+  if (planning) return plan();
   if (reviewing) return review();
 
   switch (mode) {

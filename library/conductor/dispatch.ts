@@ -48,7 +48,7 @@ import {
   type RouteSource,
   routerCommand,
 } from './route.js';
-import { dailySpend, reconcileRuns, runStore } from './runs.js';
+import { dailySpend, mustHaveDayLeft, reconcileRuns, runStore } from './runs.js';
 import {
   CUSTOM_ADAPTER,
   commandsToTrust,
@@ -480,19 +480,8 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
   }
 
   // The day's ceiling: what runs ended in the last 24 hours spent, and what the runs going may.
-  const day = dailySpend(runs, clock.now(), config.conductor.daily_budget_usd);
-  if (day.left < 0.01) {
-    const when =
-      day.frees !== null
-        ? `New runs can start from ${day.frees}, as that spending ages out of the last 24 hours`
-        : 'New runs can start as the runs going now end';
-    throw fail(
-      'DAILY_LIMIT',
-      `Agents on this machine have spent $${day.spent.toFixed(2)} in the last 24 hours${day.reserved > 0 ? `, and the runs going may spend $${day.reserved.toFixed(2)} more` : ''}: the ceiling is $${day.ceiling.toFixed(2)} a day.`,
-      `${when}, or raise conductor.daily_budget_usd in .clara/config.json.`,
-      { spent: day.spent, reserved: day.reserved, ceiling: day.ceiling, frees: day.frees },
-    );
-  }
+  const day = dailySpend(await store.spending(), clock.now(), config.conductor.daily_budget_usd);
+  mustHaveDayLeft(day);
 
   // Start, or carry on with the ticket's last session.
   const last = runs.find(
@@ -1042,7 +1031,7 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
 }
 
 /** Why an agent is not started: files of the checkout it loads by itself, not trusted here. */
-function filesNotTrusted(adapter: AgentAdapter, files: readonly TrustedCommand[]): string {
+export function filesNotTrusted(adapter: AgentAdapter, files: readonly TrustedCommand[]): string {
   const names = files.map((file) => file.name).join(', ');
   return files.length === 1
     ? `${adapter.title} would load ${names} from the checkout by itself, and what it holds now has not been trusted on this machine.`
