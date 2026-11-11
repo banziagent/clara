@@ -7,6 +7,7 @@ import type { z } from 'zod';
 import type { BoardValue, Patch } from '../../library/model/patch.js';
 import type { Event } from '../../library/model/types.js';
 import type { ticketChanges, ticketReview } from '../../library/ops/context.js';
+import type { PlanApplied, PlanShown, PlanSummary } from '../../library/ops/plan.js';
 import type { runGet, runList } from '../../library/ops/run-reads.js';
 import type { ticketGet } from '../../library/ops/tickets.js';
 
@@ -28,6 +29,13 @@ export type RunLogLine = RunPage['events'][number];
 export type ReviewRoom = z.output<typeof ticketReview.output>;
 /** What a ticket's branch changes, from the checkout the page is served from. */
 export type Changes = z.output<typeof ticketChanges.output>;
+/** A plan kept on the machine serving the page (D10), as `plan.show` and `plan.edit` give it. */
+export type { PlanApplied, PlanShown, PlanSummary };
+export type Plan = PlanShown['plan'];
+export type PlanEpic = Plan['epics'][number];
+export type PlanStory = Plan['stories'][number];
+export type PlanChange = Plan['changes'][number];
+export type PlanObsolete = Plan['obsolete'][number];
 
 /**
  * What `clara serve` did with work a person approved (D-115), as the server adds it to
