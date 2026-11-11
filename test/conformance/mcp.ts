@@ -363,6 +363,15 @@ export function mcpConformance(name: string, harness: McpHarness): void {
       await reviewer.close();
       expect(await ok('clara_sprint')).toContain('Sign-in week');
       expect(await ok('clara_standup')).toContain('GEN-1');
+      expect(
+        await ok('clara_knowledge_propose', {
+          kind: 'playbook',
+          title: 'Expire sign-in links',
+          body: 'Sign-in tokens expire after fifteen minutes; the expiry lives in `TOKEN_TTL` and its test.',
+          labels: ['auth'],
+          tickets: ['GEN-1'],
+        }),
+      ).toContain('as a draft, in .clara/playbooks/');
       const called = new Set(
         mcp.recorder.sent.flatMap((message) =>
           'method' in message && message.method === 'tools/call'
