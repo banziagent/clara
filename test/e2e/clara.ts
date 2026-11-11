@@ -226,10 +226,12 @@ function seed(): Folder {
   writeFileSync(join(folder.board, 'src', 'money.ts'), MONEY_ROUNDED);
   writeFileSync(join(folder.board, 'src', 'money.test.ts'), MONEY_TEST);
   commit('Round money half to even, in one place');
+  // Handed in on the branch's commit, as the agent's worktree would: approving lands that one.
+  const handedIn = git(folder, ['rev-parse', 'HEAD']).trim();
   git(folder, ['checkout', '-q', 'main']);
   as('agent:claude', 'complete', 'PAY-8',
     'Currency rounding happens in one function, with a test of the halves',
-    '--branch', 'clara/PAY-8');
+    '--branch', 'clara/PAY-8', '--commit', handedIn);
   commit('Send the rounding fix for review');
   return folder;
 }
