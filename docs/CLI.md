@@ -17,7 +17,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Tickets:** [`add`](#clara-add), [`show`](#clara-show), [`context`](#clara-context), [`list`](#clara-list), [`edit`](#clara-edit), [`move`](#clara-move), [`assign`](#clara-assign), [`claim`](#clara-claim), [`release`](#clara-release), [`block`](#clara-block), [`answer`](#clara-answer), [`comment`](#clara-comment), [`checkpoint`](#clara-checkpoint), [`complete`](#clara-complete), [`link`](#clara-link), [`unlink`](#clara-unlink), [`rank`](#clara-rank), [`archive`](#clara-archive), [`restore`](#clara-restore), [`undo`](#clara-undo), [`open`](#clara-open)
 - **Review:** [`verify`](#clara-verify), [`review`](#clara-review), [`approve`](#clara-approve), [`request-changes`](#clara-request-changes), [`reject`](#clara-reject)
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
-- **Planning:** [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject)
+- **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
 - **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
@@ -892,6 +892,168 @@ Runs `board.get`, `activity.list`.
 
 ## Planning
 
+### clara idea
+
+Show the idea, or save a file as the idea.
+
+```
+clara idea [flags]
+```
+
+Prints .clara/idea.md: what the project is for, who it is for and what it must do, in the words of the people who own it. `clara plan` plans from it, and every agent reads its opening before it starts. With --from, the text of a Markdown file becomes the idea, or standard input with `--from -`. The idea is a plain file, so writing .clara/idea.md in your editor does the same.
+
+| Flag | What it does |
+| --- | --- |
+| `--from <text>` | A Markdown file whose text becomes the idea; - reads standard input. |
+
+```sh
+clara idea
+clara idea --from notes/idea.md
+pbpaste | clara idea --from -
+```
+
+Runs `idea.get`, `idea.update`.
+
+### clara plan
+
+Ask an agent for a plan from the idea, to review and apply.
+
+```
+clara plan [flags]
+```
+
+Starts an agent, read-only, with the idea, the tickets on the board and the accepted playbooks and decisions, and asks it for a plan: epics, stories with acceptance criteria, sizes, labels and dependencies, a suggested split into sprints, the risks and the open questions. The plan is kept on this machine, in .clara/.local, and nothing reaches the board until you apply it: read it with `clara plan show`, change or leave out items with `clara plan edit`, then `clara plan apply` creates everything in one commit. With --update, the agent compares the idea with the board instead, and proposes what to add, what to change and which tickets are now obsolete. The agent is the one named with --agent, else the board's routing rule for every ticket, else claude. It can read the repository and the board and can change neither; a plan run counts toward conductor.daily_budget_usd and stops at the board's limits on time, turns and spend, and Ctrl-C stops it. Exits 0 when the agent proposed a plan.
+
+| Flag | What it does |
+| --- | --- |
+| `--update` | Compare the idea with the board and propose what to add, change and archive. |
+| `--agent <text>` | The agent that plans, by name, such as claude. |
+| `--model <text>` | The model it uses, instead of its profile's. |
+
+```sh
+clara plan
+clara plan --update
+clara plan --agent claude --model opus
+```
+
+Runs `idea.get`, `knowledge.list`, `plan.show`.
+
+### clara plan show
+
+Show a plan.
+
+```
+clara plan show [id]
+```
+
+One plan as proposed and edited, what stops it from being applied, and the tickets on the board it names. Left out, the newest plan waiting for review.
+
+```sh
+clara plan show
+clara plan show 01JDQ3
+clara plan show --json
+```
+
+Runs `plan.show`.
+
+### clara plan edit
+
+Edit a plan.
+
+```
+clara plan edit <item> [flags]
+```
+
+Changes one item of a plan in review, or leaves it out with `skip`. `null` clears points, the epic or the sprint. Gives back the plan and what still stops it from being applied, which may be nothing.
+
+| Flag | What it does |
+| --- | --- |
+| `--id <text>` | The plan: its id, or the first characters of it. Left out, the newest plan in review. |
+| `--skip` | True leaves the item out when the plan is applied; false keeps it. |
+| `--title <text>` | One line saying what the work is. |
+| `--type <type>` | story, task, bug, chore or spike. |
+| `--description <text>` | The new description, in Markdown. |
+| `--criteria <text>` | Acceptance criteria, one sentence each, replacing the ones there; for a change, the ones it adds. Repeat the flag for each one. |
+| `--points <n>` | An estimate of size. none clears it. |
+| `--priority <priority>` | p0 is the most urgent, p3 the least. One of `p0`, `p1`, `p2`, `p3`. |
+| `-l, --labels <a,b,...>` | Replace every label with these. Separate them with commas. |
+| `--epic <text>` | The epic it belongs to: a ref in the plan, or an epic on the board. none clears it. |
+| `--depends-on <a,b,...>` | What it waits for, replacing what is there: refs in the plan, or tickets on the board. Separate them with commas. |
+| `--sprint <n>` | The suggested sprint it goes in, by its number in the plan, from 1. none clears it. |
+| `--reason <text>` | Why the ticket changes, or is no longer needed. |
+
+```sh
+clara plan edit S4 --points 3
+clara plan edit S7 --skip
+clara plan edit S7 --no-skip
+clara plan edit S2 --depends-on S1 --sprint 1
+clara plan edit E2 --title "Billing and invoices"
+clara plan edit GEN-9 --skip
+```
+
+Runs `plan.edit`.
+
+### clara plan apply
+
+Apply a plan.
+
+```
+clara plan apply [id] [flags]
+```
+
+Puts a plan on the board in one commit: the suggested sprints that hold kept stories, then the epics, then the stories in the order of what they wait for, then the changes, then the obsolete tickets archived. Items left out are not applied. New tickets are ready, in todo, unless `status` says backlog. A plan is applied once.
+
+| Flag | What it does |
+| --- | --- |
+| `--status <status>` | Where the new tickets go: todo, ready for work, or the backlog. |
+| `--sprints` | False leaves the suggested sprints out, and the stories in no sprint. |
+
+```sh
+clara plan apply
+clara plan apply --status backlog
+clara plan apply --no-sprints
+```
+
+Runs `plan.apply`.
+
+### clara plan discard
+
+Discard a plan.
+
+```
+clara plan discard [id]
+```
+
+Sets a plan in review aside without applying it. It stays on this machine, so `clara plan list` still shows it. Discarding one already discarded changes nothing.
+
+```sh
+clara plan discard
+clara plan discard 01JDQ3
+```
+
+Runs `plan.discard`.
+
+### clara plan list
+
+List plans.
+
+```
+clara plan list [flags]
+```
+
+The plans on this machine, newest first: those waiting for review, applied and discarded, with how much each holds.
+
+| Flag | What it does |
+| --- | --- |
+| `--status <status>` | Only the plans in review, applied or discarded. Default: all of them. |
+
+```sh
+clara plan list
+clara plan list --status review
+```
+
+Runs `plan.list`.
+
 ### clara docs list
 
 List playbooks and decisions.
@@ -1265,7 +1427,7 @@ Serve the board to a coding agent over MCP.
 clara mcp
 ```
 
-Speaks the Model Context Protocol on standard input and output, for a coding agent that starts it. The agent gets the working agreement; seventeen tools to find ready work, claim it, read its context, checkpoint, block with a question, comment, hand it in for review, and propose a playbook or decision; the idea, a guide and each ticket to read; and four prompts: plan, standup, review and retro. Everything it does is done as agent:&lt;name>, named by --as or CLARA_ACTOR when that names an agent, by the agent's client, or by the tool call; never as a person, and never as another agent. Nothing is deleted over MCP. docs/MCP.md describes every tool, resource and prompt.
+Speaks the Model Context Protocol on standard input and output, for a coding agent that starts it. The agent gets the working agreement; eighteen tools to find ready work, claim it, read its context, checkpoint, block with a question, comment, hand it in for review, and propose a playbook, a decision or a plan; the idea, a guide and each ticket to read; and four prompts: plan, standup, review and retro. Everything it does is done as agent:&lt;name>, named by --as or CLARA_ACTOR when that names an agent, by the agent's client, or by the tool call; never as a person, and never as another agent. Nothing is deleted over MCP. docs/MCP.md describes every tool, resource and prompt.
 
 ```sh
 clara mcp
@@ -1574,11 +1736,14 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `LAND_BLOCKED` | `refused` | 3 | The approved work cannot be landed as the board says, as things stand. |
 | `CONFIRM_NEEDED` | `refused` | 3 | This discards work, so it needs a yes first. |
 | `NOTE_STATUS` | `refused` | 3 | Only a draft playbook or decision can be rejected. |
+| `PLAN_STATUS` | `refused` | 3 | The plan has been applied or discarded already. |
+| `PLAN_PROBLEMS` | `refused` | 3 | The plan cannot be applied as it stands. |
 | `NO_BOARD` | `error` | 1 | There is no Clara board here. |
 | `BOARD_EXISTS` | `error` | 1 | A Clara board already exists here. |
 | `NOT_FOUND` | `error` | 1 | No such ticket, sprint, agent or file. |
 | `NO_RUN` | `error` | 1 | No run on this machine matches, or the one that does has ended. |
 | `NO_ASK` | `error` | 1 | No question from a run on this machine is waiting for that answer. |
+| `NO_PLAN` | `error` | 1 | No plan on this machine matches. |
 | `NO_CHANGES` | `error` | 1 | The ticket has no branch whose changes can be read here. |
 | `ALREADY_EXISTS` | `error` | 1 | It already exists. |
 | `PARSE_ERROR` | `error` | 1 | A file in the board could not be read. |

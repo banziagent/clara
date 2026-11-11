@@ -108,10 +108,12 @@ export function completeWords(words: readonly string[], boardDir?: string): stri
     );
   if (PARENTS.includes(first)) {
     const subs = COMMANDS.filter((command) => command.name.startsWith(`${first} `));
-    if (second === undefined) {
+    // `clara plan --<tab>` offers the flags of `clara plan` itself.
+    if (second === undefined && !(current.startsWith('-') && findCommand(first) !== undefined)) {
       const tails = subcommands(first);
-      // `release` is also the ticket command `clara release 12`.
-      const own = findCommand(first) === undefined ? [] : ticketIds(boardDir);
+      // `release` is also the ticket command `clara release 12`; `plan` takes no ticket.
+      const takesId = findCommand(first)?.args?.some((arg) => arg.key === 'id') === true;
+      const own = takesId ? ticketIds(boardDir) : [];
       return starting(current.startsWith('-') ? globals : [...tails, ...own]);
     }
     spec = subs.find((command) => command.name === `${first} ${second}`);

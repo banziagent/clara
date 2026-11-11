@@ -7,10 +7,13 @@
  * rest.
  */
 import { contextMarkdown } from '../library/context/render.js';
+import type { Plan } from '../library/model/plan.js';
 import type { Event, Release, Sprint, Ticket, View } from '../library/model/types.js';
 import type { ContextPack } from '../library/ops/context.js';
 import type { NoteOut, NoteSummary } from '../library/ops/knowledge.js';
+import type { PlanApplied, PlanShown, PlanSummary } from '../library/ops/plan.js';
 import type { CommandSpec } from './commands.js';
+import { appliedLines, editedLines, planLines, planListLines } from './plan-print.js';
 import {
   colourPriority,
   colourStatus,
@@ -543,6 +546,33 @@ function groupOutput(
     case 'docs reject': {
       const note = value.note as NoteSummary;
       return [`Rejected the draft ${note.kind} "${note.title}"; git history keeps its text.`];
+    }
+    case 'plan show':
+      return planLines(pr, value as unknown as PlanShown, quiet);
+    case 'plan list': {
+      const plans = value.plans as PlanSummary[];
+      if (plans.length === 0) {
+        return [
+          input.status === undefined
+            ? 'There are no plans yet.'
+            : `No plan is ${input.status === 'review' ? 'waiting for review' : input.status}.`,
+          ...hint('Run clara plan, and an agent proposes one from the idea.'),
+        ];
+      }
+      return planListLines(pr, plans);
+    }
+    case 'plan edit':
+      return editedLines(pr, value as unknown as PlanShown, String(input.item));
+    case 'plan apply':
+      return appliedLines(pr, value as unknown as PlanApplied, quiet);
+    case 'plan discard': {
+      const plan = value.plan as Plan;
+      if (value.changed === false)
+        return [`Nothing to do: the plan ${plan.id} is already discarded.`];
+      return [
+        `Discarded the plan ${plan.id}; it stays in .clara/.local/plans until you delete it.`,
+        ...hint('For a new one, run clara plan.'),
+      ];
     }
     default:
       return [JSON.stringify(value, null, 2)];

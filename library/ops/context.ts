@@ -44,8 +44,7 @@ export const ideaGet = defineOperation({
   input: z.strictObject({}),
   output: z.object({ text: z.string(), exists: z.boolean() }),
   callers: PEOPLE_AND_AGENTS,
-  // People read and edit `idea.md` as a file; the command for it comes with planning (M6).
-  doors: ['mcp', 'rest', 'sdk'],
+  doors: EVERY_DOOR,
   readOnly: true,
   async run(tx) {
     const file = await tx.storage.read(IDEA_PATH);
@@ -76,8 +75,8 @@ export const ideaUpdate = defineOperation({
   }),
   output: z.object({ text: z.string(), exists: z.boolean(), changed: z.boolean() }),
   callers: PEOPLE,
-  // The CLI edits the idea as a file, in the person's own editor; planning (M6) adds more.
-  doors: ['rest', 'sdk'],
+  // Agents read the idea and propose plans from it; the idea is the people's to write.
+  doors: ['cli', 'rest', 'sdk'],
   readOnly: false,
   async run(tx, input) {
     const file = await tx.storage.read(IDEA_PATH);

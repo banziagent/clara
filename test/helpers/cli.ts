@@ -7,6 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { PassThrough, Readable } from 'node:stream';
 import { type CliIO, run } from '../../cli/run.js';
 import { customAdapter } from '../../library/conductor/adapters/custom.js';
 import { type FixedEnv, fixedEnv } from '../../library/env.js';
@@ -39,6 +40,8 @@ export interface CliOptions {
   until?: (printed: () => string) => Promise<void>;
   /** Links `clara serve --open` asked a browser to open. */
   browsed?: string[];
+  /** What standard input holds, for a command that reads it, like `clara idea --from -`. */
+  stdin?: string;
 }
 
 export interface CliSession {
@@ -116,6 +119,15 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
       ...(opts.until === undefined
         ? {}
         : { until: () => (opts.until as NonNullable<CliOptions['until']>)(() => result.out) }),
+      ...(opts.stdin === undefined
+        ? {}
+        : {
+            streams: () => ({
+              stdin: Readable.from([Buffer.from(opts.stdin as string)]),
+              stdout: new PassThrough(),
+              interactive: false,
+            }),
+          }),
       ...(opts.browsed === undefined
         ? {}
         : {

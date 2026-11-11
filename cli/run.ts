@@ -288,15 +288,22 @@ export function pick(words: readonly string[]): {
     const subs = COMMANDS.filter((command) => command.name.startsWith(`${first} `));
     const sub = subs.find((command) => command.name === `${first} ${second}`);
     if (sub !== undefined) return { spec: sub, rest: words.slice(2) };
-    // `release` is also the ticket command `clara release 12`.
+    // `release` is also the ticket command `clara release 12`, and `plan` the command
+    // `clara plan`: a word that is no subcommand goes to it when it takes words.
     const own = findCommand(first);
-    if (own !== undefined && second !== undefined && !second.startsWith('-')) {
+    const args = own?.args ?? [];
+    if (own !== undefined && args.length > 0 && second !== undefined && !second.startsWith('-')) {
       if (!/^[a-z-]+$/.test(second) || closest(second, subs.map(tail)) === undefined) {
         return { spec: own, rest: words.slice(1) };
       }
     }
-    if (second === undefined || second.startsWith('-'))
+    if (second === undefined || second.startsWith('-')) {
+      // With nothing after it, the word runs its own command if that needs no words.
+      if (own !== undefined && args.every((arg) => arg.optional === true)) {
+        return { spec: own, rest: words.slice(1) };
+      }
       return { parent: first, rest: words.slice(1) };
+    }
     const near = closest(second, subs.map(tail));
     throw fail(
       'UNKNOWN_COMMAND',

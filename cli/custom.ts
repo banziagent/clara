@@ -3,10 +3,12 @@
  * `config`, `board`, `standup`, `search`, `open`, `release show`, `list --view` and
  * `completion`, from `gates.ts`, `trust` and `verify`, and `setup`, `mcp`, `serve` and
  * `start`, which load their own modules. Each still changes the board only through `execute`, so every rule holds;
- * `setup` writes an agent's settings, never the board.
+ * `setup` writes an agent's settings, never the board. `idea` reads a file into the idea, and
+ * `plan` loads the planner.
  * Each one's `uses` in `commands.ts` names the operations it runs.
  */
 import { spawnSync } from 'node:child_process';
+import { readFile, stat } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { fence } from '../library/context/fence.js';
 import { closest, fail, isClaraError } from '../library/errors.js';
@@ -937,6 +939,104 @@ const demo: Custom = async (context, input) => {
   return runDemo(context, input);
 };
 
+// ------------------------------------------------------------------------------------------
+// The idea, and asking an agent for a plan from it
+// ------------------------------------------------------------------------------------------
+
+/** The most `clara idea --from` reads: far past any idea, short of filling memory. */
+const IDEA_BYTES = 1_000_000;
+
+async function readIdea(context: Context, from: string): Promise<string> {
+  if (from === '-') {
+    const streams = context.io.streams?.();
+    if (streams === undefined) {
+      throw fail(
+        'INVALID_INPUT',
+        'There is no standard input to read the idea from.',
+        'Name a file instead: clara idea --from idea-draft.md.',
+      );
+    }
+    if (streams.interactive) context.io.stderr('Type the idea, then press Ctrl-D.\n');
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of streams.stdin) {
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+      size += bytes.length;
+      if (size > IDEA_BYTES) {
+        throw fail(
+          'INVALID_INPUT',
+          'The idea on standard input is longer than a megabyte.',
+          'An idea says what the project is for in a few paragraphs; keep the detail in docs.',
+        );
+      }
+      chunks.push(bytes);
+    }
+    return Buffer.concat(chunks).toString('utf8');
+  }
+  const path = resolve(context.io.cwd, from);
+  try {
+    const info = await stat(path);
+    if (!info.isFile())
+      throw fail('INVALID_INPUT', `${from} is not a file.`, 'Name a Markdown file.');
+    if (info.size > IDEA_BYTES) {
+      throw fail(
+        'INVALID_INPUT',
+        `${from} is longer than a megabyte.`,
+        'An idea says what the project is for in a few paragraphs; keep the detail in docs.',
+      );
+    }
+    return await readFile(path, 'utf8');
+  } catch (error) {
+    if (isClaraError(error)) throw error;
+    throw fail('NOT_FOUND', `Could not read ${from}.`, 'Check the path, from where you are.', {
+      path: from,
+    });
+  }
+}
+
+const idea: Custom = async (context, input) => {
+  const p = context.printer.paint;
+  if (typeof input.from !== 'string') {
+    const found = await value<{ text: string; exists: boolean }>(context, 'idea.get');
+    if (context.globals.json) {
+      context.json(found);
+      return 0;
+    }
+    if (found.text.trim() === '') {
+      context.out([
+        'The idea is empty.',
+        p.dim(
+          'Write what the project is for, who it is for and what it must do in .clara/idea.md, or save a file as the idea with clara idea --from <file>. Then clara plan asks an agent for a plan from it.',
+        ),
+      ]);
+      return 0;
+    }
+    context.out(found.text.trimEnd().split('\n'));
+    return 0;
+  }
+  const text = await readIdea(context, input.from);
+  const saved = await value<{ text: string; exists: boolean; changed: boolean }>(
+    context,
+    'idea.update',
+    { text },
+  );
+  if (context.globals.json) context.json(saved);
+  else if (!saved.changed) context.out(['The idea is already this text, so nothing changed.']);
+  else if (!context.globals.quiet) {
+    context.out([
+      `Saved the idea: ${plural(saved.text.split('\n').filter((line) => line.trim() !== '').length, 'line')} in .clara/idea.md.`,
+      p.dim('Run clara plan, and an agent proposes a plan from it.'),
+    ]);
+  }
+  return 0;
+};
+
+const plan: Custom = async (context, input) => {
+  // Loaded when used: it carries the conductor, which no other command here needs.
+  const { runPlan } = await import('./plan.js');
+  return runPlan(context, input);
+};
+
 /** The commands that run their own code, by name. */
 export const CUSTOM: Record<string, Custom> = {
   home,
@@ -971,4 +1071,6 @@ export const CUSTOM: Record<string, Custom> = {
   review,
   approve,
   reject,
+  idea,
+  plan,
 };

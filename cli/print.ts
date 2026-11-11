@@ -189,9 +189,22 @@ export function eventText(event: Event): string {
       return `accepted the ${noteKind(text('kind'))}${quoted(text('title'))}`;
     case 'knowledge_rejected':
       return `rejected the draft ${noteKind(text('kind'))}${quoted(text('title'))}`;
+    case 'plan_applied':
+      return `applied a plan${planned(data)}`;
     default:
       return event.kind.replaceAll('_', ' ');
   }
+}
+
+/** What a `plan_applied` event did: ": 4 new tickets, 1 changed, 1 archived". */
+function planned(data: Record<string, unknown>): string {
+  const many = (key: string) => (Array.isArray(data[key]) ? (data[key] as unknown[]).length : 0);
+  const parts = [
+    many('created') > 0 ? plural(many('created'), 'new ticket') : '',
+    many('changed') > 0 ? `${many('changed')} changed` : '',
+    many('archived') > 0 ? `${many('archived')} archived` : '',
+  ].filter((part) => part !== '');
+  return parts.length === 0 ? '' : `: ${parts.join(', ')}`;
 }
 
 /** The kind a playbook or decision event names; an unknown one reads as a note. */

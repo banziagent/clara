@@ -145,6 +145,15 @@ export function commandHelp(p: Paint, spec: CommandSpec): string[] {
   if (spec.examples?.length) {
     lines.push('', p.bold('Examples'), ...spec.examples.map((example) => `  ${example}`));
   }
+  // `clara plan` is a command and also the word before `plan show`, `plan apply` and the rest.
+  const under = COMMANDS.filter((command) => command.name.startsWith(`${spec.name} `));
+  if (under.length > 0) {
+    lines.push(
+      '',
+      p.bold('Commands under it'),
+      ...helpTable(under.map((command) => [`  ${usageWords(command)}`, summaryOf(command)])),
+    );
+  }
   lines.push('', p.dim('Every command also takes --json, --as, --quiet, --no-color and -C.'));
   return lines;
 }

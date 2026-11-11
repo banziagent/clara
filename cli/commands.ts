@@ -503,6 +503,94 @@ export const COMMANDS: readonly CommandSpec[] = [
 
   // Planning -------------------------------------------------------------------------------
   {
+    name: 'idea',
+    group: 'Planning',
+    summary: 'Show the idea, or save a file as the idea',
+    description:
+      'Prints .clara/idea.md: what the project is for, who it is for and what it must do, in the words of the people who own it. `clara plan` plans from it, and every agent reads its opening before it starts. With --from, the text of a Markdown file becomes the idea, or standard input with `--from -`. The idea is a plain file, so writing .clara/idea.md in your editor does the same.',
+    uses: ['idea.get', 'idea.update'],
+    flags: [
+      {
+        key: 'from',
+        kind: 'text',
+        description: 'A Markdown file whose text becomes the idea; - reads standard input.',
+      },
+    ],
+    examples: ['clara idea', 'clara idea --from notes/idea.md', 'pbpaste | clara idea --from -'],
+  },
+  {
+    name: 'plan',
+    group: 'Planning',
+    summary: 'Ask an agent for a plan from the idea, to review and apply',
+    description:
+      "Starts an agent, read-only, with the idea, the tickets on the board and the accepted playbooks and decisions, and asks it for a plan: epics, stories with acceptance criteria, sizes, labels and dependencies, a suggested split into sprints, the risks and the open questions. The plan is kept on this machine, in .clara/.local, and nothing reaches the board until you apply it: read it with `clara plan show`, change or leave out items with `clara plan edit`, then `clara plan apply` creates everything in one commit. With --update, the agent compares the idea with the board instead, and proposes what to add, what to change and which tickets are now obsolete. The agent is the one named with --agent, else the board's routing rule for every ticket, else claude. It can read the repository and the board and can change neither; a plan run counts toward conductor.daily_budget_usd and stops at the board's limits on time, turns and spend, and Ctrl-C stops it. Exits 0 when the agent proposed a plan.",
+    uses: ['idea.get', 'knowledge.list', 'plan.show'],
+    flags: [
+      {
+        key: 'update',
+        kind: 'switch',
+        description: 'Compare the idea with the board and propose what to add, change and archive.',
+      },
+      {
+        key: 'agent',
+        kind: 'text',
+        description: 'The agent that plans, by name, such as claude.',
+      },
+      {
+        key: 'model',
+        kind: 'text',
+        description: "The model it uses, instead of its profile's.",
+      },
+    ],
+    examples: ['clara plan', 'clara plan --update', 'clara plan --agent claude --model opus'],
+  },
+  {
+    name: 'plan show',
+    group: 'Planning',
+    op: 'plan.show',
+    args: [{ key: 'id', optional: true }],
+    examples: ['clara plan show', 'clara plan show 01JDQ3', 'clara plan show --json'],
+  },
+  {
+    name: 'plan edit',
+    group: 'Planning',
+    op: 'plan.edit',
+    args: [{ key: 'item' }],
+    shorts: { labels: 'l' },
+    examples: [
+      'clara plan edit S4 --points 3',
+      'clara plan edit S7 --skip',
+      'clara plan edit S7 --no-skip',
+      'clara plan edit S2 --depends-on S1 --sprint 1',
+      'clara plan edit E2 --title "Billing and invoices"',
+      'clara plan edit GEN-9 --skip',
+    ],
+  },
+  {
+    name: 'plan apply',
+    group: 'Planning',
+    op: 'plan.apply',
+    args: [{ key: 'id', optional: true }],
+    examples: [
+      'clara plan apply',
+      'clara plan apply --status backlog',
+      'clara plan apply --no-sprints',
+    ],
+  },
+  {
+    name: 'plan discard',
+    group: 'Planning',
+    op: 'plan.discard',
+    args: [{ key: 'id', optional: true }],
+    examples: ['clara plan discard', 'clara plan discard 01JDQ3'],
+  },
+  {
+    name: 'plan list',
+    group: 'Planning',
+    op: 'plan.list',
+    examples: ['clara plan list', 'clara plan list --status review'],
+  },
+  {
     name: 'docs list',
     group: 'Planning',
     op: 'knowledge.list',
@@ -662,7 +750,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Agents',
     summary: 'Serve the board to a coding agent over MCP',
     description:
-      "Speaks the Model Context Protocol on standard input and output, for a coding agent that starts it. The agent gets the working agreement; seventeen tools to find ready work, claim it, read its context, checkpoint, block with a question, comment, hand it in for review, and propose a playbook or decision; the idea, a guide and each ticket to read; and four prompts: plan, standup, review and retro. Everything it does is done as agent:<name>, named by --as or CLARA_ACTOR when that names an agent, by the agent's client, or by the tool call; never as a person, and never as another agent. Nothing is deleted over MCP. docs/MCP.md describes every tool, resource and prompt.",
+      "Speaks the Model Context Protocol on standard input and output, for a coding agent that starts it. The agent gets the working agreement; eighteen tools to find ready work, claim it, read its context, checkpoint, block with a question, comment, hand it in for review, and propose a playbook, a decision or a plan; the idea, a guide and each ticket to read; and four prompts: plan, standup, review and retro. Everything it does is done as agent:<name>, named by --as or CLARA_ACTOR when that names an agent, by the agent's client, or by the tool call; never as a person, and never as another agent. Nothing is deleted over MCP. docs/MCP.md describes every tool, resource and prompt.",
     uses: [
       'project.show',
       'idea.get',
