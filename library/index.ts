@@ -137,6 +137,25 @@ export {
   isEmptyPatch,
   type Patch,
 } from './model/patch.js';
+export type {
+  Plan,
+  PlanBoard,
+  PlanChange,
+  PlanContent,
+  PlanEpic,
+  PlanObsolete,
+  PlanStatus,
+  PlanStory,
+} from './model/plan.js';
+export {
+  PLAN_LIMITS,
+  PLAN_STATUSES,
+  planContentShape,
+  planProblems,
+  planSchema,
+  STORY_TYPES,
+  storyOrder,
+} from './model/plan.js';
 export { jsonSchemas } from './model/schemas.js';
 export type {
   Actor,
@@ -220,6 +239,17 @@ export {
 } from './ops/knowledge.js';
 export type { BoardCache } from './ops/load.js';
 export { createBoardCache, loadBoard } from './ops/load.js';
+export type { PlanApplied, PlanShown, PlanStore, PlanSummary } from './ops/plan.js';
+export {
+  planApply,
+  planBoard,
+  planDiscard,
+  planEdit,
+  planList,
+  planPropose,
+  planShow,
+  planStore,
+} from './ops/plan.js';
 export {
   configGet,
   configSet,

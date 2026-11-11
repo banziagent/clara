@@ -50,7 +50,7 @@ and write it back, and the bytes must not change.
 | `activity/<YYYY-MM>.jsonl` | yes | every operation that changes the board |
 | `.gitignore` | yes | `project.init`; `doctor.fix` adds a missing line |
 | `.gitattributes` | yes | `project.init`; `doctor.fix` adds a missing line |
-| `.local/` | no | the disk storage and the undo records |
+| `.local/` | no | the disk storage, undo records, agent runs and plans in review |
 | `.cache/` | no | nothing in this version |
 
 `project.init` writes this `.gitignore`:
@@ -107,6 +107,11 @@ the board.
 | --- | --- |
 | `.local/storage/` | The disk storage's own files: `lock`, `lock.steal`, `journal.json`, `version` and `tmp/`. |
 | `.local/undo/<event id>.json` | One undo record per operation a person ran on this machine. |
+| `.local/runs/<run id>.json` | An agent run's record: its ticket, agent, branch, worktree, state, outcome, attempts, spend and limits (D-113). Beside it, `<run id>.events.jsonl` (its normalised events), `<run id>.log` (the agent's output, secrets hidden) and, while someone asks it to stop, `<run id>.stop`. A plan run's events and output sit here too. |
+| `.local/plan-runs/<run id>.json` | A plan run's record: the agent that `clara plan` asked for a plan, how it ended, what it spent, and the plan it proposed (D-120). |
+| `.local/live/<ticket id>` | The run working that ticket on this machine, so two never start at once; `live/plan` is the plan run going. |
+| `.local/asks/<run id>/<ask id>.json` | A question a guarded run asked before using a tool, and the answer a person gave (D-107). |
+| `.local/plans/<plan id>.json` | A plan an agent proposed, kept for a person to review, edit and apply (D-120). |
 
 A commit on disk takes the lock, writes a journal of every change, applies it, moves the
 version on and removes the journal. If a process stops half way, the next process that takes
@@ -117,6 +122,17 @@ a newline, with the fields `op`, `actor`, `ts`, `events` (the ids the operation 
 `files`. Each entry of `files` has `path`, `before` and `after`: the file's text before and
 after the operation, or `null` when the file did not exist. Clara keeps the last 50 records.
 Operations run by agents get no undo record.
+
+A plan file is pretty-printed JSON with `v: 1`, its `id` (a ULID), `status` (`review`,
+`applied` or `discarded`), `created`, `by`, the `summary`, then `epics`, `stories`, `sprints`,
+`changes`, `obsolete`, `risks` and `questions`. Epics and stories have refs of the plan's own
+(`E1`, `S1`) so that they can name each other before any is a ticket; a story's `epic` and
+`depends_on` take a ref or the id of a ticket on the board, and `sprint` is the number of one of
+the plan's `sprints`. Any item can carry `skip: true`, which leaves it out. Once applied,
+`applied` records `ts`, `by`, `tickets` (each ref and the id it became) and `sprints`. The file
+is written after the board's commit, so the log decides: a plan whose every `plan_applied`
+event was undone is in review again, whatever its file says. Plans never travel with the
+board; the tickets they make do.
 
 ## `config.json`
 
@@ -926,6 +942,7 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `knowledge_proposed` | `knowledge.propose` | no | `kind` (`playbook` or `decision`), `name`, `title` |
 | `knowledge_accepted` | `knowledge.accept` | no | `kind`, `name`, `title` |
 | `knowledge_rejected` | `knowledge.reject` | no | `kind`, `name`, `title`; `reason` when given |
+| `plan_applied` | `plan.apply`, last of the events it writes | no | `plan`: the plan's id, `created`, `changed` and `archived`: ticket ids, `sprints`: the sprint ids it created |
 | `renumbered` | `doctor.fix` | the new id | see below |
 | `repaired` | `doctor.fix` | for `replay` and `conflict` | see below |
 | `migrated` | `project.migrate` | no | `from_version`, `to_version`, `steps`: one sentence per step, `files`: the files written |
@@ -934,7 +951,7 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `undone` | `activity.undo` | no | `events`: the cancelled ids, `op`: the operation undone; `tickets`, sorted, when the cancelled events named any |
 
 These kinds are in the list of known kinds, `EVENT_KINDS`, and no operation in this version
-writes them: `reviewed`, `agent_saved`, `plan_applied`, `imported` and `synced`.
+writes them: `reviewed`, `agent_saved`, `imported` and `synced`.
 
 A reader must accept a kind it does not know. Clara reads such an event like any other and
 replays it by the conventions below.

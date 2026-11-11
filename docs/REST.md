@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. |
-| `POST /api/ops/<name>` | Runs one of the 62 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 68 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 
 Anything else under `/api/` is 404, and any other path is a file of the web app or 404.
@@ -131,6 +131,12 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`knowledge.propose`](#knowledgepropose) | Propose a playbook or decision |  |
 | [`knowledge.accept`](#knowledgeaccept) | Accept a playbook or decision |  |
 | [`knowledge.reject`](#knowledgereject) | Reject a draft playbook or decision |  |
+| [`plan.propose`](#planpropose) | Propose a plan |  |
+| [`plan.list`](#planlist) | List plans | yes |
+| [`plan.show`](#planshow) | Show a plan | yes |
+| [`plan.edit`](#planedit) | Edit a plan |  |
+| [`plan.apply`](#planapply) | Apply a plan |  |
+| [`plan.discard`](#plandiscard) | Discard a plan |  |
 | [`view.list`](#viewlist) | List saved views | yes |
 | [`view.save`](#viewsave) | Save a view |  |
 | [`view.delete`](#viewdelete) | Delete a view |  |
@@ -757,6 +763,88 @@ It takes an empty object, `{}`.
 | `kind` | one of `playbook`, `decision` | yes | playbook or decision. |
 | `name` | string | yes | The file name without .md, such as send-email. |
 | `reason` | string, up to 2000 characters |  | Why it is not wanted, for the log. |
+
+### plan.propose
+
+**Propose a plan.** Saves a plan for a person to review, edit and apply; nothing reaches the board until they do. Give epics and stories short refs of your own (E1, S1), so a story can name its epic and the stories it waits for before any of them exists; a ticket already on the board can be named by its id instead. Stories are small enough for one working session, 1 to 5 points, each with a title that starts with a verb and acceptance criteria a reviewer can check. With an idea already partly on the board, also give `changes` to tickets there and the `obsolete` ones the idea no longer needs. A plan that names a ticket that is not there, or whose stories wait for each other in a circle, is refused with every problem listed.
+
+`POST /api/ops/plan.propose`. Changes the board.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `summary` | string, up to 2000 characters | yes | A paragraph: what the plan builds, and in what order. |
+| `epics` | list of object; up to 20 |  | New epics: each with a ref of your own (E1), a title, a description and labels. |
+| `stories` | list of object; up to 150 |  | New stories: each with a ref (S1), a title starting with a verb, a description, acceptance criteria, points, priority, labels, its epic, what it depends on and its sprint. |
+| `sprints` | list of object; up to 12 |  | The suggested sprints, in order, each with a name and a goal; a story names one by its number, from 1. |
+| `changes` | list of object; up to 100 |  | Changes to tickets on the board: a new title or description, criteria and labels to add, new points, and why. |
+| `obsolete` | list of object; up to 100 |  | Tickets on the board the idea no longer needs, each with why. |
+| `risks` | list of strings, up to 1000 characters; up to 30 |  | What could go wrong, one sentence each. |
+| `questions` | list of strings, up to 1000 characters; up to 30 |  | What a person must decide, one question each. |
+
+### plan.list
+
+**List plans.** The plans on this machine, newest first: those waiting for review, applied and discarded, with how much each holds.
+
+`POST /api/ops/plan.list`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `status` | one of `review`, `applied`, `discarded` |  | Only the plans in review, applied or discarded. Default: all of them. |
+
+### plan.show
+
+**Show a plan.** One plan as proposed and edited, what stops it from being applied, and the tickets on the board it names. Left out, the newest plan waiting for review.
+
+`POST /api/ops/plan.show`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string |  | The plan: its id, or the first characters of it. Left out, the newest plan in review. |
+
+### plan.edit
+
+**Edit a plan.** Changes one item of a plan in review, or leaves it out with `skip`. `null` clears points, the epic or the sprint. Gives back the plan and what still stops it from being applied, which may be nothing.
+
+`POST /api/ops/plan.edit`. Changes the board. Only a person may call it, as the local server does.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string |  | The plan: its id, or the first characters of it. Left out, the newest plan in review. |
+| `item` | string, up to 40 characters | yes | What to change: the ref of an epic or story in the plan, or the id of a ticket the plan changes or marks obsolete. |
+| `skip` | true or false |  | True leaves the item out when the plan is applied; false keeps it. |
+| `title` | string, up to 200 characters |  | One line saying what the work is. |
+| `type` | one of `story`, `task`, `bug`, `chore`, `spike` |  | story, task, bug, chore or spike. |
+| `description` | string, up to 20000 characters |  | The new description, in Markdown. |
+| `criteria` | list of strings, up to 500 characters; up to 20 |  | Acceptance criteria, one sentence each, replacing the ones there; for a change, the ones it adds. |
+| `points` | number from 0 to 1000, or `null` |  | An estimate of size. |
+| `priority` | one of `p0`, `p1`, `p2`, `p3` |  | p0 is the most urgent, p3 the least. |
+| `labels` | list of strings; up to 20 |  | Replace every label with these. |
+| `epic` | string, up to 40 characters, or `null` |  | The epic it belongs to: a ref in the plan, or an epic on the board. |
+| `depends_on` | list of strings, up to 40 characters; up to 50 |  | What it waits for, replacing what is there: refs in the plan, or tickets on the board. |
+| `sprint` | whole number from 1 to 9007199254740991, or `null` |  | The suggested sprint it goes in, by its number in the plan, from 1. |
+| `reason` | string, up to 1000 characters |  | Why the ticket changes, or is no longer needed. |
+
+### plan.apply
+
+**Apply a plan.** Puts a plan on the board in one commit: the suggested sprints that hold kept stories, then the epics, then the stories in the order of what they wait for, then the changes, then the obsolete tickets archived. Items left out are not applied. New tickets are ready, in todo, unless `status` says backlog. A plan is applied once.
+
+`POST /api/ops/plan.apply`. Changes the board. Only a person may call it, as the local server does.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string |  | The plan: its id, or the first characters of it. Left out, the newest plan in review. |
+| `status` | one of `todo`, `backlog` |  | Where the new tickets go: todo, ready for work, or the backlog. |
+| `sprints` | true or false |  | False leaves the suggested sprints out, and the stories in no sprint. |
+
+### plan.discard
+
+**Discard a plan.** Sets a plan in review aside without applying it. It stays on this machine, so `clara plan list` still shows it. Discarding one already discarded changes nothing.
+
+`POST /api/ops/plan.discard`. Changes the board. Only a person may call it, as the local server does.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string |  | The plan: its id, or the first characters of it. Left out, the newest plan in review. |
 
 ### view.list
 

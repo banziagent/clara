@@ -16,6 +16,7 @@ import {
   knowledgePropose,
   knowledgeReject,
 } from './knowledge.js';
+import { planApply, planDiscard, planEdit, planList, planPropose, planShow } from './plan.js';
 import {
   configGet,
   configSet,
@@ -133,6 +134,12 @@ export const OPERATIONS: readonly AnyOperation[] = [
   knowledgePropose,
   knowledgeAccept,
   knowledgeReject,
+  planPropose,
+  planList,
+  planShow,
+  planEdit,
+  planApply,
+  planDiscard,
   viewList,
   viewSave,
   viewDelete,

@@ -136,6 +136,17 @@ export function preamble(body: string): string {
     .trim();
 }
 
+/**
+ * Replaces the text before the first heading, the description of a ticket, and keeps every
+ * section after it as it is. A code block the new text leaves open is closed first.
+ */
+export function setPreamble(body: string, text: string): string {
+  const doc = outline(body);
+  const first = doc.headings[0];
+  const tail = first ? doc.lines.slice(first.line).join('\n') : '';
+  return joinParts([closeFences(text.trim()), tail]);
+}
+
 /** The text under a heading, down to the next heading of the same level, or undefined. */
 export function getSection(body: string, title: string): string | undefined {
   const doc = outline(body);

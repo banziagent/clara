@@ -137,6 +137,29 @@ const OVERRIDES: Record<string, string> = {
     'The seed of the random draws: the same log, seed and day give the same dates. Default 1.',
   'insights.scorecard.since':
     'Only hand-ins and runs this recent: 90m, 24h, 3d or 1w. Default: all of them.',
+  'plan.propose.summary': 'A paragraph: what the plan builds, and in what order.',
+  'plan.propose.epics':
+    'New epics: each with a ref of your own (E1), a title, a description and labels.',
+  'plan.propose.stories':
+    'New stories: each with a ref (S1), a title starting with a verb, a description, acceptance criteria, points, priority, labels, its epic, what it depends on and its sprint.',
+  'plan.propose.sprints':
+    'The suggested sprints, in order, each with a name and a goal; a story names one by its number, from 1.',
+  'plan.propose.changes':
+    'Changes to tickets on the board: a new title or description, criteria and labels to add, new points, and why.',
+  'plan.propose.obsolete': 'Tickets on the board the idea no longer needs, each with why.',
+  'plan.propose.risks': 'What could go wrong, one sentence each.',
+  'plan.propose.questions': 'What a person must decide, one question each.',
+  'plan.list.status': 'Only the plans in review, applied or discarded. Default: all of them.',
+  'plan.edit.type': 'story, task, bug, chore or spike.',
+  'plan.edit.description': 'The new description, in Markdown.',
+  'plan.edit.criteria':
+    'Acceptance criteria, one sentence each, replacing the ones there; for a change, the ones it adds.',
+  'plan.edit.labels': 'Replace every label with these.',
+  'plan.edit.epic': 'The epic it belongs to: a ref in the plan, or an epic on the board.',
+  'plan.edit.depends_on':
+    'What it waits for, replacing what is there: refs in the plan, or tickets on the board.',
+  'plan.edit.sprint': 'The suggested sprint it goes in, by its number in the plan, from 1.',
+  'plan.edit.reason': 'Why the ticket changes, or is no longer needed.',
   'board.at.at':
     'The moment: a date, meaning the end of that day in UTC, or a time with a zone, such as 2026-11-12T15:00:00Z.',
   'knowledge.list.kind': 'Only playbooks, or only decisions. Default: both.',

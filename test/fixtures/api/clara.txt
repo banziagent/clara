@@ -25,6 +25,8 @@ ON_APPROVE
 OPERATIONS
 PACKAGE_NAME
 PERMISSION_PROFILES
+PLAN_LIMITS
+PLAN_STATUSES
 PLAYBOOKS_DIR
 PRIORITIES
 QUERY_FIELDS
@@ -40,6 +42,7 @@ RUN_EVENTS_PAGE
 SPRINTS_DIR
 SPRINT_STATUSES
 STATUSES
+STORY_TYPES
 SYSTEM
 TICKETS_DIR
 TICKET_TYPES
@@ -131,7 +134,18 @@ parseRelease
 parseSprint
 parseTicket
 parseView
+planApply
+planBoard
+planContentShape
+planDiscard
+planEdit
+planList
 planMigration
+planProblems
+planPropose
+planSchema
+planShow
+planStore
 projectInit
 projectMigrate
 projectShow
@@ -171,6 +185,7 @@ sprintPath
 sprintShow
 sprintStart
 sprintUpdate
+storyOrder
 systemEnv
 ticketAnswer
 ticketApprove
