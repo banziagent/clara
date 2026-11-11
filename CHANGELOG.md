@@ -58,7 +58,7 @@ is written by release-please from the commit history.
     the plugin and the block in `AGENTS.md`, and what the board says fenced as information,
     not instructions;
   - context packs: everything a ticket needs, within a size budget (`clara context`,
-    `clara_context`);
+    `clara_context`), with the playbooks and decisions that bear on it;
   - a Claude Code plugin, with the `clara` skill, `/clara:plan`, `/clara:next`,
     `/clara:standup` and `/clara:review`, the MCP server, and a note at the start of each
     session about the ticket you were working on (`clara resume`);
@@ -169,6 +169,14 @@ is written by release-please from the commit history.
   end, the same dates for the same log, seed and day; `clara scorecard` scores each agent
   and model by work finished, first-pass approval, time, runs and spend, and `--export`
   writes each hand-in as a line of JSON for a model router to learn from.
+- Playbooks and decisions (D10, D-119): short notes in `.clara/playbooks` and
+  `.clara/docs/decisions`. An agent proposes one with `clara_knowledge_propose`, and it stays
+  a draft until a person accepts it with `clara docs accept`; `clara docs list`, `show`,
+  `propose` and `reject` do the rest. A note written by hand with no front matter counts as
+  accepted. A context pack now carries the accepted notes that bear on its ticket (it names
+  the ticket, its epic or a dependency, shares a label, or covers a file the work touched),
+  with why each is there, at most five; the project's `docs/conventions.md`; and the files
+  each finished dependency changed, which a hand-in now records from the checkout.
 - `clara board --at <when>`: the board as it stood at a past moment, replayed from the log,
   each ticket with the status, title, assignee and points it had then. The same reading is
   `board.at` over REST and the SDK.

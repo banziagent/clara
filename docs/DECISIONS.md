@@ -890,3 +890,28 @@ The settings view gains two sections. *Agent runs*: the base branch; what approv
 **Why.** D11 says all of this is arithmetic over the event log, and the log is the one record every clone shares. Run files are local (D-113), but `run_started` and `run_finished` are in the log, so a scorecard read on any machine agrees. Nearest-rank percentiles never invent a duration, and they fit a team whose window holds a dozen tickets. A forecast that moves each time it is asked is noise; with a fixed seed it changes only when the work changes. Counting tickets rather than points keeps unestimated work in the forecast, and Clara's work is mostly sized by agents and people who split work small. A cycle's spend counts the run that blocked as well as the one that handed in, because the blocked run was part of what finishing cost. First-pass rate is judged on first hand-ins only, so an agent that fixes review comments is not counted twice. The export is hand-ins rather than tickets, because a router chooses an agent and model per attempt.
 
 **Rejected.** Averages for cycle and lead time (one ticket left open for a month moves them more than everything else). Forecasting from points (unestimated tickets would vanish from it) and from a straight-line velocity (it gives one date with no idea of how sure it is). An unseeded forecast (the proof asks that forecasts be stable under a fixed seed). Reading run records from `.clara/.local` for the scorecard (another machine would score the same agent differently). Counting a person's own work in the scorecard (D11 scores agents and models; a person is not routed). A separate snapshot store for replay (the log is the snapshot store; C4.5).
+
+
+### D-119. Playbooks and decisions: drafts an agent proposes, notes a person accepts, matched to work by what the board states
+
+**What.** A note is a Markdown file: a playbook in `.clara/playbooks/<name>.md`, how to do something in this project, or a decision in `.clara/docs/decisions/<name>.md`, a choice made and why. Front matter gives its title, `status` (`draft` or `accepted`), and what it is about: `tickets`, `labels` and `files`, where a file is a path, a folder ending in `/`, or a pattern with `*` and `**`. It also records who proposed it, who accepted it and when. A file with no front matter is a note a person wrote by hand, accepted as it stands and titled by its first heading. Five operations:
+- `knowledge.propose` writes a draft. It is open to people and agents at every door, and over MCP it is the `clara_knowledge_propose` tool, the seventeenth. A name is made from the title, numbered when taken, and a name given that is taken is refused.
+- `knowledge.accept` and `knowledge.reject` are a person's. Accepting twice changes nothing. Rejecting removes a draft, with the reason in the log, and refuses an accepted note: that is edited or deleted as a file.
+- `knowledge.list` and `knowledge.get` read. They are for people and agents, but not over MCP.
+
+The log records `knowledge_proposed`, `knowledge_accepted` and `knowledge_rejected`.
+
+A context pack carries the accepted notes that bear on its ticket, scored by what ties them to it:
+- naming the ticket, 8;
+- its epic or parent, 5;
+- a dependency, 3;
+- each shared label, 2, at most three;
+- a path covering a file the work touched, 2.
+
+Ties go to decisions, then the newest accepted, then the name. At most five notes reach a pack, each cut at 2,000 characters, and each says why it is there. More than five are counted in `omitted`. "The files the work touched" are new too: a hand-in (`completed`) now records the files its branch changed against `conductor.base_branch`, at most 300, read from the checkout when there is one. A pack lists them for each finished dependency, at most 40. `.clara/docs/conventions.md`, when it exists, joins every pack, cut at 1,500 characters.
+
+In the CLI the five are `clara docs list|show|propose|accept|reject`, in a new *Planning* group, placed before *Sprints and releases* because planning comes before scheduling. They are named like the `view` family, a noun and a verb, because `clara accept` alone would read as accepting a ticket.
+
+**Why.** D10 asks for this: short notes, proposed by agents, drafts until a person accepts them, and relevance from "explicit links, labels, epics and file overlap. No embeddings and no model call." Weights in a fixed order make the choice explainable: "names GEN-12" is a reason a person can check, and the same board always gives the same pack. An agent writes a playbook after finding out the hard way how something works. It is the only knowledge operation the agent needs during its work, so it is the only one on MCP, keeping the tool list at twenty or fewer (D5). A person accepts, because a note joins every future agent's context, and ticket text is hostile (D15). Recording the touched files on the hand-in, rather than reading git when the pack is built, gives every clone and the hosted app the same answer. The log is shared and the checkout is not. Rejecting removes the file because a draft nobody wants is noise in a folder people read, and git history keeps its text.
+
+**Rejected.** Embeddings or a model call to choose notes (D10 forbids both). Letting agents accept notes (a stranger's ticket text could then write itself into every future context). Reading the touched files from git at pack time (the hosted app has no checkout, and two clones would build different packs). One folder for both kinds (the spec's layout puts decisions under `docs/` with specs and retros). A `status: rejected` kept in the folder (the log already says what was rejected and why). Top-level `clara accept` (it collides with reviewing a ticket).

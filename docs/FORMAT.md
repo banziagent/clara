@@ -23,6 +23,10 @@ and write it back, and the bytes must not change.
   releases/v0.2.0.md       one file per release
   agents/claude.md         one file per agent profile
   views/my-bugs.json       one file per saved view
+  playbooks/run-migrations.md          one file per playbook
+  docs/decisions/tokens-are-hashed.md  one file per decision
+  docs/conventions.md      how the project works, free Markdown
+  idea.md                  what the project is for, free Markdown
   activity/2026-11.jsonl   the activity log, one file per month
   .gitignore
   .gitattributes
@@ -39,6 +43,10 @@ and write it back, and the bytes must not change.
 | `releases/<ID>.md` | yes | `release.create`, `release.ship` |
 | `agents/<name>.md` | yes | people, by hand. No operation writes agent profiles. |
 | `views/<name>.json` | yes | `view.save`; `view.delete` removes the file |
+| `playbooks/<name>.md` | yes | `knowledge.propose` writes a draft, `knowledge.accept` accepts it, `knowledge.reject` removes a draft; people, by hand |
+| `docs/decisions/<name>.md` | yes | the same operations as playbooks; people, by hand |
+| `docs/conventions.md` | yes | people, by hand. No operation writes it. |
+| `idea.md` | yes | `idea.update`; people, by hand |
 | `activity/<YYYY-MM>.jsonl` | yes | every operation that changes the board |
 | `.gitignore` | yes | `project.init`; `doctor.fix` adds a missing line |
 | `.gitattributes` | yes | `project.init`; `doctor.fix` adds a missing line |
@@ -747,6 +755,52 @@ What Clara can do for a custom agent, and what it cannot:
 - **No reviews.** A review is read-only, and a command cannot be held to that, so a custom agent
   is never started as a reviewer.
 
+## Playbooks and decisions
+
+Short Markdown notes agents learn from (D10). A playbook, `playbooks/<name>.md`, says how to do
+something in this project. A decision, `docs/decisions/<name>.md`, says what was chosen and why.
+Agents propose them with `clara_knowledge_propose`, which writes a draft; a person accepts or
+rejects it (`clara docs accept`, `clara docs reject`). Only an accepted note reaches an agent's
+context pack, and only when it bears on the ticket.
+
+```markdown
+---
+title: Sign-in tokens are stored hashed
+status: accepted
+labels: [auth]
+tickets: [GEN-4]
+files: [src/auth/]
+proposed_by: agent:claude
+created: 2026-11-18T10:02:11Z
+accepted: 2026-11-18T16:40:03Z
+accepted_by: sherwin
+---
+
+Only the SHA-256 of a sign-in token is kept, so a copy of the table signs nobody in.
+```
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `title` | text, 1 to 200 characters | required | |
+| `status` | `draft` or `accepted` | `accepted` | A note written by hand is accepted; one an agent proposes is a draft. |
+| `labels` | list of labels, at most 20 | `[]` | Tickets with one of these labels get the note. |
+| `tickets` | list of ticket ids, at most 50 | `[]` | The tickets and epics it is about. The ticket, its epic or parent, and tickets that depend on one of these get the note. |
+| `files` | list of paths, at most 50 | `[]` | Paths in the repository it is about: a file, a folder ending in `/`, or a pattern where `*` is any part of one name and `**` any number of folders. A ticket gets the note when its last hand-in, or a finished dependency's, changed a matching file. |
+| `proposed_by` | actor | none | Who proposed it. |
+| `created` | timestamp | none | When it was proposed. |
+| `accepted` | timestamp | none | When a person accepted it. |
+| `accepted_by` | actor | none | Who accepted it. |
+
+A note with no front matter at all is accepted, and its title is its first `# ` heading, or its
+name. The file name is the note's name, a slug. Clara keeps keys it does not know.
+
+Which notes a context pack carries is arithmetic, not a model call. Each match scores: the note
+names the ticket (8), its epic or parent (5), one of its dependencies (3), a label they share (2
+each, at most three), a path the ticket's work touched (2). The five with the highest scores go
+in, decisions before playbooks on a tie, then the most recently accepted; each is cut at 2,000
+characters and the pack says what it left out. `docs/conventions.md`, when there is one, goes in
+every pack, cut at 1,500 characters.
+
 ## Saved views
 
 `views/<name>.json`:
@@ -849,7 +903,7 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `answered` | `ticket.answer` | yes | `from: "blocked"`, `to: "in_progress"`, `answer`; `question` when the ticket had one |
 | `commented` | `ticket.comment` | yes | `text`; `mentions` when the text mentions anyone |
 | `checkpointed` | `ticket.checkpoint` | yes | `handoff: true` when the Handoff changed; `ticked` and `unticked`, the criteria numbers, when given |
-| `completed` | `ticket.complete` | yes | `from: "in_progress"`, `to: "in_review"`, `summary`; `commit` and `pr` when given |
+| `completed` | `ticket.complete` | yes | `from: "in_progress"`, `to: "in_review"`, `summary`; `commit` and `pr` when given; `files`, the paths the ticket's branch changed against `conductor.base_branch` (at most 300), when Clara could read them |
 | `verified` | `verify.record` | yes | `commit`, `passed`, `results`: one `{name, passed, exit_code, duration_ms, tail}` per check, where `tail` is the last 4000 characters of a failing check's output, with secrets hidden as `[hidden]`, and empty for a passing check (D-059) |
 | `approved` | `ticket.approve`; `ticket.move` by a person from `in_review` to `done`; Clara (`system`) when checks pass in `gates` mode | yes | `from: "in_review"`, `to: "done"`; `self: true` when a person approved their own work; `note` when given; `via: "gates"` when the checks approved it |
 | `changes_requested` | `ticket.request_changes` | yes | `from: "in_review"`, `to: "in_progress"`, `note` |
@@ -868,6 +922,10 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `config_changed` | `config.set` | no | `setting`, `old_value`, `new_value`; `old_value` is `null` when the setting was not in the file, and `new_value` is `null` when it was removed |
 | `view_saved` | `view.save` | no | `view`, `query` |
 | `view_deleted` | `view.delete` | no | `view` |
+| `doc_saved` | `idea.update` | no | `path`: `idea.md` |
+| `knowledge_proposed` | `knowledge.propose` | no | `kind` (`playbook` or `decision`), `name`, `title` |
+| `knowledge_accepted` | `knowledge.accept` | no | `kind`, `name`, `title` |
+| `knowledge_rejected` | `knowledge.reject` | no | `kind`, `name`, `title`; `reason` when given |
 | `renumbered` | `doctor.fix` | the new id | see below |
 | `repaired` | `doctor.fix` | for `replay` and `conflict` | see below |
 | `migrated` | `project.migrate` | no | `from_version`, `to_version`, `steps`: one sentence per step, `files`: the files written |
@@ -876,8 +934,7 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `undone` | `activity.undo` | no | `events`: the cancelled ids, `op`: the operation undone; `tickets`, sorted, when the cancelled events named any |
 
 These kinds are in the list of known kinds, `EVENT_KINDS`, and no operation in this version
-writes them: `reviewed`, `agent_saved`, `doc_saved`, `knowledge_proposed`, `knowledge_accepted`,
-`plan_applied`, `imported` and `synced`.
+writes them: `reviewed`, `agent_saved`, `plan_applied`, `imported` and `synced`.
 
 A reader must accept a kind it does not know. Clara reads such an event like any other and
 replays it by the conventions below.
@@ -1108,6 +1165,7 @@ in code.
 | `clara/schemas/sprint.schema.json` | Clara sprint | the front matter of `sprints/<ID>.md` |
 | `clara/schemas/release.schema.json` | Clara release | the front matter of `releases/<ID>.md` |
 | `clara/schemas/agent.schema.json` | Clara agent profile | the front matter of `agents/<name>.md` |
+| `clara/schemas/note.schema.json` | Clara note | the front matter of `playbooks/<name>.md` and `docs/decisions/<name>.md` |
 | `clara/schemas/view.schema.json` | Clara saved view | `views/<name>.json` |
 | `clara/schemas/event.schema.json` | Clara activity event | one line of `activity/<YYYY-MM>.jsonl` |
 
