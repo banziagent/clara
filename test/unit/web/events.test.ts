@@ -266,4 +266,22 @@ describe('eventParts', () => {
     expect(eventText(event('doc_saved', { path: 'idea.md' }, 'ada', null))).toBe('edited the idea');
     expect(eventText(event('doc_saved', { path: 'notes.md' }, 'ada', null))).toBe('saved notes.md');
   });
+
+  it('names the playbook or decision proposed, accepted or rejected, and keeps the reason', () => {
+    const playbook = { kind: 'playbook', name: 'run-migrations', title: 'Run migrations' };
+    expect(eventText(event('knowledge_proposed', playbook, 'agent:claude', null))).toBe(
+      'proposed a playbook: “Run migrations”',
+    );
+    expect(
+      eventText(event('knowledge_accepted', { ...playbook, kind: 'decision' }, 'ada', null)),
+    ).toBe('accepted the decision: “Run migrations”');
+    const rejected = event(
+      'knowledge_rejected',
+      { ...playbook, reason: 'The README says it.' },
+      'ada',
+      null,
+    );
+    expect(eventText(rejected, 80, false)).toBe('rejected the draft playbook');
+    expect(eventNote(rejected)).toBe('The README says it.');
+  });
 });

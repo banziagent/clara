@@ -16,10 +16,12 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Setup:** [`init`](#clara-init), [`doctor`](#clara-doctor), [`migrate`](#clara-migrate), [`config`](#clara-config), [`completion`](#clara-completion), [`demo`](#clara-demo), [`trust`](#clara-trust)
 - **Tickets:** [`add`](#clara-add), [`show`](#clara-show), [`context`](#clara-context), [`list`](#clara-list), [`edit`](#clara-edit), [`move`](#clara-move), [`assign`](#clara-assign), [`claim`](#clara-claim), [`release`](#clara-release), [`block`](#clara-block), [`answer`](#clara-answer), [`comment`](#clara-comment), [`checkpoint`](#clara-checkpoint), [`complete`](#clara-complete), [`link`](#clara-link), [`unlink`](#clara-unlink), [`rank`](#clara-rank), [`archive`](#clara-archive), [`restore`](#clara-restore), [`undo`](#clara-undo), [`open`](#clara-open)
 - **Review:** [`verify`](#clara-verify), [`review`](#clara-review), [`approve`](#clara-approve), [`request-changes`](#clara-request-changes), [`reject`](#clara-reject)
-- **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`stats`](#clara-stats), [`forecast`](#clara-forecast), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
+- **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
+- **Planning:** [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
-- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`scorecard`](#clara-scorecard), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
+- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
+- **Numbers:** [`stats`](#clara-stats), [`forecast`](#clara-forecast), [`scorecard`](#clara-scorecard)
 
 ## Global flags
 
@@ -270,7 +272,7 @@ Gather what a ticket needs, as an agent reads it.
 clara context <id> [flags]
 ```
 
-Everything worth reading before starting a ticket, within a size budget in characters: the ticket, its criteria and handoff note, open review notes, answered questions, what each dependency delivered, the epic, the opening of the idea, recent comments and the checks. Built from links, the epic and the activity log; nothing is guessed. When something does not fit, `omitted` says what was left out.
+Everything worth reading before starting a ticket, within a size budget in characters: the ticket, its criteria and handoff note, open review notes, answered questions, what each dependency delivered and which files it changed, the epic, the accepted playbooks and decisions that bear on it, the conventions, the opening of the idea, recent comments and the checks. Built from links, the epic, labels, the files work touched and the activity log; nothing is guessed. When something does not fit, `omitted` says what was left out.
 
 | Flag | What it does |
 | --- | --- |
@@ -805,54 +807,6 @@ clara standup --since 3d
 
 Runs `project.standup`.
 
-### clara stats
-
-How work flowed: done, cycle time, lead time, velocity.
-
-```
-clara stats [flags]
-```
-
-How work moved over recent days, read from the log: tickets and points done, done a week, cycle time (first in progress to done) and lead time (created to done), time in review and blocked, each as the 50th, 85th and 95th percentile in days; the work in progress now; the velocity of closed sprints; and the tickets in each status at the end of each day.
-
-| Flag | What it does |
-| --- | --- |
-| `--days <n>` | How many days to look back over, today included. Default 28. |
-
-```sh
-clara stats
-clara stats --days 90
-clara stats --json
-```
-
-Runs `insights.flow`.
-
-### clara forecast
-
-Forecast when work will be done.
-
-```
-clara forecast [query...] [flags]
-```
-
-When the work left is likely to be done, from a Monte Carlo simulation over the tickets done each day of recent history: the dates by which 50, 80 and 95 percent of simulated futures finished. The work is a sprint, the open tickets a query matches, or both; without either, the active sprint, else every open ticket outside the backlog. Epics are not counted as work. A sprint with an end date also gets the chance of finishing by it. The random draws are seeded, so the same log, seed and day give the same dates.
-
-| Flag | What it does |
-| --- | --- |
-| `--sprint <text>` | The sprint whose work is left: 3 or S3. Default: the active sprint, unless a query is given. |
-| `--history-days <n>` | How many past days, today included, the pace is drawn from. Default 28. |
-| `--trials <n>` | How many futures to simulate, 100 to 100000. Default 10000. |
-| `--seed <n>` | The seed of the random draws: the same log, seed and day give the same dates. Default 1. |
-
-```sh
-clara forecast
-clara forecast --sprint 4
-clara forecast epic:GEN-4
-clara forecast --seed 7 --history-days 14
-```
-
-Runs `insights.forecast`.
-
 ### clara log
 
 Show the activity log.
@@ -935,6 +889,109 @@ clara serve --port 8080 --json
 ```
 
 Runs `board.get`, `activity.list`.
+
+## Planning
+
+### clara docs list
+
+List playbooks and decisions.
+
+```
+clara docs list [flags]
+```
+
+The playbooks in `.clara/playbooks` and the decisions in `.clara/docs/decisions`, drafts that wait for a person first, then by kind and name. Only accepted notes reach an agent’s context pack.
+
+| Flag | What it does |
+| --- | --- |
+| `--kind <kind>` | Only playbooks, or only decisions. Default: both. |
+| `--status <status>` | Only drafts, or only accepted notes. Default: both. |
+
+```sh
+clara docs list
+clara docs list --status draft
+clara docs list --kind decision
+```
+
+Runs `knowledge.list`.
+
+### clara docs show
+
+Read a playbook or decision.
+
+```
+clara docs show <kind> <name>
+```
+
+One note with its text, whether it is accepted or still a draft, and what it is about: tickets, labels and paths.
+
+```sh
+clara docs show playbook run-migrations
+clara docs show decision tokens-are-hashed
+```
+
+Runs `knowledge.get`.
+
+### clara docs propose
+
+Propose a playbook or decision.
+
+```
+clara docs propose <kind> <title...> --body <text> [flags]
+```
+
+Writes a draft note for a person to accept: a playbook, how to do something in this project that you had to work out, or a decision, a choice made and why. Keep it short and specific. Name the tickets, labels and paths it is about, so it reaches the agents that need it once a person accepts it.
+
+| Flag | What it does |
+| --- | --- |
+| `--body <text>` | The note, in Markdown. Short and specific: what to do or what was decided, and why. Required. |
+| `--name <text>` | The file name without .md: letters, digits, dots, dashes and underscores. Default: made from the title. |
+| `-l, --labels <a,b,...>` | Labels it bears on: tickets with one of them get the note in their context. Separate them with commas. |
+| `--tickets <a,b,...>` | Tickets and epics it is about, and the work under them: 12, gen-12 or GEN-12. Separate them with commas. |
+| `--files <a,b,...>` | Paths in the repository it is about: a file, a folder ending in /, or a pattern with * and **, such as src/**/*.test.ts. Separate them with commas. |
+
+```sh
+clara docs propose playbook "Run the migrations" --files migrations/ -l db --body "Run npm run migrate before the tests; the test database starts empty."
+clara docs propose decision "Sign-in tokens are stored hashed" --tickets 12 --body "Only the hash is kept, so a leaked table signs nobody in."
+```
+
+Runs `knowledge.propose`.
+
+### clara docs accept
+
+Accept a playbook or decision.
+
+```
+clara docs accept <kind> <name>
+```
+
+Accepts a draft note, so it reaches the context packs of the agents it bears on. Accepting a note already accepted changes nothing.
+
+```sh
+clara docs accept playbook run-migrations
+```
+
+Runs `knowledge.accept`.
+
+### clara docs reject
+
+Reject a draft playbook or decision.
+
+```
+clara docs reject <kind> <name> [flags]
+```
+
+Removes a draft note a person does not want, with the reason in the log. Git history keeps its text. An accepted note is not rejected: edit or delete its file instead.
+
+| Flag | What it does |
+| --- | --- |
+| `--reason <text>` | Why it is not wanted, for the log. |
+
+```sh
+clara docs reject playbook run-migrations --reason "The README already says this"
+```
+
+Runs `knowledge.reject`.
 
 ## Sprints and releases
 
@@ -1208,7 +1265,7 @@ Serve the board to a coding agent over MCP.
 clara mcp
 ```
 
-Speaks the Model Context Protocol on standard input and output, for a coding agent that starts it. The agent gets the working agreement; sixteen tools to find ready work, claim it, read its context, checkpoint, block with a question, comment, and hand it in for review; the idea, a guide and each ticket to read; and four prompts: plan, standup, review and retro. Everything it does is done as agent:&lt;name>, named by --as or CLARA_ACTOR when that names an agent, by the agent's client, or by the tool call; never as a person, and never as another agent. Nothing is deleted over MCP. docs/MCP.md describes every tool, resource and prompt.
+Speaks the Model Context Protocol on standard input and output, for a coding agent that starts it. The agent gets the working agreement; seventeen tools to find ready work, claim it, read its context, checkpoint, block with a question, comment, hand it in for review, and propose a playbook or decision; the idea, a guide and each ticket to read; and four prompts: plan, standup, review and retro. Everything it does is done as agent:&lt;name>, named by --as or CLARA_ACTOR when that names an agent, by the agent's client, or by the tool call; never as a person, and never as another agent. Nothing is deleted over MCP. docs/MCP.md describes every tool, resource and prompt.
 
 ```sh
 clara mcp
@@ -1301,29 +1358,6 @@ clara runs --json
 ```
 
 Runs `run.list`.
-
-### clara scorecard
-
-How each agent and model did: finished, first-pass rate, time and spend.
-
-```
-clara scorecard [flags]
-```
-
-How each agent did, per agent and model, read from the log: work handed in and finished, the share approved the first time it was judged, average hours from the claim to the approved hand-in, runs and their spend, spend per finished ticket and per point. Also every hand-in with its verdict, the outcome-labelled rows a model router can learn from. Only agents are scored.
-
-| Flag | What it does |
-| --- | --- |
-| `--since <text>` | Only hand-ins and runs this recent: 90m, 24h, 3d or 1w. Default: all of them. |
-| `--export` | Print every hand-in as a line of JSON, with its verdict, model, time and spend, for a model router to learn from. |
-
-```sh
-clara scorecard
-clara scorecard --since 2w
-clara scorecard --export > hand-ins.jsonl
-```
-
-Runs `insights.scorecard`.
 
 ### clara logs
 
@@ -1422,6 +1456,79 @@ clara resume --as agent:claude --quiet
 
 Runs `ticket.list`.
 
+## Numbers
+
+### clara stats
+
+How work flowed: done, cycle time, lead time, velocity.
+
+```
+clara stats [flags]
+```
+
+How work moved over recent days, read from the log: tickets and points done, done a week, cycle time (first in progress to done) and lead time (created to done), time in review and blocked, each as the 50th, 85th and 95th percentile in days; the work in progress now; the velocity of closed sprints; and the tickets in each status at the end of each day.
+
+| Flag | What it does |
+| --- | --- |
+| `--days <n>` | How many days to look back over, today included. Default 28. |
+
+```sh
+clara stats
+clara stats --days 90
+clara stats --json
+```
+
+Runs `insights.flow`.
+
+### clara forecast
+
+Forecast when work will be done.
+
+```
+clara forecast [query...] [flags]
+```
+
+When the work left is likely to be done, from a Monte Carlo simulation over the tickets done each day of recent history: the dates by which 50, 80 and 95 percent of simulated futures finished. The work is a sprint, the open tickets a query matches, or both; without either, the active sprint, else every open ticket outside the backlog. Epics are not counted as work. A sprint with an end date also gets the chance of finishing by it. The random draws are seeded, so the same log, seed and day give the same dates.
+
+| Flag | What it does |
+| --- | --- |
+| `--sprint <text>` | The sprint whose work is left: 3 or S3. Default: the active sprint, unless a query is given. |
+| `--history-days <n>` | How many past days, today included, the pace is drawn from. Default 28. |
+| `--trials <n>` | How many futures to simulate, 100 to 100000. Default 10000. |
+| `--seed <n>` | The seed of the random draws: the same log, seed and day give the same dates. Default 1. |
+
+```sh
+clara forecast
+clara forecast --sprint 4
+clara forecast epic:GEN-4
+clara forecast --seed 7 --history-days 14
+```
+
+Runs `insights.forecast`.
+
+### clara scorecard
+
+How each agent and model did: finished, first-pass rate, time and spend.
+
+```
+clara scorecard [flags]
+```
+
+How each agent did, per agent and model, read from the log: work handed in and finished, the share approved the first time it was judged, average hours from the claim to the approved hand-in, runs and their spend, spend per finished ticket and per point. Also every hand-in with its verdict, the outcome-labelled rows a model router can learn from. Only agents are scored.
+
+| Flag | What it does |
+| --- | --- |
+| `--since <text>` | Only hand-ins and runs this recent: 90m, 24h, 3d or 1w. Default: all of them. |
+| `--export` | Print every hand-in as a line of JSON, with its verdict, model, time and spend, for a model router to learn from. |
+
+```sh
+clara scorecard
+clara scorecard --since 2w
+clara scorecard --export > hand-ins.jsonl
+```
+
+Runs `insights.scorecard`.
+
 ## Error codes
 
 Every error has one of these codes, a message that says what happened, and a hint that says what to do next.
@@ -1466,6 +1573,7 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `STALE_EDIT` | `refused` | 3 | The text changed since the edit began, so saving would lose that change. |
 | `LAND_BLOCKED` | `refused` | 3 | The approved work cannot be landed as the board says, as things stand. |
 | `CONFIRM_NEEDED` | `refused` | 3 | This discards work, so it needs a yes first. |
+| `NOTE_STATUS` | `refused` | 3 | Only a draft playbook or decision can be rejected. |
 | `NO_BOARD` | `error` | 1 | There is no Clara board here. |
 | `BOARD_EXISTS` | `error` | 1 | A Clara board already exists here. |
 | `NOT_FOUND` | `error` | 1 | No such ticket, sprint, agent or file. |

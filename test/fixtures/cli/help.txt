@@ -44,16 +44,21 @@ Review
   reject <id> <note...>           Reject work in review
 
 Flow
-  next                 Find the next ticket to work on
-  board [query...]     Show the board in columns
-  inbox                Show what needs you
-  standup              What was done, what is in progress and what is stuck
-  stats                How work flowed: done, cycle time, lead time, velocity
-  forecast [query...]  Forecast when work will be done
-  log [ticket]         Show the activity log
-  search <text...>     Find tickets by the words in their id, title or description
-  status               Show the board
-  serve                Open the board in a browser, from this machine only
+  next              Find the next ticket to work on
+  board [query...]  Show the board in columns
+  inbox             Show what needs you
+  standup           What was done, what is in progress and what is stuck
+  log [ticket]      Show the activity log
+  search <text...>  Find tickets by the words in their id, title or description
+  status            Show the board
+  serve             Open the board in a browser, from this machine only
+
+Planning
+  docs list                       List playbooks and decisions
+  docs show <kind> <name>         Read a playbook or decision
+  docs propose <kind> <title...>  Propose a playbook or decision
+  docs accept <kind> <name>       Accept a playbook or decision
+  docs reject <kind> <name>       Reject a draft playbook or decision
 
 Sprints and releases
   sprint create [name...]        Plan a sprint
@@ -79,12 +84,16 @@ Agents
   start <id>            Start an agent on a ticket and see it through to review
   work                  Let agents work every ready ticket, several at once, in dependency order
   runs [ticket]         List the agent runs on this machine, newest first
-  scorecard             How each agent and model did: finished, first-pass rate, time and spend
   logs <run>            Show what an agent did in a run, and follow it with -f
   stop <run>            Stop a run going on this machine, from any terminal
   allow <id> [note...]  Let an agent use a tool it asked for
   deny <id> [note...]   Refuse a tool an agent asked for
   resume                What you were in the middle of, with its last handoff note
+
+Numbers
+  stats                How work flowed: done, cycle time, lead time, velocity
+  forecast [query...]  Forecast when work will be done
+  scorecard            How each agent and model did: finished, first-pass rate, time and spend
 
 Global flags
   --json        Print data as JSON.

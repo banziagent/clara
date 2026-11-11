@@ -335,6 +335,22 @@ describe('eventText', () => {
     ['release_shipped', { release: 'v0.3.0' }, 'shipped release v0.3.0'],
     ['view_saved', { view: 'mine' }, 'saved view mine'],
     ['view_deleted', { view: 'mine' }, 'deleted view mine'],
+    [
+      'knowledge_proposed',
+      { kind: 'playbook', name: 'run-migrations', title: 'Run migrations' },
+      'proposed a playbook: "Run migrations"',
+    ],
+    [
+      'knowledge_accepted',
+      { kind: 'decision', title: 'Tokens are hashed' },
+      'accepted the decision: "Tokens are hashed"',
+    ],
+    [
+      'knowledge_rejected',
+      { kind: 'playbook', title: 'Run migrations', reason: 'Already in the README' },
+      'rejected the draft playbook: "Run migrations"',
+    ],
+    ['knowledge_proposed', { kind: 'spell' }, 'proposed a note'],
     ['claimed', undefined, 'claimed'],
     ['board_created', undefined, 'board created'],
     ['config_changed', { key: 'x' }, 'config changed'],

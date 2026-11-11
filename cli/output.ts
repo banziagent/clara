@@ -9,6 +9,7 @@
 import { contextMarkdown } from '../library/context/render.js';
 import type { Event, Release, Sprint, Ticket, View } from '../library/model/types.js';
 import type { ContextPack } from '../library/ops/context.js';
+import type { NoteOut, NoteSummary } from '../library/ops/knowledge.js';
 import type { CommandSpec } from './commands.js';
 import {
   colourPriority,
@@ -138,7 +139,7 @@ export function readable(
     case 'migrate':
       return migrate(pr, input, value);
     default:
-      return groupOutput(context, spec, value, hint);
+      return groupOutput(context, spec, input, value, hint);
   }
 }
 
@@ -370,10 +371,12 @@ function migrate(pr: Printer, input: Value, value: Value): string[] {
 function groupOutput(
   context: Context,
   spec: CommandSpec,
+  input: Value,
   value: Value,
   hint: (line: string) => string[],
 ): string[] {
   const pr = context.printer;
+  const quiet = context.globals.quiet;
   const p = pr.paint;
   const sprint = value.sprint as Sprint | undefined;
   const release = value.release as Release | undefined;
@@ -494,9 +497,78 @@ function groupOutput(
     }
     case 'view delete':
       return [`Deleted view ${p.bold(String((value.deleted as string | undefined) ?? ''))}.`];
+    case 'docs list': {
+      const notes = value.notes as NoteSummary[];
+      if (notes.length === 0) {
+        return [
+          input.status === 'draft'
+            ? 'No playbook or decision is waiting for you.'
+            : 'There are no playbooks or decisions yet.',
+          ...hint(
+            'Write one in .clara/playbooks/<name>.md or .clara/docs/decisions/<name>.md, or propose one: clara docs propose playbook "How to run the migrations" --body "…"',
+          ),
+        ];
+      }
+      return table(
+        notes.map((note) => [
+          note.status === 'draft' ? p.yellow('draft') : p.dim('accepted'),
+          note.kind,
+          p.bold(note.name),
+          note.title,
+        ]),
+        pr.columns,
+        3,
+      );
+    }
+    case 'docs show':
+      return noteLines(pr, value.note as NoteOut);
+    case 'docs propose': {
+      const note = value.note as NoteSummary;
+      if (quiet) return [note.name];
+      return [
+        `Proposed the ${note.kind} "${note.title}" as a draft, in .clara/${note.path}.`,
+        ...hint(`A person accepts it with: clara docs accept ${note.kind} ${note.name}`),
+      ];
+    }
+    case 'docs accept': {
+      const note = value.note as NoteSummary;
+      if (value.changed === false) {
+        return [`Nothing to do: the ${note.kind} ${p.bold(note.name)} is already accepted.`];
+      }
+      return [
+        `Accepted the ${note.kind} "${note.title}".`,
+        ...hint('It reaches the context pack of every ticket it bears on.'),
+      ];
+    }
+    case 'docs reject': {
+      const note = value.note as NoteSummary;
+      return [`Rejected the draft ${note.kind} "${note.title}"; git history keeps its text.`];
+    }
     default:
       return [JSON.stringify(value, null, 2)];
   }
+}
+
+/** A playbook or decision in full: what it is, where it stands, what it is about, then its text. */
+function noteLines(pr: Printer, note: NoteOut): string[] {
+  const p = pr.paint;
+  const kind = note.kind === 'decision' ? 'Decision' : 'Playbook';
+  const standing =
+    note.status === 'draft'
+      ? `${p.yellow('Draft')}${note.proposed_by === undefined ? '' : ` from ${note.proposed_by}`}, waiting for a person: clara docs accept ${note.kind} ${note.name}`
+      : `Accepted${note.accepted_by === undefined ? '' : ` by ${note.accepted_by}`}${note.accepted === undefined ? '' : ` ${when(note.accepted)}`}`;
+  const about = (label: string, items: string[]) =>
+    items.length === 0 ? [] : [`${p.dim(label.padEnd(8))}${items.join(', ')}`];
+  return [
+    p.bold(`${kind}: ${note.title}`),
+    p.dim(`.clara/${note.path}`),
+    standing,
+    ...about('Tickets', note.tickets),
+    ...about('Labels', note.labels),
+    ...about('Paths', note.files),
+    '',
+    ...note.body.split('\n'),
+  ];
 }
 
 function sprintName(sprint: Sprint): string {

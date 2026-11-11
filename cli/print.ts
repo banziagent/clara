@@ -183,9 +183,20 @@ export function eventText(event: Event): string {
     case 'view_saved':
     case 'view_deleted':
       return `${event.kind === 'view_saved' ? 'saved' : 'deleted'} view ${text('view')}`.trimEnd();
+    case 'knowledge_proposed':
+      return `proposed a ${noteKind(text('kind'))}${quoted(text('title'))}`;
+    case 'knowledge_accepted':
+      return `accepted the ${noteKind(text('kind'))}${quoted(text('title'))}`;
+    case 'knowledge_rejected':
+      return `rejected the draft ${noteKind(text('kind'))}${quoted(text('title'))}`;
     default:
       return event.kind.replaceAll('_', ' ');
   }
+}
+
+/** The kind a playbook or decision event names; an unknown one reads as a note. */
+function noteKind(kind: string): string {
+  return kind === 'playbook' || kind === 'decision' ? kind : 'note';
 }
 
 /** The first line of a text, cut to `max` columns. Windows and old Mac line ends count. */

@@ -126,6 +126,12 @@ export function eventText(event: Event, max = 80, quote = true): string {
       return text('setting') === ''
         ? 'changed the settings'
         : `changed the setting ${text('setting')}`;
+    case 'knowledge_proposed':
+      return `proposed a ${noteKind(text('kind'))}${quoted(text('title'))}`;
+    case 'knowledge_accepted':
+      return `accepted the ${noteKind(text('kind'))}${quoted(text('title'))}`;
+    case 'knowledge_rejected':
+      return `rejected the draft ${noteKind(text('kind'))}${quoted(text('title'))}`;
     case 'undone': {
       const tickets = Array.isArray(data.tickets)
         ? (data.tickets as unknown[]).filter((id): id is string => typeof id === 'string')
@@ -157,9 +163,16 @@ export function eventNote(event: Event): string | undefined {
     case 'rejected':
     case 'changes_requested':
       return text('note');
+    case 'knowledge_rejected':
+      return text('reason');
     default:
       return undefined;
   }
+}
+
+/** The kind a playbook or decision event names; an unknown one reads as a note. */
+function noteKind(kind: string): string {
+  return kind === 'playbook' || kind === 'decision' ? kind : 'note';
 }
 
 /** Kinds whose sentence takes the ticket as its object: "claude claimed CLA-12". */

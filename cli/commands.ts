@@ -12,9 +12,11 @@ export const GROUPS = [
   'Tickets',
   'Review',
   'Flow',
+  'Planning',
   'Sprints and releases',
   'Views',
   'Agents',
+  'Numbers',
 ] as const;
 export type Group = (typeof GROUPS)[number];
 
@@ -456,25 +458,6 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara standup', 'clara standup --since 3d'],
   },
   {
-    name: 'stats',
-    group: 'Flow',
-    op: 'insights.flow',
-    summary: 'How work flowed: done, cycle time, lead time, velocity',
-    examples: ['clara stats', 'clara stats --days 90', 'clara stats --json'],
-  },
-  {
-    name: 'forecast',
-    group: 'Flow',
-    op: 'insights.forecast',
-    args: [{ key: 'query', rest: true, optional: true }],
-    examples: [
-      'clara forecast',
-      'clara forecast --sprint 4',
-      'clara forecast epic:GEN-4',
-      'clara forecast --seed 7 --history-days 14',
-    ],
-  },
-  {
     name: 'log',
     group: 'Flow',
     op: 'activity.list',
@@ -516,6 +499,53 @@ export const COMMANDS: readonly CommandSpec[] = [
       },
     ],
     examples: ['clara serve', 'clara serve --open', 'clara serve --port 8080 --json'],
+  },
+
+  // Planning -------------------------------------------------------------------------------
+  {
+    name: 'docs list',
+    group: 'Planning',
+    op: 'knowledge.list',
+    examples: [
+      'clara docs list',
+      'clara docs list --status draft',
+      'clara docs list --kind decision',
+    ],
+  },
+  {
+    name: 'docs show',
+    group: 'Planning',
+    op: 'knowledge.get',
+    args: [{ key: 'kind' }, { key: 'name' }],
+    examples: [
+      'clara docs show playbook run-migrations',
+      'clara docs show decision tokens-are-hashed',
+    ],
+  },
+  {
+    name: 'docs propose',
+    group: 'Planning',
+    op: 'knowledge.propose',
+    args: [{ key: 'kind' }, { key: 'title', rest: true }],
+    shorts: { labels: 'l' },
+    examples: [
+      'clara docs propose playbook "Run the migrations" --files migrations/ -l db --body "Run npm run migrate before the tests; the test database starts empty."',
+      'clara docs propose decision "Sign-in tokens are stored hashed" --tickets 12 --body "Only the hash is kept, so a leaked table signs nobody in."',
+    ],
+  },
+  {
+    name: 'docs accept',
+    group: 'Planning',
+    op: 'knowledge.accept',
+    args: [{ key: 'kind' }, { key: 'name' }],
+    examples: ['clara docs accept playbook run-migrations'],
+  },
+  {
+    name: 'docs reject',
+    group: 'Planning',
+    op: 'knowledge.reject',
+    args: [{ key: 'kind' }, { key: 'name' }],
+    examples: ['clara docs reject playbook run-migrations --reason "The README already says this"'],
   },
 
   // Sprints and releases -------------------------------------------------------------------
@@ -632,7 +662,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Agents',
     summary: 'Serve the board to a coding agent over MCP',
     description:
-      "Speaks the Model Context Protocol on standard input and output, for a coding agent that starts it. The agent gets the working agreement; sixteen tools to find ready work, claim it, read its context, checkpoint, block with a question, comment, and hand it in for review; the idea, a guide and each ticket to read; and four prompts: plan, standup, review and retro. Everything it does is done as agent:<name>, named by --as or CLARA_ACTOR when that names an agent, by the agent's client, or by the tool call; never as a person, and never as another agent. Nothing is deleted over MCP. docs/MCP.md describes every tool, resource and prompt.",
+      "Speaks the Model Context Protocol on standard input and output, for a coding agent that starts it. The agent gets the working agreement; seventeen tools to find ready work, claim it, read its context, checkpoint, block with a question, comment, hand it in for review, and propose a playbook or decision; the idea, a guide and each ticket to read; and four prompts: plan, standup, review and retro. Everything it does is done as agent:<name>, named by --as or CLARA_ACTOR when that names an agent, by the agent's client, or by the tool call; never as a person, and never as another agent. Nothing is deleted over MCP. docs/MCP.md describes every tool, resource and prompt.",
     uses: [
       'project.show',
       'idea.get',
@@ -762,25 +792,6 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara runs', 'clara runs 12', 'clara runs --json'],
   },
   {
-    name: 'scorecard',
-    group: 'Agents',
-    op: 'insights.scorecard',
-    summary: 'How each agent and model did: finished, first-pass rate, time and spend',
-    flags: [
-      {
-        key: 'export',
-        kind: 'switch',
-        description:
-          'Print every hand-in as a line of JSON, with its verdict, model, time and spend, for a model router to learn from.',
-      },
-    ],
-    examples: [
-      'clara scorecard',
-      'clara scorecard --since 2w',
-      'clara scorecard --export > hand-ins.jsonl',
-    ],
-  },
-  {
     name: 'logs',
     group: 'Agents',
     summary: 'Show what an agent did in a run, and follow it with -f',
@@ -856,6 +867,44 @@ export const COMMANDS: readonly CommandSpec[] = [
       'Prints each ticket you hold in progress, the most recent first, with how many of its acceptance criteria are met and its last handoff note, fenced as information because it comes from the board. When you hold none it says so, or with --quiet prints nothing at all.',
     uses: ['ticket.list'],
     examples: ['clara resume', 'clara resume --as agent:claude --quiet'],
+  },
+  {
+    name: 'stats',
+    group: 'Numbers',
+    op: 'insights.flow',
+    summary: 'How work flowed: done, cycle time, lead time, velocity',
+    examples: ['clara stats', 'clara stats --days 90', 'clara stats --json'],
+  },
+  {
+    name: 'forecast',
+    group: 'Numbers',
+    op: 'insights.forecast',
+    args: [{ key: 'query', rest: true, optional: true }],
+    examples: [
+      'clara forecast',
+      'clara forecast --sprint 4',
+      'clara forecast epic:GEN-4',
+      'clara forecast --seed 7 --history-days 14',
+    ],
+  },
+  {
+    name: 'scorecard',
+    group: 'Numbers',
+    op: 'insights.scorecard',
+    summary: 'How each agent and model did: finished, first-pass rate, time and spend',
+    flags: [
+      {
+        key: 'export',
+        kind: 'switch',
+        description:
+          'Print every hand-in as a line of JSON, with its verdict, model, time and spend, for a model router to learn from.',
+      },
+    ],
+    examples: [
+      'clara scorecard',
+      'clara scorecard --since 2w',
+      'clara scorecard --export > hand-ins.jsonl',
+    ],
   },
 ];
 

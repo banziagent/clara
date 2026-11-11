@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. |
-| `POST /api/ops/<name>` | Runs one of the 57 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 62 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 
 Anything else under `/api/` is 404, and any other path is a file of the web app or 404.
@@ -126,6 +126,11 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`insights.flow`](#insightsflow) | Measure how work flows | yes |
 | [`insights.forecast`](#insightsforecast) | Forecast when work will be done | yes |
 | [`insights.scorecard`](#insightsscorecard) | Score each agent and model | yes |
+| [`knowledge.list`](#knowledgelist) | List playbooks and decisions | yes |
+| [`knowledge.get`](#knowledgeget) | Read a playbook or decision | yes |
+| [`knowledge.propose`](#knowledgepropose) | Propose a playbook or decision |  |
+| [`knowledge.accept`](#knowledgeaccept) | Accept a playbook or decision |  |
+| [`knowledge.reject`](#knowledgereject) | Reject a draft playbook or decision |  |
 | [`view.list`](#viewlist) | List saved views | yes |
 | [`view.save`](#viewsave) | Save a view |  |
 | [`view.delete`](#viewdelete) | Delete a view |  |
@@ -246,7 +251,7 @@ It takes an empty object, `{}`.
 
 ### ticket.context
 
-**Gather what a ticket needs.** Everything worth reading before starting a ticket, within a size budget in characters: the ticket, its criteria and handoff note, open review notes, answered questions, what each dependency delivered, the epic, the opening of the idea, recent comments and the checks. Built from links, the epic and the activity log; nothing is guessed. When something does not fit, `omitted` says what was left out.
+**Gather what a ticket needs.** Everything worth reading before starting a ticket, within a size budget in characters: the ticket, its criteria and handoff note, open review notes, answered questions, what each dependency delivered and which files it changed, the epic, the accepted playbooks and decisions that bear on it, the conventions, the opening of the idea, recent comments and the checks. Built from links, the epic, labels, the files work touched and the activity log; nothing is guessed. When something does not fit, `omitted` says what was left out.
 
 `POST /api/ops/ticket.context`. Reads only.
 
@@ -691,6 +696,67 @@ It takes an empty object, `{}`.
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
 | `since` | string |  | Only hand-ins and runs this recent: 90m, 24h, 3d or 1w. Default: all of them. |
+
+### knowledge.list
+
+**List playbooks and decisions.** The playbooks in `.clara/playbooks` and the decisions in `.clara/docs/decisions`, drafts that wait for a person first, then by kind and name. Only accepted notes reach an agent’s context pack.
+
+`POST /api/ops/knowledge.list`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `kind` | one of `playbook`, `decision` |  | Only playbooks, or only decisions. Default: both. |
+| `status` | one of `draft`, `accepted` |  | Only drafts, or only accepted notes. Default: both. |
+
+### knowledge.get
+
+**Read a playbook or decision.** One note with its text, whether it is accepted or still a draft, and what it is about: tickets, labels and paths.
+
+`POST /api/ops/knowledge.get`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `kind` | one of `playbook`, `decision` | yes | playbook or decision. |
+| `name` | string | yes | The file name without .md, such as send-email. |
+
+### knowledge.propose
+
+**Propose a playbook or decision.** Writes a draft note for a person to accept: a playbook, how to do something in this project that you had to work out, or a decision, a choice made and why. Keep it short and specific. Name the tickets, labels and paths it is about, so it reaches the agents that need it once a person accepts it.
+
+`POST /api/ops/knowledge.propose`. Changes the board.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `kind` | one of `playbook`, `decision` | yes | playbook: how to do something in this project. decision: a choice that was made, and why. |
+| `title` | string, up to 200 characters | yes | One line saying what the note is about. |
+| `body` | string, up to 20000 characters | yes | The note, in Markdown. Short and specific: what to do or what was decided, and why. |
+| `name` | string |  | The file name without .md: letters, digits, dots, dashes and underscores. Default: made from the title. |
+| `labels` | list of strings; up to 20 |  | Labels it bears on: tickets with one of them get the note in their context. |
+| `tickets` | list of strings, up to 40 characters; up to 50 |  | Tickets and epics it is about, and the work under them: 12, gen-12 or GEN-12. |
+| `files` | list of strings, up to 200 characters; up to 50 |  | Paths in the repository it is about: a file, a folder ending in /, or a pattern with * and **, such as src/**/*.test.ts. |
+
+### knowledge.accept
+
+**Accept a playbook or decision.** Accepts a draft note, so it reaches the context packs of the agents it bears on. Accepting a note already accepted changes nothing.
+
+`POST /api/ops/knowledge.accept`. Changes the board. Only a person may call it, as the local server does.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `kind` | one of `playbook`, `decision` | yes | playbook or decision. |
+| `name` | string | yes | The file name without .md, such as send-email. |
+
+### knowledge.reject
+
+**Reject a draft playbook or decision.** Removes a draft note a person does not want, with the reason in the log. Git history keeps its text. An accepted note is not rejected: edit or delete its file instead.
+
+`POST /api/ops/knowledge.reject`. Changes the board. Only a person may call it, as the local server does.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `kind` | one of `playbook`, `decision` | yes | playbook or decision. |
+| `name` | string | yes | The file name without .md, such as send-email. |
+| `reason` | string, up to 2000 characters |  | Why it is not wanted, for the log. |
 
 ### view.list
 
