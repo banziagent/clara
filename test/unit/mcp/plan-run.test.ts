@@ -52,6 +52,7 @@ describe('a plan run’s MCP server', () => {
     });
     expect(proposed.isError, proposed.text).toBe(false);
     expect(proposed.text).toMatch(/^Proposed plan [0-9A-Z]{26}: 0 epics, 1 story\./);
+    expect(proposed.text).toContain('beside the idea in the web app; do not create its tickets');
     expect((await board.board()).tickets.size).toBe(1);
     await mcp.close();
   });

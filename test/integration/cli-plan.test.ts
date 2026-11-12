@@ -129,6 +129,7 @@ describe('clara plan', { timeout: 120_000 }, () => {
     expect(planned.out).toContain('        waits for S1');
     expect(planned.out).toContain('Questions for you');
     expect(planned.out).toContain('clara plan apply  puts it on the board in one commit');
+    expect(planned.out).toContain('clara serve  does all of this in the browser, beside the idea');
 
     // The planner was started for a plan, with the idea and the board in its prompt.
     const [call] = h.calls();

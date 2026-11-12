@@ -195,6 +195,7 @@ function nextLines(p: Paint, plan: Plan, blocked: boolean): string[] {
       ? `  clara plan apply  ${p.dim('once nothing stops it')}`
       : `  clara plan apply  ${p.dim('puts it on the board in one commit')}`,
     `  clara plan discard  ${p.dim('sets it aside')}`,
+    `  clara serve  ${p.dim('does all of this in the browser, beside the idea')}`,
   ];
 }
 

@@ -424,7 +424,7 @@ const plan = plain(
     ];
     return [
       `Proposed plan ${p.id}: ${parts.join(', ')}.`,
-      'Nothing is on the board yet. A person reviews it, edits it and applies it with `clara plan apply`; do not create its tickets yourself.',
+      'Nothing is on the board yet. A person reviews it, edits it and applies it, with `clara plan apply` or beside the idea in the web app; do not create its tickets yourself.',
       ...(p.questions.length > 0
         ? [`They will see your ${count(p.questions.length, 'open question')} with it.`]
         : []),
