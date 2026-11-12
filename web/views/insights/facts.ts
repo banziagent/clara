@@ -1,0 +1,328 @@
+/**
+ * The insights view's numbers (SPEC D7, D11), apart from the page so every one is tested
+ * without a browser: the headline figures of a window of days, the weeks' throughput as bars,
+ * the cumulative flow as stacked columns, the forecast as sentences and the agents' scorecard
+ * as rows. All of it is arithmetic the library already did over the log; this only shapes it.
+ */
+import type { FlowDay, FlowReport, Spread } from '../../../library/insights/flow.js';
+import type { Forecast } from '../../../library/insights/forecast.js';
+import type { ScorecardRow } from '../../../library/insights/scorecard.js';
+import { actorName, plural } from '../../lib/format.js';
+import { addDays, dayLabel } from '../sprint/chart.js';
+
+export type { FlowDay, FlowReport, Forecast, ScorecardRow, Spread };
+
+/** What `insights.forecast` answers: the work it counted, and when it is likely done. */
+export interface ForecastReading {
+  /** The work, as a sentence names it: "sprint S1, Checkout". */
+  scope: string;
+  sprint?: string;
+  left: string[];
+  forecast: Forecast;
+}
+
+/** What `insights.scorecard` answers, without the hand-ins the view does not show. */
+export interface ScorecardReading {
+  since?: string;
+  rows: ScorecardRow[];
+}
+
+/** The days a window covers, as the switch above the page says them: "22 Oct to 18 Nov". */
+export function spanWord(report: Pick<FlowReport, 'from' | 'to'>, today: string): string {
+  const year = (date: string) =>
+    date.slice(0, 4) === today.slice(0, 4) ? '' : ` ${date.slice(0, 4)}`;
+  return `${dayLabel(report.from)}${year(report.from)} to ${dayLabel(report.to)}${year(report.to)}`;
+}
+
+/** The windows the view offers, in days; the second is `clara stats`'s own. */
+export const WINDOWS = [14, 28, 90] as const;
+export const DEFAULT_WINDOW = 28;
+
+/** The window a link asks for, or the default when it names one the view does not offer. */
+export function windowOf(param: string | undefined): number {
+  const days = Number(param);
+  return (WINDOWS as readonly number[]).includes(days) ? days : DEFAULT_WINDOW;
+}
+
+/**
+ * A duration in days as a reader says it: "none", "under an hour", "5 hours", "1 day",
+ * "2.5 days". None is a ticket never blocked, or one that skipped review.
+ */
+export function daysWord(days: number | null): string {
+  if (days === null) return '–';
+  if (days === 0) return 'none';
+  if (days < 1) {
+    const hours = Math.round(days * 24);
+    return hours < 1 ? 'under an hour' : plural(hours, 'hour');
+  }
+  return days === 1 ? '1 day' : `${days} days`;
+}
+
+/** One figure in the row of headline numbers. */
+export interface Figure {
+  key: string;
+  label: string;
+  value: string;
+  note: string;
+}
+
+/**
+ * The note under a time: how far the slower tickets went, and how many it was taken from. One
+ * ticket has no spread to speak of, and a cycle time leaves out work never moved to in progress.
+ */
+function spreadNote(spread: Spread, done: number): string {
+  if (spread.count === 0) {
+    return done === 0 ? 'Nothing done in the window.' : 'Nothing done went through in progress.';
+  }
+  if (spread.count === 1) return 'From 1 ticket';
+  const time = daysWord(spread.p85);
+  const within = time === 'none' ? 'had none' : time === 'under an hour' ? time : `within ${time}`;
+  return `85% ${within}, of ${spread.count} tickets`;
+}
+
+/** The headline figures of a window: what was done, how long it took, what is open now. */
+export function figuresOf(report: FlowReport): Figure[] {
+  const points = report.points_done > 0 ? `, ${plural(report.points_done, 'point')}` : '';
+  return [
+    {
+      key: 'done',
+      label: 'Done',
+      value: String(report.done),
+      note: `${report.per_week} a week${points}`,
+    },
+    {
+      key: 'cycle',
+      label: 'Cycle time, median',
+      value: daysWord(report.cycle_time.p50),
+      note: spreadNote(report.cycle_time, report.done),
+    },
+    {
+      key: 'lead',
+      label: 'Lead time, median',
+      value: daysWord(report.lead_time.p50),
+      note: spreadNote(report.lead_time, report.done),
+    },
+    {
+      key: 'review',
+      label: 'In review, median',
+      value: daysWord(report.review_time.p50),
+      note: spreadNote(report.review_time, report.done),
+    },
+    {
+      key: 'blocked',
+      label: 'Blocked, median',
+      value: daysWord(report.blocked_time.p50),
+      note: spreadNote(report.blocked_time, report.done),
+    },
+    {
+      key: 'wip',
+      label: 'In progress now',
+      value: String(report.wip),
+      note: 'In progress, blocked or in review',
+    },
+  ];
+}
+
+// -----------------------------------------------------------------------------------------
+// Throughput
+// -----------------------------------------------------------------------------------------
+
+export type Unit = 'tickets' | 'points';
+
+/** Points once any finished ticket had them, as teams that estimate count by them. */
+export function unitOf(report: FlowReport): Unit {
+  return report.weeks.some((week) => week.points > 0) ? 'points' : 'tickets';
+}
+
+/** What a bar's value is, after its number: "tickets done", "point done". */
+export function barWord(bar: Bar, unit: Unit): string {
+  const word = unit === 'points' ? 'point' : 'ticket';
+  return `${bar.value === 1 ? word : `${word}s`} done`;
+}
+
+export interface Bar {
+  /** The Monday that starts the week. */
+  week: string;
+  /** "Week of 16 Nov", and which of its days count when the window cuts it: ", so far". */
+  label: string;
+  value: number;
+  /** The window holds only part of the week, so its bar is not the week's whole. */
+  partial: boolean;
+}
+
+/**
+ * Each week's done, in the unit chosen. The window cuts the first week unless it starts on a
+ * Monday, and the last unless it ends on a Sunday; those two say which days they count.
+ */
+export function barsOf(report: FlowReport, unit: Unit): Bar[] {
+  return report.weeks.map((week) => {
+    const early = week.week < report.from;
+    const late = addDays(week.week, 6) > report.to;
+    const part =
+      early && late
+        ? `, ${dayLabel(report.from)} to ${dayLabel(report.to)}`
+        : early
+          ? `, from ${dayLabel(report.from)}`
+          : late
+            ? ', so far'
+            : '';
+    return {
+      week: week.week,
+      label: `Week of ${dayLabel(week.week)}${part}`,
+      value: unit === 'points' ? week.points : week.done,
+      partial: early || late,
+    };
+  });
+}
+
+// -----------------------------------------------------------------------------------------
+// Cumulative flow
+// -----------------------------------------------------------------------------------------
+
+/** The bands of the cumulative flow, from the bottom up: work further along sits lower. */
+export const BANDS = [
+  { key: 'done', label: 'Done', statuses: ['done'] },
+  { key: 'review', label: 'In review', statuses: ['in_review'] },
+  { key: 'progress', label: 'In progress', statuses: ['in_progress', 'blocked'] },
+  { key: 'todo', label: 'To do', statuses: ['todo'] },
+] as const;
+
+export type BandKey = (typeof BANDS)[number]['key'];
+
+/** The most columns drawn; a longer window is drawn a column a week, at each week's end. */
+export const MAX_COLUMNS = 35;
+
+export interface Column {
+  date: string;
+  /** Each band's count, by key. */
+  counts: Record<BandKey, number>;
+  total: number;
+}
+
+/**
+ * The tickets in each band at the end of each day, a column a day; a column a week, each at
+ * its last day, once the window has more days than fit. The backlog is left out: work arrives
+ * on the chart when it is ready to be done.
+ */
+export function columnsOf(flow: readonly FlowDay[]): Column[] {
+  const days =
+    flow.length <= MAX_COLUMNS
+      ? flow
+      : flow.filter((day, index) => index === flow.length - 1 || isSunday(day.date));
+  return days.map((day) => {
+    const counts = Object.fromEntries(
+      BANDS.map((band) => [band.key, band.statuses.reduce((sum, status) => sum + day[status], 0)]),
+    ) as Record<BandKey, number>;
+    const total = BANDS.reduce((sum, band) => sum + counts[band.key], 0);
+    return { date: day.date, counts, total };
+  });
+}
+
+function isSunday(date: string): boolean {
+  return new Date(`${date}T00:00:00.000Z`).getUTCDay() === 0;
+}
+
+/** Where each band of a column starts and ends, counted from zero at the bottom. */
+export function stackOf(column: Column): { key: BandKey; from: number; to: number }[] {
+  let from = 0;
+  return BANDS.map((band) => {
+    const to = from + column.counts[band.key];
+    const segment = { key: band.key, from, to };
+    from = to;
+    return segment;
+  });
+}
+
+// -----------------------------------------------------------------------------------------
+// Forecast
+// -----------------------------------------------------------------------------------------
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** "Thu 26 Nov", as the forecast's dates read; the year when it is not this one. */
+export function dateWord(date: string, today: string): string {
+  const day = new Date(`${date}T00:00:00.000Z`);
+  const year = date.slice(0, 4) === today.slice(0, 4) ? '' : ` ${date.slice(0, 4)}`;
+  return `${WEEKDAYS[day.getUTCDay()]} ${dayLabel(date)}${year}`;
+}
+
+/** "today", "tomorrow", "in 12 days". */
+export function inDays(days: number): string {
+  return days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
+}
+
+export interface Odds {
+  chance: number;
+  /** The date, or why there is none. */
+  when: string;
+  /** How far off, beside the date. */
+  note: string;
+}
+
+/** The dates by which half, four in five and nineteen in twenty of the futures finished. */
+export function oddsOf(forecast: Forecast, today: string): Odds[] {
+  if ('cannot' in forecast) return [];
+  return ([50, 80, 95] as const).map((chance) => {
+    const point = forecast[`p${chance}`];
+    if (point.days === null || point.date === null) {
+      return { chance, when: 'Not within ten years', note: 'too few futures finished' };
+    }
+    return { chance, when: dateWord(point.date, today), note: inDays(point.days) };
+  });
+}
+
+/** The chance of finishing by the sprint's end, when the forecast was asked about one. */
+export function byWord(forecast: Forecast, today: string): string | undefined {
+  if ('cannot' in forecast || forecast.by === undefined) return undefined;
+  const percent = Math.round(forecast.by.chance * 100);
+  return `Finishing by the sprint’s end, ${dateWord(forecast.by.date, today)}: ${percent}% likely.`;
+}
+
+/**
+ * What to do when there is no forecast: give the work tickets when it has none left, else look
+ * further back while a longer window is offered, else finish something.
+ */
+export function forecastHint(forecast: Forecast, days: number): string {
+  if (forecast.remaining === 0) return 'Add tickets to the work and the forecast starts.';
+  const longest = WINDOWS[WINDOWS.length - 1] as number;
+  if (days < longest) return `Look further back with ${longest} days, or finish a ticket.`;
+  return 'Finish a ticket and the forecast starts from it.';
+}
+
+/** Where the forecast's numbers come from, so a reader can trust or doubt them. */
+export function basisOf(forecast: Forecast): string {
+  const history = `${plural(forecast.done_in_history, 'ticket')} done in the last ${plural(forecast.history_days, 'day')}`;
+  if ('cannot' in forecast) return `From the ${history}.`;
+  return `From the ${history}, over ${forecast.trials.toLocaleString('en-GB')} simulated futures with seed ${forecast.seed}. The same log, seed and day give the same dates.`;
+}
+
+// -----------------------------------------------------------------------------------------
+// Agents
+// -----------------------------------------------------------------------------------------
+
+/** "100% (3 of 3)", or a dash before anything was judged. */
+export function firstPassWord(row: ScorecardRow): string {
+  if (row.first_pass_rate === null) return '–';
+  return `${Math.round(row.first_pass_rate * 100)}% (${row.first_pass} of ${row.judged})`;
+}
+
+/**
+ * Dollars to the cent, or a dash. Without a run Clara started there is no spend to read, which
+ * is not the same as none, so a row with no runs shows a dash however its sums came out.
+ */
+export function spentWord(row: ScorecardRow, value: number | null): string {
+  if (row.runs === 0 || value === null) return '–';
+  return `$${value.toFixed(2)}`;
+}
+
+/** Hours from the claim to the approved hand-in, or a dash before any was approved. */
+export function hoursWord(hours: number | null): string {
+  if (hours === null) return '–';
+  if (hours < 1) return 'under an hour';
+  return hours === 1 ? '1 hour' : `${hours} hours`;
+}
+
+/** A row's agent and model, as the table names them. */
+export function agentWords(row: ScorecardRow): { agent: string; model: string } {
+  return { agent: actorName(row.agent), model: row.model ?? 'own session' };
+}

@@ -96,6 +96,17 @@ are written in text colours beside a short key of the line, never in the line's 
 | Token | Light | Dark | Meaning |
 |---|---|---|---|
 | `--clara-chart` | `#2563EB` | `#3B82F6` | The line of a chart: work left or done |
+| `--clara-flow-todo` | `#6DA7EC` | `#184F95` | Cumulative flow: to do |
+| `--clara-flow-progress` | `#2A78D6` | `#256ABF` | Cumulative flow: in progress or blocked |
+| `--clara-flow-review` | `#1C5CAB` | `#3987E5` | Cumulative flow: in review |
+| `--clara-flow-done` | `#0D366B` | `#86B6EF` | Cumulative flow: done |
+
+The cumulative flow stacks four states of the work, so it needs four colours that read in
+order. They are steps of the same blue, the work done the strongest, darkest on the light
+canvas and lightest on the dark one, each step at least 1.4:1 from the next and checked for
+colour blindness with the dataviz palette validator. The lightest step of each theme is under
+3:1 against the canvas, so the chart always has a legend that names each band and a table of
+the same numbers; colour is never the only way to tell them apart.
 
 ### Contrast
 
@@ -149,7 +160,7 @@ set in capitals.
 ## Layout
 
 - **Shell.** A sidebar on the left with the project and the views (board, backlog, sprint,
-  review, runs, activity, idea, settings), and a header over the content with the view's title, its
+  review, runs, activity, idea, insights, settings), and a header over the content with the view's title, its
   filter, the needs-you counter and a hint for the palette.
 - **Breakpoints.** At 1200 pixels and wider the sidebar is 224 wide with labels. From 768 to
   1199 it is a 56-pixel rail of icons with tooltips. Below 768 there is no sidebar: the header
@@ -207,6 +218,32 @@ adds one), then limits and automations, the agent profiles, and the copy-paste s
 each agent. Where a
 command runs only after `clara trust`, a note with a lock says so: the page shows commands
 and never grants trust (D8). On a phone a rule's query and agent stack beside its number.
+
+### Insights
+
+How the work flows, when what is left is likely done, and how each agent did (SPEC D11), all
+arithmetic over the log. A switch at the top chooses the window, 14, 28 or 90 days, kept in
+the address (`#/insights?days=90`); it sets the flow's days, the history the forecast takes its
+pace from, and the time the agents' table counts. Then, top to bottom:
+
+- **Figures.** Done in the window and a week's average, the median cycle, lead, review and
+  blocked times with how long 85% of tickets took, and the work in progress now.
+- **Flow.** Two charts side by side, one under the other on a phone. *Done each week* draws a
+  bar a week in `--clara-chart`, in points once any finished ticket had them, with a switch to
+  tickets; a week the window cuts, at either end, is lighter and says which of its days count
+  ("so far", "from 23 Oct"). *Tickets by state* stacks the
+  four flow colours a day, the work done at the bottom, a column a week once the window is
+  longer than five weeks; the backlog is left out. Each has a readout above it that names
+  what the pointer or the arrow keys picked, and its numbers in a table under "Show the
+  numbers".
+- **Velocity.** The sprints closed most recently, points and tickets committed and done.
+- **Forecast.** The work it counts (the active sprint, else the open work outside the
+  backlog), then the dates by which 50, 80 and 95% of 10,000 seeded futures finished, the
+  chance of finishing by the sprint's end, and where the numbers come from. With no pace to
+  go on it says so, and what would give it one.
+- **Agents.** Each agent and model: finished of handed in, first-pass approval, the average
+  time from claim to approval, runs and their spend, spend a ticket and a point. Spend is a
+  dash for work done in an agent's own session, which Clara did not start and cannot price.
 
 ## Components
 
@@ -305,7 +342,7 @@ new place with a short fade of its outline, and panels open without sliding.
 | `a` | Assign the focused ticket |
 | `p` | Change its priority |
 | `n` | What needs you |
-| `g` then `b`, `l`, `s`, `r`, `u`, `a`, `i`, `,` | Go to board, backlog, sprint, review, runs, activity, idea, settings |
+| `g` then `b`, `l`, `s`, `r`, `u`, `a`, `i`, `n`, `,` | Go to board, backlog, sprint, review, runs, activity, idea, insights, settings |
 | `Ctrl S` or `⌘ S` | Save the idea, on the idea view |
 
 **Moving a card by keyboard:** focus the card, `Space` to pick it up, left and right to change

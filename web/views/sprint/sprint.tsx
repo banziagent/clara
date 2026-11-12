@@ -216,7 +216,7 @@ function SprintPage({ sprint, sprints }: { sprint: Sprint; sprints: readonly Spr
         ) : null}
       </section>
 
-      <dl class="sprint-stats">
+      <dl class="report-stats">
         <Stat label="Committed">
           {sprint.commitment === undefined
             ? 'When it starts'
@@ -235,12 +235,12 @@ function SprintPage({ sprint, sprints }: { sprint: Sprint; sprints: readonly Spr
 
       <Progress sprint={sprint} days={days} />
 
-      <section class="sprint-section" aria-labelledby="sprint-tickets">
-        <h3 class="sprint-heading" id="sprint-tickets">
-          Tickets <span class="sprint-count">{cards.length}</span>
+      <section class="report-section" aria-labelledby="sprint-tickets">
+        <h3 class="report-heading" id="sprint-tickets">
+          Tickets <span class="report-count">{cards.length}</span>
         </h3>
         {cards.length === 0 ? (
-          <p class="sprint-empty">
+          <p class="report-empty">
             {sprint.status === 'closed'
               ? 'No finished work stayed in this sprint. '
               : 'No tickets in this sprint yet. '}
@@ -285,8 +285,8 @@ function SprintPage({ sprint, sprints }: { sprint: Sprint; sprints: readonly Spr
       </section>
 
       {sprint.body.trim() === '' ? null : (
-        <section class="sprint-section" aria-labelledby="sprint-notes">
-          <h3 class="sprint-heading" id="sprint-notes">
+        <section class="report-section" aria-labelledby="sprint-notes">
+          <h3 class="report-heading" id="sprint-notes">
             {sprint.status === 'closed' ? 'Notes and report' : 'Notes'}
           </h3>
           <Markdown class="sprint-body" text={sprint.body} />
@@ -308,9 +308,9 @@ function SprintPage({ sprint, sprints }: { sprint: Sprint; sprints: readonly Spr
 
 function Stat({ label, children }: { label: string; children: preact.ComponentChildren }) {
   return (
-    <div class="sprint-stat">
-      <dt class="sprint-stat-label">{label}</dt>
-      <dd class="sprint-stat-value">{children}</dd>
+    <div class="report-stat">
+      <dt class="report-stat-label">{label}</dt>
+      <dd class="report-stat-value">{children}</dd>
     </div>
   );
 }
@@ -320,24 +320,24 @@ function Progress({ sprint, days }: { sprint: Sprint; days: SprintDay[] | undefi
   const [chosen, setChosen] = useState<Unit | undefined>(undefined);
   if (sprint.status === 'planned') {
     return (
-      <section class="sprint-section" aria-labelledby="sprint-progress">
-        <h3 class="sprint-heading" id="sprint-progress">
+      <section class="report-section" aria-labelledby="sprint-progress">
+        <h3 class="report-heading" id="sprint-progress">
           Progress
         </h3>
-        <p class="sprint-empty">The burndown and burnup start when the sprint does.</p>
+        <p class="report-empty">The burndown and burnup start when the sprint does.</p>
       </section>
     );
   }
   // Until the first reading arrives the section keeps its place, so nothing below jumps.
   if (days === undefined) {
-    return <section class="sprint-section sprint-progress-waiting" aria-busy="true" />;
+    return <section class="report-section sprint-progress-waiting" aria-busy="true" />;
   }
   const hasPoints = unitOf(days) === 'points';
   const unit: Unit = hasPoints ? (chosen ?? 'points') : 'tickets';
   const charts = chartsOf(sprint, days, unit);
   return (
-    <section class="sprint-section" aria-labelledby="sprint-progress">
-      <div class="sprint-heading sprint-heading-row">
+    <section class="report-section" aria-labelledby="sprint-progress">
+      <div class="report-heading report-heading-row">
         <h3 id="sprint-progress">Progress</h3>
         {hasPoints ? (
           <fieldset class="segmented">
@@ -358,10 +358,10 @@ function Progress({ sprint, days }: { sprint: Sprint; days: SprintDay[] | undefi
         ) : null}
       </div>
       {days.length === 0 ? (
-        <p class="sprint-empty">Nothing to chart yet.</p>
+        <p class="report-empty">Nothing to chart yet.</p>
       ) : (
         <>
-          <div class="sprint-charts">
+          <div class="report-charts">
             <LineChart
               id="burndown"
               title="Burndown"
@@ -377,9 +377,9 @@ function Progress({ sprint, days }: { sprint: Sprint; days: SprintDay[] | undefi
               unit={unit}
             />
           </div>
-          <details class="sprint-numbers">
+          <details class="report-numbers">
             <summary>Show the numbers</summary>
-            <table class="sprint-table">
+            <table class="report-table">
               <caption class="visually-hidden">The sprint day by day, in {unit}</caption>
               <thead>
                 <tr>
@@ -493,6 +493,7 @@ function LineChart({
             const value = valueAt(line);
             return (
               <span key={line.key} class="chart-key">
+                {/* Spaces the flex layout leaves out, so the words read apart when announced. */}{' '}
                 <svg class="chart-swatch" viewBox="0 0 16 8" aria-hidden="true">
                   <line
                     class={line.reference ? 'chart-line chart-line-reference' : 'chart-line'}
@@ -502,7 +503,7 @@ function LineChart({
                     y2="4"
                   />
                 </svg>
-                <strong class="chart-value">{value === undefined ? '–' : amount(value)}</strong>
+                <strong class="chart-value">{value === undefined ? '–' : amount(value)}</strong>{' '}
                 <span>{line.label}</span>
               </span>
             );

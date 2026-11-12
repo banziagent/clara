@@ -3256,13 +3256,13 @@ code {
   font: var(--clara-text-sm);
 }
 
-.sprint-stats {
+.report-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(calc(var(--clara-column) * 0.6), 1fr));
   gap: var(--clara-space-4);
 }
 
-.sprint-stat {
+.report-stat {
   display: flex;
   flex-direction: column;
   gap: var(--clara-space-1);
@@ -3270,17 +3270,17 @@ code {
   border-top: 1px solid var(--clara-border);
 }
 
-.sprint-stat-label {
+.report-stat-label {
   color: var(--clara-text-2);
   font: var(--clara-text-sm);
 }
 
-.sprint-stat-value {
+.report-stat-value {
   font: var(--clara-text-lg);
   font-variant-numeric: tabular-nums;
 }
 
-.sprint-section {
+.report-section {
   display: flex;
   flex-direction: column;
   gap: var(--clara-space-4);
@@ -3290,7 +3290,7 @@ code {
   min-height: calc(var(--clara-chart-height) + var(--clara-space-16));
 }
 
-.sprint-heading {
+.report-heading {
   display: flex;
   align-items: baseline;
   gap: var(--clara-space-2);
@@ -3299,22 +3299,22 @@ code {
   font: var(--clara-text-lg);
 }
 
-.sprint-heading-row {
+.report-heading-row {
   align-items: center;
   justify-content: space-between;
 }
 
-.sprint-heading-row > h3 {
+.report-heading-row > h3 {
   font: inherit;
 }
 
-.sprint-count {
+.report-count {
   color: var(--clara-text-2);
   font: var(--clara-text-sm);
   font-variant-numeric: tabular-nums;
 }
 
-.sprint-empty {
+.report-empty {
   margin: 0;
   color: var(--clara-text-2);
 }
@@ -3362,7 +3362,7 @@ code {
   outline: var(--clara-ring) solid var(--clara-focus);
 }
 
-.sprint-charts {
+.report-charts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--clara-panel) * 0.6), 1fr));
   gap: var(--clara-space-8) var(--clara-space-6);
@@ -3472,14 +3472,14 @@ code {
   fill: var(--clara-text-3);
 }
 
-.sprint-numbers > summary {
+.report-numbers > summary {
   width: fit-content;
   color: var(--clara-text-2);
   font: var(--clara-text-sm);
   cursor: pointer;
 }
 
-.sprint-table {
+.report-table {
   width: 100%;
   margin-top: var(--clara-space-2);
   border-collapse: collapse;
@@ -3487,26 +3487,169 @@ code {
   font-variant-numeric: tabular-nums;
 }
 
-.sprint-table th,
-.sprint-table td {
+.report-table th,
+.report-table td {
   height: var(--clara-control-md);
   padding: 0 var(--clara-space-2);
   border-bottom: 1px solid var(--clara-border);
   text-align: right;
 }
 
-.sprint-table th:first-child {
+.report-table th:first-child {
   padding-left: 0;
   text-align: left;
 }
 
-.sprint-table thead th {
+.report-table thead th {
   color: var(--clara-text-2);
   font-weight: 500;
 }
 
-.sprint-table tbody th {
+.report-table tbody th {
   font-weight: 400;
+}
+
+/* A chart's title, and a switch beside it when it has one; as tall with or without. */
+.chart-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--clara-space-2);
+  min-height: calc(var(--clara-control-sm) + 2 * 1px);
+}
+
+/* Insights: the sprint page's figures, sections and charts, over a window of days. */
+.insights {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-8);
+  width: 100%;
+  max-width: calc(var(--clara-measure) * 1.75);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: var(--clara-space-4) var(--clara-space-6) var(--clara-space-16);
+}
+
+.insights-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--clara-space-2) var(--clara-space-4);
+}
+
+.insights-span {
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Until the numbers arrive, each part keeps about the room it will take. */
+.insights-waiting {
+  min-height: calc(var(--clara-chart-height) * 2);
+}
+
+.insights-waiting-short {
+  min-height: calc(var(--clara-chart-height) / 2);
+}
+
+.insights-figures {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-3);
+}
+
+/* Six figures: three by two, so none sits alone on a row of its own. */
+.insights-figures .report-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 767px) {
+  .insights-figures .report-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.insights-note {
+  margin: 0;
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+}
+
+.insights-about,
+.insights-chart-note {
+  max-width: var(--clara-measure);
+  margin: 0;
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+/* Three dates, read together: kept close rather than spread over the page. */
+.insights-odds {
+  max-width: calc(var(--clara-column) * 3);
+}
+
+.insights-scope,
+.insights-by {
+  margin: 0;
+}
+
+.insights-bar-mark {
+  fill: var(--clara-chart);
+}
+
+/* The week still going: lighter, and said so in the readout and the table. */
+.insights-bar-partial {
+  fill-opacity: 0.5;
+}
+
+.insights-hover {
+  fill: var(--clara-sunken);
+}
+
+.insights-flow-todo {
+  fill: var(--clara-flow-todo);
+}
+
+.insights-flow-progress {
+  fill: var(--clara-flow-progress);
+}
+
+.insights-flow-review {
+  fill: var(--clara-flow-review);
+}
+
+.insights-flow-done {
+  fill: var(--clara-flow-done);
+}
+
+/* While a column is picked, the others step back. */
+.insights-column-quiet {
+  opacity: 0.35;
+}
+
+.insights-table-scroll {
+  overflow-x: auto;
+  border-radius: var(--clara-radius-sm);
+}
+
+.insights-agents th[scope="row"] {
+  padding-block: var(--clara-space-1);
+}
+
+.insights-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--clara-space-2);
+}
+
+.insights-agent-words {
+  display: flex;
+  flex-direction: column;
+}
+
+.insights-model {
+  color: var(--clara-text-2);
 }
 
 .sprint-list {
@@ -3616,6 +3759,11 @@ code {
 
   .segmented-option > span {
     height: var(--clara-touch);
+  }
+
+  /* Under a chart a finger can also take: a whole touch high, so a tap lands on one or the other. */
+  .report-numbers > summary {
+    padding-block: var(--clara-space-3);
   }
 }
 

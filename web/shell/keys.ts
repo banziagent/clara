@@ -28,6 +28,7 @@ export const GO_KEYS: Readonly<Record<string, ViewName>> = {
   u: 'runs',
   a: 'activity',
   i: 'idea',
+  n: 'insights',
   ',': 'settings',
 };
 
@@ -168,6 +169,7 @@ export const SHORTCUTS: readonly { keys: string[][]; does: string }[] = [
   { keys: [['g', 'u']], does: 'Go to the runs' },
   { keys: [['g', 'a']], does: 'Go to activity' },
   { keys: [['g', 'i']], does: 'Go to the idea' },
+  { keys: [['g', 'n']], does: 'Go to insights' },
   { keys: [['g', ',']], does: 'Go to settings' },
   {
     keys: [

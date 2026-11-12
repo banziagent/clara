@@ -2,11 +2,14 @@
  * The views this build has (web/views/registry.ts says what an entry holds). A view joins this
  * list once it is built and tested; until then the sidebar, the palette and `g` do not offer it.
  */
+
+import { lazy } from '../components/lazy.js';
 import {
   ActivityIcon,
   BacklogIcon,
   BoardIcon,
   IdeaIcon,
+  InsightsIcon,
   NeedsIcon,
   ReviewIcon,
   RunsIcon,
@@ -23,6 +26,9 @@ import { ReviewView } from './review/review.js';
 import { RunsView } from './runs/runs.js';
 import { SettingsView } from './settings/settings.js';
 import { SprintView } from './sprint/sprint.js';
+
+/** Fetched the first time it is shown: its charts are not needed to work the board. */
+const InsightsView = lazy(() => import('./insights/insights.js').then((m) => m.InsightsView));
 
 export const BUILT_VIEWS: readonly ViewEntry[] = [
   {
@@ -78,6 +84,14 @@ export const BUILT_VIEWS: readonly ViewEntry[] = [
     title: 'Idea',
     icon: IdeaIcon,
     component: IdeaView,
+    filter: false,
+    listed: true,
+  },
+  {
+    name: 'insights',
+    title: 'Insights',
+    icon: InsightsIcon,
+    component: InsightsView,
     filter: false,
     listed: true,
   },

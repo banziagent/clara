@@ -135,6 +135,32 @@ describe('the design tokens', () => {
     });
   }
 
+  it('steps the cumulative flow from the work to do to the work done, apart at each step', () => {
+    const FLOW = ['todo', 'progress', 'review', 'done'].map((band) => `--clara-flow-${band}`);
+    for (const [theme, darker] of [
+      [light, true],
+      [systemDark, false],
+    ] as const) {
+      const steps = FLOW.map((token) => luminance(channels(theme[token] as string)));
+      steps.slice(1).forEach((step, index) => {
+        const before = steps[index] as number;
+        // Darker toward done on the light canvas, lighter toward done on the dark one.
+        expect(darker ? step < before : step > before, FLOW[index + 1]).toBe(true);
+        const apart = contrast(
+          channels(theme[FLOW[index] as string] as string),
+          channels(theme[FLOW[index + 1] as string] as string),
+        );
+        expect(apart, `${FLOW[index]} to ${FLOW[index + 1]}`).toBeGreaterThanOrEqual(1.4);
+      });
+      // The work done is the band read most, so it stands out from the page.
+      const done = contrast(
+        channels(theme['--clara-flow-done'] as string),
+        channels(theme['--clara-canvas'] as string),
+      );
+      expect(done).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('measures contrast as WCAG does', () => {
     expect(contrast(channels('#000000'), channels('#ffffff'))).toBeCloseTo(21, 5);
     expect(contrast(channels('#777777'), channels('#ffffff'))).toBeCloseTo(4.48, 2);

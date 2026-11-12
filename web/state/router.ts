@@ -14,6 +14,7 @@ export const VIEWS = [
   'runs',
   'activity',
   'idea',
+  'insights',
   'settings',
   'needs',
 ] as const;
@@ -25,7 +26,10 @@ export interface Route {
   sprint?: string;
   /** The ticket open in the panel. */
   ticket?: string;
-  /** The view's own settings: `q` (the filter), `group`, `ticket` and `actor` for activity. */
+  /**
+   * The view's own settings: `q` (the filter), `group`, `ticket` and `actor` for activity,
+   * `days` for insights.
+   */
   params: Readonly<Record<string, string>>;
 }
 
