@@ -58,11 +58,17 @@ function environment(folder: Folder, actor: string): NodeJS.ProcessEnv {
   };
 }
 
-function run(folder: Folder, actor: string, command: string, args: readonly string[]): string {
+function run(
+  folder: Folder,
+  actor: string,
+  command: string,
+  args: readonly string[],
+  extra: NodeJS.ProcessEnv = {},
+): string {
   try {
     return execFileSync(command, args, {
       cwd: folder.board,
-      env: environment(folder, actor),
+      env: { ...environment(folder, actor), ...extra },
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -252,6 +258,14 @@ export interface Board {
    * Resolves with what `clara start` printed once the run ends.
    */
   start(ticket: string, mode: string): Promise<{ code: number | null; out: string }>;
+  /**
+   * Proposes a plan with `clara plan`, as the person serving the board would in a terminal:
+   * `idea` is saved as the idea, the repository's commands are trusted, and E1's fake planner
+   * proposes an epic for each `##` heading and a story for each bullet under it, each story
+   * waiting for the one before, the first epic's in a first sprint and the rest in a second.
+   * Returns what `clara plan` printed.
+   */
+  plan(idea: string): string;
   /** Opens the page from the printed link, then goes to a view (`board`, `ticket/PAY-3`…). */
   open(page: Page, route?: string): Promise<void>;
 }
@@ -296,6 +310,18 @@ function fakeClaudeOnPath(folder: Folder): string {
     },
   );
   return bin;
+}
+
+function planned(folder: Folder, idea: string): string {
+  const file = join(folder.root, 'idea.md');
+  writeFileSync(file, idea);
+  clara(folder, ME, ['idea', '--from', file, '--quiet']);
+  clara(folder, ME, ['trust', '--yes']);
+  const path = `${fakeClaudeOnPath(folder)}${delimiter}${environment(folder, ME).PATH ?? ''}`;
+  return run(folder, ME, process.execPath, [CLI, 'plan'], {
+    PATH: path,
+    FAKE_PLAN_MODE: 'propose',
+  });
 }
 
 function started(folder: Folder, ticket: string, mode: string) {
@@ -354,6 +380,7 @@ export const test = base.extend<{ board: Board }, { seeded: Folder }>({
         agents.push(run.child);
         return run.ended;
       },
+      plan: (idea) => planned(folder, idea),
       async open(page, route) {
         await page.goto(link);
         // Live means the page has the board and its listeners: Preact attaches them after a
@@ -417,6 +444,16 @@ export function ticketOnDisk(board: Board, id: string): Record<string, unknown> 
 
 /** The serious and critical axe violations on the page as it is, as lines to read. */
 export async function seriousViolations(page: Page): Promise<string[]> {
+  // Contrast is measured where things come to rest: a dialog part-way through fading in reads
+  // as faint text. Only animations that end are waited for; a busy pulse never does.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
   const result = await new AxeBuilder({ page }).analyze();
   return result.violations
     .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')

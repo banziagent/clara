@@ -1,0 +1,113 @@
+/**
+ * The plan beside the idea (D10): a plan proposed with `clara plan` by E1's fake planner, read
+ * as a tree, edited, applied in one change and taken back with Undo; and a plan discarded. What
+ * the page did is read back from the CLI, as a teammate in the same folder would see it.
+ */
+import { expect, seriousViolations, test, ticketOnDisk, toasts } from './clara.js';
+
+const IDEA = `# Payments
+
+Take card payments and refunds without a person in the loop for the common case.
+
+## Who it is for
+
+Shops with one developer and no finance team.
+
+## Receipts
+
+- Email a receipt after each charge
+- Resend a receipt from the dashboard
+
+## Payouts
+
+- Show the date of the next payout
+`;
+
+interface Listed {
+  plans: { id: string; status: string }[];
+}
+
+test('a proposed plan is edited, applied in one change and taken back', async ({ page, board }) => {
+  expect(board.plan(IDEA)).toContain('agent:claude proposed a plan.');
+  await board.open(page, 'idea?side=plan');
+  const plan = page.getByRole('region', { name: 'Plan' });
+  await expect(plan).toContainText('Waiting for review');
+  await expect(plan).toContainText('Builds receipts, then payouts, a story at a time.');
+  await expect(plan.locator('.plan-epic > .plan-row .plan-title')).toHaveText([
+    'Receipts',
+    'Payouts',
+  ]);
+  await expect(plan.getByRole('heading', { name: 'Risks' })).toBeVisible();
+  expect(await seriousViolations(page)).toEqual([]);
+
+  // Payouts waits for a later plan: its story and the epic are left out.
+  await plan.getByRole('checkbox', { name: 'Keep S3' }).uncheck();
+  await plan.getByRole('checkbox', { name: 'Keep E2' }).uncheck();
+  await expect(plan.locator('.plan-row-skipped .plan-ref')).toHaveText(['E2', 'S3']);
+
+  await plan.getByRole('button', { name: 'Edit S2' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit S2' });
+  await dialog.getByLabel('Title').fill('Resend a receipt by email');
+  await dialog.getByLabel('Points').fill('3');
+  expect(await seriousViolations(page)).toEqual([]);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(plan.locator('.plan-row', { hasText: 'S2' })).toContainText(
+    'Resend a receipt by email',
+  );
+  await expect(plan.locator('.plan-row', { hasText: 'S2' })).toContainText('3 points');
+
+  await plan.getByRole('button', { name: 'Apply the plan' }).click();
+  await expect(toasts(page)).toContainText('Applied the plan: 3 new tickets, 1 sprint.');
+  await expect(plan).toContainText('Applied by');
+  await expect(plan.getByRole('button', { name: 'Apply the plan' })).toHaveCount(0);
+  // The epic first, then its stories in the order they wait for each other.
+  await expect(plan.locator('.plan-made')).toHaveText(['PAY-13', 'PAY-14', 'PAY-15']);
+  expect(ticketOnDisk(board, 'PAY-15')).toMatchObject({
+    title: 'Resend a receipt by email',
+    points: 3,
+    status: 'todo',
+  });
+
+  await toasts(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(toasts(page)).toContainText('Undone. The plan waits for review again.');
+  await expect(plan).toContainText('Waiting for review');
+  await expect(plan.getByRole('button', { name: 'Apply the plan' })).toBeEnabled();
+});
+
+test('a plan is discarded, and the page says how to get one', async ({ page, board }) => {
+  await board.open(page, 'idea?side=plan');
+  const plan = page.getByRole('region', { name: 'Plan' });
+  await expect(plan).toContainText('No plan yet.');
+  await expect(plan.locator('code')).toHaveText('clara plan');
+
+  // Proposed in a terminal while the page is open, the plan shows without a reload.
+  board.plan(IDEA);
+  await expect(plan).toContainText('Waiting for review');
+  await plan.getByRole('button', { name: 'Discard' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Discard this plan?' });
+  await dialog.getByRole('button', { name: 'Discard' }).click();
+  await expect(toasts(page)).toContainText('Discarded the plan.');
+  await expect(plan).toContainText('Discarded');
+  await expect(plan.getByRole('button', { name: 'Apply the plan' })).toHaveCount(0);
+  const listed = JSON.parse(board.clara(['plan', 'list', '--json'])) as Listed;
+  expect(listed.plans.map((each) => each.status)).toEqual(['discarded']);
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test('the text, its preview and the plan are one switch apart', async ({ page, board }) => {
+    board.plan(IDEA);
+    await board.open(page, 'idea');
+    await expect(page.locator('#idea-text')).toBeVisible();
+    await page.getByRole('radio', { name: 'Plan' }).check();
+    await expect(page.locator('#idea-text')).toBeHidden();
+    const plan = page.getByRole('region', { name: 'Plan' });
+    await expect(plan).toContainText('Waiting for review');
+    await expect(page).toHaveURL(/side=plan/);
+    await page.getByRole('radio', { name: 'Preview' }).check();
+    await expect(page.getByRole('heading', { name: 'Who it is for' })).toBeVisible();
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+});
