@@ -1,7 +1,10 @@
 /**
  * The idea (SPEC D7): `idea.md`, what the project is for in the words of the people who own
- * it, written on one side and read on the other. The proposed plan beside it, as a tree to
- * edit, comes with planning (M6).
+ * it, written on one side; on the other, as it reads or the plan an agent proposed from it, as
+ * a tree to edit and apply (D10). The plan is fetched the first time it is shown.
+ *
+ * Which of the two shows beside the text is in the address (`side=plan`), so a link can open
+ * the plan; a narrow screen shows one of the three at a time.
  *
  * What is being written lives in `ui.drafts` with the text it started from, so going to
  * another view and back loses nothing, and saving over a newer idea is refused instead of
@@ -10,6 +13,7 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { CallError } from '../../client/types.js';
+import { lazy } from '../../components/lazy.js';
 import { Markdown } from '../../components/markdown.js';
 import { Button, EmptyState, Kbd } from '../../components/ui.js';
 import { isAgent, plural } from '../../lib/format.js';
@@ -23,6 +27,16 @@ interface Idea {
   exists: boolean;
 }
 
+const PlanPane = lazy(() => import('./plan.js').then((module) => module.PlanPane));
+
+type Side = 'read' | 'plan';
+
+const SIDE_WORDS: Readonly<Record<'write' | Side, string>> = {
+  write: 'Write',
+  read: 'Preview',
+  plan: 'Plan',
+};
+
 const DRAFT = 'idea';
 const BASE = 'idea-base';
 /** How long the preview waits after a key, so a long idea is not drawn again on every one. */
@@ -30,7 +44,7 @@ const PREVIEW_MS = 150;
 
 export function IdeaView() {
   const clara = useClara();
-  const { store, ui } = clara;
+  const { store, router, ui } = clara;
   const { drafts } = ui;
   const version = store.board.value?.version ?? '';
   const me = store.me.value;
@@ -41,7 +55,17 @@ export function IdeaView() {
   const [draft, setDraftState] = useState(drafts.get(DRAFT));
   const [base, setBaseState] = useState(drafts.get(BASE));
   const [saving, setSaving] = useState(false);
-  const [pane, setPane] = useState<'write' | 'read'>('write');
+  // On a narrow screen: the text, or what is beside it.
+  const [pane, setPane] = useState<'write' | 'side'>('write');
+  const side: Side = router.route.value.params.side === 'plan' ? 'plan' : 'read';
+  const show = (next: 'write' | Side) => {
+    if (next === 'write') {
+      setPane('write');
+      return;
+    }
+    setPane('side');
+    router.setParams({ side: next === 'plan' ? 'plan' : '' });
+  };
 
   useEffect(() => {
     let live = true;
@@ -175,16 +199,16 @@ export function IdeaView() {
       <div class="idea-bar">
         <fieldset class="segmented idea-switch">
           <legend class="visually-hidden">Show</legend>
-          {(['write', 'read'] as const).map((value) => (
+          {(['write', 'read', 'plan'] as const).map((value) => (
             <label key={value} class="segmented-option">
               <input
                 type="radio"
                 name="idea-pane"
                 value={value}
-                checked={pane === value}
-                onChange={() => setPane(value)}
+                checked={value === 'write' ? pane === 'write' : pane === 'side' && side === value}
+                onChange={() => show(value)}
               />
-              <span>{value === 'write' ? 'Write' : 'Preview'}</span>
+              <span>{SIDE_WORDS[value]}</span>
             </label>
           ))}
         </fieldset>
@@ -262,19 +286,45 @@ export function IdeaView() {
           </p>
         </section>
         <section
-          class={pane === 'read' ? 'idea-pane' : 'idea-pane idea-pane-off'}
+          class={pane === 'side' ? 'idea-pane' : 'idea-pane idea-pane-off'}
           aria-labelledby="idea-read"
         >
-          <h2 class="idea-caption" id="idea-read">
-            Preview
-          </h2>
-          <div class="idea-preview">
-            {preview.trim() === '' ? (
-              <p class="idea-empty">How the idea reads shows here as you write it.</p>
-            ) : (
-              <Markdown text={preview} />
-            )}
+          <div class="idea-side-bar">
+            <h2 class="visually-hidden" id="idea-read">
+              {SIDE_WORDS[side]}
+            </h2>
+            <fieldset class="segmented">
+              <legend class="visually-hidden">Beside the idea</legend>
+              {(['read', 'plan'] as const).map((value) => (
+                <label key={value} class="segmented-option">
+                  <input
+                    type="radio"
+                    name="idea-side"
+                    value={value}
+                    checked={side === value}
+                    onChange={() => show(value)}
+                    onFocus={value === 'plan' ? () => void PlanPane.preload() : undefined}
+                    onPointerEnter={value === 'plan' ? () => void PlanPane.preload() : undefined}
+                  />
+                  <span>{SIDE_WORDS[value]}</span>
+                </label>
+              ))}
+            </fieldset>
           </div>
+          {side === 'plan' ? (
+            // Every plan holds something to tab to, which scrolls the side as it goes.
+            <div class="idea-preview idea-plan">
+              <PlanPane />
+            </div>
+          ) : (
+            <div class="idea-preview">
+              {preview.trim() === '' ? (
+                <p class="idea-empty">How the idea reads shows here as you write it.</p>
+              ) : (
+                <Markdown text={preview} />
+              )}
+            </div>
+          )}
         </section>
       </div>
     </div>
