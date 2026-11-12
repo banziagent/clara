@@ -955,3 +955,22 @@ The plan skill and the `plan` prompt now propose through `clara_plan_propose` in
 - A full-screen tree editor in the terminal: it needs a runtime dependency or a hand-rolled TUI, is hard to test, and cannot be scripted. `show` and `edit` are both scriptable.
 - Rewriting the plan file on undo: undo writes only the board's files, and a second record of standing would drift.
 - A model call inside Clara to plan: Clara holds no AI, so an agent plans.
+
+### D-121. The plan beside the idea: an outline to edit, read again while it shows
+
+**What.** The idea view's right side shows the preview or the plan, chosen with a switch and kept in the address as `?side=plan`; on a phone the switch has three choices: write, preview and plan. The plan shows as an outline:
+- The plan's own epics first, each with its stories, then the board's epics the stories name, then the stories in no epic. A story under an epic that is nowhere hangs from what it names, so the problem the plan reports about it has a place.
+- Each item has a box that keeps it or leaves it out (`skip`), and an Edit button that opens a form with exactly the fields `plan.edit` takes for that kind of item. The form sends only what changed, and an emptied number or epic clears it.
+- The changes to tickets on the board, the tickets no longer needed, the suggested sprints with how many kept stories each holds, the risks and the open questions follow. What stops the plan from being applied is listed above it, and Apply is disabled until it is gone.
+- Applying asks where the new tickets go and whether to make the sprints; its notice has an Undo, and after an undo the plan waits for review again, as the log says. Once applied, each item links to the ticket it became. Discarding asks first.
+- Only people see the boxes, Edit, Apply and Discard. An agent's page says that agents propose plans.
+
+The pane is a chunk of its own, fetched the first time it shows (or when the pointer or focus reaches its switch). Plans live in `.clara/.local/plans`, so no board event says one arrived: while the pane shows, the page asks for the plans every three seconds when the tab is visible, when the window comes back into focus, and on every board change, and draws again only when the answer differs.
+
+**Why.** D7 asks for the plan "as an editable tree" beside the idea, and D10 for an editable tree reviewed "in the terminal or the plan view". A box per item is the quickest way to cut a plan down, which is most of reviewing one; a form per item keeps every field reachable by keyboard with the controls the rest of the page uses, and the same form serves stories, epics, changes and obsolete marks. The address keeps the side, so a link opens the plan. The first load has a budget of 100 KB (C2) and the plan is used in a few sittings per project, so it should not weigh on every load. Polling a cheap local read is the simplest way to see a file that only this machine writes; watching `.local` would mean a second watcher in the server for one view.
+
+**Rejected.**
+- Editing each field in place in the tree: dozens of inputs per plan, a tab order through all of them, and the plan's problems are about several fields at once.
+- Dragging stories between epics: not keyboard operable on its own, and the Epic field already moves a story.
+- Server-sent events for plan files: a watcher on `.local` for one view, when a three-second read costs a few hundred bytes.
+- A plan view of its own in the navigation: D7 puts the plan beside the idea, where the text it was made from can be read and changed.

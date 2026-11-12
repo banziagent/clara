@@ -190,6 +190,11 @@ is written by release-please from the commit history.
   run counts toward the daily spend ceiling, and its agent can propose a plan but change
   nothing. In an agent's own session the plan skill proposes through `clara_plan_propose`,
   the eighteenth MCP tool. `clara idea` prints the idea, and `--from` saves a file as it.
+- The plan beside the idea in the browser (D7, D-121): the plan as an outline of epics and
+  their stories, each kept or left out with its box and changed with Edit, with the changes,
+  the tickets no longer needed, the suggested sprints, the risks and the open questions. What
+  stops the plan is listed above it; Apply puts it on the board with an Undo, and Discard asks
+  first. A plan proposed in a terminal shows without a reload.
 
 ### Fixed
 
@@ -218,6 +223,8 @@ is written by release-please from the commit history.
   makes, so it could load a file there that the work's agent had written, such as `.codex/` or
   `opencode.json`. It now starts only while the board's commands and those files are trusted;
   otherwise a person reviews the ticket.
+- `clara serve` answered a missing run, question or plan with a server error (500); it now
+  answers 404.
 - `clara config routing …` accepted a rule whose `when` did not parse, and `clara work` then
   stopped on it; the rule is now refused when it is saved, naming the rule.
 - A link from `clara serve` pasted into a tab that already had the page open kept the old
