@@ -95,7 +95,16 @@ async function zoomingFields(page: Page): Promise<string[]> {
   );
 }
 
-const VIEWS = ['board', 'backlog', 'sprint', 'activity', 'idea', 'settings', 'needs'] as const;
+const VIEWS = [
+  'board',
+  'backlog',
+  'sprint',
+  'activity',
+  'idea',
+  'insights',
+  'settings',
+  'needs',
+] as const;
 
 test('the views are behind the menu, and a ticket opens and changes by touch', async ({
   page,

@@ -57,6 +57,12 @@ export const VIEWS: readonly View[] = [
     },
   },
   {
+    route: 'insights',
+    name: 'insights',
+    // The one done ticket's band, in today's column, once the plot has its size.
+    ready: (page) => expect(page.locator('svg.chart-plot path.insights-flow-done')).toHaveCount(1),
+  },
+  {
     route: 'review?ticket=PAY-8',
     name: 'review',
     ready: (page) =>

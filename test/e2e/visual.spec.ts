@@ -23,6 +23,12 @@ const DATES = [
   '.chart-day',
   // The chart's date ticks; its value ticks, on the left, are set on the middle line.
   '.chart-tick:not([dominant-baseline])',
+  // Insights: the window's days and the forecast's dates. The weekly bars too, as a window of
+  // 28 days touches four weeks or five, by the day it ends on.
+  '.insights-span',
+  '.insights-odds .report-stat-value',
+  '.insights-by',
+  'svg.chart-plot path.insights-bar-mark',
 ].join(', ');
 
 async function shoot(page: Page, name: string): Promise<void> {

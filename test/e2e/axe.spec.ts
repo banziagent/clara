@@ -12,6 +12,7 @@ const VIEWS = [
   ['sprint', 'Sprint'],
   ['activity', 'Activity'],
   ['idea', 'Idea'],
+  ['insights', 'Insights'],
   ['settings', 'Settings'],
   ['needs', /needs you/i],
   ['review?ticket=PAY-8', 'Review'],
