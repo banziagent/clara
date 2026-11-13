@@ -261,7 +261,7 @@ describe('the reviewer agent', { timeout: 120_000 }, () => {
     expect(result.run.outcome).toBe('review');
     expect(result.review).toEqual({
       skipped: expect.stringMatching(
-        /^The git files of APP-1's worktree are not as git made them, so agent:critic was not started there\. A person reviews it\. .*\.git names .*\.cache\/g, /,
+        /^The git files of APP-1's worktree are not as git made them, so agent:critic was not started there\. A person reviews it\. .*\.git names .*\.cache[\\/]g, /,
       ),
     });
     expect(planted).not.toBe('');

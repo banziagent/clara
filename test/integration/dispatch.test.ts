@@ -289,7 +289,7 @@ describe('dispatch', { timeout: 120_000 }, () => {
     // program that git runs on `git status`, and Clara's gates would have run it as the person.
     expect(run.outcome).toBe('failed');
     expect(run.reason).toMatch(
-      /^The git files of the worktree were changed during the run, so Clara ran nothing more there\. .*\.git names .*\.cache\/g, which is not one of the repository's worktree folders\.$/,
+      /^The git files of the worktree were changed during the run, so Clara ran nothing more there\. .*\.git names .*\.cache[\\/]g, which is not one of the repository's worktree folders\.$/,
     );
     expect(existsSync(join(dirname(run.worktree), 'redirected-APP-1.txt'))).toBe(false);
     expect((await r.ticket()).status).toBe('blocked');
