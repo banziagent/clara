@@ -974,3 +974,26 @@ The pane is a chunk of its own, fetched the first time it shows (or when the poi
 - Dragging stories between epics: not keyboard operable on its own, and the Epic field already moves a story.
 - Server-sent events for plan files: a watcher on `.local` for one view, when a three-second read costs a few hundred bytes.
 - A plan view of its own in the navigation: D7 puts the plan beside the idea, where the text it was made from can be read and changed.
+
+### D-122. The insights page: one window for every part, bars and columns, a forecast in dates
+
+**What.** The insights view (`g` then `n`) reads `insights.flow`, `insights.forecast` and `insights.scorecard` and draws nothing the library did not compute. One switch at the top chooses the window, 14, 28 or 90 days, kept in the address as `?days=` (28, `clara stats`'s own, leaves it bare; a window the page does not offer falls back to 28). The same window sets the flow's days, the history the forecast takes its pace from, and how far back the agents' table counts. The page reads again when the window or the board's version changes, so it follows the CLI and agents live. Top to bottom:
+- **Figures:** done and a week's average, the median cycle, lead, review and blocked times, each with how long 85% took and of how many tickets, and the work in progress now.
+- **Flow:** two charts side by side, stacked on a phone.
+  - *Done each week* is a bar a week in `--clara-chart`. It counts points once any finished ticket had them, with a switch to tickets. A week the window cuts at either end is drawn lighter and says which days count.
+  - *Tickets by state* stacks four steps of one blue (`--clara-flow-todo` to `--clara-flow-done`, darker toward done on the light canvas and lighter toward done on the dark one), the work done at the bottom, a column a day, or a column a week (at each week's end) once the window holds more than 35 days. The backlog is left out.
+  - Both have a readout above that names what the pointer or the arrow keys picked, a 2px gap between bars and segments, and their numbers in a table under "Show the numbers".
+- **Velocity:** the sprints closed most recently.
+- **Forecast:** the dates by which 50, 80 and 95% of the seeded futures finished, the chance of finishing by the sprint's end, and where the numbers came from (tickets, days, trials, seed). With no pace it says why and what would give it one.
+- **Agents:** a table per agent and model, scrolled sideways on a phone. Spend is a dash for work done in an agent's own session.
+
+The view is a lazy chunk of 5.4 KB gzipped.
+
+**Why.** D7 asks for "velocity, cycle time, flow, forecast and agent scorecards", and D11 makes all of it arithmetic over the log. That arithmetic already lives in `library/insights`, tested, so the page only shapes it, and `facts.ts` and `chart.ts` keep that shaping testable without a browser. One window for the whole page means every number on it answers the same question; three fixed windows are the ones a team compares and fit in a link. Columns rather than a stacked area, because the log gives one count per day: an area would draw changes between days that never happened, and a column per day is read and picked one at a time. One hue in steps, because the bands are an order (to do, in progress, in review, done), not identities, and colour carries meaning and nothing else. Done sits at the bottom so the band read most has a flat baseline. A forecast reads as dates a person can plan around; a histogram of outcomes asks the reader to do the reading. A lighter, labelled partial week stops the first and last bars from reading as a slowdown.
+
+**Rejected.**
+- A stacked area for the cumulative flow: it implies continuous change between daily counts, and its bands cannot be picked one day at a time.
+- A date-range picker: any two dates make links nobody else reads the same way, and a forecast over a few days of history says little.
+- Throughput and cycle time on one chart with two axes: two scales on one plot is the classic misreading, so the times are figures and the throughput is its own chart.
+- A colour per agent in the table: the table names each agent, and the agents' colours mark identity on the board, where many share one surface.
+- A histogram of the forecast's futures: the three dates carry what a lead acts on, and the trials and seed say where they came from.

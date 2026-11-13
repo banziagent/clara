@@ -195,6 +195,12 @@ is written by release-please from the commit history.
   the tickets no longer needed, the suggested sprints, the risks and the open questions. What
   stops the plan is listed above it; Apply puts it on the board with an Undo, and Discard asks
   first. A plan proposed in a terminal shows without a reload.
+- The insights page in the browser (D7, D-122), `g` then `n`: one window of 14, 28 or 90
+  days for the whole page, kept in the link; what was done and how long it took; done each
+  week as bars, in points or tickets; the tickets in each state as stacked columns; sprint
+  velocity; the forecast as the dates by which it is 50, 80 and 95% likely, with the chance
+  of finishing by the sprint's end; and each agent and model's scorecard. Each chart is read
+  with the pointer or the arrow keys, and its numbers open as a table.
 
 ### Fixed
 
