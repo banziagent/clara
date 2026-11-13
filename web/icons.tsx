@@ -81,6 +81,13 @@ export const IdeaIcon: Icon = (p) => (
   </Svg>
 );
 
+export const DocsIcon: Icon = (p) => (
+  <Svg {...p}>
+    <path d="M3.75 2.75a1 1 0 0 1 1-1h4.5l3 3v8.5a1 1 0 0 1-1 1h-6.5a1 1 0 0 1-1-1Z" />
+    <path d="M9.25 1.75v3h3M6 8.5h4M6 11h2.5" />
+  </Svg>
+);
+
 export const InsightsIcon: Icon = (p) => (
   <Svg {...p}>
     <path d="M2.5 2.5v11h11" />

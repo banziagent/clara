@@ -8,6 +8,7 @@ import {
   ActivityIcon,
   BacklogIcon,
   BoardIcon,
+  DocsIcon,
   GraphIcon,
   IdeaIcon,
   InsightsIcon,
@@ -32,6 +33,8 @@ import { SprintView } from './sprint/sprint.js';
 const InsightsView = lazy(() => import('./insights/insights.js').then((m) => m.InsightsView));
 /** Fetched the first time it is shown, with the layout it draws by. */
 const GraphView = lazy(() => import('./graph/graph.js').then((m) => m.GraphView));
+/** Fetched the first time it is shown: reading notes is not needed to work the board. */
+const DocsView = lazy(() => import('./docs/docs.js').then((m) => m.DocsView));
 
 export const BUILT_VIEWS: readonly ViewEntry[] = [
   {
@@ -95,6 +98,14 @@ export const BUILT_VIEWS: readonly ViewEntry[] = [
     title: 'Idea',
     icon: IdeaIcon,
     component: IdeaView,
+    filter: false,
+    listed: true,
+  },
+  {
+    name: 'docs',
+    title: 'Docs',
+    icon: DocsIcon,
+    component: DocsView,
     filter: false,
     listed: true,
   },

@@ -5168,13 +5168,15 @@ a.plan-ref,
    wide the list stays at the left and the item reads beside it; narrower, the list fills the
    view and the item chosen replaces it, with a way back (docs/DESIGN.md, "Layout"). */
 .runs,
-.review {
+.review,
+.docs {
   width: 100%;
   min-height: 100%;
 }
 
 .runs:not(.runs-split),
-.review:not(.runs-split) {
+.review:not(.runs-split),
+.docs:not(.runs-split) {
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -5269,6 +5271,13 @@ a.plan-ref,
   padding: var(--clara-space-1) var(--clara-space-2);
   border-radius: var(--clara-radius-md);
   text-decoration: none;
+}
+
+/* A row with its title on one line, as a doc's, is still a finger's height. */
+@media (pointer: coarse) {
+  .queue-link {
+    min-height: var(--clara-touch);
+  }
 }
 
 .run-link:hover,
@@ -5370,6 +5379,12 @@ a.plan-ref,
   color: var(--clara-text-2);
   font: var(--clara-text-sm);
   text-decoration: none;
+}
+
+@media (pointer: coarse) {
+  .run-back {
+    min-height: var(--clara-touch);
+  }
 }
 
 .run-back:hover {
@@ -5838,6 +5853,76 @@ a.plan-ref,
 .diff-note {
   padding-left: 2ch;
   color: var(--clara-text-3);
+}
+
+/* ---- Docs ------------------------------------------------------------------------------ */
+
+/* A doc's row has no icon, so its facts start under its title. */
+.docs .queue-facts {
+  padding-left: 0;
+}
+
+.docs-none {
+  padding-top: var(--clara-space-2);
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+}
+
+.docs-by {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--clara-space-1);
+}
+
+/* A doc reads as a column of text at a width a line is easy to follow at. */
+.docs-doc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-6);
+  max-width: calc(var(--clara-measure) * 1.2);
+}
+
+.docs-kind {
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+/* Who stands behind a note, as one sentence: it wraps as text does. */
+.docs-standing {
+  margin-top: var(--clara-space-1);
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+}
+
+.docs-standing .actor {
+  vertical-align: middle;
+}
+
+.docs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clara-space-2);
+}
+
+.docs-carried {
+  color: var(--clara-text-2);
+}
+
+.docs-text {
+  min-width: 0;
+}
+
+/* Each line is a sentence, so it is prose: a ticket named in it is a link in a sentence. */
+.docs-reach {
+  margin: 0;
+  padding-left: var(--clara-space-5);
+  list-style: disc;
+}
+
+.docs-file {
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+  overflow-wrap: anywhere;
 }
 
 /* Narrower than 1024 pixels the list fills the view, and the item chosen takes its place with

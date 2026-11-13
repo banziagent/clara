@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { filterChoices } from '../../../web/lib/choices.js';
 import {
   actorName,
+  andList,
   criteriaMet,
   dateSpan,
   fieldLabel,
@@ -95,6 +96,13 @@ describe('format', () => {
     expect(plural(3, 'ticket')).toBe('3 tickets');
     expect(plural(2, 'query', 'queries')).toBe('2 queries');
     expect(fieldLabel('blocked_reason')).toBe('Blocked reason');
+  });
+
+  it('joins a list as a sentence would, with no comma before the last', () => {
+    expect(andList([])).toBe('');
+    expect(andList(['CLA-2'])).toBe('CLA-2');
+    expect(andList(['CLA-2', 'CLA-3'])).toBe('CLA-2 and CLA-3');
+    expect(andList(['CLA-2', 'CLA-3', 'CLA-4'])).toBe('CLA-2, CLA-3 and CLA-4');
   });
 
   it('says how many acceptance criteria are met, one criterion in the singular', () => {

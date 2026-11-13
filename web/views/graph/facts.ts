@@ -6,7 +6,7 @@
  */
 import type { Forecast } from '../../../library/insights/forecast.js';
 import type { Card, Run, Runs, Sprint } from '../../client/types.js';
-import { plural } from '../../lib/format.js';
+import { andList, plural } from '../../lib/format.js';
 import { dollars } from '../../lib/runs.js';
 import { shownSprint, sprintsInOrder } from '../sprint/facts.js';
 import { type Layout, layout, type Slot } from './layout.js';
@@ -257,12 +257,6 @@ export function neighboursOf(graph: Graph, id: string): { after: string[]; befor
     if (edge.from === id) before.push(edge.to);
   }
   return { after, before };
-}
-
-/** "CLA-2", "CLA-2 and CLA-3", "CLA-2, CLA-3 and CLA-4". */
-function andList(ids: readonly string[]): string {
-  if (ids.length < 2) return ids.join('');
-  return `${ids.slice(0, -1).join(', ')} and ${ids.at(-1)}`;
 }
 
 /**
