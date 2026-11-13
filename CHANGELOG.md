@@ -211,6 +211,10 @@ is written by release-please from the commit history.
   other pages people keep in `.clara/docs`, each by its first heading, over REST and the SDK
   as `knowledge.pages` and `knowledge.page`. A page or note written by hand is printed
   without its title twice.
+- The docs view (`g d`, D-126): the drafts agents proposed, longest waiting first, accepted
+  or rejected from the page with Undo, a rejection's reason kept in the activity log; the
+  accepted playbooks and decisions; and the pages in `.clara/docs`. Each note says which work
+  it reaches, and the doc read is in the address, as `#/docs?doc=page/conventions`.
 
 ### Fixed
 

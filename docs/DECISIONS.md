@@ -1050,3 +1050,32 @@ During `clara work` it is the flight deck. A ticket a run is going on wears the 
 - Drafts and acceptance for pages, as for notes. They fit a short note an agent learned and a person vouches for, not a document people edit together over weeks.
 - Matching pages to work for context packs. Nothing on a page says which work it bears on, where a note's front matter does; a spec that matters to a ticket is named in its description or in a decision.
 - An editor for pages in the browser. It would copy, worse, the editor and the review people already use for the text beside their code.
+
+### D-126. The docs view lists drafts first and says who each note reaches
+
+**What.** The web gains a docs view (`#/docs`, `g d`), loaded the first time it is shown. A
+list in four groups (drafts, the longest waiting first; accepted playbooks; accepted
+decisions; the pages in `.clara/docs`, the conventions first) beside the doc chosen, which is
+kept in the address as `?doc=<kind>/<name>`. A draft has Accept and Reject for a person, each
+with Undo; rejecting asks first and takes an optional reason, which goes in the activity log.
+Each note says in words which work it reaches, following what `library/context/notes.ts`
+matches: the tickets it names and the work under or waiting for them, its labels, its paths.
+The view reads through `knowledge.list`, `knowledge.get`, `knowledge.pages` and
+`knowledge.page`, and writes through `knowledge.accept` and `knowledge.reject`; it has no
+operation of its own. The router now leaves a `/` in a query as it is, so the address reads
+`#/docs?doc=page/conventions`.
+
+**Why.** SPEC D7 asks for docs "with drafts proposed by agents waiting for acceptance", and a
+draft that nobody sees is never accepted, so drafts open the list. A draft is not warm and not
+in what needs you: nothing stops while it waits (SPEC D10, needs you is blockers, reviews,
+approvals and mentions). Saying who a note reaches is what lets a person judge it: a decision
+that names no ticket, label or path reaches no agent, and the view says so rather than let it
+look useful. The doc in the address makes a draft linkable from a chat or a pull request.
+
+**Rejected.**
+- Editing notes and pages in the browser. Git and the editor people use already do it with
+  history and review; the view says which file to edit.
+- Showing drafts in what needs you, or warm. It would make every agent's suggestion an
+  interruption, and the counter would stop meaning "something is waiting on you".
+- A docs view that reads the files itself. It goes through the same operations the CLI and
+  MCP use, so the rules (drafts reach no agent, an accepted note cannot be rejected) hold once.

@@ -160,7 +160,7 @@ set in capitals.
 ## Layout
 
 - **Shell.** A sidebar on the left with the project and the views (board, backlog, sprint,
-  graph, review, runs, activity, idea, insights, settings), and a header over the content with the view's title, its
+  graph, review, runs, activity, idea, docs, insights, settings), and a header over the content with the view's title, its
   filter, the needs-you counter and a hint for the palette.
 - **Breakpoints.** At 1200 pixels and wider the sidebar is 224 wide with labels. From 768 to
   1199 it is a 56-pixel rail of icons with tooltips. Below 768 there is no sidebar: the header
@@ -170,10 +170,11 @@ set in capitals.
   so the board stays in sight. Below 1024 pixels it takes the whole screen. Its address is its
   own (`/ticket/CLA-12`), so it can be linked, reloaded and opened in a new tab.
 - **Width.** Text blocks (descriptions, the idea) are at most 72 characters wide.
-- **A list and what is chosen in it.** The runs view and the review view are a list on the
-  left, 360 wide, and the chosen run or ticket beside it, from 1024 pixels wide. Narrower,
+- **A list and what is chosen in it.** The runs, review and docs views are a list on the
+  left, 360 wide, and the chosen run, ticket or doc beside it, from 1024 pixels wide. Narrower,
   the chosen one takes the whole view, with a way back to the list. What is chosen is in the
-  address (`#/runs?run=<id>`, `#/review?ticket=CLA-12`), so it can be linked and reloaded.
+  address (`#/runs?run=<id>`, `#/review?ticket=CLA-12`, `#/docs?doc=playbook/run-migrations`),
+  so it can be linked and reloaded.
 
 ### Graph
 
@@ -249,6 +250,27 @@ adds one), then limits and automations, the agent profiles, and the copy-paste s
 each agent. Where a
 command runs only after `clara trust`, a note with a lock says so: the page shows commands
 and never grants trust (D8). On a phone a rule's query and agent stack beside its number.
+
+### Docs
+
+What the project has written down (SPEC D7, D10): the playbooks and decisions agents learn
+from, and the pages people keep in `.clara/docs`. The list is in four groups, each with its
+count: *Drafts*, the notes an agent or a person proposed, the longest waiting first, since each
+waits on a person; then the accepted *Playbooks* and *Decisions* by title; then the *Pages*,
+the conventions first. A group with nothing in it says in a line what would go there. A draft
+is not warm and is not in what needs you: nothing stops while it waits, and an agent is given
+only what a person accepted.
+
+The chosen doc reads as a column of text: its kind ("Draft playbook", "Decision", "Page"), its
+title, and one sentence on who stands behind it ("Proposed by claude 2 hours ago.", "Accepted
+by ada yesterday, proposed by claude."). A draft has Accept (primary) and Reject (danger, with
+a dialog that asks why, optionally); each comes with Undo, and rejecting goes back to the list.
+An agent viewing the page is told that a person decides. Then the text, through the sanitised
+Markdown renderer, without a first `# ` heading that repeats the title; *Who it reaches*, the
+work a note goes to in words, as `library/context/notes.ts` matches it ("PAY-8, or work under
+or waiting for it", "work labelled refunds", "work that changed `src/money.ts`"); and the file
+it is kept in, which is where an accepted note or a page is changed. The conventions page says
+every agent's context pack carries it. A link to a doc that is gone says so beside the list.
 
 ### Insights
 
@@ -373,7 +395,7 @@ new place with a short fade of its outline, and panels open without sliding.
 | `a` | Assign the focused ticket |
 | `p` | Change its priority |
 | `n` | What needs you |
-| `g` then `b`, `l`, `s`, `g`, `r`, `u`, `a`, `i`, `n`, `,` | Go to board, backlog, sprint, graph, review, runs, activity, idea, insights, settings |
+| `g` then `b`, `l`, `s`, `g`, `r`, `u`, `a`, `i`, `d`, `n`, `,` | Go to board, backlog, sprint, graph, review, runs, activity, idea, docs, insights, settings |
 | Arrows, `Home`, `End`, on the graph | Follow the lines: left to what a ticket waits for, right to what waits for it, up and down its column |
 | `Ctrl S` or `⌘ S` | Save the idea, on the idea view |
 
