@@ -66,6 +66,17 @@ export const VIEWS: readonly View[] = [
     },
   },
   {
+    route: 'docs?doc=playbook/round-money-with-roundhalfeven',
+    name: 'docs',
+    // The draft Claude proposed, with what it reaches, beside the list it waits in.
+    ready: async (page) => {
+      await expect(
+        page.getByRole('heading', { name: 'Round money with roundHalfEven' }),
+      ).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Accept' })).toBeVisible();
+    },
+  },
+  {
     route: 'insights',
     name: 'insights',
     // The one done ticket's band, in today's column, once the plot has its size.

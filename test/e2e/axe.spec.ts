@@ -13,6 +13,9 @@ const VIEWS = [
   ['graph', 'Graph'],
   ['activity', 'Activity'],
   ['idea', 'Idea'],
+  ['docs', 'Docs'],
+  ['docs?doc=playbook/round-money-with-roundhalfeven', 'Docs'],
+  ['docs?doc=page/conventions', 'Docs'],
   ['insights', 'Insights'],
   ['settings', 'Settings'],
   ['needs', /needs you/i],
@@ -63,6 +66,16 @@ const OVERLAYS: readonly [string, (page: Page) => Promise<void>][] = [
       });
       await page.getByRole('button', { name: 'Close sprint' }).click();
       await expect(page.getByRole('dialog', { name: 'Close S1, Checkout' })).toBeVisible();
+    },
+  ],
+  [
+    'rejecting a draft',
+    async (page) => {
+      await page.evaluate(() => {
+        location.hash = '#/docs?doc=playbook/round-money-with-roundhalfeven';
+      });
+      await page.getByRole('button', { name: 'Reject' }).click();
+      await expect(page.getByRole('dialog', { name: 'Reject this draft playbook?' })).toBeVisible();
     },
   ],
 ];

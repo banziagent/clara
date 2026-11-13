@@ -102,6 +102,8 @@ const VIEWS = [
   'graph',
   'activity',
   'idea',
+  'docs',
+  'docs?doc=playbook/round-money-with-roundhalfeven',
   'insights',
   'settings',
   'needs',
@@ -151,7 +153,7 @@ test('every control on every view is at least 40 by 40, no field zooms, and axe 
     await page.evaluate((hash) => {
       location.hash = hash;
     }, `#/${route}`);
-    await expect(page).toHaveURL(new RegExp(`#/${route}$`));
+    await expect(page).toHaveURL(new RegExp(`#/${route.replace(/[?]/g, '\\?')}$`));
     await expect(page.locator('#clara-main [aria-busy="true"]')).toHaveCount(0);
     expect(await smallTargets(page), `small targets on the ${route} view`).toEqual([]);
     expect(await zoomingFields(page), `fields a phone zooms in on, on the ${route} view`).toEqual(

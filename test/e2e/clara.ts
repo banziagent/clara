@@ -173,6 +173,41 @@ it('rounds half to even', () => {
 });
 `;
 
+/** How the team works, carried in every agent's context pack. */
+const CONVENTIONS = `# How we work on payments
+
+- A card number never leaves the vault. Logs, fixtures and tickets hold tokens only.
+- A change to money comes with a test of the halves and the edges it touches.
+- Webhooks are idempotent: the same event handled twice changes nothing the second time.
+- Name the ticket in every commit, as in \`PAY-3: exchange the token at checkout\`.
+`;
+
+/** A spec the team wrote before the refunds sprint. */
+const REFUNDS_SPEC = `# Refunds
+
+A shop refunds an order from the dashboard without writing to support.
+
+## What a person can do
+
+- Refund the whole charge, or any part of what is left of it.
+- See each refund on the order, with who made it and when.
+
+## Open questions
+
+- Can a refund be larger than the charge, to cover shipping? PAY-6 waits for the answer.
+`;
+
+/** A decision written by hand, so accepted as it stands. */
+const TOKENS_DECISION = `---
+title: Card numbers are tokenised in the browser
+labels: [security]
+tickets: [PAY-3]
+---
+
+The card form posts straight to the vault and our API only ever sees a token. Keeping card
+numbers off our servers keeps us out of most of PCI DSS, and a leaked log holds nothing to use.
+`;
+
 const IDEA = `# Payments
 
 Take card payments and refunds without a person in the loop for the common case.
@@ -211,6 +246,11 @@ function seed(): Folder {
   for (const [title, ...options] of TICKETS) as(ME, 'add', title, ...options);
   as(ME, 'sprint', 'start', 'S1');
   writeFileSync(join(folder.board, '.clara', 'idea.md'), IDEA);
+  mkdirSync(join(folder.board, '.clara', 'docs', 'decisions'), { recursive: true });
+  writeFileSync(join(folder.board, '.clara', 'docs', 'conventions.md'), CONVENTIONS);
+  writeFileSync(join(folder.board, '.clara', 'docs', 'refunds-spec.md'), REFUNDS_SPEC);
+  writeFileSync(join(folder.board, '.clara', 'docs', 'decisions', 'card-tokens.md'),
+    TOKENS_DECISION);
   mkdirSync(join(folder.board, 'src'));
   writeFileSync(join(folder.board, 'src', 'money.ts'), MONEY);
   commit('Plan the checkout sprint');
@@ -239,6 +279,13 @@ function seed(): Folder {
     'Currency rounding happens in one function, with a test of the halves',
     '--branch', 'clara/PAY-8', '--commit', handedIn);
   commit('Send the rounding fix for review');
+  // What Claude learned on PAY-8, proposed for a person to accept.
+  as('agent:claude', 'docs', 'propose', 'playbook', 'Round money with roundHalfEven',
+    '--tickets', 'PAY-8', '--files', 'src/money.ts', '-l', 'refunds', '--body',
+    'Round with `roundHalfEven` from `src/money.ts` wherever an amount is divided or ' +
+    'converted. `Math.round` takes halves up, so a day of refunds drifts by cents; card ' +
+    'networks settle half to even.');
+  commit('Claude proposes how to round money');
   return folder;
 }
 
