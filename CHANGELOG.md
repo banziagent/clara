@@ -204,6 +204,11 @@ is written by release-please from the commit history.
 
 ### Fixed
 
+- `clara list` on a board of 1,000 tickets took over its 200 ms limit on a slow runner. Node
+  now keeps the code it compiled of Clara under `CLARA_HOME/cache`, once that folder exists
+  and never for the demo; commands that only read no longer load Node's crypto module; and
+  the rarer commands load their code only when run. About 15% faster from a settled board,
+  and about 25% faster on a board's first command (D-123).
 - Approving landed whatever the ticket's branch pointed at by then, so work no check or review
   had seen could land under a passing review, and any agent could point another ticket at its
   own branch. Approving now lands exactly the commit handed in, refuses a branch that moved

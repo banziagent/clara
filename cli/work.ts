@@ -9,12 +9,12 @@
 import { EXPERIMENTAL } from '../library/conductor/adapter.js';
 import { builtInAdapters } from '../library/conductor/adapters/index.js';
 import { runStore } from '../library/conductor/runs.js';
-import { claraHome } from '../library/conductor/trust.js';
 import { planWork, type WorkNotice, type WorkPlan, work } from '../library/conductor/work.js';
 import { fail } from '../library/errors.js';
 import { isAgentActor } from '../library/model/ids.js';
 import { ENDED, outcomeTone } from '../library/model/outcomes.js';
 import type { RunOutcome, RunRecord } from '../library/model/run.js';
+import { claraHome } from '../library/node/home.js';
 import { loadBoard } from '../library/ops/load.js';
 import { answeredLine, askLines } from './asks.js';
 import { boardCommands, ensureTrusted } from './gates.js';

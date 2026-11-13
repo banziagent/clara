@@ -1,10 +1,8 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  claraHome,
   commandsToTrust,
   filesToTrust,
   type TrustedCommand,
@@ -21,19 +19,6 @@ const COMMANDS: TrustedCommand[] = [
   { kind: 'check', name: 'test', run: 'npm test' },
   { kind: 'setup', name: '1', run: 'npm ci' },
 ];
-
-describe('claraHome', () => {
-  it('is CLARA_HOME when it is set, made absolute', () => {
-    // Rooted, so on Windows it is made absolute on the current drive.
-    expect(claraHome({ CLARA_HOME: '/srv/clara' })).toBe(resolve('/srv/clara'));
-    expect(claraHome({ CLARA_HOME: 'relative/home' })).toBe(join(process.cwd(), 'relative/home'));
-  });
-
-  it('is ~/.clara-pm when CLARA_HOME is unset or blank', () => {
-    expect(claraHome({})).toBe(join(homedir(), '.clara-pm'));
-    expect(claraHome({ CLARA_HOME: '   ' })).toBe(join(homedir(), '.clara-pm'));
-  });
-});
 
 describe('commandsToTrust', () => {
   it('lists the checks, then the setup commands numbered from 1', () => {

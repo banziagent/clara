@@ -31,11 +31,11 @@ the built `clara list` there, the way a person types it. The time includes Node'
 start-up, loading Clara, asking git for the user's name, looking at every ticket file, and
 printing the table. The board is measured once its files have settled, as a real board's
 mostly have between two commands, so the files the command before parsed are reused from
-the cache the CLI keeps under `CLARA_HOME` (D-042): 141 ms. The first command on a board, or
-the first after Clara is updated, reads and parses every file and writes that cache. It is
-reported on its own line and not enforced: 200 to 225 ms on this machine, of which writing
-the cache is about 20. DECISIONS D-038 and D-042 list what brought `list` down from 230 ms
-and what was tried and rejected. On Windows the limit is 400 ms, set from the hosted CI's
+the cache the CLI keeps under `CLARA_HOME` (D-042), and the code Node compiled of Clara is
+kept there too (D-123): 112 to 115 ms. The first command on a board, or the first after
+Clara is updated, reads and parses every file and writes that cache. It is reported on its
+own line and not enforced: about 165 ms on this machine. DECISIONS D-038, D-042 and D-123
+list what brought `list` down from 230 ms and what was tried and rejected. On Windows the limit is 400 ms, set from the hosted CI's
 first measurement there (D-071, and the table below).
 
 **Board data for 10,000 tickets, warm** (`scripts/budgets-library.mjs`). A board of 10,000
@@ -71,7 +71,7 @@ These are not budgets, but they set expectations.
 | What | Measured |
 |---|---|
 | Board data for 10,000 tickets, cold (every file read and parsed) | about 1,000 ms |
-| `clara list` on 1,000 tickets, first run (no cache yet) | 200 to 225 ms |
+| `clara list` on 1,000 tickets, first run (no cache yet) | about 165 ms |
 | One commit of 1,000 files on disk, with fsync | 3.6 s |
 | One commit of 1,000 files on disk, without fsync | 0.22 s |
 

@@ -11,13 +11,13 @@
  */
 import { approveAndLand, refuseActiveRun as refuseRun } from '../library/conductor/approve.js';
 import { closeTicketWorktree, type Landed, type LandOptions } from '../library/conductor/land.js';
-import { claraHome } from '../library/conductor/trust.js';
 import { isRunBranch, worktreeFolder } from '../library/conductor/worktree.js';
 import { fail } from '../library/errors.js';
 import { diffStat } from '../library/git/branch.js';
 import { baseCommit, branchExists, worktreeAt } from '../library/git/worktree.js';
 import { isAgentActor } from '../library/model/ids.js';
 import type { Config, Ticket } from '../library/model/types.js';
+import { claraHome } from '../library/node/home.js';
 import type { TicketReview } from '../library/ops/context.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { type CommandSpec, findCommand } from './commands.js';

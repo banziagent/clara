@@ -7,10 +7,10 @@
 import { EXPERIMENTAL } from '../library/conductor/adapter.js';
 import { builtInAdapters } from '../library/conductor/adapters/index.js';
 import { type PlanNotice, planRun } from '../library/conductor/planner.js';
-import { claraHome } from '../library/conductor/trust.js';
 import { fail } from '../library/errors.js';
 import { isAgentActor } from '../library/model/ids.js';
 import type { PlanRunRecord } from '../library/model/run.js';
+import { claraHome } from '../library/node/home.js';
 import type { PlanShown } from '../library/ops/plan.js';
 import { findOperation } from '../library/ops/registry.js';
 import { boardCommands, ensureTrusted } from './gates.js';

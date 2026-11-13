@@ -12,12 +12,12 @@
  * The adapter's own files live in `.local/storage/`, which the storage interface can never
  * address: `lock`, `lock.steal`, `journal.json`, `version` and `tmp/`.
  */
-import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { clearInterval, clearTimeout, setImmediate, setInterval, setTimeout } from 'node:timers';
 import { ClaraError, fail } from '../errors.js';
+import { randomHex, sha256 } from '../node/crypto.js';
 import { assertSafeKey, assertSafePath, assertSafePrefix, isSafePath } from './paths.js';
 import type {
   Change,
@@ -168,7 +168,7 @@ function conflict(message: string): never {
  * the same four.
  */
 function tagOf(stat: fs.BigIntStats): string {
-  return [stat.size, stat.mtimeNs, stat.ctimeNs, stat.ino].map((n) => n.toString(36)).join('-');
+  return `${stat.size.toString(36)}-${stat.mtimeNs.toString(36)}-${stat.ctimeNs.toString(36)}-${stat.ino.toString(36)}`;
 }
 
 /**
@@ -189,7 +189,7 @@ function lstat(full: string): fs.BigIntStats | undefined {
 }
 
 function hashOf(bytes: Uint8Array): string {
-  return createHash('sha256').update(bytes).digest('hex');
+  return sha256(bytes);
 }
 
 /** When this machine last started, in milliseconds since 1970. */
@@ -490,13 +490,16 @@ function tree(root: string, folder: string, keep: (path: string) => boolean): St
   const entries: StorageEntry[] = [];
   const pending = [folder];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    for (const child of entriesOf(join(root, next))) {
+    const full = join(root, next);
+    for (const child of entriesOf(full)) {
       const path = next === '' ? child.name : `${next}/${child.name}`;
       if (!keep(path)) continue;
       if (child.isDirectory()) {
         pending.push(path);
       } else if (child.isFile()) {
-        const stat = lstat(join(root, path));
+        // One name the folder listed, so it is joined by hand: a thousand calls to `join`
+        // cost a command a few milliseconds.
+        const stat = lstat(`${full}${sep}${child.name}`);
         // A file removed since the folder was read is simply not listed.
         if (stat !== undefined) entries.push({ path, tag: tagOf(stat) });
       }
@@ -551,7 +554,7 @@ function open(folder: string, options: DiskStorageOptions) {
 
   /** Replaces a file in one step: readers see the old bytes or the new ones, never a mix. */
   const put = (full: string, bytes: Uint8Array): void => {
-    const temp = join(tmpDir, randomBytes(8).toString('hex'));
+    const temp = join(tmpDir, randomHex(8));
     const fd = fs.openSync(temp, 'wx');
     try {
       writeAll(fd, bytes, 0);
@@ -713,7 +716,7 @@ function open(folder: string, options: DiskStorageOptions) {
     const mine = JSON.stringify({
       pid: process.pid,
       host,
-      nonce: randomBytes(8).toString('hex'),
+      nonce: randomHex(8),
       at: Date.now(),
     });
     let fd: number;
@@ -891,7 +894,7 @@ export function diskStorage(dir: string, options: DiskStorageOptions = {}): Disk
             conflict(`The board is at ${current}, not ${expectedVersion}.`);
           }
           const journal: Journal = {
-            version: `${(Number.parseInt(current, 10) || 0) + 1}-${randomBytes(4).toString('hex')}`,
+            version: `${(Number.parseInt(current, 10) || 0) + 1}-${randomHex(4)}`,
             message,
             changes: changes.map(record),
           };

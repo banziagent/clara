@@ -8,7 +8,6 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
-import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import type { AgentProfile, Config } from '../model/types.js';
 
@@ -37,12 +36,6 @@ export interface TrustRecord {
 interface TrustFile {
   version: 1;
   repos: Record<string, TrustRecord>;
-}
-
-/** Where Clara keeps what belongs to this machine and not to any repository. */
-export function claraHome(env: Record<string, string | undefined>): string {
-  const set = env.CLARA_HOME?.trim();
-  return set ? resolve(set) : join(homedir(), '.clara-pm');
 }
 
 /** The parts of a config that hold commands. */

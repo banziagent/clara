@@ -558,6 +558,10 @@ configured.
   work in, and the branches they leave. It reaches a remote once, to push an approved ticket's
   branch when the board lands work as a pull request, and that push is a person's approval.
   Pulling is the person's own git command.
+- On this machine Clara writes only in the repository and in `CLARA_HOME`: trust in
+  `trust.json`, the boards the CLI remembers between commands in `cache/` (D-042), the
+  worktrees runs work in, and, once `cache/` exists, the code Node compiled of Clara in
+  `cache/node` (D-123). `clara demo` writes none of these in the person's `CLARA_HOME`.
 - What a trusted check does is up to the person who trusted it.
 
 **Tested by** running every command, as a person and as an agent, from `init` through a
@@ -566,7 +570,9 @@ the test first proves the trap catches a call. A second test reads the source fo
 modules, for the places that start programs, and for every git command and the one push.
 `test/unit/conductor/agents.test.ts` and `test/integration/cli-agents.test.ts` check that
 the account an agent CLI is signed in with never reaches `clara agents`, text or JSON, and
-that a custom agent's command never runs there.
+that a custom agent's command never runs there. `test/unit/node/home.test.ts` checks that
+the compiled code goes only under `CLARA_HOME/cache`, only once that folder exists, and never
+for the demo.
 
 ## Local server
 

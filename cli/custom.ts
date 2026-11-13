@@ -21,10 +21,6 @@ import { cutText } from '../library/ops/context.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { assertRealFolder } from '../library/storage/fs.js';
 import { findCommand } from './commands.js';
-import { completionScript, SHELLS } from './completion.js';
-import { findAgentCommands, proposeChecks, proposeKey, proposeSetup } from './detect.js';
-import { trust, verify } from './gates.js';
-import { forecast, pastBoard, scorecard, stats } from './insights.js';
 import { readable } from './output.js';
 import {
   colourPriority,
@@ -197,6 +193,9 @@ const init: Custom = async (context, input) => {
       `Run \`clara init\` in the main checkout, ${root}; this worktree will use that board.`,
     );
   }
+  const { findAgentCommands, proposeChecks, proposeKey, proposeSetup } = await import(
+    './detect.js'
+  );
   const folder = basename(root);
   let key = typeof input.key === 'string' ? input.key : proposeKey(folder);
   let name = typeof input.name === 'string' ? input.name : folder;
@@ -447,6 +446,7 @@ const config: Custom = async (context, input) => {
 };
 
 const completion: Custom = async (context, input) => {
+  const { completionScript, SHELLS } = await import('./completion.js');
   const shell = String(input.shell);
   if (!(SHELLS as readonly string[]).includes(shell)) {
     const near = closest(shell, [...SHELLS]);
@@ -598,7 +598,7 @@ function boardRows(pr: Printer, tickets: readonly Ticket[]): string[] {
 }
 
 const board: Custom = async (context, input) => {
-  if (input.at !== undefined) return pastBoard(context, input);
+  if (input.at !== undefined) return (await import('./insights.js')).pastBoard(context, input);
   const query = typeof input.query === 'string' ? input.query : '';
   const result = await listOf(context, query === '' ? 'sort:rank' : query);
   const columns = STATUSES.map((status) => ({
@@ -1030,6 +1030,17 @@ const idea: Custom = async (context, input) => {
   }
   return 0;
 };
+
+// The rarer commands load their code when run, so `clara list` does not compile it (D-123).
+const trust: Custom = async (context, input) => (await import('./gates.js')).trust(context, input);
+const verify: Custom = async (context, input) =>
+  (await import('./gates.js')).verify(context, input);
+const stats: Custom = async (context, input) =>
+  (await import('./insights.js')).stats(context, input);
+const forecast: Custom = async (context, input) =>
+  (await import('./insights.js')).forecast(context, input);
+const scorecard: Custom = async (context, input) =>
+  (await import('./insights.js')).scorecard(context, input);
 
 const plan: Custom = async (context, input) => {
   // Loaded when used: it carries the conductor, which no other command here needs.

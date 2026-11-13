@@ -9,7 +9,6 @@
 import { builtInAdapters } from '../library/conductor/adapters/index.js';
 import { type CheckRun, runChecks } from '../library/conductor/gates.js';
 import {
-  claraHome,
   commandsToTrust,
   filesToTrust,
   sameTrusted,
@@ -21,6 +20,7 @@ import { fail } from '../library/errors.js';
 import { headCommit, uncommittedFiles } from '../library/git/repo.js';
 import { isAgentActor } from '../library/model/ids.js';
 import type { Config, Ticket } from '../library/model/types.js';
+import { claraHome } from '../library/node/home.js';
 import { loadBoard } from '../library/ops/load.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { pad, shown, width } from './colour.js';

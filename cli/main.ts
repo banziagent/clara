@@ -25,9 +25,21 @@ async function ask(question: string): Promise<string | undefined> {
   });
 }
 
+/** Has Node keep what it compiles of Clara under CLARA_HOME (D-123). Bun has no such cache. */
+async function keepCompiledCode(): Promise<void> {
+  const [{ enableCompileCache }, { existsSync }, { compiledCodeFolder }] = await Promise.all([
+    import('node:module'),
+    import('node:fs'),
+    import('../library/node/home.js'),
+  ]);
+  const folder = compiledCodeFolder(argv, process.env, existsSync);
+  if (folder !== undefined && typeof enableCompileCache === 'function') enableCompileCache(folder);
+}
+
 if (argv.length === 1 && (argv[0] === '--version' || argv[0] === '-v' || argv[0] === '-V')) {
   process.stdout.write(`${VERSION}\n`);
 } else {
+  await keepCompiledCode();
   const { run } = await import('./run.js');
   process.exitCode = await run(argv, {
     stdout: (text) => process.stdout.write(text),

@@ -27,10 +27,8 @@ import { flagName, type Positional, placePositionals, type TakenFlag, tokenize }
 import { type KeptCache, openCache, saveCache } from './cache.js';
 import { forTerminal, jsonForTerminal, paint, wantsColour } from './colour.js';
 import { COMMANDS, type CommandSpec, findCommand, PARENTS } from './commands.js';
-import { completeWords } from './completion.js';
 import { CUSTOM, type Custom } from './custom.js';
 import { commandFlags } from './flags.js';
-import { currentCommit } from './gates.js';
 import { commandHelp, groupHelp, mainHelp, synopsis } from './help.js';
 import { readable } from './output.js';
 import type { Printer } from './print.js';
@@ -357,7 +355,7 @@ export function parseCommand(
 
 /** Runs one command and returns its exit code: 0 success, 1 error, 2 bad usage, 3 refused. */
 export async function run(argv: string[], io: CliIO): Promise<number> {
-  if (argv[0] === '__complete') return complete(argv.slice(1), io);
+  if (argv[0] === '__complete') return await complete(argv.slice(1), io);
   const state: { globals: Globals; context?: Context } = {
     globals: { json: argv.includes('--json'), quiet: false, help: false },
   };
@@ -475,6 +473,7 @@ async function runOperation(
   const op = findOperation(spec.op as string) as AnyOperation;
   // `clara complete` hands in the commit the checkout is on: the one `clara verify` checked.
   if (op.name === 'ticket.complete' && input.commit === undefined && context.place.exists) {
+    const { currentCommit } = await import('./gates.js');
     const commit = currentCommit(context);
     if (commit !== undefined) input.commit = commit;
   }
@@ -491,8 +490,9 @@ async function runOperation(
  * `clara __complete <words...>`: what the completion scripts call on every Tab. Prints one
  * candidate per line, and nothing at all when anything goes wrong.
  */
-function complete(words: readonly string[], io: CliIO): number {
+async function complete(words: readonly string[], io: CliIO): Promise<number> {
   try {
+    const { completeWords } = await import('./completion.js');
     const at = words.indexOf('-C');
     const folder =
       at >= 0 && at < words.length - 2 ? resolve(io.cwd, words[at + 1] as string) : io.cwd;

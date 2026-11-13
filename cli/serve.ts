@@ -16,9 +16,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { landingApprover } from '../library/conductor/approve.js';
-import { claraHome } from '../library/conductor/trust.js';
 import { fail } from '../library/errors.js';
 import { isAgentActor } from '../library/model/ids.js';
+import { claraHome } from '../library/node/home.js';
 import { findWebBuild, loadAssets, startServer } from '../server/index.js';
 import type { Context } from './run.js';
 

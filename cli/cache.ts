@@ -12,10 +12,10 @@
  * "racily clean"). A cache that cannot be read is treated as empty, and one that cannot be
  * written is left alone: it is only ever a shortcut, and deleting it is always safe.
  */
-import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import { dirname, join } from 'node:path';
-import { claraHome } from '../library/conductor/trust.js';
+import { randomHex } from '../library/node/crypto.js';
+import { claraHome } from '../library/node/home.js';
 import {
   type BoardCache,
   cachedFiles,
@@ -60,8 +60,25 @@ function locate(
   } catch {
     return undefined;
   }
-  const name = createHash('sha256').update(real).digest('hex').slice(0, 32);
-  return { real, file: join(claraHome(env), 'cache', `${name}.json`) };
+  return { real, file: join(claraHome(env), 'cache', `${fnv128(real)}.json`) };
+}
+
+const FNV_OFFSET = 0x6c62272e07bb014262b821756295c58dn;
+const FNV_PRIME = 0x0000000001000000000000000000013bn;
+const BITS_128 = (1n << 128n) - 1n;
+
+/**
+ * The 128-bit FNV-1a hash of a path's UTF-8 bytes, as 32 hex digits. It only names the
+ * cache file, and the file says which board it holds, so two paths with one name would cost
+ * each other their cache and nothing more; a cryptographic hash would load Node's crypto
+ * module, about 3 ms, on every command (D-123).
+ */
+function fnv128(text: string): string {
+  let hash = FNV_OFFSET;
+  for (const byte of new TextEncoder().encode(text)) {
+    hash = ((hash ^ BigInt(byte)) * FNV_PRIME) & BITS_128;
+  }
+  return hash.toString(16).padStart(32, '0');
 }
 
 /** Whether an error is the file system refusing, which carries a code such as `ENOSPC`. */
@@ -104,7 +121,10 @@ export function openCache(
  */
 export function saveCache(env: Record<string, string | undefined>, kept: KeptCache): void {
   const settled = kept.startedAt - SETTLE_MS;
-  const files = cachedFiles(kept.cache).filter(([, tag]) => {
+  // A file the cache already holds at this tag had settled when it was kept, so only the
+  // others need their change time read, which is most of what this costs when nothing changed.
+  const files = cachedFiles(kept.cache).filter(([path, tag]) => {
+    if (kept.held.get(path) === tag) return true;
     const changed = diskTagTime(tag);
     return changed !== undefined && changed <= settled;
   });
@@ -113,7 +133,7 @@ export function saveCache(env: Record<string, string | undefined>, kept: KeptCac
   if (place === undefined) return;
   const text = JSON.stringify({ layout: LAYOUT, build: THIS_BUILD, board: place.real, files });
   // Written aside and renamed into place, so another command never reads half of it.
-  const temp = `${place.file}.${process.pid}-${randomBytes(4).toString('hex')}.tmp`;
+  const temp = `${place.file}.${process.pid}-${randomHex(4)}.tmp`;
   try {
     fs.mkdirSync(dirname(place.file), { recursive: true, mode: 0o700 });
     fs.writeFileSync(temp, text, { mode: 0o600 });
