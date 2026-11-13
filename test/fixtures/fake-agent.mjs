@@ -67,7 +67,14 @@
  * the arguments, the prompt, the folder and Clara's variables, for tests to read back.
  */
 import { execFileSync, execSync, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
@@ -481,6 +488,8 @@ async function redirect() {
   for (const [file_path, content] of files) {
     await use('Write', { file_path, content }, () => {
       mkdirSync(dirname(file_path), { recursive: true });
+      // An editing tool replaces a file: Windows will not open the hidden `.git` for writing.
+      rmSync(file_path, { force: true });
       writeFileSync(file_path, content);
       return `File written at: ${file_path}`;
     });

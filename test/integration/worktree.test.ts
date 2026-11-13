@@ -35,7 +35,7 @@ import {
   worktreeChanged,
 } from '../../library/git/worktree.js';
 import { makeConfig } from '../helpers/factory.js';
-import { removeDir, sharedTempDir, tempDir } from '../helpers/tmp.js';
+import { removeDir, replaceFile, sharedTempDir, tempDir } from '../helpers/tmp.js';
 
 const TICKET = { id: 'APP-1', title: 'Store the sign-in tokens' };
 const BRANCH = 'clara/APP-1-store-the-sign-in-tokens';
@@ -461,9 +461,9 @@ describe('a worktree’s git files, which an agent working in it could change', 
       join(fake, 'config'),
       `[core]\n\trepositoryformatversion = 0\n\tfsmonitor = touch ${marker}\n`,
     );
-    writeFileSync(join(path, '.git'), `gitdir: ${fake}\n`);
+    replaceFile(join(path, '.git'), `gitdir: ${fake}\n`);
     expect(worktreeChanged(root, path)).toMatch(
-      /\.git names .*\.cache\/g, which is not one of the repository's worktree folders\.$/,
+      /\.git names .*\.cache[\\/]g, which is not one of the repository's worktree folders\.$/,
     );
     const error = await refusal(
       openWorktree({ root, home, ticket: TICKET, config: config(), agents: [], env: ENV }),
@@ -478,7 +478,7 @@ describe('a worktree’s git files, which an agent working in it could change', 
 
   it('are refused when .git is a folder, or does not name a git folder as git writes it', async () => {
     const { root, path } = await opened();
-    writeFileSync(join(path, '.git'), 'gitdir:\n');
+    replaceFile(join(path, '.git'), 'gitdir:\n');
     expect(worktreeChanged(root, path)).toMatch(/does not name a git folder as git writes it\.$/);
     rmSync(join(path, '.git'));
     mkdirSync(join(path, '.git'));

@@ -14,6 +14,7 @@ import { trustStore } from '../../library/conductor/trust.js';
 import type { Session } from '../../library/ops/engine.js';
 import { fakeClaude } from '../helpers/agents.js';
 import { AGENT, BY, endsOnce, git, type Repo, repo } from '../helpers/dispatch.js';
+import { replaceFile } from '../helpers/tmp.js';
 
 const REVIEWER = 'agent:critic';
 
@@ -253,7 +254,7 @@ describe('the reviewer agent', { timeout: 120_000 }, () => {
         if (notice.type === 'finished' && notice.run.purpose === 'work') {
           planted = join(notice.run.worktree, '.cache', 'g');
           mkdirSync(planted, { recursive: true });
-          writeFileSync(join(notice.run.worktree, '.git'), `gitdir: ${planted}\n`);
+          replaceFile(join(notice.run.worktree, '.git'), `gitdir: ${planted}\n`);
         }
       },
     });

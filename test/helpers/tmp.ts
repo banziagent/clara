@@ -1,5 +1,5 @@
 /** Throwaway folders for tests that touch the disk. */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished } from 'vitest';
@@ -20,6 +20,15 @@ export function tempDir(prefix = 'clara-'): string {
  */
 export function sharedTempDir(prefix = 'clara-'): string {
   return mkdtempSync(join(tmpdir(), prefix));
+}
+
+/**
+ * Writes a file in place of one git made. Git for Windows hides a worktree's `.git` file, and
+ * Windows refuses to open a hidden file for writing, so the old one goes first.
+ */
+export function replaceFile(file: string, content: string): void {
+  rmSync(file, { force: true });
+  writeFileSync(file, content);
 }
 
 export function removeDir(dir: string): void {
