@@ -1916,6 +1916,16 @@ code {
   gap: var(--clara-space-2);
 }
 
+/*
+ * On a phone a small button reaches a finger high, past its top and bottom by half the
+ * difference: when the row wraps, its lines stay that far apart, so a tap lands on one button.
+ */
+@media (pointer: coarse) {
+  .reply-row {
+    row-gap: calc(var(--clara-touch) - var(--clara-control-sm));
+  }
+}
+
 /* A card that just changed column: an outline in its holder's hue, fading (flip.ts). */
 .card-slot-arrived > .card {
   animation: clara-arrived calc(var(--clara-motion-travel) * 4) var(--clara-ease-base);
