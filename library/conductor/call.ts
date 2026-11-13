@@ -100,6 +100,8 @@ export function callAgent(options: CallOptions): Promise<CallOutcome> {
     let stderr = '';
     let settled = false;
     let exited = false;
+    /** Clara ended it rather than asked it to end, so its exit code is not its own. */
+    let forced = false;
     const timers: NodeJS.Timeout[] = [];
 
     const emit = (events: readonly RunEvent[]) => {
@@ -144,11 +146,18 @@ export function callAgent(options: CallOptions): Promise<CallOutcome> {
     const stop = (why: 'time' | 'person') => {
       if (exited || outcome.stoppedFor !== undefined) return;
       outcome.stoppedFor = why;
+      // On Windows every signal ends the tree at once, and the agent's exit code is taskkill's.
+      forced = process.platform === 'win32';
       signalTree(child.pid, 'SIGINT');
       timers.push(
         setTimeout(() => {
           signalTree(child.pid, 'SIGTERM');
-          timers.push(setTimeout(() => signalTree(child.pid, 'SIGKILL'), options.graceMs));
+          timers.push(
+            setTimeout(() => {
+              forced = true;
+              signalTree(child.pid, 'SIGKILL');
+            }, options.graceMs),
+          );
         }, options.graceMs),
       );
     };
@@ -176,7 +185,7 @@ export function callAgent(options: CallOptions): Promise<CallOutcome> {
     });
     child.on('exit', (code) => {
       exited = true;
-      outcome.exitCode = code;
+      outcome.exitCode = forced ? null : code;
       // Something the agent started may hold its output open after it ends: it is stopped
       // with the rest of the agent's process group, and the run stops waiting for it.
       timers.push(
@@ -190,7 +199,7 @@ export function callAgent(options: CallOptions): Promise<CallOutcome> {
     });
     child.on('close', (code) => {
       exited = true;
-      if (outcome.exitCode === null) outcome.exitCode = code;
+      if (outcome.exitCode === null && !forced) outcome.exitCode = code;
       settle();
     });
 

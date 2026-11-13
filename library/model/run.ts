@@ -93,7 +93,10 @@ const attemptShape = {
   why: z.enum(ATTEMPT_REASONS),
   started: timestampSchema,
   ended: timestampSchema.nullable(),
-  /** The agent's exit code; `null` while it runs, or when it was stopped by a signal. */
+  /**
+   * The agent's exit code; `null` while it runs, or when it was ended by force: by a signal, or
+   * on Windows by taskkill, which leaves an exit code of its own.
+   */
   exit_code: z.number().int().nullable(),
   /** The worktree's commit when the attempt ended. The gates ran on this one. */
   commit: z
