@@ -7,15 +7,20 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Run, Runs, Sprint } from '../../../web/client/types.js';
 import {
+  forecastInput,
   goingWords,
   graphOf,
   loopWords,
   neighboursOf,
+  neighbourWords,
+  outlookOf,
+  outsideWord,
   progressOf,
   progressWords,
   runLine,
   scopeChoices,
   scopeOf,
+  stepFrom,
 } from '../../../web/views/graph/facts.js';
 import {
   crossings,
@@ -280,6 +285,47 @@ describe('the graph of the work', () => {
     expect(neighboursOf(graph, 'CLA-3')).toEqual({ after: ['CLA-8', 'CLA-2'], before: ['CLA-5'] });
   });
 
+  it('says in words what the lines into and out of a ticket draw', () => {
+    const graph = graphOf(scope, cards, undefined);
+    expect(neighbourWords(graph, 'CLA-3')).toBe('Waits for CLA-8 and CLA-2. CLA-5 waits for it.');
+    expect(neighbourWords(graph, 'CLA-2')).toBe('CLA-3 and CLA-4 wait for it.');
+    expect(neighbourWords(graph, 'CLA-5')).toBe('Waits for CLA-3 and CLA-4.');
+    expect(neighbourWords(graph, 'CLA-6')).toBeUndefined();
+    const three = graphOf(
+      scope,
+      [
+        card('CLA-2', { epic: 'CLA-1' }),
+        card('CLA-3', { epic: 'CLA-1' }),
+        card('CLA-4', { epic: 'CLA-1' }),
+        card('CLA-5', { epic: 'CLA-1', depends_on: ['CLA-2', 'CLA-3', 'CLA-4'] }),
+      ],
+      undefined,
+    );
+    expect(neighbourWords(three, 'CLA-5')).toBe('Waits for CLA-2, CLA-3 and CLA-4.');
+    expect(outsideWord(scope)).toBe('Outside this epic');
+    expect(outsideWord({ kind: 'sprint', id: 'S3', name: 'Payments', sprint: {} as Sprint })).toBe(
+      'Outside this sprint',
+    );
+  });
+
+  it('moves along the lines with the arrow keys, and through a column up and down', () => {
+    const graph = graphOf(scope, cards, undefined);
+    // Columns: [CLA-8, CLA-2, CLA-6, CLA-7], [CLA-3, CLA-4], [CLA-5].
+    expect(stepFrom(graph, 'CLA-3', 'ArrowLeft')).toBe('CLA-8');
+    expect(stepFrom(graph, 'CLA-3', 'ArrowRight')).toBe('CLA-5');
+    expect(stepFrom(graph, 'CLA-5', 'ArrowRight')).toBeUndefined();
+    expect(stepFrom(graph, 'CLA-6', 'ArrowLeft')).toBeUndefined();
+    expect(stepFrom(graph, 'CLA-2', 'ArrowUp')).toBe('CLA-8');
+    expect(stepFrom(graph, 'CLA-2', 'ArrowDown')).toBe('CLA-6');
+    expect(stepFrom(graph, 'CLA-8', 'ArrowUp')).toBeUndefined();
+    expect(stepFrom(graph, 'CLA-7', 'ArrowDown')).toBeUndefined();
+    expect(stepFrom(graph, 'CLA-4', 'Home')).toBe('CLA-8');
+    expect(stepFrom(graph, 'CLA-4', 'End')).toBe('CLA-5');
+    expect(stepFrom(graph, 'CLA-8', 'Home')).toBeUndefined();
+    expect(stepFrom(graph, 'CLA-5', 'End')).toBeUndefined();
+    expect(stepFrom(graph, 'CLA-99', 'ArrowDown')).toBeUndefined();
+  });
+
   it('says a ticket is ready, or in the backlog, once nothing it waits for is open', () => {
     const graph = graphOf(
       scope,
@@ -348,5 +394,50 @@ describe('the graph of the work', () => {
     );
     // The walk starts at CLA-2, the first in rank: the edge back to it closes the loop.
     expect(loopWords(graph)).toEqual(['CLA-3 waits for CLA-2']);
+  });
+});
+
+describe('the forecast on the flight deck', () => {
+  const point = (days: number, date: string) => ({ days, date });
+  const base = { history_days: 28, done_in_history: 6, trials: 2_000, seed: 1 };
+
+  it('asks about the sprint shown, or the epic’s tickets', () => {
+    expect(forecastInput({ kind: 'sprint', id: 'S3' })).toEqual({ sprint: 'S3' });
+    expect(forecastInput({ kind: 'epic', id: 'CLA-4' })).toEqual({
+      query: 'epic:CLA-4',
+    });
+  });
+
+  it('gives the day four in five futures finished by, and the odds of the sprint’s end', () => {
+    const forecast = {
+      ...base,
+      remaining: 4,
+      p50: point(5, '2026-11-24'),
+      p80: point(8, '2026-11-27'),
+      p95: point(12, '2026-12-01'),
+    };
+    expect(outlookOf(forecast)).toEqual({ date: '2026-11-27' });
+    expect(outlookOf({ ...forecast, by: { date: '2026-11-26', chance: 0.416 } })).toEqual({
+      date: '2026-11-27',
+      by: 42,
+    });
+  });
+
+  it('says why there is no forecast, and says nothing once the work is done', () => {
+    expect(
+      outlookOf({ remaining: 3, history_days: 14, done_in_history: 0, cannot: 'No pace.' }),
+    ).toEqual({ none: 'No forecast: no ticket was done in the last 14 days.' });
+    expect(
+      outlookOf({
+        ...base,
+        remaining: 3,
+        p50: point(900, '2029-05-08'),
+        p80: { days: null, date: null },
+        p95: { days: null, date: null },
+      }),
+    ).toEqual({ none: 'Not likely done within ten years at this pace.' });
+    expect(
+      outlookOf({ remaining: 0, history_days: 28, done_in_history: 6, cannot: 'Nothing left.' }),
+    ).toBeUndefined();
   });
 });

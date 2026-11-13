@@ -41,6 +41,15 @@ export const VIEWS: readonly View[] = [
     ready: (page) => expect(page.getByRole('img', { name: /Burndown/ })).toBeVisible(),
   },
   {
+    route: 'graph',
+    name: 'graph',
+    // The forecast comes in after the drawing, and moves the line above it.
+    ready: async (page) => {
+      await expect(page.locator('[data-node="PAY-8"] a')).toContainText('In review');
+      await expect(page.locator('.graph-outlook')).toBeVisible();
+    },
+  },
+  {
     route: 'activity',
     name: 'activity',
     ready: (page) => expect(page.locator('.activity-day').first()).toBeVisible(),

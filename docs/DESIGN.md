@@ -160,7 +160,7 @@ set in capitals.
 ## Layout
 
 - **Shell.** A sidebar on the left with the project and the views (board, backlog, sprint,
-  review, runs, activity, idea, insights, settings), and a header over the content with the view's title, its
+  graph, review, runs, activity, idea, insights, settings), and a header over the content with the view's title, its
   filter, the needs-you counter and a hint for the palette.
 - **Breakpoints.** At 1200 pixels and wider the sidebar is 224 wide with labels. From 768 to
   1199 it is a 56-pixel rail of icons with tooltips. Below 768 there is no sidebar: the header
@@ -174,6 +174,37 @@ set in capitals.
   left, 360 wide, and the chosen run or ticket beside it, from 1024 pixels wide. Narrower,
   the chosen one takes the whole view, with a way back to the list. What is chosen is in the
   address (`#/runs?run=<id>`, `#/review?ticket=CLA-12`), so it can be linked and reloaded.
+
+### Graph
+
+The order a sprint's or an epic's tickets can be done in (SPEC D7), drawn by a layered layout
+written by hand (`web/views/graph/layout.ts`). Each ticket sits one column right of the
+furthest thing it waits for, so a column holds work that could go at the same time, and an
+edge that skips columns runs through a slot of its own and never under a ticket. Columns are
+ordered to cross fewer lines, with the board's rank breaking ties, so the drawing holds still
+while nothing changes. The work drawn is in the address (`#/graph?sprint=S3`,
+`#/graph?epic=CLA-4`), chosen with the button beside its name; without one it is the sprint the
+board is on, else the first epic with work.
+
+- **A ticket** is a box 216 by 104: its id and its state in a word with the status icon
+  ("Waiting for CLA-8", "Ready", "In the backlog"), its title on up to two lines, and a foot.
+  The foot is the run going on it, else "Outside this sprint" for a ticket the work waits for
+  that is not in it (drawn dashed, at the top of the first column), else its holder and points.
+- **The flight deck.** While `clara work` runs, a ticket an agent works on wears the agent's
+  hue down its left edge, as a card does, with a pulsing dot and "claude, 4 min, $0.32".
+  Above the graph, one line adds up the work ("5 of 12 tickets done, 13 of 30 points"), says
+  when it is likely done ("80% likely done by Thu 26 Nov, 40% by the sprint's end", from
+  `insights.forecast` over the last 28 days, the same seeded forecast the insights view shows)
+  and the agents going ("2 agents working, $0.64 so far"). One date, the one four in five
+  futures beat, because a line above a drawing is glanced at; the insights view has all three.
+- **Lines** are neutral. A line from work not yet done is `--clara-text-3`; one from done work
+  is the quieter `--clara-border-strong`, since it no longer holds anything back. Pointing at
+  or focusing a ticket draws its lines and neighbours in `--clara-text`. A blocked ticket has
+  the warm border a blocked card has, because a person is needed; a done one has the filled tick.
+- **Reading it without the lines.** Each ticket says in words what it waits for and what waits
+  for it ("Waits for CLA-2 and CLA-8. CLA-5 waits for it."), and the arrow keys follow the
+  lines. A loop a hand edit left is named above the graph and left out of the drawing.
+- **Size.** The graph scrolls inside its own frame, sideways on a phone; the page never does.
 
 ### Runs
 
@@ -342,7 +373,8 @@ new place with a short fade of its outline, and panels open without sliding.
 | `a` | Assign the focused ticket |
 | `p` | Change its priority |
 | `n` | What needs you |
-| `g` then `b`, `l`, `s`, `r`, `u`, `a`, `i`, `n`, `,` | Go to board, backlog, sprint, review, runs, activity, idea, insights, settings |
+| `g` then `b`, `l`, `s`, `g`, `r`, `u`, `a`, `i`, `n`, `,` | Go to board, backlog, sprint, graph, review, runs, activity, idea, insights, settings |
+| Arrows, `Home`, `End`, on the graph | Follow the lines: left to what a ticket waits for, right to what waits for it, up and down its column |
 | `Ctrl S` or `⌘ S` | Save the idea, on the idea view |
 
 **Moving a card by keyboard:** focus the card, `Space` to pick it up, left and right to change

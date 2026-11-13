@@ -3181,11 +3181,14 @@ code {
   font: var(--clara-text-sm);
 }
 
-.sprint-switch {
+/* The graph's switch (below) is the same button. */
+.sprint-switch,
+.graph-switch {
   font-variant-numeric: tabular-nums;
 }
 
-.sprint-switch > span {
+.sprint-switch > span,
+.graph-switch > span {
   display: inline-flex;
   align-items: center;
   gap: var(--clara-space-1);
@@ -4865,6 +4868,272 @@ a.plan-ref,
   }
 }
 
+/* ---- The graph ------------------------------------------------------------------------- */
+
+/* The order work can be done in (web/views/graph; docs/DESIGN.md, "Graph"). */
+.graph {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-4);
+  min-width: 0;
+  min-height: 100%;
+  padding: var(--clara-space-4) var(--clara-space-6) var(--clara-space-12);
+}
+
+.graph-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--clara-space-2) var(--clara-space-3);
+}
+
+.graph-name {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: var(--clara-text-lg);
+}
+
+.graph-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clara-space-1) var(--clara-space-4);
+  margin: 0 0 0 auto;
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The day the work is likely done is the figure read most. */
+.graph-outlook time {
+  color: var(--clara-text);
+}
+
+.graph-going {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--clara-space-2);
+}
+
+.graph-going-dot,
+.graph-node-dot {
+  flex: none;
+  width: var(--clara-dot);
+  height: var(--clara-dot);
+  border-radius: var(--clara-radius-full);
+  background: var(--clara-hue, var(--clara-control));
+  animation: clara-pulse 2s ease-in-out infinite;
+}
+
+.graph-loops {
+  max-width: var(--clara-measure);
+  margin: 0;
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+}
+
+/* The graph scrolls in its own frame, so a wide one never makes the page scroll sideways. */
+.graph-scroll {
+  min-width: 0;
+  overflow: auto;
+  padding: var(--clara-space-3) var(--clara-space-4) var(--clara-space-4);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-lg);
+  background: var(--clara-canvas);
+  overscroll-behavior-x: contain;
+}
+
+.graph-how {
+  position: sticky;
+  left: 0;
+  margin: 0 0 var(--clara-space-3);
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+/* What to do next with the drawing: the keys where there is a keyboard, scrolling by touch. */
+.graph-how-touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .graph-how-keys {
+    display: none;
+  }
+
+  .graph-how-touch {
+    display: inline;
+  }
+}
+
+.graph-canvas {
+  position: relative;
+}
+
+.graph-edges {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.graph-edge {
+  fill: none;
+  stroke-width: 1.5;
+  transition: stroke var(--clara-motion-fast) var(--clara-ease-fast);
+}
+
+/* A line from work not done holds something back; one from done work no longer does. */
+.graph-edge-open {
+  stroke: var(--clara-text-3);
+}
+
+.graph-edge-met {
+  stroke: var(--clara-border-strong);
+}
+
+.graph-edge-near {
+  stroke: var(--clara-text);
+  stroke-width: 2;
+}
+
+.graph-nodes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.graph-place {
+  position: absolute;
+}
+
+.graph-node {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-1);
+  box-sizing: border-box;
+  height: 100%;
+  padding: var(--clara-space-2) var(--clara-space-3);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-surface);
+  color: var(--clara-text);
+  font: var(--clara-text-md);
+  text-decoration: none;
+  transition: border-color var(--clara-motion-fast) var(--clara-ease-fast);
+}
+
+.graph-node:hover,
+.graph-node-near {
+  border-color: var(--clara-border-strong);
+}
+
+/* Something the work waits for that is not part of it. */
+.graph-node-outside {
+  border-style: dashed;
+  background: var(--clara-sunken);
+}
+
+/* A person is needed, as on a blocked card. */
+.graph-node-blocked {
+  border-color: var(--clara-warm-line);
+}
+
+.graph-node-blocked:hover,
+.graph-node-blocked.graph-node-near {
+  border-color: var(--clara-warm);
+}
+
+/* An agent holds it: its hue down the left edge, as on a card. */
+.graph-node-agent {
+  border-left-color: var(--clara-hue);
+  box-shadow: inset 1px 0 0 var(--clara-hue);
+}
+
+.graph-node-top {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-2);
+  min-width: 0;
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.graph-node-id {
+  flex: none;
+  color: var(--clara-text-2);
+}
+
+.graph-node-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--clara-space-1);
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--clara-text-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.graph-node-state > .icon {
+  flex: none;
+}
+
+.graph-node-title {
+  flex: none;
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.graph-node-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-2);
+  min-width: 0;
+  margin-top: auto;
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.graph-node-foot-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The run going on it is the line that changes, so it reads first. */
+.graph-node-run {
+  color: var(--clara-text);
+}
+
+.graph-node-points {
+  flex: none;
+  margin-left: auto;
+  color: var(--clara-text-3);
+}
+
+.graph-node-away {
+  color: var(--clara-text-3);
+}
+
+@media (max-width: 767px) {
+  .graph {
+    padding: var(--clara-space-3) var(--clara-space-4) var(--clara-space-12);
+  }
+
+  .graph-progress {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+}
+
 /* ---- On a phone ------------------------------------------------------------------------ */
 
 /*
@@ -5603,6 +5872,8 @@ a.plan-ref,
   .toast,
   .panel,
   .card-live-dot,
+  .graph-going-dot,
+  .graph-node-dot,
   .connection-connecting .connection-dot {
     animation: none;
   }
@@ -5610,7 +5881,9 @@ a.plan-ref,
   .nav-item,
   .button,
   .card,
-  .column {
+  .column,
+  .graph-node,
+  .graph-edge {
     transition: none;
   }
 }

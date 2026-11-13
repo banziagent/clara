@@ -4,11 +4,12 @@
  * that says how far the work has got. During `clara work` this is the flight deck: a ticket an
  * agent is working on says so, with its time and spend, as the runs come in.
  */
+import type { Forecast } from '../../../library/insights/forecast.js';
 import type { Card, Run, Runs, Sprint } from '../../client/types.js';
 import { plural } from '../../lib/format.js';
 import { dollars } from '../../lib/runs.js';
 import { shownSprint, sprintsInOrder } from '../sprint/facts.js';
-import { type Layout, layout } from './layout.js';
+import { type Layout, layout, type Slot } from './layout.js';
 
 /** The work the graph is drawn for: a sprint's tickets, or an epic's. */
 export type Scope =
@@ -211,6 +212,34 @@ export function goingWords(progress: Progress): string | undefined {
   return `${who}, ${dollars(progress.spent)} so far`;
 }
 
+/** What the forecast line above the graph asks `insights.forecast`, for the work shown. */
+export function forecastInput(
+  scope: Pick<Scope, 'kind' | 'id'>,
+): { sprint: string } | { query: string } {
+  return scope.kind === 'sprint' ? { sprint: scope.id } : { query: `epic:${scope.id}` };
+}
+
+/**
+ * The forecast's part of the flight deck: the day four in five simulated futures had finished
+ * by, and for a sprint with an end, the chance of finishing by it. A sentence instead when
+ * there is no pace to forecast from, and nothing once the work is done.
+ */
+export type Outlook = { date: string; by?: number } | { none: string } | undefined;
+
+export function outlookOf(forecast: Forecast): Outlook {
+  if (forecast.remaining === 0) return undefined;
+  if ('cannot' in forecast) {
+    return {
+      none: `No forecast: no ticket was done in the last ${plural(forecast.history_days, 'day')}.`,
+    };
+  }
+  if (forecast.p80.date === null) return { none: 'Not likely done within ten years at this pace.' };
+  return {
+    date: forecast.p80.date,
+    ...(forecast.by !== undefined && { by: Math.round(forecast.by.chance * 100) }),
+  };
+}
+
 /** The loops a hand edit left, as `clara doctor` would say them: "CLA-3 waits for CLA-5". */
 export function loopWords(graph: Graph): string[] {
   return graph.layout.loops.map((edge) => `${edge.to} waits for ${edge.from}`);
@@ -228,4 +257,58 @@ export function neighboursOf(graph: Graph, id: string): { after: string[]; befor
     if (edge.from === id) before.push(edge.to);
   }
   return { after, before };
+}
+
+/** "CLA-2", "CLA-2 and CLA-3", "CLA-2, CLA-3 and CLA-4". */
+function andList(ids: readonly string[]): string {
+  if (ids.length < 2) return ids.join('');
+  return `${ids.slice(0, -1).join(', ')} and ${ids.at(-1)}`;
+}
+
+/**
+ * What the lines into and out of a ticket say, for a reader who cannot see them: "Waits for
+ * CLA-2 and CLA-8. CLA-5 waits for it." Nothing when no line touches it.
+ */
+export function neighbourWords(graph: Graph, id: string): string | undefined {
+  const { after, before } = neighboursOf(graph, id);
+  const words: string[] = [];
+  if (after.length > 0) words.push(`Waits for ${andList(after)}.`);
+  if (before.length > 0) {
+    words.push(`${andList(before)} ${before.length === 1 ? 'waits' : 'wait'} for it.`);
+  }
+  return words.length === 0 ? undefined : words.join(' ');
+}
+
+/** What a ticket outside the work is, beside its state. */
+export function outsideWord(scope: Scope): string {
+  return scope.kind === 'sprint' ? 'Outside this sprint' : 'Outside this epic';
+}
+
+/** The keys that move between tickets on the graph. */
+export type Step = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown' | 'Home' | 'End';
+
+/**
+ * Where a key moves from a ticket: left to the first thing it waits for and right to the first
+ * thing that waits for it, as the lines run; up and down through its column; Home and End to
+ * the first and last ticket. Nothing when there is nowhere to go.
+ */
+export function stepFrom(graph: Graph, id: string, step: Step): string | undefined {
+  const { after, before } = neighboursOf(graph, id);
+  const nodeIds = (column: readonly Slot[]) =>
+    column.flatMap((slot) => (slot.kind === 'node' ? [slot.id] : []));
+  const all = graph.layout.columns.flatMap(nodeIds);
+  switch (step) {
+    case 'ArrowLeft':
+      return after[0];
+    case 'ArrowRight':
+      return before[0];
+    case 'Home':
+      return all[0] === id ? undefined : all[0];
+    case 'End':
+      return all.at(-1) === id ? undefined : all.at(-1);
+  }
+  const column = graph.layout.columns.map(nodeIds).find((ids) => ids.includes(id)) ?? [];
+  const at = column.indexOf(id);
+  if (at < 0) return undefined;
+  return column[step === 'ArrowUp' ? at - 1 : at + 1];
 }

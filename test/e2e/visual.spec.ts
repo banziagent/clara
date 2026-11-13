@@ -29,6 +29,9 @@ const DATES = [
   '.insights-odds .report-stat-value',
   '.insights-by',
   'svg.chart-plot path.insights-bar-mark',
+  // The graph's line above the drawing: its forecast day, and the words it pushes along, as the
+  // line keeps to the right. graph.spec.ts reads every word of it.
+  '.graph-progress',
 ].join(', ');
 
 async function shoot(page: Page, name: string): Promise<void> {

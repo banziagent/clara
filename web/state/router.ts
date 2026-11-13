@@ -10,6 +10,7 @@ export const VIEWS = [
   'board',
   'backlog',
   'sprint',
+  'graph',
   'review',
   'runs',
   'activity',
@@ -28,7 +29,7 @@ export interface Route {
   ticket?: string;
   /**
    * The view's own settings: `q` (the filter), `group`, `ticket` and `actor` for activity,
-   * `days` for insights.
+   * `days` for insights, `sprint` or `epic` for the graph.
    */
   params: Readonly<Record<string, string>>;
 }

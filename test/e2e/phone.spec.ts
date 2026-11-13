@@ -99,6 +99,7 @@ const VIEWS = [
   'board',
   'backlog',
   'sprint',
+  'graph',
   'activity',
   'idea',
   'insights',

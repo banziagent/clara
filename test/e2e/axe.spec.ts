@@ -10,6 +10,7 @@ const VIEWS = [
   ['board', 'Board'],
   ['backlog', 'Backlog'],
   ['sprint', 'Sprint'],
+  ['graph', 'Graph'],
   ['activity', 'Activity'],
   ['idea', 'Idea'],
   ['insights', 'Insights'],

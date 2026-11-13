@@ -201,6 +201,12 @@ is written by release-please from the commit history.
   velocity; the forecast as the dates by which it is 50, 80 and 95% likely, with the chance
   of finishing by the sprint's end; and each agent and model's scorecard. Each chart is read
   with the pointer or the arrow keys, and its numbers open as a table.
+- The graph in the browser (D7, D-124), `g` then `g`: a sprint's or an epic's tickets in the
+  order they can be done, each right of what it waits for, by a layered layout written by
+  hand. Each ticket says its state and what it waits for in words, the arrow keys follow the
+  lines, and a ticket opens over the graph. While agents work it is the flight deck: a
+  ticket being worked wears its agent's colour with the run's time and spend, and the line
+  above adds up the work done, the spend and the day it is 80% likely done by.
 
 ### Fixed
 

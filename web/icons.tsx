@@ -58,6 +58,16 @@ export const SprintIcon: Icon = (p) => (
   </Svg>
 );
 
+/** Two tickets each feeding a third: the dependency graph. */
+export const GraphIcon: Icon = (p) => (
+  <Svg {...p}>
+    <rect x="1.75" y="2" width="4.5" height="3.5" rx="1" />
+    <rect x="1.75" y="10.5" width="4.5" height="3.5" rx="1" />
+    <rect x="9.75" y="6.25" width="4.5" height="3.5" rx="1" />
+    <path d="M6.25 3.75c2 0 1.5 4.25 3.5 4.25M6.25 12.25c2 0 1.5-4.25 3.5-4.25" />
+  </Svg>
+);
+
 export const ActivityIcon: Icon = (p) => (
   <Svg {...p}>
     <path d="M1.75 8h2.5l2-5 3.5 10 2-5h2.5" />

@@ -1016,3 +1016,26 @@ The view is a lazy chunk of 5.4 KB gzipped.
 - Reading git's config files instead of starting git for the user's name. Includes, conditional includes, and the system and XDG files would make a second copy of git's rules, to save 3 ms that already overlap reading the board.
 - Zod's `jitless` setting (no change measured).
 - Scaling the limit by how fast the runner starts Node, rejected in D-037 for the same reasons.
+
+### D-124. The graph: columns by what each ticket waits for, words for every line, one forecast date
+
+**What.** The graph view (`g` then `g`) draws one sprint's or epic's tickets, chosen with a button beside its name and kept in the address (`?sprint=S3`, `?epic=CLA-4`); without one it is the sprint the board is on, else the first epic with work. The layout is written by hand in `web/views/graph/layout.ts`, a Sugiyama layout cut down to what a sprint needs:
+- **Columns.** A ticket sits one column right of the furthest thing it waits for, so a column holds work that could go at the same time.
+- **Passes.** An edge that skips columns runs through a slot of its own in each column it crosses, so a line never passes under a ticket.
+- **Order.** Each column is sorted by the mean place of its neighbours, a few sweeps each way, and kept only when it crosses fewer lines; the board's rank breaks ties, so the drawing holds still while nothing changes.
+- **Outside work.** A ticket the work waits for that is not in it is drawn dashed, at the top of the first column, and says "Outside this sprint".
+- **Loops** a hand edit left are named above the graph and left out of the drawing, as `clara doctor` reports them.
+
+Each ticket is a link that opens it over the graph, and says its state and what it waits for in words ("Waiting for PAY-4"), with what its lines draw as its description ("Waits for PAY-3. PAY-7 waits for it."). The arrow keys follow the lines: left to what a ticket waits for, right to what waits for it, up and down through a column, Home and End to the first and last. The drawing scrolls in its own frame, so a wide graph never scrolls the page.
+
+During `clara work` it is the flight deck. A ticket a run is going on wears the agent's hue, as a card does, with a pulsing dot and "claude, 4 min, $0.32", from the runs the page already polls. The line above adds up the tickets and points done, the day four in five simulated futures had finished by from `insights.forecast` (with the chance of the sprint's end, for a sprint that has one), and the agents going with what they have spent. The view is a lazy chunk.
+
+**Why.** D7 asks for "a simple layered layout written by hand" that lights up during `clara work` "with progress, spend and a forecast". Columns by longest path make the drawing answer the question a lead asks of it, what can go now and what comes after, and they are cheap and stable: a sprint has tens of tickets, so the whole layout runs on every change without a worker. Rank breaking ties means a ticket only moves when its dependencies do. A graph is the view most likely to fail people who cannot see it, so every line is also a sentence and a key, rather than an image with an alt text that cannot hold its structure. The forecast is the library's, seeded, so the graph and the insights view never disagree. One date on the line, because a line above a drawing is glanced at; the insights view keeps all three.
+
+**Rejected.**
+- A graph library (dagre, ELK, d3-dag). Each is larger than the whole view's chunk, and the spec asks for a layout written by hand.
+- A force-directed layout. It moves on every change and does not show order, which is the one thing the graph is for.
+- Edges drawn straight across columns. They pass under tickets once a sprint has more than a handful, and a reader cannot tell which ticket a line ends at.
+- The whole board as one graph. Hundreds of tickets make a drawing nobody reads, and a sprint or an epic is the unit work is planned in.
+- Dragging tickets to add a dependency. A drag cannot be done by keyboard as easily as `clara link` or the ticket's own fields, and it would make a drawing's place mean something it does not.
+- Coloured lines by state. Colour carries meaning and nothing else: lines are neutral, and only a blocked ticket is warm, because a person is needed.
