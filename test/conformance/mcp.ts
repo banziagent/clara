@@ -287,7 +287,9 @@ function texts(contents: readonly Record<string, unknown>[]): string {
 }
 
 export function mcpConformance(name: string, harness: McpHarness): void {
-  describe(`MCP conformance: ${name}`, () => {
+  // Over stdio this starts `clara mcp` twice from source (the agent, then its reviewer), and each
+  // start compiles Clara afresh: a second or so here, seven or more on a Windows runner.
+  describe(`MCP conformance: ${name}`, { timeout: 60_000 }, () => {
     it('connects, works the board through every tool, resource and prompt, and keeps to the protocol', async () => {
       const s = await board();
       const mcp = await harness.connect(s.dir, 'claude-code');
