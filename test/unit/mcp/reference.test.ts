@@ -145,6 +145,8 @@ describe('the docs gate', () => {
   const gate = (root: string, ...args: string[]) =>
     spawnSync(process.execPath, [script, '--root', root, ...args], { encoding: 'utf8' });
 
+  // Five runs of the script, each loading the library from source: on a Windows runner that
+  // has taken longer than 30 seconds.
   it('fails on a stale copy of docs/MCP.md, and passes once it is written', () => {
     const root = tempDir('clara-docs-');
     mkdirSync(join(root, 'docs'));
@@ -164,7 +166,7 @@ describe('the docs gate', () => {
 
     expect(gate(root).status).toBe(0);
     expect(gate(root, '--check').status).toBe(0);
-  }, 30_000);
+  }, 120_000);
 
   it('writes the plugin too, and fails on a skill file it does not write', () => {
     const root = tempDir('clara-docs-');
