@@ -98,7 +98,8 @@ describe('commitFolders', () => {
     commitAll(git, 'first');
     const tree = join(tempDir(), 'tree');
     git('worktree', 'add', '-q', '-b', 'clara/CLA-12', tree);
-    const common = join(realpathSync(dir), '.git');
+    // The system's own spelling, as on Windows git's slashes and a temp folder's short name differ.
+    const common = join(realpathSync.native(dir), '.git');
     expect(commitFolders(tree, 'clara/CLA-12')).toEqual([
       join(common, 'worktrees', 'tree'),
       join(common, 'objects'),
@@ -122,7 +123,7 @@ describe('commitFolders', () => {
     commitAll(git, 'first');
     git('branch', 'clara/CLA-3');
     git('pack-refs', '--all');
-    const common = join(realpathSync(dir), '.git');
+    const common = join(realpathSync.native(dir), '.git');
     expect(existsSync(join(common, 'refs', 'heads', 'clara'))).toBe(false);
     expect(commitFolders(dir, 'clara/CLA-3')).toContain(join(common, 'refs', 'heads', 'clara'));
     expect(existsSync(join(common, 'refs', 'heads', 'clara'))).toBe(true);

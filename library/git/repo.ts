@@ -78,11 +78,14 @@ export function commitFolders(cwd: string, branch: string): string[] | undefined
   const out = git(cwd, ['rev-parse', '--absolute-git-dir', '--git-common-dir']);
   const [own, common] = (out ?? '').split('\n').map((line) => line.trim());
   if (own === undefined || own === '' || common === undefined || common === '') return undefined;
-  // In the main checkout git gives the shared folder relative to `cwd`; its real path is
-  // spelt as git spells the checkout's own folder, so the two compare equal.
+  // Each is spelt as the system spells it, so the main checkout's own folder and the shared one
+  // compare equal, and on Windows git's forward slashes and a temp folder's short names
+  // (RUNNER~1) come out as the one path they are.
   let shared: string;
+  let gitDir: string;
   try {
-    shared = realpathSync(resolve(cwd, common));
+    shared = realpathSync.native(resolve(cwd, common));
+    gitDir = realpathSync.native(resolve(own));
   } catch {
     return undefined;
   }
@@ -94,5 +97,5 @@ export function commitFolders(cwd: string, branch: string): string[] | undefined
   } catch {
     return undefined;
   }
-  return [...new Set([own, join(shared, 'objects'), ref, log])];
+  return [...new Set([gitDir, join(shared, 'objects'), ref, log])];
 }
