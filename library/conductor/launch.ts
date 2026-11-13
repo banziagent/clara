@@ -22,6 +22,25 @@ export interface Launch {
 
 type Env = Readonly<Record<string, string | undefined>>;
 
+/**
+ * A variable as a program started with `env` reads it. Windows reads a name in any case, and
+ * when two names differ only in case Node passes the first in sorted order and drops the other,
+ * so `{ ...process.env, Path: dir }` on a machine whose variable is `PATH` leaves `PATH` as it
+ * was. Looking any other way would find a program the agent never sees.
+ */
+export function envValue(
+  env: Env,
+  name: string,
+  platform: NodeJS.Platform = process.platform,
+): string | undefined {
+  if (platform !== 'win32') return env[name];
+  const upper = name.toUpperCase();
+  const first = Object.keys(env)
+    .filter((key) => key.toUpperCase() === upper && env[key] !== undefined)
+    .sort()[0];
+  return first === undefined ? undefined : env[first];
+}
+
 /** Whether a path is a file this system could start. */
 export type Runnable = (path: string) => boolean;
 
@@ -49,7 +68,7 @@ export function locate(
 ): string | undefined {
   const windows = platform === 'win32';
   const path = windows ? win32 : posix;
-  const listed = (env.PATHEXT ?? '').split(';').filter((ext) => ext !== '');
+  const listed = (envValue(env, 'PATHEXT', platform) ?? '').split(';').filter((ext) => ext !== '');
   const pathext = listed.length > 0 ? listed : ['.COM', '.EXE', '.BAT', '.CMD'];
   const extensions = !windows ? [''] : path.extname(program) === '' ? pathext : ['', ...pathext];
   const tryIn = (base: string) =>
@@ -57,7 +76,7 @@ export function locate(
   if (path.isAbsolute(program) || program.includes('/') || (windows && program.includes('\\'))) {
     return tryIn(program);
   }
-  const dirs = env.PATH ?? env.Path ?? '';
+  const dirs = envValue(env, 'PATH', platform) ?? '';
   for (const dir of dirs.split(path.delimiter)) {
     if (dir === '') continue;
     const found = tryIn(path.join(dir, program));
@@ -107,7 +126,7 @@ export function launch(
   }
   const line = [cmdCommand(found), ...args.map(cmdArgument)].join(' ');
   return {
-    command: env.ComSpec ?? env.COMSPEC ?? 'cmd.exe',
+    command: envValue(env, 'ComSpec', platform) ?? 'cmd.exe',
     // /d skips the AutoRun commands of the registry; /s with the outer quotes keeps the line
     // exactly as written.
     args: ['/d', '/s', '/c', `"${line}"`],

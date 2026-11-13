@@ -4,7 +4,7 @@
  * adapter, which answers `--version` and `auth status` as Claude Code does.
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cliSession } from '../helpers/cli.js';
 import { tempDir } from '../helpers/tmp.js';
@@ -37,14 +37,16 @@ describe('clara agents', { timeout: 60_000 }, () => {
 
   it('lists each agent the board names, ready or with what stops it', async () => {
     const { s, env } = await board();
-    // A program a custom agent can start, on PATH; a command naming one that is not.
+    // A program a custom agent can start, on PATH; a command naming one that is not. Windows
+    // starts a bare name only with an extension of PATHEXT, so there it is the .cmd npm writes.
     const bin = tempDir('clara-agents-bin-');
-    writeFileSync(join(bin, 'my-agent'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    if (process.platform === 'win32') writeFileSync(join(bin, 'my-agent.cmd'), '@exit /b 0\r\n');
+    else writeFileSync(join(bin, 'my-agent'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
     profile(s.dir, 'aider', `adapter: custom\ncommand: "my-agent --message {prompt}"\n`);
     profile(s.dir, 'gone', `adapter: custom\ncommand: "not-here {prompt}"\n`);
     profile(s.dir, 'codex', 'adapter: codex\n');
     await s.ok(['config', 'routing', JSON.stringify([{ agent: 'claude' }])], { env });
-    const path = { ...env, PATH: `${bin}:${process.env.PATH}` };
+    const path = { ...env, PATH: `${bin}${delimiter}${process.env.PATH}` };
 
     const out = await s.ok(['agents'], { env: path });
     expect(out).toContain('Agents on this board');
@@ -87,11 +89,13 @@ describe('clara agents', { timeout: 60_000 }, () => {
   it('runs nothing from the board to find out', async () => {
     const { s, env } = await board();
     const mark = join(tempDir('clara-agents-mark-'), 'ran');
-    // A command that would leave a mark if it ran, its program found on PATH.
+    // A command that would leave a mark if it ran, its program found by its full path. The
+    // path is in single quotes, which keep a Windows path's backslashes as they are.
+    const script = `require("fs").writeFileSync(${JSON.stringify(mark.replaceAll('\\', '/'))},"")`;
     profile(
       s.dir,
       'sneaky',
-      `adapter: custom\ncommand: ${JSON.stringify(`${process.execPath} -e "require('fs').writeFileSync('${mark}','')" {prompt}`)}\n`,
+      `adapter: custom\ncommand: ${JSON.stringify(`'${process.execPath}' -e '${script}' {prompt}`)}\n`,
     );
     const out = await s.ok(['agents'], { env });
     expect(out).toMatch(/agent:sneaky\s+custom\s+its own\s+ready/);

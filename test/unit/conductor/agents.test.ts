@@ -54,12 +54,19 @@ function board(agents: AgentProfile[], config: Partial<Config> = {}, assignees: 
   };
 }
 
-/** A folder on PATH holding a program called `my-agent`. */
+/**
+ * A folder on PATH holding a program called `my-agent`: a shell script, or on Windows the
+ * `.cmd` that Windows starts for a bare name, as npm installs one.
+ */
 function onPath(): Record<string, string> {
   const dir = tempDir('clara-agents-');
-  const program = join(dir, 'my-agent');
-  writeFileSync(program, '#!/bin/sh\nexit 0\n');
-  chmodSync(program, 0o755);
+  if (process.platform === 'win32') {
+    writeFileSync(join(dir, 'my-agent.cmd'), '@exit /b 0\r\n');
+  } else {
+    const program = join(dir, 'my-agent');
+    writeFileSync(program, '#!/bin/sh\nexit 0\n');
+    chmodSync(program, 0o755);
+  }
   return { PATH: dir };
 }
 

@@ -6,6 +6,7 @@
  */
 import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
+import { envValue } from '../library/conductor/launch.js';
 
 export interface ProposedCheck {
   name: string;
@@ -153,9 +154,13 @@ export function findAgentCommands(
   platform: NodeJS.Platform = process.platform,
 ): string[] {
   const windows = platform === 'win32';
-  const dirs = (env.PATH ?? env.Path ?? '').split(windows ? ';' : delimiter).filter(Boolean);
+  const dirs = (envValue(env, 'PATH', platform) ?? '')
+    .split(windows ? ';' : delimiter)
+    .filter(Boolean);
   const extensions = windows
-    ? (env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';').map((ext) => ext.toLowerCase())
+    ? (envValue(env, 'PATHEXT', platform) ?? '.EXE;.CMD;.BAT')
+        .split(';')
+        .map((ext) => ext.toLowerCase())
     : [''];
   return AGENT_COMMANDS.filter((command) =>
     dirs.some((dir) => extensions.some((ext) => isProgram(join(dir, `${command}${ext}`), windows))),

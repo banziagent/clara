@@ -8,7 +8,13 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { cmdArgument, cmdCommand, launch, locate } from '../../../library/conductor/launch.js';
+import {
+  cmdArgument,
+  cmdCommand,
+  envValue,
+  launch,
+  locate,
+} from '../../../library/conductor/launch.js';
 import { tempDir } from '../../helpers/tmp.js';
 
 /** A system with exactly these files on it. */
@@ -82,6 +88,22 @@ describe('locate', () => {
     expect(locate('C:\\npm\\codex', {}, 'win32', here)).toBe('C:\\npm\\codex.cmd');
     // Without PATHEXT, Windows' own default list.
     expect(locate('codex', { Path: 'C:\\npm' }, 'win32', here)).toBe('C:\\npm\\codex.cmd');
+  });
+
+  it('reads PATH on Windows as the program started will: any case, the first name sorted', () => {
+    // Node passes one of two names that differ in case, the first in sorted order.
+    const both = { Path: 'C:\\mine', PATH: 'C:\\runner', PATHEXT: '.CMD' };
+    expect(envValue(both, 'PATH', 'win32')).toBe('C:\\runner');
+    expect(envValue({ Path: 'C:\\mine' }, 'PATH', 'win32')).toBe('C:\\mine');
+    expect(envValue({ path: 'C:\\low' }, 'PATH', 'win32')).toBe('C:\\low');
+    expect(envValue({ COMSPEC: 'C:\\cmd.exe' }, 'ComSpec', 'win32')).toBe('C:\\cmd.exe');
+    // A name that is there but unset is passed over.
+    expect(envValue({ PATH: undefined, Path: 'C:\\set' }, 'PATH', 'win32')).toBe('C:\\set');
+    const here = files('C:\\runner\\codex.cmd', 'C:\\mine\\codex.cmd');
+    expect(locate('codex', both, 'win32', here)).toBe('C:\\runner\\codex.cmd');
+    // Elsewhere a name is its case.
+    expect(envValue({ Path: '/mine' }, 'PATH', 'linux')).toBeUndefined();
+    expect(locate('codex', { Path: '/usr/bin' }, 'linux', files('/usr/bin/codex'))).toBeUndefined();
   });
 
   it("passes over npm's extensionless shell script on Windows for the .cmd beside it", () => {
@@ -177,7 +199,11 @@ describe('launch', () => {
         '',
         'café',
       ];
-      const started = launch('agent', words, { ...process.env, Path: dir });
+      // One PATH, whatever case the runner's own has, so it is the one the search reads.
+      const env = Object.fromEntries(
+        Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH'),
+      );
+      const started = launch('agent', words, { ...env, Path: dir });
       expect(started.windowsVerbatimArguments).toBe(true);
       const done = spawnSync(started.command, started.args, {
         encoding: 'utf8',
