@@ -63,6 +63,8 @@ Planning
   plan list                       List plans
   docs list                       List playbooks and decisions
   docs show <kind> <name>         Read a playbook or decision
+  docs pages                      List the conventions, specs and other pages
+  docs page <name>                Read the conventions, a spec or another page
   docs propose <kind> <title...>  Propose a playbook or decision
   docs accept <kind> <name>       Accept a playbook or decision
   docs reject <kind> <name>       Reject a draft playbook or decision

@@ -26,6 +26,7 @@ and write it back, and the bytes must not change.
   playbooks/run-migrations.md          one file per playbook
   docs/decisions/tokens-are-hashed.md  one file per decision
   docs/conventions.md      how the project works, free Markdown
+  docs/sign-in-spec.md     one file per spec, retro or other page, free Markdown
   idea.md                  what the project is for, free Markdown
   activity/2026-11.jsonl   the activity log, one file per month
   .gitignore
@@ -46,6 +47,7 @@ and write it back, and the bytes must not change.
 | `playbooks/<name>.md` | yes | `knowledge.propose` writes a draft, `knowledge.accept` accepts it, `knowledge.reject` removes a draft; people, by hand |
 | `docs/decisions/<name>.md` | yes | the same operations as playbooks; people, by hand |
 | `docs/conventions.md` | yes | people, by hand. No operation writes it. |
+| `docs/<name>.md` | yes | people, by hand: specs, retros and the like. `knowledge.pages` lists them and `knowledge.page` reads one, by its first `# ` heading; no operation writes them. |
 | `idea.md` | yes | `idea.update`; people, by hand |
 | `activity/<YYYY-MM>.jsonl` | yes | every operation that changes the board |
 | `.gitignore` | yes | `project.init`; `doctor.fix` adds a missing line |

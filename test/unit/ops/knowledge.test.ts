@@ -8,6 +8,8 @@ import {
   knowledgeAccept,
   knowledgeGet,
   knowledgeList,
+  knowledgePage,
+  knowledgePages,
   knowledgePropose,
   knowledgeReject,
 } from '../../../library/ops/knowledge.js';
@@ -229,5 +231,86 @@ describe('knowledge.list and knowledge.get', () => {
     expect(value.notes).toEqual([]);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toMatch(/^playbooks\/broken\.md cannot be read, so it is left out: /);
+  });
+});
+
+describe('the pages in .clara/docs', () => {
+  async function writePages(board: TestBoard) {
+    await board.storage.commit(
+      [
+        {
+          type: 'write',
+          path: 'docs/sign-in-spec.md',
+          content:
+            '---\nowner: ada\n---\n\n# Sign-in by email\n\nA link, good for fifteen minutes.\n',
+        },
+        {
+          type: 'write',
+          path: 'docs/conventions.md',
+          content: 'Money is whole cents. Tests sit beside the code they test.\n',
+        },
+        {
+          type: 'write',
+          path: 'docs/retro-s1.md',
+          content: '# Retro: Checkout\n\nWhat went well.\n',
+        },
+        // Not pages: the decisions below, a file that is not Markdown, a name that is not a slug.
+        { type: 'write', path: 'docs/decisions/money-is-cents.md', content: '# Cents\n' },
+        { type: 'write', path: 'docs/notes.txt', content: 'Not a page.\n' },
+        { type: 'write', path: 'docs/Old Spec.md', content: 'Not a slug.\n' },
+      ],
+      'Write pages by hand',
+    );
+  }
+
+  it('lists the pages beside the decisions, the conventions first, each by its first heading', async () => {
+    const board = testBoard();
+    await writePages(board);
+    const { value } = await board.run(knowledgePages, AGENT, {});
+    expect(value.pages).toEqual([
+      { name: 'conventions', path: 'docs/conventions.md', title: 'Conventions', in_context: true },
+      { name: 'retro-s1', path: 'docs/retro-s1.md', title: 'Retro: Checkout', in_context: false },
+      {
+        name: 'sign-in-spec',
+        path: 'docs/sign-in-spec.md',
+        title: 'Sign-in by email',
+        in_context: false,
+      },
+    ]);
+    // A page's own front matter is not part of its text.
+    const read = await board.run(knowledgePage, PERSON, { name: 'sign-in-spec' });
+    expect(read.value.page).toEqual({
+      name: 'sign-in-spec',
+      path: 'docs/sign-in-spec.md',
+      title: 'Sign-in by email',
+      in_context: false,
+      body: '# Sign-in by email\n\nA link, good for fifteen minutes.',
+    });
+    expect((await board.run(knowledgePages, PERSON, {})).events).toEqual([]);
+  });
+
+  it('says which page was meant, and reads nothing but a page', async () => {
+    const board = testBoard();
+    await writePages(board);
+    const missing = await board.refuse(knowledgePage, PERSON, { name: 'convention' });
+    expect(missing.code).toBe('NOT_FOUND');
+    expect(missing.message).toBe('There is no page called convention in .clara/docs.');
+    expect(missing.hint).toBe('Did you mean conventions? `clara docs pages` lists them.');
+    for (const name of ['../config', 'decisions/money-is-cents', '']) {
+      expect((await board.refuse(knowledgePage, PERSON, { name })).code).toBe('INVALID_INPUT');
+    }
+    // A dot is fine in a name, so this asks for `docs/notes.txt.md`; the text file is no page.
+    const text = await board.refuse(knowledgePage, PERSON, { name: 'notes.txt' });
+    expect(text.code).toBe('NOT_FOUND');
+    expect(text.message).toBe('There is no page called notes.txt in .clara/docs.');
+    expect((await testBoard().run(knowledgePages, PERSON, {})).value.pages).toEqual([]);
+  });
+
+  it('is read by people and agents, and not offered over MCP', () => {
+    expect(operationsFor('mcp').map((op) => op.name)).not.toContain('knowledge.pages');
+    expect(operationsFor('mcp').map((op) => op.name)).not.toContain('knowledge.page');
+    expect(operationsFor('cli').map((op) => op.name)).toEqual(
+      expect.arrayContaining(['knowledge.pages', 'knowledge.page']),
+    );
   });
 });

@@ -3,11 +3,16 @@
  * `.clara/docs/decisions`. Agents propose them; they stay drafts until a person accepts
  * them, and only accepted ones reach an agent's context pack. A note a person writes by hand,
  * with no front matter, is accepted as it stands.
+ *
+ * Beside the decisions, `.clara/docs` holds pages people write by hand (D1): the conventions,
+ * which every context pack carries, and specs, retros and the like. They are read here as they
+ * are; nothing proposes or accepts them.
  */
 import { z } from 'zod';
 import { closest, fail, isClaraError } from '../errors.js';
-import { noteDir, notePath } from '../format/paths.js';
-import { parseNote, serializeNote } from '../format/records.js';
+import { splitDocument } from '../format/frontmatter.js';
+import { CONVENTIONS_PAGE, DOCS_DIR, noteDir, notePath, pagePath } from '../format/paths.js';
+import { parseNote, plainTitle, serializeNote } from '../format/records.js';
 import { slugify } from '../model/ids.js';
 import { labelSchema, pathPatternSchema, slugSchema, titleSchema } from '../model/schemas.js';
 import type { Note, NoteKind } from '../model/types.js';
@@ -77,7 +82,7 @@ export async function readNotes(tx: Transaction, kind?: NoteKind): Promise<Note[
   return notes.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
 }
 
-/** `playbooks/send-email.md` to `send-email`; anything deeper, or not Markdown, is not a note. */
+/** `playbooks/send-email.md` to `send-email`; anything deeper, or not Markdown, is not a note or page. */
 function nameOf(path: string, dir: string): string | undefined {
   if (!path.startsWith(`${dir}/`) || !path.endsWith('.md')) return undefined;
   const name = path.slice(dir.length + 1, -'.md'.length);
@@ -275,5 +280,87 @@ export const knowledgeReject = defineOperation({
       },
     });
     return { note: summaryOf(note) };
+  },
+});
+
+/** A page in `.clara/docs` as lists give it. */
+export const pageSummaryOut = z.object({
+  name: z.string(),
+  /** Where it is, inside `.clara`. */
+  path: z.string(),
+  title: z.string(),
+  /** True for the conventions, which every agent's context pack carries, cut to fit. */
+  in_context: z.boolean(),
+});
+export type PageSummary = z.output<typeof pageSummaryOut>;
+
+export const pageOut = pageSummaryOut.extend({ body: z.string() });
+export type PageOut = z.output<typeof pageOut>;
+
+/** A page's text, without any front matter its writer gave it, and what it goes by. */
+function pageOf(name: string, content: string): PageOut {
+  const body = (splitDocument(content)?.body ?? content).trim();
+  return {
+    name,
+    path: pagePath(name),
+    title: plainTitle(body, name),
+    in_context: name === CONVENTIONS_PAGE,
+    body,
+  };
+}
+
+export const knowledgePages = defineOperation({
+  name: 'knowledge.pages',
+  title: 'List the conventions, specs and other pages',
+  description:
+    'The Markdown pages people keep in `.clara/docs` beside the decisions: the conventions first, which every agent’s context pack carries, then specs, retros and the like by name. Each goes by its first heading.',
+  input: z.strictObject({}),
+  output: z.object({ pages: z.array(pageSummaryOut) }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: NO_MCP,
+  readOnly: true,
+  async run(tx) {
+    const pages: PageSummary[] = [];
+    for (const entry of await tx.storage.list(DOCS_DIR)) {
+      // The decisions are a folder below, so they are not pages.
+      const name = nameOf(entry.path, DOCS_DIR);
+      if (name === undefined) continue;
+      const file = await tx.storage.read(entry.path);
+      if (file === null) continue;
+      const { body: _body, ...summary } = pageOf(name, file.content);
+      pages.push(summary);
+    }
+    pages.sort(
+      (a, b) => Number(b.in_context) - Number(a.in_context) || a.name.localeCompare(b.name),
+    );
+    return { pages };
+  },
+});
+
+export const knowledgePage = defineOperation({
+  name: 'knowledge.page',
+  title: 'Read the conventions, a spec or another page',
+  description: 'One page from `.clara/docs`, such as the conventions or a spec, with its text.',
+  input: z.strictObject({ name: nameIn }),
+  output: z.object({ page: pageOut }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: NO_MCP,
+  readOnly: true,
+  async run(tx, input) {
+    const file = await tx.storage.read(pagePath(input.name));
+    if (file === null) {
+      const others = (await tx.storage.list(DOCS_DIR))
+        .map((entry) => nameOf(entry.path, DOCS_DIR))
+        .filter((name) => name !== undefined);
+      const near = closest(input.name, others);
+      const list = '`clara docs pages` lists them.';
+      throw fail(
+        'NOT_FOUND',
+        `There is no page called ${input.name} in .clara/docs.`,
+        near ? `Did you mean ${near}? ${list}` : list,
+        { name: input.name },
+      );
+    }
+    return { page: pageOf(input.name, file.content) };
   },
 });

@@ -94,7 +94,7 @@ export function serializeAgent(agent: AgentProfile): string {
  * The title a note written by hand goes by: its first top-level heading, or else its name
  * with the dashes read as spaces.
  */
-function plainTitle(body: string, name: string): string {
+export function plainTitle(body: string, name: string): string {
   const heading = /^# +(.+?)[ \t#]*$/m.exec(body)?.[1]?.trim();
   if (heading !== undefined && heading !== '') return [...heading].slice(0, 200).join('');
   const words = name.replace(/[-_.]+/g, ' ').trim();

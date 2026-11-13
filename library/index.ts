@@ -234,6 +234,8 @@ export {
   knowledgeAccept,
   knowledgeGet,
   knowledgeList,
+  knowledgePage,
+  knowledgePages,
   knowledgePropose,
   knowledgeReject,
 } from './ops/knowledge.js';

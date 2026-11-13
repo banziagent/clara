@@ -10,6 +10,7 @@ import {
   sections,
   setCriteria,
   setSection,
+  underTitle,
 } from '../../../library/format/body.js';
 
 const BODY = [
@@ -93,6 +94,29 @@ describe('reading the parts of a body', () => {
 
   it('treats a fence that never closes as code to the end', () => {
     expect(sections('Intro\n\n```\n## Not a heading')).toEqual([]);
+  });
+});
+
+describe('underTitle', () => {
+  it('drops the heading a page opens with when it is the title shown', () => {
+    expect(
+      underTitle('# Sign-in by email\n\nA link, good for fifteen minutes.', 'Sign-in by email'),
+    ).toBe('A link, good for fifteen minutes.');
+    expect(underTitle('\n\n# Retro: Checkout ##\r\n\r\nShip smaller.', 'Retro: Checkout')).toBe(
+      'Ship smaller.',
+    );
+    expect(underTitle('# Conventions', 'Conventions')).toBe('');
+  });
+
+  it('keeps the text as written when it does not open with that heading', () => {
+    // A proposed note's title is its own; its text starts at once.
+    expect(underTitle('Only the hash is kept.', 'Tokens are hashed')).toBe(
+      'Only the hash is kept.',
+    );
+    // A heading further down, a smaller heading, or another title stays.
+    expect(underTitle('Intro\n\n# Spec', 'Spec')).toBe('Intro\n\n# Spec');
+    expect(underTitle('## Spec\n\nText', 'Spec')).toBe('## Spec\n\nText');
+    expect(underTitle('# Spec v2\n\nText', 'Spec')).toBe('# Spec v2\n\nText');
   });
 });
 

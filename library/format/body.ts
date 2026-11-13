@@ -126,6 +126,17 @@ export function sections(body: string): Section[] {
   });
 }
 
+/**
+ * The text under a title already shown. A page or note written by hand goes by its first `# `
+ * heading (format/records.ts, `plainTitle`), so when the text opens with that heading, a reader
+ * that prints the title drops it from the text rather than show it twice.
+ */
+export function underTitle(body: string, title: string): string {
+  const opening = /^(?:[ \t]*\r?\n)*# +(.+?)[ \t#]*(?:\r?\n|$)/.exec(body);
+  if (opening?.[1]?.trim() !== title) return body;
+  return body.slice(opening[0].length).replace(/^(?:[ \t]*\r?\n)+/, '');
+}
+
 /** The text before the first heading: the description of a ticket. */
 export function preamble(body: string): string {
   const doc = outline(body);

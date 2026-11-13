@@ -11,9 +11,12 @@ export const AGENTS_DIR = 'agents';
 export const VIEWS_DIR = 'views';
 export const ACTIVITY_DIR = 'activity';
 export const PLAYBOOKS_DIR = 'playbooks';
+export const DOCS_DIR = 'docs';
 export const DECISIONS_DIR = 'docs/decisions';
 /** How the project works: one free Markdown file every context pack opens with. */
 export const CONVENTIONS_PATH = 'docs/conventions.md';
+/** The page `docs/conventions.md` is, by name. */
+export const CONVENTIONS_PAGE = 'conventions';
 
 export function ticketPath(id: string): string {
   return `${TICKETS_DIR}/${id}.md`;
@@ -46,6 +49,11 @@ export function noteDir(kind: 'playbook' | 'decision'): string {
 
 export function notePath(kind: 'playbook' | 'decision', name: string): string {
   return `${noteDir(kind)}/${name}.md`;
+}
+
+/** A page people keep in `docs/` beside the decisions: the conventions, a spec, a retro. */
+export function pagePath(name: string): string {
+  return `${DOCS_DIR}/${name}.md`;
 }
 
 /**

@@ -207,6 +207,10 @@ is written by release-please from the commit history.
   lines, and a ticket opens over the graph. While agents work it is the flight deck: a
   ticket being worked wears its agent's colour with the run's time and spend, and the line
   above adds up the work done, the spend and the day it is 80% likely done by.
+- `clara docs pages` and `clara docs page <name>` (D-125): the conventions, specs, retros and
+  other pages people keep in `.clara/docs`, each by its first heading, over REST and the SDK
+  as `knowledge.pages` and `knowledge.page`. A page or note written by hand is printed
+  without its title twice.
 
 ### Fixed
 

@@ -1039,3 +1039,14 @@ During `clara work` it is the flight deck. A ticket a run is going on wears the 
 - The whole board as one graph. Hundreds of tickets make a drawing nobody reads, and a sprint or an epic is the unit work is planned in.
 - Dragging tickets to add a dependency. A drag cannot be done by keyboard as easily as `clara link` or the ticket's own fields, and it would make a drawing's place mean something it does not.
 - Coloured lines by state. Colour carries meaning and nothing else: lines are neutral, and only a blocked ticket is warm, because a person is needed.
+
+### D-125. The pages in `.clara/docs` are read as people write them
+
+**What.** `knowledge.pages` lists the Markdown pages people keep in `.clara/docs` beside the decisions: the conventions first, then specs, retros and the like by name, each going by its first `# ` heading as a note written by hand does. `knowledge.page` reads one. They are `clara docs pages` and `clara docs page <name>` in the terminal, and over REST and the SDK; not over MCP. A page is a top-level `<name>.md`: `decisions/` holds notes, and a file that is not Markdown is no page. Nothing in Clara writes a page. A reader that prints a page's title drops the heading the text opens with, so a title is never shown twice.
+
+**Why.** D1 puts "decisions, specs, retros, conventions" in `.clara/docs`, and D7's docs view shows "decisions, playbooks and specs". Until now Clara read only the conventions, and only into context packs. A spec is long, written by people in their own editor and changed in review with the code it describes; read as it stands, the repository stays its one source. Agents do not need a tool for it: the conventions are in every context pack, and a spec is a file in the checkout an agent already works in, while D5 holds the MCP tools to twenty.
+
+**Rejected.**
+- Drafts and acceptance for pages, as for notes. They fit a short note an agent learned and a person vouches for, not a document people edit together over weeks.
+- Matching pages to work for context packs. Nothing on a page says which work it bears on, where a note's front matter does; a spec that matters to a ticket is named in its description or in a decision.
+- An editor for pages in the browser. It would copy, worse, the editor and the review people already use for the text beside their code.

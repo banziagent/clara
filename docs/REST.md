@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. |
-| `POST /api/ops/<name>` | Runs one of the 68 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 70 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 
 Anything else under `/api/` is 404, and any other path is a file of the web app or 404.
@@ -131,6 +131,8 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`knowledge.propose`](#knowledgepropose) | Propose a playbook or decision |  |
 | [`knowledge.accept`](#knowledgeaccept) | Accept a playbook or decision |  |
 | [`knowledge.reject`](#knowledgereject) | Reject a draft playbook or decision |  |
+| [`knowledge.pages`](#knowledgepages) | List the conventions, specs and other pages | yes |
+| [`knowledge.page`](#knowledgepage) | Read the conventions, a spec or another page | yes |
 | [`plan.propose`](#planpropose) | Propose a plan |  |
 | [`plan.list`](#planlist) | List plans | yes |
 | [`plan.show`](#planshow) | Show a plan | yes |
@@ -763,6 +765,24 @@ It takes an empty object, `{}`.
 | `kind` | one of `playbook`, `decision` | yes | playbook or decision. |
 | `name` | string | yes | The file name without .md, such as send-email. |
 | `reason` | string, up to 2000 characters |  | Why it is not wanted, for the log. |
+
+### knowledge.pages
+
+**List the conventions, specs and other pages.** The Markdown pages people keep in `.clara/docs` beside the decisions: the conventions first, which every agent’s context pack carries, then specs, retros and the like by name. Each goes by its first heading.
+
+`POST /api/ops/knowledge.pages`. Reads only.
+
+It takes an empty object, `{}`.
+
+### knowledge.page
+
+**Read the conventions, a spec or another page.** One page from `.clara/docs`, such as the conventions or a spec, with its text.
+
+`POST /api/ops/knowledge.page`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `name` | string | yes | The name. |
 
 ### plan.propose
 

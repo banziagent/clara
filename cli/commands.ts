@@ -611,6 +611,19 @@ export const COMMANDS: readonly CommandSpec[] = [
     ],
   },
   {
+    name: 'docs pages',
+    group: 'Planning',
+    op: 'knowledge.pages',
+    examples: ['clara docs pages'],
+  },
+  {
+    name: 'docs page',
+    group: 'Planning',
+    op: 'knowledge.page',
+    args: [{ key: 'name' }],
+    examples: ['clara docs page conventions', 'clara docs page sign-in-spec'],
+  },
+  {
     name: 'docs propose',
     group: 'Planning',
     op: 'knowledge.propose',

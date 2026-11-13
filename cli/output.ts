@@ -7,10 +7,11 @@
  * rest.
  */
 import { contextMarkdown } from '../library/context/render.js';
+import { underTitle } from '../library/format/body.js';
 import type { Plan } from '../library/model/plan.js';
 import type { Event, Release, Sprint, Ticket, View } from '../library/model/types.js';
 import type { ContextPack } from '../library/ops/context.js';
-import type { NoteOut, NoteSummary } from '../library/ops/knowledge.js';
+import type { NoteOut, NoteSummary, PageOut, PageSummary } from '../library/ops/knowledge.js';
 import type { PlanApplied, PlanShown, PlanSummary } from '../library/ops/plan.js';
 import type { CommandSpec } from './commands.js';
 import { appliedLines, editedLines, planLines, planListLines } from './plan-print.js';
@@ -525,6 +526,38 @@ function groupOutput(
     }
     case 'docs show':
       return noteLines(pr, value.note as NoteOut);
+    case 'docs pages': {
+      const pages = value.pages as PageSummary[];
+      if (pages.length === 0) {
+        return [
+          'There are no pages in .clara/docs yet.',
+          ...hint(
+            'Write how this project works in .clara/docs/conventions.md, and every agent’s context pack carries it. Specs and retros go beside it.',
+          ),
+        ];
+      }
+      return table(
+        pages.map((page) => [
+          p.bold(page.name),
+          page.title,
+          page.in_context ? p.dim('in every context pack') : '',
+        ]),
+        pr.columns,
+        1,
+      );
+    }
+    case 'docs page': {
+      const page = value.page as PageOut;
+      return [
+        p.bold(page.title),
+        p.dim(`.clara/${page.path}`),
+        ...(page.in_context
+          ? ['Every agent’s context pack carries this page, cut to fit when it is long.']
+          : []),
+        '',
+        ...underTitle(page.body, page.title).split('\n'),
+      ];
+    }
     case 'docs propose': {
       const note = value.note as NoteSummary;
       if (quiet) return [note.name];
@@ -597,7 +630,7 @@ function noteLines(pr: Printer, note: NoteOut): string[] {
     ...about('Labels', note.labels),
     ...about('Paths', note.files),
     '',
-    ...note.body.split('\n'),
+    ...underTitle(note.body, note.title).split('\n'),
   ];
 }
 

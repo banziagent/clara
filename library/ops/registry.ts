@@ -13,6 +13,8 @@ import {
   knowledgeAccept,
   knowledgeGet,
   knowledgeList,
+  knowledgePage,
+  knowledgePages,
   knowledgePropose,
   knowledgeReject,
 } from './knowledge.js';
@@ -134,6 +136,8 @@ export const OPERATIONS: readonly AnyOperation[] = [
   knowledgePropose,
   knowledgeAccept,
   knowledgeReject,
+  knowledgePages,
+  knowledgePage,
   planPropose,
   planList,
   planShow,
