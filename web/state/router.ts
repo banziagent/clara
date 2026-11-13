@@ -15,6 +15,7 @@ export const VIEWS = [
   'runs',
   'activity',
   'idea',
+  'docs',
   'insights',
   'settings',
   'needs',
@@ -29,7 +30,7 @@ export interface Route {
   ticket?: string;
   /**
    * The view's own settings: `q` (the filter), `group`, `ticket` and `actor` for activity,
-   * `days` for insights, `sprint` or `epic` for the graph.
+   * `days` for insights, `sprint` or `epic` for the graph, `doc` for the docs.
    */
   params: Readonly<Record<string, string>>;
 }
@@ -69,9 +70,12 @@ export function formatRoute(route: Omit<Route, 'ticket'> & { ticket?: string }):
   if (route.ticket !== undefined) return `#/ticket/${encodeURIComponent(route.ticket)}`;
   const path =
     route.view === 'sprint' && route.sprint !== undefined ? `sprint/${route.sprint}` : route.view;
+  // A slash may stand in a query as it is (RFC 3986), so `?doc=page/conventions` reads as one.
   const query = new URLSearchParams(
     Object.entries(route.params).filter(([, value]) => value !== ''),
-  ).toString();
+  )
+    .toString()
+    .replaceAll('%2F', '/');
   return `#/${path}${query === '' ? '' : `?${query}`}`;
 }
 

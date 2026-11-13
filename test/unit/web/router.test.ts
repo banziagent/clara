@@ -47,10 +47,16 @@ describe('parseRoute and formatRoute', () => {
       '#/sprint/S3',
       '#/ticket/CLA-12',
       '#/needs',
+      '#/docs?doc=page/conventions',
+      '#/graph?epic=CLA-4&sprint=S3',
     ]) {
       expect(formatRoute(parseRoute(hash))).toBe(hash);
     }
     expect(formatRoute({ view: 'board', params: { q: '' } })).toBe('#/board');
+    expect(parseRoute('#/docs?doc=page%2Fconventions').params.doc).toBe('page/conventions');
+    expect(formatRoute({ view: 'board', params: { q: 'path:src/a&b' } })).toBe(
+      '#/board?q=path%3Asrc/a%26b',
+    );
   });
 });
 
