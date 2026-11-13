@@ -58,7 +58,11 @@ function test(folders: string[]): { passed: boolean; output: string } {
   for (const folder of folders) {
     cpSync(join(TEMPLATE, DEMO_WORK, folder), dir, { recursive: true });
   }
-  const ran = spawnSync(process.execPath, ['--test'], { cwd: dir, encoding: 'utf8' });
+  // TAP whatever the Node: from 23 the runner's default report is another, for a terminal.
+  const ran = spawnSync(process.execPath, ['--test', '--test-reporter=tap'], {
+    cwd: dir,
+    encoding: 'utf8',
+  });
   return { passed: ran.status === 0, output: `${ran.stdout}${ran.stderr}` };
 }
 
@@ -135,7 +139,8 @@ describe('the demo’s template', () => {
   it('builds a project whose tests pass before the work and after it', { timeout: 60_000 }, () => {
     expect(test([]).passed).toBe(true);
     const done = test(['LED-2', 'LED-3', 'LED-4', 'LED-5.first', 'LED-5', 'LED-6']);
-    expect(done.output).toContain('# fail 0');
+    expect(done.output).toMatch(/^# fail 0$/m);
+    expect(done.output).toMatch(/^# pass [1-9]/m);
     expect(done.passed).toBe(true);
   });
 
