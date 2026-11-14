@@ -219,6 +219,8 @@ is written by release-please from the commit history.
   holds, one change at a time, with Earlier, Later and a Play that pauses. What was done at the
   moment is listed and the tickets it touched are marked. The moment is in the address, as
   `#/activity?at=2026-11-12T15:04:09Z`, so a past board can be linked.
+- `clara demo` plans Ledger's first release as a sprint from the day it runs (D-128), so in a
+  browser the dependency graph shows the release and lights up as the agents' work lands.
 
 ### Fixed
 

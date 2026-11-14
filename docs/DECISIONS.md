@@ -1113,3 +1113,29 @@ against what `clara list` said after each change.
   scrubber already does.
 - Keeping the feed under the replay. The changes at the moment are listed with the scrubber;
   the whole feed beside a past board reads as if both were the present.
+
+### D-128. The demo plans its release as a sprint, so its graph lights up
+
+**What.** The demo's script names a sprint (`board.sprint`: a name, a goal and how many days
+it runs). `prepareDemo` plans it from today, puts every open ticket but the backlog's in it as
+it creates them, and starts it once they are all there, as a lead would with `clara sprint`.
+In a browser, the graph and sprint views open on that sprint, so the dependency graph shows
+the release: tickets waiting on others, agents' runs lit while they work, and what waited
+becoming ready as each ticket is merged. A browser journey runs `clara demo` itself, with a
+stand-in for the system's browser, and watches the graph until LED-3 lands and the tickets
+waiting on it are free; then it stops the demo with Ctrl-C and finds its folder gone.
+
+**Why.** A6 promises a demo where "the dependency graph lights up as work lands". The graph
+shows the active sprint by default, and an epic or a sprint otherwise; the demo had neither,
+so its graph said to plan a sprint. A sprint is what a team starting a release would make, so
+it is the honest way to fill the view, and it gives the sprint view its chart and the insights
+view a commitment to measure. The dates are today's, so the sprint is never shown as late or
+in the future, whenever the demo runs.
+
+**Rejected.**
+- Defaulting the graph to every open ticket when no sprint is active. On a real board that is
+  hundreds of tickets, and the graph's empty state already says what to do.
+- An epic over the demo's tickets. The graph can show one, but a person would have to pick it,
+  and nothing about the demo's project is an epic: it is one release.
+- A faster pace for the journey through a setting only tests know. The demo is tested as it
+  ships; the journey waits for the first merge, about half a minute, not for the whole run.
