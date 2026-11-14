@@ -13,6 +13,11 @@
       "review.reviewer": "sage",
       "conductor.on_approve": "merge",
       "conductor.max_parallel": 2
+    },
+    "sprint": {
+      "name": "First release",
+      "goal": "Publish 0.1.0 with formatting, adding and `ledger split`",
+      "days": 10
     }
   },
   "agents": ["atlas", "juniper", "sage"],

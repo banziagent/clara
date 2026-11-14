@@ -22,15 +22,16 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { systemEnv } from '../env.js';
+import { isoDate, systemEnv } from '../env.js';
 import { fail, isClaraError } from '../errors.js';
 import { agentPath } from '../format/paths.js';
 import { serializeAgent } from '../format/records.js';
 import { defaultAgent } from '../model/defaults.js';
-import type { Ticket } from '../model/types.js';
+import type { Sprint, Ticket } from '../model/types.js';
 import { execute, type Session } from '../ops/engine.js';
 import { loadBoard } from '../ops/load.js';
 import { configSet, projectInit } from '../ops/project.js';
+import { sprintCreate, sprintStart } from '../ops/sprints.js';
 import { ticketCreate } from '../ops/tickets.js';
 import { ticketAnswer, ticketApprove, ticketMove } from '../ops/workflow.js';
 import { diskLocalStore, diskStorage } from '../storage/fs.js';
@@ -96,6 +97,8 @@ function git(cwd: string, ...args: string[]): string {
   });
 }
 
+const DAY_MS = 86_400_000;
+
 /** The tickets the demo's agents work: those it has a script for. */
 function scripted(script: DemoScript): string[] {
   return script.tickets.filter((ticket) => ticket.script !== undefined).map((ticket) => ticket.id);
@@ -151,6 +154,15 @@ export async function prepareDemo(template: string): Promise<PreparedDemo> {
         serializeAgent(defaultAgent(name, DEMO_ADAPTER)),
       );
     }
+    // The release is a sprint from today, so the sprint and the graph show the work as it lands.
+    const today = new Date();
+    const planned = await execute(sprintCreate, session, lead, {
+      name: script.board.sprint.name,
+      goal: script.board.sprint.goal,
+      start: isoDate(today),
+      end: isoDate(new Date(today.getTime() + (script.board.sprint.days - 1) * DAY_MS)),
+    });
+    const sprint = (planned.value as { sprint: Sprint }).sprint.id;
     for (const ticket of script.tickets) {
       const created = await execute(ticketCreate, session, lead, {
         title: ticket.title,
@@ -162,6 +174,7 @@ export async function prepareDemo(template: string): Promise<PreparedDemo> {
         depends_on: ticket.depends_on,
         description: ticket.description,
         criteria: ticket.criteria,
+        ...(ticket.status === 'todo' && { sprint }),
       });
       const id = (created.value as { ticket: Ticket }).ticket.id;
       if (id !== ticket.id) {
@@ -171,6 +184,7 @@ export async function prepareDemo(template: string): Promise<PreparedDemo> {
         await execute(ticketMove, session, lead, { id, to: 'done' });
       }
     }
+    await execute(sprintStart, session, lead, { id: sprint });
     git(root, 'add', '-A');
     git(root, 'commit', '-q', '-m', script.board.board_commit);
 

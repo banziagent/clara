@@ -180,6 +180,7 @@ function script(change: (value: Record<string, unknown>) => void = () => {}): st
       board_commit: 'Plan',
       checks: [{ name: 'test', run: 'node --test' }],
       settings: { 'review.mode': 'human' },
+      sprint: { name: 'First release', goal: 'Ship it.', days: 10 },
     },
     agents: ['atlas'],
     tickets: [
@@ -266,6 +267,13 @@ describe('the demo’s script', () => {
         ];
       },
       'tickets.0.script.calls.0.steps.0',
+    ],
+    [
+      'a sprint of no days',
+      (value) => {
+        ((value.board as Record<string, unknown>).sprint as Record<string, unknown>).days = 0;
+      },
+      'board.sprint.days',
     ],
     [
       'a ticket type Clara does not have',

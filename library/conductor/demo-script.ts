@@ -105,6 +105,16 @@ export const demoScriptSchema = z
       checks: z.array(z.strictObject({ name: text, run: text })),
       /** Settings by dotted name, as `clara config` takes them. */
       settings: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
+      /**
+       * The sprint the board is planned into, started on the day the demo runs: every open
+       * ticket but the backlog's is in it, so the sprint and graph views show the work.
+       */
+      sprint: z.strictObject({
+        name: text,
+        goal: text,
+        /** How many days it runs, the first being today. */
+        days: z.number().int().min(1).max(28),
+      }),
     }),
     /** The agents' names. Each gets a profile with the demo's adapter. */
     agents: z.array(z.string()).min(1),

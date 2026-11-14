@@ -49,7 +49,11 @@ describe('the demo', { timeout: 180_000 }, () => {
     const tmp = tempDir('clara-tmp-');
     for (const name of ['TMPDIR', 'TEMP', 'TMP']) vi.stubEnv(name, tmp);
     try {
+      const day = () => new Date().toISOString().slice(0, 10);
+      const before = day();
       const demo = await prepareDemo(DEMO_TEMPLATE);
+      // The day the demo ran, which is one of these two if it ran over midnight.
+      const days = [before, day()];
       expect(demo.dir.startsWith(realpathSync.native(tmp))).toBe(true);
       expect(git(demo.root, 'log', '--format=%an: %s')).toBe(
         'Mira Okafor: Plan the first release on a Clara board\nMira Okafor: LED-1: Parse amounts into integer cents',
@@ -69,6 +73,25 @@ describe('the demo', { timeout: 180_000 }, () => {
         ['LED-8', 'todo'],
       ]);
       expect([...board.agents.keys()].sort()).toEqual(['atlas', 'juniper', 'sage']);
+      // The release is the active sprint, from today, holding every open ticket but the
+      // backlog's, so the sprint and graph views show the work as it lands.
+      const sprints = [...board.sprints.values()];
+      expect(sprints).toHaveLength(1);
+      const sprint = sprints[0];
+      expect(sprint).toMatchObject({ id: 'S1', name: 'First release', status: 'active' });
+      expect(days).toContain(sprint?.start);
+      expect(Date.parse(sprint?.end ?? '') - Date.parse(sprint?.start ?? '')).toBe(9 * 86_400_000);
+      expect(sprint?.commitment?.tickets).toEqual([
+        'LED-2',
+        'LED-3',
+        'LED-4',
+        'LED-5',
+        'LED-6',
+        'LED-8',
+      ]);
+      expect([...board.tickets.values()].filter((t) => t.sprint === 'S1').map((t) => t.id)).toEqual(
+        ['LED-2', 'LED-3', 'LED-4', 'LED-5', 'LED-6', 'LED-8'],
+      );
       demo.remove();
       expect(existsSync(demo.dir)).toBe(false);
     } finally {
