@@ -70,12 +70,14 @@ export function formatRoute(route: Omit<Route, 'ticket'> & { ticket?: string }):
   if (route.ticket !== undefined) return `#/ticket/${encodeURIComponent(route.ticket)}`;
   const path =
     route.view === 'sprint' && route.sprint !== undefined ? `sprint/${route.sprint}` : route.view;
-  // A slash may stand in a query as it is (RFC 3986), so `?doc=page/conventions` reads as one.
+  // A slash and a colon may stand in a query as they are (RFC 3986), so `?doc=page/conventions`,
+  // `?q=status:todo` and `?at=2026-11-12T15:04:09Z` read as they were written.
   const query = new URLSearchParams(
     Object.entries(route.params).filter(([, value]) => value !== ''),
   )
     .toString()
-    .replaceAll('%2F', '/');
+    .replaceAll('%2F', '/')
+    .replaceAll('%3A', ':');
   return `#/${path}${query === '' ? '' : `?${query}`}`;
 }
 

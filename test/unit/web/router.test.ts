@@ -43,19 +43,22 @@ describe('parseRoute and formatRoute', () => {
   it('writes what it reads', () => {
     for (const hash of [
       '#/board',
-      '#/board?q=status%3Atodo',
+      '#/board?q=status:todo',
       '#/sprint/S3',
       '#/ticket/CLA-12',
       '#/needs',
       '#/docs?doc=page/conventions',
       '#/graph?epic=CLA-4&sprint=S3',
+      '#/activity?at=2026-11-12T15:04:09Z',
     ]) {
       expect(formatRoute(parseRoute(hash))).toBe(hash);
     }
     expect(formatRoute({ view: 'board', params: { q: '' } })).toBe('#/board');
     expect(parseRoute('#/docs?doc=page%2Fconventions').params.doc).toBe('page/conventions');
+    // Written by hand or by an older page, the encoded colon reads the same.
+    expect(parseRoute('#/board?q=status%3Atodo').params.q).toBe('status:todo');
     expect(formatRoute({ view: 'board', params: { q: 'path:src/a&b' } })).toBe(
-      '#/board?q=path%3Asrc/a%26b',
+      '#/board?q=path:src/a%26b',
     );
   });
 });
@@ -100,7 +103,7 @@ describe('createRouter', () => {
       return () => {};
     });
     router.setParams({ q: 'priority:p0' });
-    expect(place.history).toEqual(['#/board?q=priority%3Ap0']);
+    expect(place.history).toEqual(['#/board?q=priority:p0']);
     expect(router.route.value.params).toEqual({ q: 'priority:p0' });
     router.setParams({ q: '' });
     expect(router.route.value.params).toEqual({});
