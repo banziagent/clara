@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { replayer } from '../../../library/log/replay.js';
+import { activityUndo } from '../../../library/ops/activity.js';
 import {
   boardAt,
   insightsFlow,
@@ -273,6 +274,22 @@ describe('board.at', () => {
     );
     expect(value.last).toBe(events.at(-1)?.ts);
     expect(value.first).toBe(events[0]?.ts);
+  });
+
+  it('shows a change undone later as it stood before the undo', async () => {
+    const board = testBoard();
+    board.env.set('2026-11-02T09:00:00Z');
+    const id = await board.create('Import a bank statement');
+    board.env.set('2026-11-02T10:00:00Z');
+    await board.run(ticketMove, PERSON, { id, to: 'in_progress' });
+    board.env.set('2026-11-02T10:05:00Z');
+    await board.run(activityUndo, PERSON, {});
+    const status = async (at: string) =>
+      (await board.run(boardAt, PERSON, { at })).value.tickets[0]?.status;
+    expect(await status('2026-11-02T09:30:00Z')).toBe('todo');
+    // Between the change and its undo, the board had it.
+    expect(await status('2026-11-02T10:02:00Z')).toBe('in_progress');
+    expect(await status('2026-11-02T10:05:00Z')).toBe('todo');
   });
 
   it('reads a date as the end of that day in UTC', async () => {

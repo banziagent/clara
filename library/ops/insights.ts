@@ -15,7 +15,7 @@ import {
 } from '../insights/forecast.js';
 import { ticketHistories } from '../insights/history.js';
 import { type Scorecard, scorecard } from '../insights/scorecard.js';
-import { replayer } from '../log/replay.js';
+import { eventsUntil, replayer } from '../log/replay.js';
 import { activeSprintOf } from '../model/board.js';
 import { ticketNumber } from '../model/ids.js';
 import { type Sprint, STATUSES, type Ticket } from '../model/types.js';
@@ -305,7 +305,9 @@ export const boardAt = defineOperation({
     if (first !== null && moment < Date.parse(first)) {
       tx.warn(`The log starts on ${dateOf(Date.parse(first))}; nothing had happened yet.`);
     }
-    const replayed = replayer(events).at(moment);
+    // The log as it stood then: an undo written later had not happened yet, so what it took
+    // back is on the board at this moment, as it was.
+    const replayed = replayer(eventsUntil(events, new Date(moment).toISOString())).at(moment);
     const tickets = [...replayed.values()]
       .filter((ticket) => !ticket.archived)
       .sort((a, b) => ticketNumber(a.id) - ticketNumber(b.id))
