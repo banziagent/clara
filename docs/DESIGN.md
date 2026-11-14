@@ -272,6 +272,21 @@ or waiting for it", "work labelled refunds", "work that changed `src/money.ts`")
 it is kept in, which is where an accepted note or a page is changed. The conventions page says
 every agent's context pack carries it. A link to a doc that is gone says so beside the list.
 
+### Replay
+
+The board at a past moment (SPEC D7, D11), from Replay above the activity feed. A panel holds
+the scrubber: a heading with the moment ("The board at 12 Nov 2026, 15:04"), Back to now, then
+Earlier change, the slider, Later change and Play in one row, the first and last moments under
+it, and where the slider stands in words ("Change 14 of 31."). Each stop is a moment something
+changed, so the slider moves from one change to the next, not through empty hours. Under it,
+what was done at that moment, as the feed words it, five at most and a count of the rest.
+
+Below the panel, the board as it was: every column always there, "None" in an empty one, so a
+ticket is seen to move from one to another as the moment does. A ticket is its id, its title
+and who held it; the ones the moment's changes touched say "Changed" and have the stronger
+border. The id opens the ticket as it is now. Before the first change the board is empty and
+says so. The feed's filters still apply, so the stops can be one person's or one ticket's.
+
 ### Insights
 
 How the work flows, when what is left is likely done, and how each agent did (SPEC D11), all
@@ -397,6 +412,7 @@ new place with a short fade of its outline, and panels open without sliding.
 | `n` | What needs you |
 | `g` then `b`, `l`, `s`, `g`, `r`, `u`, `a`, `i`, `d`, `n`, `,` | Go to board, backlog, sprint, graph, review, runs, activity, idea, docs, insights, settings |
 | Arrows, `Home`, `End`, on the graph | Follow the lines: left to what a ticket waits for, right to what waits for it, up and down its column |
+| Arrows, `Home`, `End`, on the replay's slider | One change earlier or later, the first change, the newest |
 | `Ctrl S` or `⌘ S` | Save the idea, on the idea view |
 
 **Moving a card by keyboard:** focus the card, `Space` to pick it up, left and right to change

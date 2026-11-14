@@ -1079,3 +1079,37 @@ look useful. The doc in the address makes a draft linkable from a chat or a pull
   interruption, and the counter would stop meaning "something is waiting on you".
 - A docs view that reads the files itself. It goes through the same operations the CLI and
   MCP use, so the rules (drafts reach no agent, an accepted note cannot be rejected) hold once.
+
+### D-127. The replay scrubber steps from one change to the next
+
+**What.** The activity view gains Replay: a scrubber that shows the board at any moment the
+feed holds, rebuilt from the log by `board.at`, the operation `clara board --at` uses. Its
+stops are the moments the feed's events were written, oldest first, so each step is one change;
+events written in the same second are one stop, as the log keeps time to the second and the
+board is only ever seen after all of them. The moment is kept in the address
+(`#/activity?at=2026-11-12T15:04:09Z`, or a day, which means its end in UTC, as the CLI reads
+it), so a past board can be linked. Under the scrubber are the changes made at that moment; on
+the board, the tickets they touched say "Changed". Keys: the range input's own (arrows, Home,
+End), an Earlier and a Later button, and Play, which steps on every 800 ms and can be paused.
+Opening it puts the keyboard on the scrubber; Back to now returns it to the Replay button. The
+feed's filters narrow the stops to one person's or one ticket's changes. The scrubber is
+loaded the first time it is used. The router now leaves a `:` in a query as it is, so the
+address reads as it was written.
+
+**Why.** SPEC D7 asks for "a scrubber that replays the board to any past moment", and D11 for
+replay "in the UI scrubber and with `clara board --at`", with no model calls. Stops at changes,
+not at even steps of time, are what make a scrubber worth moving: a week of a project is a few
+busy hours and long quiet nights, and a time-linear slider spends most of its length showing
+nothing happen. One operation for both doors means the CLI and the page cannot disagree about
+the past, and M6's proof, that the replay equals the history, is tested in the browser
+against what `clara list` said after each change.
+
+**Rejected.**
+- A stop for every event. Events in one second cannot be told apart by the log, so the board
+  between them would be a guess.
+- A slider over time. It moves through empty hours, and a step of the keyboard would skip or
+  repeat changes.
+- A time link on every line of the feed. A hundred extra stops for the Tab key, for what the
+  scrubber already does.
+- Keeping the feed under the replay. The changes at the moment are listed with the scrubber;
+  the whole feed beside a past board reads as if both were the present.

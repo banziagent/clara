@@ -215,6 +215,10 @@ is written by release-please from the commit history.
   or rejected from the page with Undo, a rejection's reason kept in the activity log; the
   accepted playbooks and decisions; and the pages in `.clara/docs`. Each note says which work
   it reaches, and the doc read is in the address, as `#/docs?doc=page/conventions`.
+- Replay in the activity view (D-127): a scrubber that shows the board at any moment the feed
+  holds, one change at a time, with Earlier, Later and a Play that pauses. What was done at the
+  moment is listed and the tickets it touched are marked. The moment is in the address, as
+  `#/activity?at=2026-11-12T15:04:09Z`, so a past board can be linked.
 
 ### Fixed
 
