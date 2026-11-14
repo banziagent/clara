@@ -9,7 +9,16 @@
  * own settings: each copy has its own `CLARA_HOME` and an empty global git config.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -449,6 +458,76 @@ export const test = base.extend<{ board: Board }, { seeded: Folder }>({
 });
 
 export { expect };
+
+/** `clara demo` as a person starts it, with a stand-in for the system's browser. */
+export interface Demo {
+  /** The link the demo printed, which opens its board. */
+  link: string;
+  /** What the demo asked the system's browser to open. */
+  opened(): string[];
+  /** The demo's folders still in its temporary folder. */
+  left(): string[];
+  /** Ctrl-C, as a person stops it, then how it ended and what it printed. */
+  stop(): Promise<{ code: number | null; out: string }>;
+  /** Removes what the journey made, once the demo has stopped. */
+  remove(): void;
+}
+
+/**
+ * Starts Demo 1 as `clara demo --port 0 --json`, with its temporary folder and the person's
+ * home apart from this machine's. `open` and `xdg-open` come first on the PATH and only note
+ * what they were given, so no browser of this machine opens: the journey opens the link itself.
+ */
+export async function startDemo(): Promise<Demo> {
+  const folder = makeFolder('clara-e2e-demo-');
+  const tmp = join(folder.root, 'tmp');
+  const bin = join(folder.root, 'bin');
+  const asked = join(folder.root, 'opened.txt');
+  for (const each of [tmp, bin, folder.home]) mkdirSync(each, { recursive: true });
+  for (const name of ['open', 'xdg-open']) {
+    writeFileSync(join(bin, name), `#!/bin/sh\nprintf '%s\\n' "$1" >> "${asked}"\n`, {
+      mode: 0o755,
+    });
+  }
+  // The demo is the lead's, whoever runs it: no actor is set, as on a person's machine.
+  const { CLARA_ACTOR: _actor, ...env } = environment(folder, ME);
+  const child = spawn(process.execPath, [CLI, 'demo', '--port', '0', '--json'], {
+    cwd: folder.root,
+    env: { ...env, PATH: `${bin}${delimiter}${env.PATH ?? ''}`, TMPDIR: tmp },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let out = '';
+  let err = '';
+  child.stderr?.on('data', (chunk: Buffer) => {
+    err += chunk.toString('utf8');
+  });
+  const ended = new Promise<{ code: number | null; out: string }>((done) => {
+    child.on('exit', (code) => done({ code, out: `${out}${err}` }));
+  });
+  // With --json, the board's JSON is what it prints while it runs.
+  const link = await new Promise<string>((done, fail) => {
+    child.stdout?.on('data', (chunk: Buffer) => {
+      out += chunk.toString('utf8');
+      try {
+        done((JSON.parse(out) as { link: string }).link);
+      } catch {
+        // Not all of it yet.
+      }
+    });
+    void ended.then(({ code }) => fail(new Error(`clara demo stopped (${code}):\n${err}${out}`)));
+  });
+  return {
+    link,
+    opened: () =>
+      existsSync(asked) ? readFileSync(asked, 'utf8').split('\n').filter(Boolean) : [],
+    left: () => readdirSync(tmp).filter((name) => name.startsWith('clara-demo-')),
+    async stop() {
+      await stop(child);
+      return ended;
+    },
+    remove: () => rmSync(folder.root, { recursive: true, force: true }),
+  };
+}
 
 /** The check a run must pass to be handed in: the agent's work file must not say "broken". */
 const RUN_CHECK = `import { readFileSync } from 'node:fs';
