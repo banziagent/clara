@@ -182,7 +182,7 @@ code {
   color: var(--clara-on-ink);
 }
 
-.button-primary:hover:not(:disabled) {
+.button-primary:hover:not(:disabled, [aria-disabled="true"]) {
   background: color-mix(in srgb, var(--clara-ink) 84%, var(--clara-canvas));
 }
 
@@ -192,7 +192,7 @@ code {
   color: var(--clara-text);
 }
 
-.button-secondary:hover:not(:disabled) {
+.button-secondary:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--clara-sunken);
 }
 
@@ -201,7 +201,7 @@ code {
   color: var(--clara-text-2);
 }
 
-.button-quiet:hover:not(:disabled) {
+.button-quiet:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--clara-sunken);
   color: var(--clara-text);
 }
@@ -212,7 +212,7 @@ code {
   color: var(--clara-danger);
 }
 
-.button-danger:hover:not(:disabled) {
+.button-danger:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--clara-danger-tint);
 }
 
@@ -221,18 +221,21 @@ code {
   color: var(--clara-on-ink);
 }
 
-.button-danger-filled:hover:not(:disabled) {
+.button-danger-filled:hover:not(:disabled, [aria-disabled="true"]) {
   background: color-mix(in srgb, var(--clara-danger) 86%, var(--clara-text));
 }
 
-.button:disabled {
+/* A button that cannot act now but keeps its place in the keyboard's path says so as one that is off. */
+.button:disabled,
+.button[aria-disabled="true"] {
   border-color: var(--clara-border);
   background: var(--clara-sunken);
   color: var(--clara-text-3);
   cursor: not-allowed;
 }
 
-.button-quiet:disabled {
+.button-quiet:disabled,
+.button-quiet[aria-disabled="true"] {
   border-color: transparent;
   background: transparent;
 }
@@ -3893,6 +3896,155 @@ code {
 .activity-count {
   color: var(--clara-text-2);
   font: var(--clara-text-sm);
+}
+
+.activity-replay {
+  margin-left: auto;
+}
+
+/* --- Replay: the board at a past moment ---------------------------------------------------- */
+
+.replay {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-3);
+  padding: var(--clara-space-4);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-lg);
+  background: var(--clara-surface);
+}
+
+.replay-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--clara-space-2) var(--clara-space-3);
+}
+
+.replay-heading {
+  font: var(--clara-text-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.replay-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-2);
+}
+
+.replay-slider {
+  flex: 1;
+  min-width: 0;
+  height: var(--clara-control-md);
+  margin: 0;
+  accent-color: var(--clara-focus);
+  cursor: pointer;
+}
+
+.replay-range {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--clara-space-3);
+  color: var(--clara-text-3);
+  font: var(--clara-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.replay-position,
+.replay-note {
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+}
+
+.replay-changes > .activity-item:last-child {
+  border-bottom: 0;
+}
+
+/* Every column keeps its place as the moment moves, so a ticket is seen to travel. */
+.replay-board {
+  display: grid;
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, calc(var(--clara-column) * 0.75)), 1fr)
+    );
+  gap: var(--clara-space-6) var(--clara-space-4);
+}
+
+.replay-board[aria-busy="true"] {
+  min-height: var(--clara-chart-height);
+}
+
+.replay-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-2);
+  min-width: 0;
+}
+
+.replay-column-head {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-2);
+  padding-bottom: var(--clara-space-2);
+  border-bottom: 1px solid var(--clara-border-strong);
+  font: var(--clara-text-sm);
+  font-weight: 600;
+}
+
+.replay-count {
+  margin-left: auto;
+  color: var(--clara-text-2);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.replay-none {
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+.replay-tickets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.replay-ticket {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--clara-space-2);
+  padding: var(--clara-space-2) var(--clara-space-3);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-canvas);
+}
+
+/* What the moment changed: its chip says so in words, and the stronger line draws the eye. */
+.replay-changed {
+  border-color: var(--clara-border-strong);
+}
+
+.replay-ticket-text {
+  flex: 1;
+  min-width: 0;
+  font: var(--clara-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.replay-ticket-id {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  .replay-slider {
+    height: var(--clara-touch);
+  }
 }
 
 @media (max-width: 767px) {

@@ -168,6 +168,33 @@ export const ChevronRightIcon: Icon = (p) => (
   </Svg>
 );
 
+export const ChevronLeftIcon: Icon = (p) => (
+  <Svg {...p}>
+    <path d="m9.5 4.5-3.5 3.5 3.5 3.5" />
+  </Svg>
+);
+
+/** Going back in time: a clock with its hand turning backwards. */
+export const ReplayIcon: Icon = (p) => (
+  <Svg {...p}>
+    <path d="M2.25 8A5.75 5.75 0 1 0 4 3.9L2.25 5.6" />
+    <path d="M2.25 2.75v2.85H5.1" />
+    <path d="M8 5v3l2 1.25" />
+  </Svg>
+);
+
+export const PlayIcon: Icon = (p) => (
+  <Svg {...p}>
+    <path d="M5 3.25v9.5L12.25 8z" />
+  </Svg>
+);
+
+export const PauseIcon: Icon = (p) => (
+  <Svg {...p}>
+    <path d="M5.5 3.5v9M10.5 3.5v9" />
+  </Svg>
+);
+
 export const ArrowLeftIcon: Icon = (p) => (
   <Svg {...p}>
     <path d="M13 8H3.5M7.5 4 3.5 8l4 4" />

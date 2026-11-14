@@ -62,6 +62,16 @@ export function byDay(events: readonly Event[], today: string): DayGroup[] {
   return groups;
 }
 
+/** The newest moment among events, as written, whatever order they came in; none for none. */
+export function newest(events: readonly Event[]): string | undefined {
+  let found: { ts: string; time: number } | undefined;
+  for (const { ts } of events) {
+    const time = Date.parse(ts);
+    if (Number.isFinite(time) && (found === undefined || time > found.time)) found = { ts, time };
+  }
+  return found?.ts;
+}
+
 /**
  * Everyone the feed can be narrowed to: the board's people, then its agents, then anyone else
  * the events name (a person since removed, an agent with no profile, `system`), each once.

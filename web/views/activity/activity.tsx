@@ -2,24 +2,29 @@
  * Activity (SPEC D7): one feed of everything people and agents did, newest first, under the
  * day it happened, narrowed to one ticket or to one person or agent. The filters live in the
  * address (`#/activity?ticket=CLA-12&actor=agent:claude`), so a narrowed feed can be linked.
+ * Replay shows the board at any moment the feed holds (`?at=…`, replay.tsx).
  *
  * The feed is read from the log (`activity.list`) again whenever the board changes, keeping
  * the last reading until the new one arrives, so a change made anywhere appears here without
  * a blink. Each line is plain text: the words an event carries were written by agents and
  * strangers, and the ticket shows them in full, as Markdown made safe.
  */
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Event } from '../../client/types.js';
-import { Button, EmptyState, Hidden, Mark } from '../../components/ui.js';
-import { ChevronDownIcon, CloseIcon } from '../../icons.js';
-import { eventParts } from '../../lib/events.js';
-import { actorName, fullTime, isAgent, plural } from '../../lib/format.js';
+import { lazy } from '../../components/lazy.js';
+import { Button, EmptyState, Mark } from '../../components/ui.js';
+import { ChevronDownIcon, CloseIcon, ReplayIcon } from '../../icons.js';
+import { actorName, isAgent, plural } from '../../lib/format.js';
 import { type Clara, useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
 import { isRefusal } from '../../state/store.js';
 import type { Choice } from '../../state/ui.js';
 import { useReading } from '../reading.js';
-import { actorsOf, byDay, clockTime, localDay, MOST, PAGE } from './facts.js';
+import { actorsOf, byDay, localDay, MOST, newest, PAGE } from './facts.js';
+import { Line } from './line.js';
+import type { ReplayFocus } from './replay.js';
+
+const Replay = lazy(() => import('./replay.js').then((module) => module.Replay));
 
 interface Feed {
   events: Event[];
@@ -122,49 +127,19 @@ function Filter({
   );
 }
 
-function Line({ event, title }: { event: Event; title: string | undefined }) {
-  const { before, after } = eventParts(event, 120);
-  return (
-    <li class="activity-item">
-      <Mark actor={event.actor} size="sm" />
-      <p class="activity-line">
-        <span class="activity-who">{actorName(event.actor)}</span>
-        {isAgent(event.actor) ? <Hidden> (agent)</Hidden> : null} {before}
-        {event.ticket === undefined ? null : (
-          <>
-            {' '}
-            <a
-              class="activity-ticket"
-              href={formatRoute({ view: 'activity', params: {}, ticket: event.ticket })}
-            >
-              {event.ticket}
-            </a>
-            {/* A ticket's creation already quotes its title. */}
-            {title === undefined || event.kind === 'created' ? null : (
-              <span class="activity-title"> {title}</span>
-            )}
-          </>
-        )}
-        {after}
-      </p>
-      <time class="activity-when" dateTime={event.ts} title={fullTime(event.ts)}>
-        {clockTime(event.ts)}
-      </time>
-    </li>
-  );
-}
-
 export function ActivityView() {
   const clara = useClara();
   const { store, router } = clara;
   const params = router.route.value.params;
   const ticket = params.ticket === undefined || params.ticket === '' ? undefined : params.ticket;
   const actor = params.actor === undefined || params.actor === '' ? undefined : params.actor;
+  const replaying = params.at !== undefined && params.at !== '';
   const version = store.board.value?.version ?? '';
   const subject = `${ticket ?? ''}|${actor ?? ''}`;
   // Older events shown for one filter are not kept for the next: it starts from a page again.
   const [paged, setPaged] = useState({ subject, limit: PAGE });
-  const limit = paged.subject === subject ? paged.limit : PAGE;
+  // A replay steps through as many moments as one reading holds.
+  const limit = replaying ? MOST : paged.subject === subject ? paged.limit : PAGE;
   const setLimit = (next: number) => setPaged({ subject, limit: next });
   const input: Record<string, unknown> = { limit };
   if (ticket !== undefined) input.ticket = ticket;
@@ -180,6 +155,20 @@ export function ActivityView() {
   const narrowed = ticket !== undefined || actor !== undefined;
   const seen = reading === undefined || isRefusal(reading) ? [] : reading.events;
   const card = ticket === undefined ? undefined : store.byId.value.get(ticket);
+  // The replay opens on its scrubber and closes back to the button that opened it.
+  const focus = useRef<ReplayFocus['current']>(null);
+  const replayButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (replaying || focus.current !== 'replay' || replayButton.current === null) return;
+    focus.current = null;
+    replayButton.current.focus();
+  });
+  const replay = () => {
+    const moment = newest(seen);
+    if (moment === undefined) return;
+    focus.current = 'slider';
+    router.setParams({ at: moment });
+  };
 
   const filters = (
     <div class="activity-filters">
@@ -198,6 +187,19 @@ export function ActivityView() {
         onClear={() => router.setParams({ actor: '' })}
       />
       {card === undefined ? null : <p class="activity-subject">{card.title}</p>}
+      {replaying || seen.length === 0 ? null : (
+        <Button
+          ref={replayButton}
+          size="sm"
+          class="activity-replay"
+          icon={<ReplayIcon />}
+          onFocus={() => void Replay.preload()}
+          onPointerEnter={() => void Replay.preload()}
+          onClick={replay}
+        >
+          Replay
+        </Button>
+      )}
     </div>
   );
 
@@ -218,6 +220,14 @@ export function ActivityView() {
         >
           {reading.hint}
         </EmptyState>
+      </div>
+    );
+  }
+  if (replaying) {
+    return (
+      <div class="activity">
+        {filters}
+        <Replay events={reading.events} more={reading.more} focus={focus} />
       </div>
     );
   }
