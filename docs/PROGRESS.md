@@ -58,6 +58,19 @@ compared in both themes, and two rounds of screenshot review (`docs/EVIDENCE/M4.
 fresh-eyes review found nine problems, the worst an Undo that took back a later change than the
 one it named; all nine are fixed with a test each (D-098).
 
+**The conductor (M5)** is `clara work` and `clara start`: each ticket routed to an agent and
+run in a worktree of its own under `CLARA_HOME`, with the ticket's text fenced as data, a
+guarded profile by default, time, turn and spend limits and a daily ceiling. Checks run on the
+exact commit handed in, a failed check is tried again, a second agent can review read-only,
+and approving opens a pull request or merges. A tool the guarded rules do not allow is put to
+a person through the approval bridge. Claude Code's adapter is tested against E1's fake agent;
+six others are experimental (D-112). `clara demo` is Demo 1, scripted agents working a
+made-up project with the real work loop, headless in CI. The runs view and the review room
+show the same in the browser. Proof: the fake-agent matrix, approve to a pull request and to
+a merge, the demo headless (`docs/EVIDENCE/M5.md`). The one capped run of the real Claude
+Code needs the owner's sign-in and is a person's step (D-113). A fresh-eyes review found
+seven problems, the worst that a board's checks ran as the person; all seven are fixed.
+
 ## Milestones
 
 - [x] M0. Foundations (`d1d6428`, CI fix `cbffdb7`)
@@ -65,7 +78,7 @@ one it named; all nine are fixed with a test each (D-098).
 - [x] M2. The CLI (`11759b6`..the commit closing CLA-12; `docs/EVIDENCE/M2.md`)
 - [x] M3. The agents' door (`3c91250`..the commit closing CLA-14; `docs/EVIDENCE/M3.md`)
 - [x] M4. The board (`14d7f00`..`89c837f`, review fixes `61f3bf3`..`1225b76`; hosted run green; `docs/EVIDENCE/M4.md`)
-- [ ] M5. The conductor
+- [x] M5. The conductor (`25ff0da`..`fd33c7b`, hosted CI's fixes `ecdf64f`..`129cb1a`; hosted run green; `docs/EVIDENCE/M5.md`)
 - [ ] M6. The brain
 - [ ] M7. GitHub native
 - [ ] M8. Hosted
@@ -75,24 +88,20 @@ one it named; all nine are fixed with a test each (D-098).
 
 ## In flight
 
-M5, the conductor (D8, D9, the runs and review views, Demo 1), as an epic with a ticket
-per piece. In order:
+M6, the brain (D10 and D11, with the plan, graph, insights and replay views). Its proof: a
+plan produced by the fake planner and applied, replay equal to history, forecasts stable
+under a fixed seed. In order:
 
-1. Done: the adapter interface and the fake agent (E1), so every run is tested without
-   spending.
-2. Done: dispatch: routing, a worktree under `CLARA_HOME` on `clara/<id>-<slug>`, setup
-   commands under trust, the prompt with ticket text fenced as data, the run log under
-   `.local`, and `clara work` with `--watch`, `--once` and `--dry-run`.
-3. Done: permission profiles (`guarded` by default), time, turn and spend limits, a daily
-   ceiling, stop, and reconciling runs a crash left behind.
-4. Done: gates on the exact commit and retries; review with a second-opinion agent; approve
-   to a pull request or a local merge; request changes resumes the session.
-5. Done: the adapters for Claude Code, Codex, Gemini, Antigravity, Cursor, OpenCode and
-   Copilot (all but Claude Code experimental, D-112), `custom` and `demo`; Demo 1 headless
-   in CI; on Windows, npm-installed agents started through cmd.exe with every word escaped
-   (D-114). The one capped real run of Claude Code is prepared as `scripts/claude-smoke.mjs`
-   and is a person's step (D-113, `docs/LAUNCH-CHECKLIST.md` step 5), since it needs the
-   owner's sign-in. Left: the runs and review views in the browser, and the evidence.
+1. Done: insights as operations and commands (`clara stats`, `forecast`, `scorecard`,
+   `board --at`), D-118.
+2. Done: playbooks and decisions, proposed by agents and accepted by people, carried in
+   context packs (D-119), and the pages in `.clara/docs` (D-125).
+3. Done: plans proposed by a read-only planner run and applied as one change (D-120), and
+   the plan pane beside the idea (D-121).
+4. Done: the insights page (D-122), the graph and its flight deck (D-124), the docs view
+   (D-126).
+5. Left: the replay scrubber in the activity view; the demo lighting up the graph as work
+   lands (SPEC A6); the evidence, the fresh-eyes review and the hosted run.
 
 ## Known problems
 
@@ -119,8 +128,9 @@ per piece. In order:
   for them and their adapters are written from each agent's documentation and labelled
   experimental. Whether each agent's sandbox, mode and rules hold as documented is unproven.
 - The browser journeys run in Chromium only; Firefox and Safari have not been tried. The
-  screenshots are compared on macOS and on Linux; the Linux baselines came from M4's hosted
-  run and were looked at before they were committed. Windows has none.
+  screenshots are compared on macOS before every push. Linux has no committed set since the
+  runs and review views changed every view's navigation (D-116); each hosted run writes one,
+  and M6's is the one to look at and commit. Windows has none.
 - No model has called Clara's tools through Claude Code: the isolated Claude Code used for the
   M3 proof is not signed in, and the owner's own settings are not touched. Everything below
   the model was run for real; the signed-in run is in `docs/LAUNCH-CHECKLIST.md`.
