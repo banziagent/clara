@@ -34,12 +34,35 @@ const DATES = [
   '.graph-progress',
 ].join(', ');
 
+/**
+ * What the replay says about its newest moment: how many moments there are, what was done at
+ * the last and which tickets it touched. The sample board's commands run a fraction of a second
+ * apart, and the log keeps time to the second, so how they fall into moments differs from one
+ * run to the next. Taken out of the picture, so the rest keeps its place; replay.spec.ts checks
+ * every one of them.
+ */
+const MOMENTS = [
+  '.replay-position',
+  '.replay-changes',
+  '.replay-note',
+  '.replay-ticket .chip',
+].join(', ');
+
 async function shoot(page: Page, name: string): Promise<void> {
-  await page.evaluate((dates) => {
-    for (const element of document.querySelectorAll<HTMLElement | SVGElement>(dates)) {
-      element.style.setProperty('visibility', 'hidden', 'important');
-    }
-  }, DATES);
+  await page.evaluate(
+    ([dates, moments]) => {
+      for (const element of document.querySelectorAll<HTMLElement | SVGElement>(dates)) {
+        element.style.setProperty('visibility', 'hidden', 'important');
+      }
+      for (const element of document.querySelectorAll<HTMLElement>(moments)) {
+        element.style.setProperty('display', 'none', 'important');
+      }
+      for (const element of document.querySelectorAll<HTMLElement>('.replay-changed')) {
+        element.style.setProperty('border-color', 'var(--clara-border)', 'important');
+      }
+    },
+    [DATES, MOMENTS] as const,
+  );
   await expect(page).toHaveScreenshot(`${name}.png`);
 }
 

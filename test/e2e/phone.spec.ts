@@ -101,6 +101,7 @@ const VIEWS = [
   'sprint',
   'graph',
   'activity',
+  'activity?at=2099-12-31',
   'idea',
   'docs',
   'docs?doc=playbook/round-money-with-roundhalfeven',

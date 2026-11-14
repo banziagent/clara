@@ -12,6 +12,7 @@ const VIEWS = [
   ['sprint', 'Sprint'],
   ['graph', 'Graph'],
   ['activity', 'Activity'],
+  ['activity?at=2099-12-31', 'Activity'],
   ['idea', 'Idea'],
   ['docs', 'Docs'],
   ['docs?doc=playbook/round-money-with-roundhalfeven', 'Docs'],

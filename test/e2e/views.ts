@@ -55,6 +55,13 @@ export const VIEWS: readonly View[] = [
     ready: (page) => expect(page.locator('.activity-day').first()).toBeVisible(),
   },
   {
+    // A day after every change: the board as it is now, replayed from the log.
+    route: 'activity?at=2099-12-31',
+    name: 'replay',
+    ready: (page) =>
+      expect(page.locator('.replay-board:not([aria-busy]) .replay-ticket').first()).toBeVisible(),
+  },
+  {
     route: 'idea',
     name: 'idea',
     // A phone shows the text being written and keeps the preview behind a switch.
