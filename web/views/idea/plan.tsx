@@ -30,6 +30,7 @@ import { isAgent, PRIORITIES, plural, priorityLabel, shortDate } from '../../lib
 import { useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
 import { isRefusal } from '../../state/store.js';
+import { pendingEdits } from './pending.js';
 import {
   appliedMessage,
   type Branch,
@@ -79,7 +80,10 @@ export function PlanPane() {
   const [shown, setShown] = useState<PlanShown | CallError>();
   const [editing, setEditing] = useState<Editing>();
   const [discarding, setDiscarding] = useState(false);
-  const [saving, setSaving] = useState<string>();
+  const [saving, setSaving] = useState<'apply' | 'discard'>();
+  // The edits on their way; `edited` counts them back so the page draws what they hold.
+  const pending = useRef(pendingEdits());
+  const [, setEdited] = useState(0);
   const [into, setInto] = useState<'todo' | 'backlog'>('todo');
   const [withSprints, setWithSprints] = useState(true);
   // Counts the changes sent, so a read that left before one cannot show the plan from before it.
@@ -120,7 +124,7 @@ export function PlanPane() {
     let live = true;
     const sent = changes.current;
     void store.read<PlanShown>('plan.show', { id: chosen }).then((answer) => {
-      if (!live || sent !== changes.current) return;
+      if (!live || sent !== changes.current || pending.current.items.length > 0) return;
       setShown((before) => (same(before, answer) ? before : answer));
     });
     return () => {
@@ -175,30 +179,43 @@ export function PlanPane() {
   /** Changes one item; a refusal comes back for the caller to show. */
   const edit = async (item: string, change: Record<string, unknown>) => {
     changes.current += 1;
-    setSaving(item);
+    pending.current.start(item);
+    setEdited((count) => count + 1);
     const answer = await store.act<PlanShown>(
       'plan.edit',
       { id: plan.id, item, ...change },
       { quiet: true },
     );
-    setSaving(undefined);
+    const next = pending.current.finish(item);
+    setEdited((count) => count + 1);
+    if (next === 'read') setTick((count) => count + 1);
     if (isRefusal(answer)) return answer;
-    setShown(answer.value);
+    if (next === 'take') setShown(answer.value);
     return undefined;
   };
 
+  /** Sets one item's box on the plan shown, leaving every other change on it as it is. */
+  const showKept = (item: string, kept: boolean) =>
+    setShown((before) =>
+      before === undefined || isRefusal(before)
+        ? before
+        : { ...before, plan: withSkip(before.plan, item, !kept) },
+    );
+
   const keep = async (item: string, kept: boolean) => {
     // Shown at once; the answer brings the plan's problems with it, a refusal puts it back.
-    setShown({ ...shown, plan: withSkip(plan, item, !kept) });
+    showKept(item, kept);
     const refused = await edit(item, { skip: !kept });
     if (refused !== undefined) {
-      setShown(shown);
+      showKept(item, !kept);
       store.notify({ tone: 'error', message: refused.message, hint: refused.hint });
     }
   };
 
+  const busy = pending.current.items;
+
   const apply = async () => {
-    if (saving !== undefined) return;
+    if (saving !== undefined || busy.length > 0) return;
     changes.current += 1;
     setSaving('apply');
     const answer = await store.act<PlanApplied>(
@@ -251,7 +268,7 @@ export function PlanPane() {
     store.notify({ tone: 'info', message: 'Discarded the plan. It stays on this machine.' });
   };
 
-  const row = { plan, open, saving, keep, onEdit: setEditing };
+  const row = { plan, open, busy, keep, onEdit: setEditing };
   const tree = branches(plan, tickets, key);
   const kept = (sprint: number) =>
     plan.stories.filter((story) => !story.skip && story.sprint === sprint).length;
@@ -449,7 +466,7 @@ export function PlanPane() {
             </Button>
             <Button
               kind="primary"
-              disabled={saving !== undefined || problems.length > 0}
+              disabled={saving !== undefined || busy.length > 0 || problems.length > 0}
               aria-describedby={problems.length > 0 ? 'plan-problems' : undefined}
               onClick={() => void apply()}
             >
@@ -471,7 +488,7 @@ export function PlanPane() {
             <Button onClick={() => setDiscarding(false)}>Keep it</Button>
             <Button
               kind="danger-filled"
-              disabled={saving === 'discard'}
+              disabled={saving === 'discard' || busy.length > 0}
               onClick={() => void discard()}
             >
               Discard
@@ -507,7 +524,8 @@ export function PlanPane() {
 interface RowProps {
   plan: Plan;
   open: boolean;
-  saving: string | undefined;
+  /** The items whose edits are on their way. */
+  busy: readonly string[];
   keep(item: string, kept: boolean): Promise<void>;
   onEdit(editing: Editing): void;
 }
@@ -521,7 +539,7 @@ function ItemRow({
   keepLabel,
   made,
   open,
-  saving,
+  busy,
   keep,
   onEdit,
 }: RowProps & {
@@ -542,7 +560,7 @@ function ItemRow({
             type="checkbox"
             class="plan-keep"
             checked={!item.skip}
-            disabled={saving === name}
+            disabled={busy.includes(name)}
             aria-label={keepLabel}
             onChange={(event) => void keep(name, event.currentTarget.checked)}
           />

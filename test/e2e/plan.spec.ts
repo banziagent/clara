@@ -75,6 +75,65 @@ test('a proposed plan is edited, applied in one change and taken back', async ({
   await expect(plan.getByRole('button', { name: 'Apply the plan' })).toBeEnabled();
 });
 
+test('edits that cross are kept apart, and Apply waits for both', async ({ page, board }) => {
+  // Regression: the first edit back cleared "saving" for all, so Apply could go while another
+  // was on its way, and a refusal put back the whole plan as it was, undoing the other's box.
+  board.plan(IDEA);
+  await board.open(page, 'idea?side=plan');
+  const plan = page.getByRole('region', { name: 'Plan' });
+  await expect(plan).toContainText('Waiting for review');
+
+  // The first edit is held on its way and then refused; the others go through.
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let edits = 0;
+  await page.route('**/api/ops/plan.edit', async (route) => {
+    edits += 1;
+    if (edits > 1) {
+      await route.continue();
+      return;
+    }
+    await held;
+    await route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ok: false,
+        error: { code: 'CONFLICT', message: 'Someone else changed the plan.', hint: 'Try again.' },
+      }),
+    });
+  });
+
+  await plan.getByRole('checkbox', { name: 'Keep S1' }).uncheck();
+  const answered = page.waitForResponse('**/api/ops/plan.edit');
+  await plan.getByRole('checkbox', { name: 'Keep S3' }).uncheck();
+  await answered;
+  // S3 is saved and S1 is still on its way: Apply and S1's box wait, S3's box is free.
+  await expect(plan.getByRole('checkbox', { name: 'Keep S3' })).toBeEnabled();
+  await expect(plan.getByRole('checkbox', { name: 'Keep S3' })).not.toBeChecked();
+  await expect(plan.getByRole('checkbox', { name: 'Keep S1' })).toBeDisabled();
+  await expect(plan.getByRole('checkbox', { name: 'Keep S1' })).not.toBeChecked();
+  await expect(plan.getByRole('button', { name: 'Apply the plan' })).toBeDisabled();
+
+  release();
+  await expect(toasts(page)).toContainText('Someone else changed the plan.');
+  // Only S1 goes back; S3 stays left out, as the board has it.
+  await expect(plan.getByRole('checkbox', { name: 'Keep S1' })).toBeChecked();
+  await expect(plan.getByRole('checkbox', { name: 'Keep S3' })).not.toBeChecked();
+  await expect(plan.locator('.plan-row-skipped .plan-ref')).toHaveText(['S3']);
+  await expect(plan.getByRole('button', { name: 'Apply the plan' })).toBeEnabled();
+  const shown = JSON.parse(board.clara(['plan', 'show', '--json'])) as {
+    plan: { stories: { ref: string; skip: boolean }[] };
+  };
+  expect(shown.plan.stories.map((story) => [story.ref, story.skip])).toEqual([
+    ['S1', false],
+    ['S2', false],
+    ['S3', true],
+  ]);
+});
+
 test('a plan is discarded, and the page says how to get one', async ({ page, board }) => {
   await board.open(page, 'idea?side=plan');
   const plan = page.getByRole('region', { name: 'Plan' });
