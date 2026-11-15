@@ -71,6 +71,17 @@ a merge, the demo headless (`docs/EVIDENCE/M5.md`). The one capped run of the re
 Code needs the owner's sign-in and is a person's step (D-113). A fresh-eyes review found
 seven problems, the worst that a board's checks ran as the person; all seven are fixed.
 
+**The brain (M6)** is what the board knows and plans. `clara stats`, `forecast` and
+`scorecard` read the activity log for throughput, cycle time, a seeded Monte Carlo forecast and
+each agent's and model's record; `clara board --at` replays the board at any past moment.
+Agents propose playbooks and decisions, people accept them, and context packs carry the ones
+that bear on a ticket. `clara plan` starts a read-only planner run that proposes epics,
+stories and sprints from the idea; the plan is reviewed, edited and applied as one change. In
+the browser: the insights page, the graph with its flight deck, the docs view, the plan beside
+the idea, and the replay scrubber in the activity view. Proof: a plan from the fake planner
+applied, replay equal to history in a browser journey, forecasts the same under a seed
+(`docs/EVIDENCE/M6.md`). A fresh-eyes review found eight problems; all eight are fixed.
+
 ## Milestones
 
 - [x] M0. Foundations (`d1d6428`, CI fix `cbffdb7`)
@@ -79,7 +90,7 @@ seven problems, the worst that a board's checks ran as the person; all seven are
 - [x] M3. The agents' door (`3c91250`..the commit closing CLA-14; `docs/EVIDENCE/M3.md`)
 - [x] M4. The board (`14d7f00`..`89c837f`, review fixes `61f3bf3`..`1225b76`; hosted run green; `docs/EVIDENCE/M4.md`)
 - [x] M5. The conductor (`25ff0da`..`fd33c7b`, hosted CI's fixes `ecdf64f`..`129cb1a`; hosted run green; `docs/EVIDENCE/M5.md`)
-- [ ] M6. The brain
+- [x] M6. The brain (`ed24717`..`0831520`; `docs/EVIDENCE/M6.md`)
 - [ ] M7. GitHub native
 - [ ] M8. Hosted
 - [ ] M9. Many projects
@@ -88,20 +99,17 @@ seven problems, the worst that a board's checks ran as the person; all seven are
 
 ## In flight
 
-M6, the brain (D10 and D11, with the plan, graph, insights and replay views). Its proof: a
-plan produced by the fake planner and applied, replay equal to history, forecasts stable
-under a fixed seed. In order:
+M7, GitHub native (D12). Its proof: sync rules against real temporary repositories, the
+Action's entry point tested, the static export compared to a snapshot. The work is on a branch
+of its own until it is whole, then lands on main in order. On Clara's board as CLA-67 to CLA-72.
 
-1. Done: insights as operations and commands (`clara stats`, `forecast`, `scorecard`,
-   `board --at`), D-118.
-2. Done: playbooks and decisions, proposed by agents and accepted by people, carried in
-   context packs (D-119), and the pages in `.clara/docs` (D-125).
-3. Done: plans proposed by a read-only planner run and applied as one change (D-120), and
-   the plan pane beside the idea (D-121).
-4. Done: the insights page (D-122), the graph and its flight deck (D-124), the docs view
-   (D-126).
-5. Left: the replay scrubber in the activity view; the demo lighting up the graph as work
-   lands (SPEC A6); the evidence, the fresh-eyes review and the hosted run.
+1. Done on the branch: `clara sync` with the merge rules (D-129), `clara hooks install` and
+   `remove` (D-130), `clara badge` (D-131), `clara export --static` and the read-only board
+   (D-132), `clara work --runtime` (D-133), and the Action's groundwork: the run it reads,
+   GitHub's API and board text made safe for GitHub and chat.
+2. Left: the Action's five modes (`validate`, `sync`, `work`, `publish`, `digest`),
+   `clara github setup` and its workflow templates, Clara's own `clara` and `pages`
+   workflows, then the evidence, the fresh-eyes review and the hosted run.
 
 ## Known problems
 
