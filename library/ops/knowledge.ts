@@ -13,7 +13,7 @@ import { closest, fail, isClaraError } from '../errors.js';
 import { splitDocument } from '../format/frontmatter.js';
 import { CONVENTIONS_PAGE, DOCS_DIR, noteDir, notePath, pagePath } from '../format/paths.js';
 import { parseNote, plainTitle, serializeNote } from '../format/records.js';
-import { slugify } from '../model/ids.js';
+import { SLUG, slugify } from '../model/ids.js';
 import { labelSchema, pathPatternSchema, slugSchema, titleSchema } from '../model/schemas.js';
 import type { Note, NoteKind } from '../model/types.js';
 import { NOTE_KINDS, NOTE_STATUSES } from '../model/types.js';
@@ -168,7 +168,9 @@ async function freeName(
     }
     return given;
   }
-  const base = slugify(title, 64) || kind;
+  const slug = slugify(title, 64) || kind;
+  // A title such as "Con" makes a name Windows keeps for a device, which no note may have.
+  const base = SLUG.test(slug) ? slug : `${slug}-${kind}`;
   if (!(await taken(base))) return base;
   for (let n = 2; ; n += 1) {
     const name = `${base.slice(0, 64 - String(n).length - 1)}-${n}`;

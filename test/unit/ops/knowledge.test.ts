@@ -83,6 +83,25 @@ describe('knowledge.propose', () => {
     expect(taken.hint).toContain('leave the name out');
   });
 
+  it('never makes a name Windows keeps for a device, and makes one from a title of no letters', async () => {
+    const board = testBoard();
+    const named = async (title: string, kind = 'playbook') =>
+      (await propose(board, { title, kind })).name;
+    expect(await named('Con')).toBe('con-playbook');
+    expect(await named('CON')).toBe('con-playbook-2');
+    expect(await named('aux', 'decision')).toBe('aux-decision');
+    expect(await named('LPT1')).toBe('lpt1-playbook');
+    expect(await named('Nul')).toBe('nul-playbook');
+    // Not a device name, so kept as it is.
+    expect(await named('Console')).toBe('console');
+    expect(await named('???')).toBe('playbook');
+    expect(await named('!!!')).toBe('playbook-2');
+    // Each is a draft a person can find and accept.
+    const listed = (await board.run(knowledgeList, PERSON, {})).value;
+    expect(JSON.stringify(listed)).toContain('con-playbook-2');
+    await board.run(knowledgeAccept, PERSON, { kind: 'playbook', name: 'con-playbook' });
+  });
+
   it('refuses a ticket that is not there, a path outside the repository and an empty text', async () => {
     const board = testBoard();
     expect(
