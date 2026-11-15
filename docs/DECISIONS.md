@@ -930,7 +930,7 @@ Six operations:
   - `plan.edit` changes the fields one kind of item has, or leaves the item out with `skip`. The edit is saved even when it leaves problems, and the problems come back with it, because a plan in review is the person's to finish.
   - `plan.apply` checks again. Then it creates the sprints that hold kept stories (none with `sprints: false`), the epics, the stories in an order where each comes after the plan stories it waits for, the changes (a new description becomes the ticket's opening, criteria and labels are added), and archives the obsolete tickets. New tickets go to `todo`, or `backlog` when asked. `plan_applied` is the last event, naming everything. It is one storage commit, so one undo takes all of it back.
 
-The plan file is written after the board's commit, and the log decides a plan's standing. A plan whose every `plan_applied` was undone reads as in review again, and can be applied again. A plan with a `plan_applied` that stands is refused, whatever its file says.
+The plan file is written after the board's commit, and the log decides a plan's standing. A plan whose every `plan_applied` was undone reads as in review again, and can be applied again. A plan with a `plan_applied` that stands reads as applied, whatever its file says, so it is not applied, edited or discarded again; the event names the tickets each ref became, so `clara plan show` can say so when the file missed the commit.
 
 `clara plan` runs the planner (`library/conductor/planner.ts`):
 - It starts one agent in the repository's main checkout, read-only whatever its profile says. The agent gets the idea and the tickets fenced as data, the accepted notes, and a guide to the plan's shape.

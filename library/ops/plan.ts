@@ -143,34 +143,61 @@ async function undoneEvents(tx: Transaction): Promise<{ events: Event[]; undone:
 }
 
 /**
- * The plans whose application `clara undo` took back. The log says whether a plan is on the
- * board, not the plan's file: one whose every `plan_applied` was undone is off the board
- * again, and waits for review as it did before.
+ * What the log says of each plan it applied: the application that stands, or undefined when
+ * `clara undo` took back every one. The log says whether a plan is on the board, not the plan's
+ * file, which is written after the commit and can miss it.
  */
-async function undoneApplications(tx: Transaction, plans: readonly Plan[]): Promise<Set<string>> {
-  if (!plans.some((plan) => plan.status === 'applied')) return new Set();
+type Applications = ReadonlyMap<string, Event | undefined>;
+
+async function applications(tx: Transaction): Promise<Applications> {
   const { events, undone } = await undoneEvents(tx);
-  const standing = new Map<string, boolean>();
+  const standing = new Map<string, Event | undefined>();
   for (const event of events) {
     if (event.kind !== 'plan_applied') continue;
     const plan = String(event.data?.plan);
-    standing.set(plan, standing.get(plan) === true || !undone.has(event.id));
+    if (!undone.has(event.id)) standing.set(plan, event);
+    else if (!standing.has(plan)) standing.set(plan, undefined);
   }
-  return new Set([...standing].filter(([, onBoard]) => !onBoard).map(([plan]) => plan));
+  return standing;
 }
 
-/** The plan as the log has it: back in review once its application was undone. */
-function asLogged(plan: Plan, undone: ReadonlySet<string>): Plan {
-  if (plan.status !== 'applied' || !undone.has(plan.id)) return plan;
-  const { applied: _undone, ...rest } = plan;
-  return { ...rest, status: 'review' };
+const appliedRecord = planSchema.shape.applied.unwrap();
+
+/**
+ * The plan as the log has it: on the board while an application stands, whatever its file says,
+ * and back in review once every application was undone.
+ */
+function asLogged(plan: Plan, logged: Applications): Plan {
+  if (!logged.has(plan.id)) return plan;
+  const standing = logged.get(plan.id);
+  if (standing === undefined) {
+    if (plan.status !== 'applied') return plan;
+    const { applied: _undone, ...rest } = plan;
+    return { ...rest, status: 'review' };
+  }
+  if (plan.status === 'applied') return plan;
+  // The commit stood and the file was not written after it: the event says what was made.
+  const { discarded: _never, ...rest } = plan;
+  const record = appliedRecord.safeParse({
+    ts: standing.ts,
+    by: standing.actor,
+    tickets: standing.data?.tickets ?? {},
+    sprints: standing.data?.sprints ?? [],
+  });
+  return {
+    ...rest,
+    status: 'applied',
+    applied: record.success
+      ? record.data
+      : { ts: standing.ts, by: standing.actor, tickets: {}, sprints: [] },
+  };
 }
 
 /** The plans on this machine, each as the log has it. */
 async function loggedPlans(tx: Transaction, store: PlanStore) {
   const { plans, unreadable } = await store.list();
-  const undone = await undoneApplications(tx, plans);
-  return { plans: plans.map((plan) => asLogged(plan, undone)), unreadable, undone };
+  const logged = await applications(tx);
+  return { plans: plans.map((plan) => asLogged(plan, logged)), unreadable, logged };
 }
 
 /** The plan asked for, or the newest one in review. */
@@ -179,7 +206,7 @@ async function pick(
   id: string | undefined,
 ): Promise<{ plan: Plan; text: string; store: PlanStore }> {
   const store = storeOf(tx);
-  const { plans, undone } = await loggedPlans(tx, store);
+  const { plans, logged } = await loggedPlans(tx, store);
   let chosen: Plan | undefined;
   if (id === undefined) {
     chosen = plans.find((plan) => plan.status === 'review');
@@ -217,7 +244,7 @@ async function pick(
   if (read === undefined) {
     throw fail('NO_PLAN', `The plan ${chosen.id} is gone.`, '`clara plan list` shows every plan.');
   }
-  return { plan: asLogged(read.plan, undone), text: read.text, store };
+  return { plan: asLogged(read.plan, logged), text: read.text, store };
 }
 
 function mustBeInReview(plan: Plan, doing: string): void {
@@ -615,25 +642,10 @@ export const planApply = defineOperation({
   doors: NO_MCP,
   readOnly: false,
   async run(tx, input) {
-    // A plan whose application was undone is in review again (`pick`), so it can be applied
-    // again.
+    // `pick` asks the log: a plan whose application stands is applied whatever its file says,
+    // and one whose application was undone is in review again, so it can be applied again.
     const { plan, text, store } = await pick(tx, input.id);
     mustBeInReview(plan, 'applied');
-    // The plan's file is written after the commit, so the log is asked too: a plan in review
-    // whose application stands is on the board already.
-    const { events, undone } = await undoneEvents(tx);
-    const standing = events.filter(
-      (event) =>
-        event.kind === 'plan_applied' && event.data?.plan === plan.id && !undone.has(event.id),
-    );
-    if (standing.length > 0) {
-      throw fail(
-        'PLAN_STATUS',
-        `The plan ${plan.id} is on the board already.`,
-        '`clara log` shows when it was applied.',
-        { plan: plan.id, status: 'applied' },
-      );
-    }
 
     const board = planBoard(tx);
     const problems = planProblems(plan, board);
@@ -732,13 +744,16 @@ export const planApply = defineOperation({
     }
 
     const sprints = [...sprintIds.values()];
-    tx.emit('plan_applied', { data: { plan: plan.id, created, changed, archived, sprints } });
+    tx.emit('plan_applied', {
+      data: { plan: plan.id, created, changed, archived, sprints, tickets },
+    });
     const applied: Plan = {
       ...plan,
       status: 'applied',
       applied: { ts: tx.ts, by: tx.actor, tickets, sprints },
     };
     tx.afterCommit(async () => {
+      // When the file changed meanwhile, the log still has the plan on the board (`asLogged`).
       await store.replace(applied, text);
     });
     return { plan: applied, created, changed, archived, sprints };

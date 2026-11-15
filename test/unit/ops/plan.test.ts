@@ -423,14 +423,81 @@ describe('plan.apply', () => {
     const board = await seeded();
     const plan = await proposed(board);
     const text = await board.local.get(planKey(plan.id));
-    await board.run(planApply, PERSON, {});
+    const applied = (await board.run(planApply, PERSON, {})).value.plan.applied;
     // The file as it was before the apply wrote it: the board has the plan, the file says
     // review.
     await board.local.set(planKey(plan.id), text);
     const refused = await board.refuse(planApply, PERSON, { id: plan.id });
     expect(refused).toMatchObject({
       code: 'PLAN_STATUS',
-      message: `The plan ${plan.id} is on the board already.`,
+      message: `The plan ${plan.id} is applied, so it cannot be applied.`,
     });
+    // Every other door reads it as applied too, with the tickets the log says each ref became.
+    const listed = (await board.run(planList, PERSON, {})).value.plans;
+    expect(listed.map((each) => each.status)).toEqual(['applied']);
+    const shown = (await board.run(planShow, PERSON, { id: plan.id })).value.plan;
+    expect(shown.status).toBe('applied');
+    expect(shown.applied).toEqual(applied);
+    expect(Object.keys(shown.applied?.tickets ?? {}).sort()).toEqual(['E1', 'S1', 'S2', 'S3']);
+    const edit = await board.refuse(planEdit, PERSON, { id: plan.id, item: 'S3', skip: true });
+    const discard = await board.refuse(planDiscard, PERSON, { id: plan.id });
+    for (const refusal of [edit, discard]) {
+      expect(refusal).toMatchObject({
+        code: 'PLAN_STATUS',
+        message: expect.stringContaining('is applied'),
+      });
+    }
+    // Nothing touched the file: it still says review, and the log still decides.
+    expect(await board.local.get(planKey(plan.id))).toBe(text);
+  });
+});
+
+/**
+ * Makes the plan's file change under the next `times` saves, as another window saving it in
+ * between would: each save finds the file it read gone.
+ */
+function changeUnderSaves(board: TestBoard, times: number): void {
+  const swap = board.local.swap.bind(board.local);
+  let left = times;
+  board.local.swap = async (key, expected, value) => {
+    if (left > 0 && key.startsWith('plans/')) {
+      left--;
+      await board.local.set(key, `${(await board.local.get(key)) ?? ''} `);
+    }
+    return swap(key, expected, value);
+  };
+}
+
+describe('saving a plan another window is saving', () => {
+  it('reads again and saves the edit when the file changed once in between', async () => {
+    const board = await seeded();
+    await proposed(board);
+    changeUnderSaves(board, 1);
+    const { value } = await board.run(planEdit, PERSON, { item: 'S3', skip: true });
+    expect(value.plan.stories[2]?.skip).toBe(true);
+    expect((await board.run(planShow, PERSON, {})).value.plan.stories[2]?.skip).toBe(true);
+  });
+
+  it('gives up on an edit after three tries, and says to try again', async () => {
+    const board = await seeded();
+    await proposed(board);
+    changeUnderSaves(board, 3);
+    expect(await board.refuse(planEdit, PERSON, { item: 'S3', skip: true })).toMatchObject({
+      code: 'CONFLICT',
+      message: 'The plan keeps changing while this edit is saved.',
+      hint: 'Try again.',
+    });
+    expect((await board.run(planShow, PERSON, {})).value.plan.stories[2]?.skip).toBe(false);
+  });
+
+  it('refuses a discard when the file changed in between, and leaves the plan in review', async () => {
+    const board = await seeded();
+    await proposed(board);
+    changeUnderSaves(board, 1);
+    expect(await board.refuse(planDiscard, PERSON, {})).toMatchObject({
+      code: 'CONFLICT',
+      message: 'The plan changed while it was being discarded.',
+    });
+    expect((await board.run(planShow, PERSON, {})).value.plan.status).toBe('review');
   });
 });

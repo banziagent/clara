@@ -132,9 +132,9 @@ A plan file is pretty-printed JSON with `v: 1`, its `id` (a ULID), `status` (`re
 `depends_on` take a ref or the id of a ticket on the board, and `sprint` is the number of one of
 the plan's `sprints`. Any item can carry `skip: true`, which leaves it out. Once applied,
 `applied` records `ts`, `by`, `tickets` (each ref and the id it became) and `sprints`. The file
-is written after the board's commit, so the log decides: a plan whose every `plan_applied`
-event was undone is in review again, whatever its file says. Plans never travel with the
-board; the tickets they make do.
+is written after the board's commit, so the log decides: a plan with a `plan_applied` event
+that stands is applied, and one whose every `plan_applied` event was undone is in review again,
+whatever its file says. Plans never travel with the board; the tickets they make do.
 
 ## `config.json`
 
@@ -944,7 +944,7 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `knowledge_proposed` | `knowledge.propose` | no | `kind` (`playbook` or `decision`), `name`, `title` |
 | `knowledge_accepted` | `knowledge.accept` | no | `kind`, `name`, `title` |
 | `knowledge_rejected` | `knowledge.reject` | no | `kind`, `name`, `title`; `reason` when given |
-| `plan_applied` | `plan.apply`, last of the events it writes | no | `plan`: the plan's id, `created`, `changed` and `archived`: ticket ids, `sprints`: the sprint ids it created |
+| `plan_applied` | `plan.apply`, last of the events it writes | no | `plan`: the plan's id, `created`, `changed` and `archived`: ticket ids, `sprints`: the sprint ids it created, `tickets`: each new epic's and story's ref and the ticket it became |
 | `renumbered` | `doctor.fix` | the new id | see below |
 | `repaired` | `doctor.fix` | for `replay` and `conflict` | see below |
 | `migrated` | `project.migrate` | no | `from_version`, `to_version`, `steps`: one sentence per step, `files`: the files written |
