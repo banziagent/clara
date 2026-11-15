@@ -2,7 +2,7 @@
 id: CLA-61
 title: "Review: a second opinion, and approve to a pull request or a merge"
 type: story
-status: in_progress
+status: done
 priority: p1
 assignee: agent:claude
 labels: [m5, conductor]
@@ -10,8 +10,9 @@ epic: CLA-24
 depends_on: [CLA-59]
 rank: i0dd
 created: 2026-11-18T12:16:24Z
-updated: 2026-11-19T06:19:16Z
+updated: 2026-11-20T03:20:15Z
 started: 2026-11-18T16:52:02Z
+completed: 2026-11-20T03:20:15Z
 ---
 
 D9's review: an optional reviewer agent reads the diff in a read-only run, and approving opens a pull request, merges, or does nothing, as on_approve says.

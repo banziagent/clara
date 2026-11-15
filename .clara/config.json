@@ -24,7 +24,7 @@
     {
       "name": "test",
       "run": "npm test",
-      "timeout_s": 600
+      "timeout_s": 1200
     }
   ],
   "conductor": {

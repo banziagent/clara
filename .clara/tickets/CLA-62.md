@@ -2,7 +2,7 @@
 id: CLA-62
 title: "The other agents: Codex, Gemini or Antigravity, Cursor, OpenCode, Copilot CLI and custom"
 type: story
-status: in_progress
+status: done
 priority: p1
 assignee: agent:claude
 labels: [m5, conductor]
@@ -10,8 +10,9 @@ epic: CLA-24
 depends_on: [CLA-56]
 rank: i0dl
 created: 2026-11-18T12:16:24Z
-updated: 2026-11-19T06:19:17Z
+updated: 2026-11-20T02:30:25Z
 started: 2026-11-19T06:19:05Z
+completed: 2026-11-20T02:30:25Z
 ---
 
 An adapter for each agent D8 names, written from each one's documentation, and custom for any command a person trusts.

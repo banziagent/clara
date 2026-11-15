@@ -2,7 +2,7 @@
 id: CLA-64
 title: "Demo 1: clara demo"
 type: story
-status: in_progress
+status: done
 priority: p1
 assignee: agent:claude
 labels: [m5, demo]
@@ -10,8 +10,9 @@ epic: CLA-24
 depends_on: [CLA-59, CLA-60]
 rank: i0e1
 created: 2026-11-18T12:16:24Z
-updated: 2026-11-19T06:19:30Z
+updated: 2026-11-20T02:41:30Z
 started: 2026-11-19T06:19:06Z
+completed: 2026-11-20T02:41:30Z
 ---
 
 A living board in ten seconds with nothing installed: scripted agents in a temporary repo, through the real dispatch code, clearly labelled a simulation.
