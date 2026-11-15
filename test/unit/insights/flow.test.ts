@@ -18,7 +18,7 @@ import {
   timeIn,
 } from '../../../library/insights/history.js';
 import { replay, replayEach } from '../../../library/log/replay.js';
-import type { Status } from '../../../library/model/types.js';
+import type { Event, Status } from '../../../library/model/types.js';
 import { activityUndo } from '../../../library/ops/activity.js';
 import { ticketArchive } from '../../../library/ops/tickets.js';
 import { ticketMove } from '../../../library/ops/workflow.js';
@@ -101,6 +101,50 @@ describe('ticketHistories', () => {
     const histories = ticketHistories(await board.events());
     expect(histories.get(d)?.stretches.map((stretch) => stretch.status)).toEqual(['todo']);
     expect(histories.get(a)?.archived).toBe(true);
+  });
+
+  it('keeps a ticket’s history when a renumber moves another creation of its number away', () => {
+    const event = (
+      id: string,
+      ts: string,
+      ticket: string,
+      kind: string,
+      data: Record<string, unknown>,
+    ): Event => ({ v: 1, id, ts, actor: PERSON, kind, ticket, data });
+    const ours = event('E1', '2026-11-02T09:00:00Z', 'GEN-2', 'created', {
+      title: 'Password reset',
+      status: 'todo',
+    });
+    const moved = event('E2', '2026-11-03T09:00:00Z', 'GEN-2', 'moved', {
+      from: 'todo',
+      to: 'in_progress',
+    });
+    // Another branch made a GEN-2 of its own; the merge brought it in, and doctor renumbered it.
+    const theirs = event('E3', '2026-11-04T09:00:00Z', 'GEN-2', 'created', {
+      title: 'Email links',
+      status: 'todo',
+    });
+    const renumbered = event('E4', '2026-11-05T09:00:00Z', 'GEN-3', 'renumbered', {
+      from: 'GEN-2',
+      event: 'E3',
+      status: 'todo',
+    });
+    const histories = ticketHistories([ours, moved, theirs, renumbered]);
+    expect(histories.get('GEN-2')).toEqual({
+      id: 'GEN-2',
+      created: at(ours.ts),
+      stretches: [
+        { status: 'todo', from: at(ours.ts), to: at(moved.ts) },
+        { status: 'in_progress', from: at(moved.ts) },
+      ],
+      archived: false,
+    });
+    expect(histories.get('GEN-3')).toEqual({
+      id: 'GEN-3',
+      created: at(renumbered.ts),
+      stretches: [{ status: 'todo', from: at(renumbered.ts) }],
+      archived: false,
+    });
   });
 
   it('starts again when a ticket that was done is reopened, so it is not done now', async () => {

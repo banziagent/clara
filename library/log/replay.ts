@@ -194,7 +194,8 @@ export function replayer(events: readonly Event[]): Replayer {
  * Replays the log one event at a time, in time order, and calls `visit` after each with the
  * event, its time in milliseconds, the status its ticket had just before it (none for an event
  * that starts the ticket or names none) and every ticket as it is after it. How long each
- * ticket spent in each status is read from here.
+ * ticket spent in each status is read from here. A creation a renumber replaced changed
+ * nothing, so it is not visited: it names the number the other ticket kept.
  */
 export function replayEach(
   events: readonly Event[],
@@ -211,7 +212,7 @@ export function replayEach(
   for (const { event, time } of effective) {
     const before = event.ticket === undefined ? undefined : tickets.get(event.ticket)?.status;
     apply(tickets, event, replaced);
-    visit(event, time, before, tickets);
+    if (!replaced.has(event.id)) visit(event, time, before, tickets);
   }
 }
 
