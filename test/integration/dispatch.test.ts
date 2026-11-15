@@ -324,15 +324,22 @@ describe('dispatch', { timeout: 120_000 }, () => {
     expect(r.notices.filter((notice) => notice.type === 'answered')).toHaveLength(1);
   });
 
+  // The limit counts from the start of the run. Twelve seconds outlasts making the worktree
+  // on a loaded machine, so the agent is running when it is reached; at three seconds a full
+  // run of the suite once spent them all before the agent started, and these tests then
+  // passed or failed without the agent ever being stopped.
+  const AGENT_LIMIT_MINUTES = 0.2;
+
   it('stops an agent at the time limit with SIGINT, and blocks the ticket with the reason', async () => {
     const r = await repo({
-      config: { routing: [{ agent: 'claude' }], 'conductor.max_minutes': 0.05 },
+      config: { routing: [{ agent: 'claude' }], 'conductor.max_minutes': AGENT_LIMIT_MINUTES },
     });
     const began = Date.now();
     const run = await r.start('hang');
-    expect(Date.now() - began).toBeLessThan(30_000);
+    expect(Date.now() - began).toBeLessThan(40_000);
     expect(run.outcome).toBe('limit');
-    expect(run.reason).toContain('time limit of 0.05 minutes');
+    expect(run.attempts).toHaveLength(1);
+    expect(run.reason).toContain('time limit of 0.2 minutes');
     const ticket = await r.ticket();
     expect(ticket.status).toBe('blocked');
     expect(ticket.blocked_question).toContain('with a fresh set of limits');
@@ -364,11 +371,12 @@ describe('dispatch', { timeout: 120_000 }, () => {
 
   it('terminates an agent that ignores the interrupt', async () => {
     const r = await repo({
-      config: { routing: [{ agent: 'claude' }], 'conductor.max_minutes': 0.05 },
+      config: { routing: [{ agent: 'claude' }], 'conductor.max_minutes': AGENT_LIMIT_MINUTES },
     });
     const run = await r.start('stubborn', { graceMs: 300 });
     expect(run.outcome).toBe('limit');
     // It ended on a signal, not by itself.
+    expect(run.attempts).toHaveLength(1);
     expect(run.attempts[0]?.exit_code).toBeNull();
     await endsOnce(r, run);
   });
