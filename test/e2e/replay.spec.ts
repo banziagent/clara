@@ -104,9 +104,15 @@ test('the replay shows the board as it was after each change', async ({ page, bo
   await page.getByRole('button', { name: 'Earlier change' }).click();
   await expect.poll(() => shown(page)).toEqual(history[2]);
   await page.getByRole('button', { name: 'Play' }).click();
+  // Each step is not read out over the last while it plays; where it stops is said once.
+  await expect(position).toHaveAttribute('aria-live', 'off');
   await expect(position).toHaveText(`Change ${stops} of ${stops}.`);
   await expect.poll(() => shown(page)).toEqual(history[3]);
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await expect(position).toHaveAttribute('aria-live', 'polite');
+  await expect(page.locator('.visually-hidden[aria-live="polite"]')).toHaveText(
+    `Change ${stops} of ${stops}.`,
+  );
   // From the newest, it starts again from the first, and Pause holds it where it is.
   await page.getByRole('button', { name: 'Play' }).click();
   await page.getByRole('button', { name: 'Pause' }).click();
@@ -154,7 +160,12 @@ test('before the first change, the board is empty and says so', async ({ page, b
     'aria-disabled',
     'true',
   );
-  // The next change is the first.
+  // The next change is the first, by the button or by the scrubber's key.
   await page.getByRole('button', { name: 'Later change' }).click();
+  await expect(page.locator('.replay-position')).toHaveText(/^Change 1 of \d+\.$/);
+  await board.open(page, 'activity?at=2000-01-01');
+  await expect(page.locator('.replay-position')).toHaveText('Before the first change.');
+  await page.getByRole('slider', { name: 'Moment' }).focus();
+  await page.keyboard.press('ArrowRight');
   await expect(page.locator('.replay-position')).toHaveText(/^Change 1 of \d+\.$/);
 });

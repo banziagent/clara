@@ -138,10 +138,17 @@ export function Replay({
   const stops = useMemo(() => stopsOf(events), [events]);
   const moment = momentOf(at);
   const index = moment === undefined ? -1 : stopAt(stops, moment);
-  const stop = index < 0 ? undefined : stops[index];
+  const shownStop = index < 0 ? undefined : stops[index];
   const reading = useReading<BoardAt>(clara, 'replay', 'board.at', { at }, `${at}@${version}`);
   const [playing, setPlaying] = useState(false);
   const slider = useRef<HTMLInputElement>(null);
+  const words = position(index, stops.length, more);
+  // While Play runs the position line is not live, as a change every step would be read out
+  // over itself; where it stopped is said once, through the board's live region.
+  const stop = () => {
+    setPlaying(false);
+    store.say(words);
+  };
 
   const go = (next: number) => {
     const target = stops[Math.max(0, Math.min(stops.length - 1, next))];
@@ -162,7 +169,7 @@ export function Replay({
   useEffect(() => {
     if (!playing) return;
     if (index >= stops.length - 1) {
-      setPlaying(false);
+      stop();
       return;
     }
     const timer = setTimeout(() => go(index + 1), STEP_MS);
@@ -201,7 +208,6 @@ export function Replay({
   const first = stops[0] as Stop;
   const last = stops.at(-1) as Stop;
   const iso = new Date(moment).toISOString();
-  const words = position(index, stops.length, more);
   const titles = store.byId.value;
   return (
     <>
@@ -229,12 +235,15 @@ export function Replay({
             ref={slider}
             class="replay-slider"
             type="range"
-            min={0}
+            // Before the first change is a stop of its own, so the keys go on from there.
+            min={Math.min(0, index)}
             max={stops.length - 1}
             step={1}
-            value={Math.max(0, index)}
+            value={index}
             aria-label="Moment"
-            aria-valuetext={stop === undefined ? words : `${stampTime(stop.ts)}. ${words}`}
+            aria-valuetext={
+              shownStop === undefined ? words : `${stampTime(shownStop.ts)}. ${words}`
+            }
             onInput={(event) => go(Number(event.currentTarget.value))}
           />
           <Button
@@ -251,8 +260,12 @@ export function Replay({
             size="sm"
             icon={playing ? <PauseIcon /> : <PlayIcon />}
             onClick={() => {
-              if (!playing && index >= stops.length - 1) go(0);
-              setPlaying(!playing);
+              if (playing) {
+                stop();
+                return;
+              }
+              if (index >= stops.length - 1) go(0);
+              setPlaying(true);
             }}
           >
             {playing ? 'Pause' : 'Play'}
@@ -262,15 +275,15 @@ export function Replay({
           <time dateTime={first.ts}>{stampTime(first.ts)}</time>
           <time dateTime={last.ts}>{stampTime(last.ts)}</time>
         </p>
-        <p class="replay-position" aria-live="polite">
+        <p class="replay-position" aria-live={playing ? 'off' : 'polite'}>
           {words}
         </p>
-        {stop === undefined ? null : <Changes stop={stop} titles={titles} />}
+        {shownStop === undefined ? null : <Changes stop={shownStop} titles={titles} />}
       </section>
       {reading === undefined ? (
         <div class="replay-board" aria-busy="true" />
       ) : (
-        <PastBoard tickets={reading.tickets} changed={changedAt(stop)} />
+        <PastBoard tickets={reading.tickets} changed={changedAt(shownStop)} />
       )}
     </>
   );
