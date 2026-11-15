@@ -4354,6 +4354,11 @@ code {
   padding-block: calc((var(--clara-control-sm) - 1lh) / 2);
 }
 
+/* The keep box's label is its reach on a phone (below); with a mouse it is not drawn. */
+.plan-keep-label {
+  display: contents;
+}
+
 .plan-keep {
   flex: none;
   width: var(--clara-space-4);
@@ -4422,7 +4427,7 @@ a.plan-ref,
   color: var(--clara-text-2);
 }
 
-.plan-row:has(> .plan-keep) + .plan-more {
+.plan-row:has(> .plan-keep-label) + .plan-more {
   margin-left: calc(var(--clara-space-4) + var(--clara-space-8) + var(--clara-space-3));
 }
 
@@ -4499,6 +4504,53 @@ a.plan-ref,
   display: flex;
   gap: var(--clara-space-2);
   margin-left: auto;
+}
+
+/* A finger's plan: each box, fold and option reaches 40 by 40, the extra as padding. A row is
+   that tall, and the keep box's label stands round the box, past it by a little more on its
+   right so that the ref beside it does not cover its reach. */
+@media (pointer: coarse) {
+  .plan-row {
+    min-height: var(--clara-touch);
+  }
+
+  .plan-text,
+  .plan-ref {
+    padding-block: calc((var(--clara-touch) - 1lh) / 2);
+  }
+
+  .plan-edit {
+    margin-block: calc((var(--clara-touch) - var(--clara-control-sm)) / 2);
+  }
+
+  .plan-keep-label {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--clara-touch);
+    height: var(--clara-touch);
+    margin: 0 calc((var(--clara-space-4) - var(--clara-touch)) / 2 + var(--clara-space-1)) 0
+      calc((var(--clara-space-4) - var(--clara-touch)) / 2);
+  }
+
+  .plan-keep {
+    margin: 0;
+  }
+
+  .plan-row-indented {
+    padding-left: calc(var(--clara-space-4) + var(--clara-space-2) + var(--clara-space-1));
+  }
+
+  .plan-more > summary {
+    padding-block: calc((var(--clara-touch) - 1lh) / 2);
+  }
+
+  .plan-option {
+    min-height: var(--clara-touch);
+    margin-left: calc((var(--clara-space-4) - var(--clara-touch)) / 2);
+    padding-left: calc((var(--clara-touch) - var(--clara-space-4)) / 2);
+  }
 }
 
 @media (max-width: 767px) {

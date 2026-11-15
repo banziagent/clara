@@ -536,14 +536,17 @@ function ItemRow({
   return (
     <div class={item.skip ? 'plan-row plan-row-skipped' : 'plan-row'}>
       {open ? (
-        <input
-          type="checkbox"
-          class="plan-keep"
-          checked={!item.skip}
-          disabled={saving === name}
-          aria-label={keepLabel}
-          onChange={(event) => void keep(name, event.currentTarget.checked)}
-        />
+        // The label is the box's reach for a finger (app.css); the box keeps its own name.
+        <label class="plan-keep-label">
+          <input
+            type="checkbox"
+            class="plan-keep"
+            checked={!item.skip}
+            disabled={saving === name}
+            aria-label={keepLabel}
+            onChange={(event) => void keep(name, event.currentTarget.checked)}
+          />
+        </label>
       ) : null}
       <span class="plan-ref">{name}</span>
       <span class="plan-text">

@@ -175,3 +175,32 @@ test('every control on every view is at least 40 by 40, no field zooms, and axe 
   expect(await zoomingFields(page), 'fields a phone zooms in on, on a ticket').toEqual([]);
   expect(await seriousViolations(page), 'a ticket').toEqual([]);
 });
+
+test.describe('a plan', () => {
+  // A phone's width, tall enough for the whole plan at once: while it scrolls, the Apply bar
+  // stays at the bottom over a row, which the person scrolls past, not a reach too small.
+  test.use({ viewport: { width: 390, height: 1400 } });
+
+  test('its boxes, folds and options are at least 40 by 40 too', async ({ page, board }) => {
+    board.plan(`# Receipts
+
+Send a receipt for every charge.
+
+## Email
+
+- Email a receipt after each charge
+- Resend a receipt from the dashboard
+
+## Records
+
+- Keep a copy of each receipt for a year
+`);
+    await board.open(page, 'idea?side=plan');
+    const plan = page.getByRole('region', { name: 'Plan' });
+    await expect(plan).toContainText('Waiting for review');
+    // With a fold open, so what it holds is measured as well.
+    await plan.locator('.plan-more > summary').first().tap();
+    expect(await smallTargets(page), 'small targets on the plan').toEqual([]);
+    expect(await seriousViolations(page), 'the plan on a phone').toEqual([]);
+  });
+});

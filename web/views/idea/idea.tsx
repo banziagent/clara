@@ -55,9 +55,9 @@ export function IdeaView() {
   const [draft, setDraftState] = useState(drafts.get(DRAFT));
   const [base, setBaseState] = useState(drafts.get(BASE));
   const [saving, setSaving] = useState(false);
-  // On a narrow screen: the text, or what is beside it.
-  const [pane, setPane] = useState<'write' | 'side'>('write');
   const side: Side = router.route.value.params.side === 'plan' ? 'plan' : 'read';
+  // On a narrow screen: the text, or what is beside it. A link to the plan opens the plan.
+  const [pane, setPane] = useState<'write' | 'side'>(side === 'plan' ? 'side' : 'write');
   const show = (next: 'write' | Side) => {
     if (next === 'write') {
       setPane('write');
