@@ -21,7 +21,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
 - **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
-- **Git:** [`sync`](#clara-sync), [`hooks install`](#clara-hooks-install), [`hooks remove`](#clara-hooks-remove), [`badge`](#clara-badge)
+- **Git:** [`sync`](#clara-sync), [`hooks install`](#clara-hooks-install), [`hooks remove`](#clara-hooks-remove), [`badge`](#clara-badge), [`export`](#clara-export)
 - **Numbers:** [`stats`](#clara-stats), [`forecast`](#clara-forecast), [`scorecard`](#clara-scorecard)
 
 ## Global flags
@@ -1730,6 +1730,28 @@ clara badge 3 --json
 ```
 
 Runs `sprint.show`, `ticket.list`.
+
+### clara export
+
+Write the board as a read-only website for GitHub Pages or any static host.
+
+```
+clara export [flags]
+```
+
+With --static, writes a website of the board into a folder of the repository: Clara's web app, with a snapshot of the board written into its page. It shows the board, backlog, sprint, graph, activity, docs and insights as they stand now, with filters, ticket timelines and the replay, and nothing on it can be changed. The page asks nothing of the network and carries its own content security policy, so any static host can serve the folder as it is. It names the commit the board was at when the board is committed, and says when it is not. Only what the repository holds goes on the page, never what .clara/.local keeps on this machine, such as runs, plans and undo history. The folder must be new or empty, or hold a board exported before: then its page and scripts are replaced, and its other files, such as a CNAME, are kept.
+
+| Flag | What it does |
+| --- | --- |
+| `--static` | Write the board as a static website. |
+| `--out <text>` | The folder to write it into, inside the repository, such as site. |
+
+```sh
+clara export --static --out site
+clara export --static --out site --json
+```
+
+Runs `board.get`, `ticket.list`, `ticket.get`, `insights.flow`, `insights.forecast`, `insights.scorecard`, `sprint.burndown`, `knowledge.list`, `knowledge.get`, `knowledge.pages`, `knowledge.page`.
 
 ## Numbers
 

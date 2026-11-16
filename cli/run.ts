@@ -60,6 +60,11 @@ export interface CliIO {
   streams?: () => { stdin: Readable; stdout: Writable; interactive: boolean };
   /** Resolves when the person asks a long-running command to stop, as with Ctrl-C. */
   until?: () => Promise<void>;
+  /**
+   * The folder of the built web app, for `clara export --static`. Tests pass a small one.
+   * Default: the build that ships with Clara, or this checkout's `dist/web`.
+   */
+  webBuild?: () => string | undefined;
   /** Opens a link in a browser, for `clara serve --open`. Default: the system's browser. */
   browse?: (url: string) => Promise<void>;
   /** The agents `clara start` can start. Tests pass the fake agent. Default: Clara's adapters. */

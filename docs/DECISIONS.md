@@ -1263,3 +1263,59 @@ an SVG is markup, so its text is treated as hostile like any ticket's.
 - Printing to a redirect only. PowerShell 5 writes a redirect as UTF-16, which browsers refuse
   as SVG; `--out` writes UTF-8 on every platform.
 - An MCP tool for it. Agents have no README to put it in, and the tool count stays under twenty.
+
+### D-132. The static board is the web app reading a snapshot written into its page
+
+**What.** `clara export --static --out site` copies the built web app into a folder of the
+repository and writes a snapshot of the board into its `index.html`, as a
+`<script type="application/json" id="clara-snapshot">` element. The page finds the element and
+reads the board from it instead of from a server: the same views (board, backlog, sprint, graph,
+activity, docs, insights), the same filters, ticket panels, timelines and replay of the past,
+and nothing that changes the board. The snapshot holds three kinds of answer:
+- the board as `board.get` gives it, and the whole activity log, undone events and all;
+- what only the operations can answer (each ticket's text and commits, flow, forecasts,
+  scorecards, burndowns, the docs), asked once each, now, through the same operations the server
+  runs, and kept by the operation's name and input (`library/export/snapshot.ts`);
+- what the page works out itself, with the same library code the operations call: a filter
+  (`library/query/tickets.ts`), the activity feed and a ticket's timeline
+  (`library/log/effective.ts`), and the board at a past moment (`library/log/replay.ts`). These
+  moved out of the operations for this, and the operations call them.
+
+The store has a read-only mode: every change is refused before it reaches a client, the clock
+is pinned to when the snapshot was taken, and each view leaves out its buttons, editors and
+"add" rows, and words its empty states for a reader. A banner says when the board was exported
+and from which commit, and the sidebar shows "Snapshot" where it shows "Live". The review, runs,
+idea, settings and needs views are not offered: they are about acting on the board, or about
+this machine. The snapshot's client is a lazy chunk the served board never loads.
+
+The export session leaves out `.clara/.local`, so runs, plans and undo history never reach a
+public page; the snapshot holds only what the repository holds. The commit is recorded only when
+`.clara` has no uncommitted changes, so a page never vouches for a commit that is not what it
+shows. The page carries its own content security policy in a meta element, the server's with
+`connect-src 'none'`. Every `<` in the snapshot is written as `<`, so no ticket's text can
+close the element. `--out` must be a folder inside the repository after following links, and
+not the repository itself, `.git`, `.clara` or the build; a folder that holds other files is
+refused, and one Clara exported before has its page and scripts replaced and keeps the rest,
+such as a `CNAME`.
+
+**Why.** D12: "`clara export --static` writes a self-contained read-only site with a snapshot of
+the board. Every open-source project using Clara gets a public roadmap for free." Reusing the web
+app means the public board is the board people already use, held to the same tests, budgets and
+accessibility checks, and not a second renderer that drifts. Working out filters and replay in the
+page keeps the snapshot to one copy of each ticket and the log, rather than an answer for every
+query a reader might type. A unit test asks the page and the operations the same questions about
+the same history and requires the same answers; the exported page is compared with one kept in
+`test/fixtures/export/`.
+
+**Rejected.**
+- A separate static renderer of HTML pages. Two views of one board would disagree, and the
+  filters, timelines and replay would have to be written twice or left out.
+- The snapshot as a separate `board.json` fetched by the page. It needs `connect-src 'self'`
+  and a second request that a host can serve stale or not at all; written into the page, the
+  board and the page it is drawn in are always the same export. The site still needs a web
+  server, as browsers do not run module scripts from a page opened as a file.
+- Exporting every answer for every query. The questions a reader can type have no end.
+- Writing outside the repository, or into a folder of unknown files. Clara writes nowhere but the
+  repository and `CLARA_HOME` (D-038), and replacing a folder it did not write would lose work.
+- A JavaScript hash in the policy instead of a data element. The snapshot is data, not script,
+  and a policy that allows one inline script is one more thing to get wrong.

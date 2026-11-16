@@ -27,6 +27,15 @@ export function headCommit(cwd: string): string | undefined {
   return sha !== undefined && /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(sha) ? sha : undefined;
 }
 
+/**
+ * Whether the board folder `board` is as the commit checked out holds it, with nothing in it
+ * changed, added or deleted since. Nothing outside a repository.
+ */
+export function boardCommitted(cwd: string, board: string): boolean | undefined {
+  const status = git(cwd, ['status', '--porcelain', '--untracked-files=all', '--', board]);
+  return status === undefined ? undefined : status.trim() === '';
+}
+
 /** The branch checked out in `cwd`, or nothing when HEAD is detached or this is no repository. */
 export function currentBranch(cwd: string): string | undefined {
   const name = git(cwd, ['symbolic-ref', '--short', '--quiet', 'HEAD'])?.trim();

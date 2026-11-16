@@ -1044,6 +1044,35 @@ export const COMMANDS: readonly CommandSpec[] = [
     ],
   },
   {
+    name: 'export',
+    group: 'Git',
+    summary: 'Write the board as a read-only website for GitHub Pages or any static host',
+    description:
+      "With --static, writes a website of the board into a folder of the repository: Clara's web app, with a snapshot of the board written into its page. It shows the board, backlog, sprint, graph, activity, docs and insights as they stand now, with filters, ticket timelines and the replay, and nothing on it can be changed. The page asks nothing of the network and carries its own content security policy, so any static host can serve the folder as it is. It names the commit the board was at when the board is committed, and says when it is not. Only what the repository holds goes on the page, never what .clara/.local keeps on this machine, such as runs, plans and undo history. The folder must be new or empty, or hold a board exported before: then its page and scripts are replaced, and its other files, such as a CNAME, are kept.",
+    uses: [
+      'board.get',
+      'ticket.list',
+      'ticket.get',
+      'insights.flow',
+      'insights.forecast',
+      'insights.scorecard',
+      'sprint.burndown',
+      'knowledge.list',
+      'knowledge.get',
+      'knowledge.pages',
+      'knowledge.page',
+    ],
+    flags: [
+      { key: 'static', kind: 'switch', description: 'Write the board as a static website.' },
+      {
+        key: 'out',
+        kind: 'text',
+        description: 'The folder to write it into, inside the repository, such as site.',
+      },
+    ],
+    examples: ['clara export --static --out site', 'clara export --static --out site --json'],
+  },
+  {
     name: 'stats',
     group: 'Numbers',
     op: 'insights.flow',

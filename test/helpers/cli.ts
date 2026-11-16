@@ -42,6 +42,11 @@ export interface CliOptions {
   browsed?: string[];
   /** What standard input holds, for a command that reads it, like `clara idea --from -`. */
   stdin?: string;
+  /**
+   * The built web app `clara export --static` copies. Without it there is none, whatever this
+   * checkout has built, so a test never depends on `npm run build` having run.
+   */
+  webBuild?: string;
 }
 
 export interface CliSession {
@@ -102,6 +107,7 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
       clock,
       gitName: () => 'Ada Lovelace',
       loginName: () => 'ada',
+      webBuild: () => opts.webBuild,
       agents: () => [fakeClaude(), customAdapter()],
       gh: fakeGh,
       self: claraFromSource,

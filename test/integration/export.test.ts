@@ -1,0 +1,224 @@
+/**
+ * `clara export --static` (D12, D-132) on a real board: the web app's build copied into a
+ * folder of the repository, with the board written into its page. The page is compared with a
+ * snapshot kept in the repository, so a change to what a public board shows is seen in review.
+ *
+ * The build here is a small stand-in with the shape of the real one, so the test does not
+ * depend on `npm run build` having run; the browser tests open a real export.
+ */
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { SNAPSHOT_ELEMENT, type Snapshot } from '../../library/export/snapshot.js';
+import { VERSION } from '../../library/version.js';
+import { type CliSession, cliSession } from '../helpers/cli.js';
+import { tempDir } from '../helpers/tmp.js';
+
+/** A build with the parts the export reads and copies. */
+function webBuild(dir = tempDir('clara-web-')): string {
+  mkdirSync(join(dir, 'assets'), { recursive: true });
+  mkdirSync(join(dir, '.vite'), { recursive: true });
+  writeFileSync(
+    join(dir, 'index.html'),
+    [
+      '<!doctype html>',
+      '<html lang="en">',
+      '  <head>',
+      '    <meta charset="utf-8" />',
+      '    <meta name="viewport" content="width=device-width, initial-scale=1" />',
+      '    <title>Clara</title>',
+      '    <script type="module" crossorigin src="./assets/index-4f2a9c.js"></script>',
+      '    <link rel="stylesheet" crossorigin href="./assets/index-81be07.css">',
+      '  </head>',
+      '  <body>',
+      '    <div id="clara"></div>',
+      '  </body>',
+      '</html>',
+      '',
+    ].join('\n'),
+  );
+  writeFileSync(join(dir, 'assets', 'index-4f2a9c.js'), 'export {};\n');
+  writeFileSync(join(dir, 'assets', 'index-81be07.css'), 'body{margin:0}\n');
+  writeFileSync(join(dir, '.vite', 'manifest.json'), '{}\n');
+  return dir;
+}
+
+/** A small board with a sprint under way, some of it done and some of it stuck. */
+async function board(options: { git?: boolean } = {}): Promise<CliSession> {
+  const s = cliSession(options);
+  await s.ok(['init', '--yes', '--key', 'APP', '--name', 'Ledger']);
+  await s.ok(['sprint', 'create', 'Sign-in week', '--start', '2026-11-16', '--end', '2026-11-27']);
+  await s.ok(['add', 'Send sign-in links by email', '--sprint', 'S1', '--points', '3']);
+  await s.ok(['add', 'Expire sign-in links', '--sprint', 'S1', '--points', '2', '-l', 'auth']);
+  await s.ok(['add', 'Rate-limit sign-in attempts', '--priority', 'p1']);
+  await s.ok(['sprint', 'start', 'S1']);
+  await s.ok(['move', '1', 'done']);
+  await s.ok(['claim', '2']);
+  await s.ok([
+    'block',
+    '2',
+    'Waiting on the mail provider',
+    '--question',
+    'Keep links for 15 minutes or an hour?',
+  ]);
+  return s;
+}
+
+/** The snapshot written into an exported page. */
+function snapshotIn(page: string): Snapshot {
+  const open = `<script type="application/json" id="${SNAPSHOT_ELEMENT}">`;
+  const start = page.indexOf(open) + open.length;
+  return JSON.parse(page.slice(start, page.indexOf('</script>', start))) as Snapshot;
+}
+
+describe('clara export --static', () => {
+  it('writes the board into the web app as a site, and the page matches the one kept', async () => {
+    const s = await board();
+    const build = webBuild();
+    const out = await s.ok(['export', '--static', '--out', 'site'], { webBuild: build });
+    const site = join(s.dir, 'site');
+    const page = readFileSync(join(site, 'index.html'), 'utf8');
+    const { at } = snapshotIn(page);
+    expect(at).toMatch(/^2026-11-16T09:00:\d\d\.000Z$/u);
+    expect(out.trim().split('\n')).toEqual([
+      `Wrote the board to site: 3 tickets, as it stands at ${at}.`,
+      'Publish the folder as it is: the page asks nothing of the network, and nobody can change the board from it.',
+    ]);
+    expect(readdirSync(site).sort()).toEqual(['assets', 'index.html']);
+    expect(readdirSync(join(site, 'assets')).sort()).toEqual([
+      'index-4f2a9c.js',
+      'index-81be07.css',
+    ]);
+
+    // The version of Clara changes with every release; nothing else here changes by itself.
+    const kept = page.replaceAll(`"clara":"${VERSION}"`, '"clara":"<version>"');
+    await expect(kept).toMatchFileSnapshot('../fixtures/export/index.html');
+    // The same snapshot laid out, so a change to it reads in review.
+    const snapshot = { ...snapshotIn(page), clara: '<version>' };
+    await expect(`${JSON.stringify(snapshot, null, 2)}\n`).toMatchFileSnapshot(
+      '../fixtures/export/snapshot.json',
+    );
+    expect(page).toContain('<title>Ledger · Clara</title>');
+  });
+
+  it('holds what the page needs and nothing kept only on this machine', async () => {
+    const s = await board();
+    await s.ok(['export', '--static', '--out', 'site'], { webBuild: webBuild() });
+    const snapshot = snapshotIn(readFileSync(join(s.dir, 'site', 'index.html'), 'utf8'));
+    expect(snapshot.commit).toBeUndefined();
+    expect(Object.keys(snapshot.answers)).toEqual(
+      expect.arrayContaining([
+        'ticket.get {"id":"APP-1"}',
+        'ticket.get {"id":"APP-3"}',
+        'sprint.burndown {"id":"S1"}',
+        'insights.flow {"days":28}',
+        'knowledge.pages {}',
+      ]),
+    );
+    expect(JSON.stringify(snapshot)).not.toContain(s.dir);
+  });
+
+  it('says which commit the board was at, but only when the board is committed', async () => {
+    const s = await board({ git: true });
+    const build = webBuild();
+    const before = await s.ok(['export', '--static', '--out', 'site'], { webBuild: build });
+    expect(before).toContain(', with changes not committed yet.');
+    s.git('add', '.clara');
+    s.git('commit', '-q', '-m', 'chore(board): plan the sign-in week');
+    const head = s.git('rev-parse', 'HEAD').trim();
+
+    const json = JSON.parse(
+      await s.ok(['export', '--static', '--out', 'site', '--json'], { webBuild: build }),
+    );
+    const page = readFileSync(join(s.dir, 'site', 'index.html'), 'utf8');
+    const snapshot = snapshotIn(page);
+    expect(json).toEqual({
+      folder: join(s.dir, 'site'),
+      at: snapshot.at,
+      commit: head,
+      tickets: 3,
+      events: snapshot.events.length,
+    });
+    expect(snapshot.commit).toBe(head);
+    // The site itself is not the board, so writing it leaves the board committed.
+    expect(await s.ok(['export', '--static', '--out', 'site'], { webBuild: build })).toContain(
+      `, at commit ${head.slice(0, 7)}.`,
+    );
+  });
+
+  it('replaces a board it wrote before, keeping files such as CNAME', async () => {
+    const s = await board();
+    const build = webBuild();
+    await s.ok(['export', '--static', '--out', 'site'], { webBuild: build });
+    writeFileSync(join(s.dir, 'site', 'CNAME'), 'roadmap.example.com\n');
+    writeFileSync(join(s.dir, 'site', 'assets', 'index-old000.js'), 'export {};\n');
+    await s.ok(['add', 'Show the sign-in history']);
+    await s.ok(['export', '--static', '--out', 'site'], { webBuild: build });
+    const site = join(s.dir, 'site');
+    expect(readdirSync(site).sort()).toEqual(['CNAME', 'assets', 'index.html']);
+    expect(readFileSync(join(site, 'CNAME'), 'utf8')).toBe('roadmap.example.com\n');
+    expect(existsSync(join(site, 'assets', 'index-old000.js'))).toBe(false);
+    expect(existsSync(join(site, '.vite'))).toBe(false);
+    const page = readFileSync(join(site, 'index.html'), 'utf8');
+    expect(page.match(/id="clara-snapshot"/gu)).toHaveLength(1);
+    expect(snapshotIn(page).answers).toHaveProperty(['ticket.get {"id":"APP-4"}']);
+  });
+
+  it('writes only into a folder of its own inside the repository', async () => {
+    const s = await board();
+    const outside = tempDir('clara-outside-');
+    const build = webBuild(join(s.dir, 'build'));
+    symlinkSync(outside, join(s.dir, 'public'));
+    writeFileSync(join(s.dir, 'notes.txt'), 'Ask about the mail provider.\n');
+    mkdirSync(join(s.dir, 'docs'));
+    writeFileSync(join(s.dir, 'docs', 'index.html'), '<p>Our own docs.</p>\n');
+    const refusals: [string, string, string][] = [
+      ['../site', 'INVALID_PATH', 'is outside the repository'],
+      [join(outside, 'site'), 'INVALID_PATH', 'is outside the repository'],
+      ['public', 'INVALID_PATH', 'is outside the repository'],
+      ['public/site', 'INVALID_PATH', 'is outside the repository'],
+      ['.', 'INVALID_PATH', 'is the repository itself'],
+      ['.git/site', 'INVALID_PATH', 'is inside .git'],
+      ['.clara/site', 'INVALID_PATH', 'is inside .clara'],
+      ['build', 'INVALID_PATH', "holds the web app's build"],
+      ['build/site', 'INVALID_PATH', "holds the web app's build"],
+      ['notes.txt', 'INVALID_PATH', 'is a file'],
+      ['docs', 'ALREADY_EXISTS', 'is not a board Clara exported'],
+    ];
+    for (const [out, code, said] of refusals) {
+      const refused = await s.clara(['export', '--static', '--out', out, '--json'], {
+        webBuild: build,
+      });
+      expect(refused.code, out).not.toBe(0);
+      expect(JSON.parse(refused.err).error.code, out).toBe(code);
+      expect(refused.err, out).toContain(said);
+    }
+    expect(readdirSync(outside)).toEqual([]);
+    expect(readFileSync(join(s.dir, 'docs', 'index.html'), 'utf8')).toBe('<p>Our own docs.</p>\n');
+    expect(readdirSync(join(s.dir, 'build')).sort()).toEqual(['.vite', 'assets', 'index.html']);
+  });
+
+  it('says what it needs to write a site', async () => {
+    const s = await board();
+    const build = webBuild();
+    const noStatic = await s.clara(['export', '--out', 'site', '--json'], { webBuild: build });
+    expect(JSON.parse(noStatic.err).error).toMatchObject({
+      code: 'INVALID_INPUT',
+      hint: 'Run `clara export --static --out site`.',
+    });
+    const noOut = await s.clara(['export', '--static', '--json'], { webBuild: build });
+    expect(JSON.parse(noOut.err).error.code).toBe('INVALID_INPUT');
+    expect(noOut.err).toContain('needs a folder to write the website into');
+    const noBuild = await s.clara(['export', '--static', '--out', 'site', '--json']);
+    expect(JSON.parse(noBuild.err).error).toMatchObject({ code: 'NOT_FOUND' });
+    expect(noBuild.err).toContain('npm run build');
+    expect(existsSync(join(s.dir, 'site'))).toBe(false);
+  });
+});

@@ -221,6 +221,19 @@ is written by release-please from the commit history.
   `#/activity?at=2026-11-12T15:04:09Z`, so a past board can be linked.
 - `clara demo` plans Ledger's first release as a sprint from the day it runs (D-128), so in a
   browser the dependency graph shows the release and lights up as the agents' work lands.
+- `clara sync` (D12, D-129): the board follows the repository. Commits and branches that name
+  a ticket are linked to it and shown on its timeline; a commit saying `closes APP-12`,
+  `fixes APP-12` or `resolves APP-12` moves the ticket to done when it lands on the base
+  branch, credited to who merged it. Sync pulls by fast-forward only, commits `.clara` alone
+  with a message that says what changed, and pushes with `--push`.
+- `clara hooks install` and `hooks remove` (D-130): git runs `clara sync` quietly after each
+  commit and merge, without ever stopping git or touching another tool's hooks.
+- `clara badge` (D-131): the sprint's progress as an SVG for a README, such as
+  `Sign-in week | 3 of 5 points`.
+- `clara export --static --out site` (D-132): the board as a read-only website for GitHub Pages
+  or any static host. It is Clara's own web app reading a snapshot written into its page, with
+  the board, backlog, sprint, graph, activity, docs and insights, filters, ticket timelines and
+  replay, no network access and a content security policy of its own.
 
 ### Fixed
 
