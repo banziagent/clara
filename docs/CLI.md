@@ -21,7 +21,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
 - **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
-- **Git:** [`sync`](#clara-sync)
+- **Git:** [`sync`](#clara-sync), [`hooks install`](#clara-hooks-install), [`hooks remove`](#clara-hooks-remove)
 - **Numbers:** [`stats`](#clara-stats), [`forecast`](#clara-forecast), [`scorecard`](#clara-scorecard)
 
 ## Global flags
@@ -1679,6 +1679,35 @@ clara sync --no-pull --quiet
 ```
 
 Runs `sync.apply`.
+
+### clara hooks install
+
+Have git run clara sync after each commit and merge.
+
+```
+clara hooks install
+```
+
+Writes post-commit and post-merge hooks into this repository's git hooks folder, which its worktrees share. After each commit, and each merge or pull, they run `clara sync --no-pull --no-commit --quiet`: the board links what was committed and closes what merged at once, and what they record waits in .clara until `clara sync` commits it. They never pull, commit or push, do nothing inside an agent's run, and use the project's own Clara in node_modules, else one on the PATH, else nothing. Clara changes only hooks it wrote: a hook of another tool's, or a hooks folder set by core.hooksPath, is refused with the line to add there yourself. Running it again brings Clara's hooks up to date.
+
+```sh
+clara hooks install
+clara hooks install --json
+```
+
+### clara hooks remove
+
+Take away the git hooks clara hooks install wrote.
+
+```
+clara hooks remove
+```
+
+Deletes the post-commit and post-merge hooks Clara wrote, and only those: a hook another tool wrote is left as it is. The board keeps everything they recorded.
+
+```sh
+clara hooks remove
+```
 
 ## Numbers
 

@@ -1043,6 +1043,10 @@ const scorecard: Custom = async (context, input) =>
   (await import('./insights.js')).scorecard(context, input);
 
 const sync: Custom = async (context, input) => (await import('./sync.js')).sync(context, input);
+const hooksInstall: Custom = async (context, input) =>
+  (await import('./hooks.js')).hooksInstall(context, input);
+const hooksRemove: Custom = async (context, input) =>
+  (await import('./hooks.js')).hooksRemove(context, input);
 
 const plan: Custom = async (context, input) => {
   // Loaded when used: it carries the conductor, which no other command here needs.
@@ -1071,6 +1075,8 @@ export const CUSTOM: Record<string, Custom> = {
   trust,
   verify,
   sync,
+  'hooks install': hooksInstall,
+  'hooks remove': hooksRemove,
   setup,
   mcp,
   serve,

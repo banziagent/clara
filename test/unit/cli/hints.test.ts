@@ -33,6 +33,11 @@ const NOT_COMMANDS: ReadonlyArray<{ file: string; text: string; why: string }> =
     why: 'prose in the main help, about running bare `clara`',
   },
   {
+    file: 'cli/hooks.ts',
+    text: 'command -v clara',
+    why: 'the git hook asks the shell whether a clara is on the PATH',
+  },
+  {
     file: 'cli/completion.ts',
     text: 'clara clara-pm',
     why: 'the completion scripts register both program names',

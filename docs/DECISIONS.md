@@ -1192,3 +1192,48 @@ app's merge (M8) knows the difference.
 - Reading `git log --all`. It includes stashes and notes, which are nobody's work.
 - Rebuilding the links from scratch on each sync without events. Then a reopened ticket would
   be closed again by the commit that closed it the first time.
+
+### D-130. Hooks record what git did and leave committing to sync
+
+**What.** `clara hooks install` writes two POSIX sh hooks, `post-commit` and `post-merge`, into
+the folder `git rev-parse --git-path hooks` names, which every worktree of the repository
+shares. Each runs `clara sync --no-pull --no-commit --quiet`: it links the new commit and its
+branch to their tickets and closes what a merge brought onto the base branch, and changes
+nothing but `.clara`. It never pulls, commits or pushes. It finds the project's own Clara in
+`node_modules/.bin` first, as the lockfile pins it, then one on the PATH, and otherwise does
+nothing. It does nothing while sync itself commits or pulls (`CLARA_SYNCING`), inside an agent's
+run (`CLARA_RUN`: the conductor answers for what a run does to the board), or where there is no
+board. Its exit never stops git; when sync fails it prints one line that says to run
+`clara sync`, so a broken board is not hidden. A line in each hook marks it as Clara's; install
+writes only hooks that are missing or marked, refuses before writing anything when any one is
+another tool's, and refuses outright when `core.hooksPath` hands hooks to another tool, saying
+the line to add there. `clara hooks remove` takes away only marked hooks. Both are for a person.
+
+`clara sync`'s pull now carries the board's waiting changes across it. Hooks and every command
+leave changes in `.clara` uncommitted, and `git pull --ff-only` refuses whenever a pulled commit
+touches a file with changes, which the month's activity log nearly always is. So when nothing
+outside `.clara` has changes, sync pulls with `--autostash`; `.clara/.gitattributes` merges the
+activity log by union, so both sides' lines stay. Git exits 0 even when reapplying the stash
+conflicts, so sync asks git for conflicted files after the pull and, if there are any, fails with
+their names and the steps to settle them; git keeps the stash. When a person has their own
+uncommitted work, sync never stashes it: the plain fast-forward runs and says what git said.
+
+**Why.** D12 asks for hooks that run sync "quietly after commits and merges". A hook that
+committed would make a commit the person did not make after each of theirs, double the history,
+and race with their next command. Recording only keeps the person's history theirs and makes
+`clara sync` the one place that commits. The guards follow from what runs the hooks: sync's own
+commit would set them off again, and an agent's run already writes its own record.
+
+**Rejected.**
+- Committing the board in the hook. It doubles the commits, and a commit the person did not ask
+  for lands on their branch.
+- A `pre-commit` hook that stages `.clara` into the person's commit. It mixes board changes into
+  unrelated commits and runs before the commit it should read exists.
+- `post-checkout` and `post-rewrite` hooks. A checkout changes no history, and a rebase's new
+  commits are linked by the next sync that sees them.
+- Chaining or overwriting a hook another tool wrote. Clara cannot know what that hook expects,
+  and a person who uses husky or lefthook adds one line where they manage hooks.
+- Running sync in the background from the hook. The person's next command would race with it on
+  the same files.
+- Stashing a person's own uncommitted work across the pull. Sync changes the board, not their
+  work.

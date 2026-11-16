@@ -1005,6 +1005,24 @@ export const COMMANDS: readonly CommandSpec[] = [
     ],
   },
   {
+    name: 'hooks install',
+    group: 'Git',
+    summary: 'Have git run clara sync after each commit and merge',
+    description:
+      "Writes post-commit and post-merge hooks into this repository's git hooks folder, which its worktrees share. After each commit, and each merge or pull, they run `clara sync --no-pull --no-commit --quiet`: the board links what was committed and closes what merged at once, and what they record waits in .clara until `clara sync` commits it. They never pull, commit or push, do nothing inside an agent's run, and use the project's own Clara in node_modules, else one on the PATH, else nothing. Clara changes only hooks it wrote: a hook of another tool's, or a hooks folder set by core.hooksPath, is refused with the line to add there yourself. Running it again brings Clara's hooks up to date.",
+    uses: [],
+    examples: ['clara hooks install', 'clara hooks install --json'],
+  },
+  {
+    name: 'hooks remove',
+    group: 'Git',
+    summary: 'Take away the git hooks clara hooks install wrote',
+    description:
+      'Deletes the post-commit and post-merge hooks Clara wrote, and only those: a hook another tool wrote is left as it is. The board keeps everything they recorded.',
+    uses: [],
+    examples: ['clara hooks remove'],
+  },
+  {
     name: 'stats',
     group: 'Numbers',
     op: 'insights.flow',
