@@ -1023,6 +1023,27 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara hooks remove'],
   },
   {
+    name: 'badge',
+    group: 'Git',
+    summary: "Draw the sprint's progress as an SVG badge for a README",
+    description:
+      "Prints an SVG badge of the active sprint, such as `Sprint 3 | 12 of 20 points`: the points done of all the points in it, or its tickets done of all its tickets when none has points. Name a sprint to draw that one instead. With no sprint running, it counts the open tickets. Blue means a sprint is running, green that all its work is done, grey neither. The text is the board's, cut and escaped, and the badge names itself to screen readers. --out writes it to a file in the repository instead, which a redirect in some Windows shells would not write as UTF-8.",
+    args: [{ key: 'sprint', optional: true }],
+    uses: ['sprint.show', 'ticket.list'],
+    flags: [
+      {
+        key: 'out',
+        kind: 'text',
+        description: 'Write the badge to this file, inside the repository, instead of printing it.',
+      },
+    ],
+    examples: [
+      'clara badge --out docs/badge.svg',
+      'clara badge > badge.svg',
+      'clara badge 3 --json',
+    ],
+  },
+  {
     name: 'stats',
     group: 'Numbers',
     op: 'insights.flow',

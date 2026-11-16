@@ -21,7 +21,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
 - **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
-- **Git:** [`sync`](#clara-sync), [`hooks install`](#clara-hooks-install), [`hooks remove`](#clara-hooks-remove)
+- **Git:** [`sync`](#clara-sync), [`hooks install`](#clara-hooks-install), [`hooks remove`](#clara-hooks-remove), [`badge`](#clara-badge)
 - **Numbers:** [`stats`](#clara-stats), [`forecast`](#clara-forecast), [`scorecard`](#clara-scorecard)
 
 ## Global flags
@@ -1708,6 +1708,28 @@ Deletes the post-commit and post-merge hooks Clara wrote, and only those: a hook
 ```sh
 clara hooks remove
 ```
+
+### clara badge
+
+Draw the sprint's progress as an SVG badge for a README.
+
+```
+clara badge [sprint] [flags]
+```
+
+Prints an SVG badge of the active sprint, such as `Sprint 3 | 12 of 20 points`: the points done of all the points in it, or its tickets done of all its tickets when none has points. Name a sprint to draw that one instead. With no sprint running, it counts the open tickets. Blue means a sprint is running, green that all its work is done, grey neither. The text is the board's, cut and escaped, and the badge names itself to screen readers. --out writes it to a file in the repository instead, which a redirect in some Windows shells would not write as UTF-8.
+
+| Flag | What it does |
+| --- | --- |
+| `--out <text>` | Write the badge to this file, inside the repository, instead of printing it. |
+
+```sh
+clara badge --out docs/badge.svg
+clara badge > badge.svg
+clara badge 3 --json
+```
+
+Runs `sprint.show`, `ticket.list`.
 
 ## Numbers
 

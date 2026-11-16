@@ -1237,3 +1237,29 @@ commit would set them off again, and an agent's run already writes its own recor
   the same files.
 - Stashing a person's own uncommitted work across the pull. Sync changes the board, not their
   work.
+
+### D-131. The badge is drawn by Clara, from the board, with no service
+
+**What.** `clara badge [sprint]` prints a flat SVG badge, 20 pixels high: the active sprint's
+name and its points done of all its points ("Sign-in week | 3 of 5 points"), or its tickets
+when none has points, or "tickets | 2 open" when no sprint is running. Blue means a sprint is
+running, green that all its work is done, grey neither; white text passes AA on each.
+`--out <file>` writes it to a file inside the repository and nowhere else. The drawing is a pure
+function in `library/export/badge.ts`, so the static board (D-132) and the Action draw the same
+badge. Text is measured with Verdana's widths and each text is held to its measured length with
+`textLength`, so a viewer without Verdana still fits it in its box. A sprint's name is cut to
+forty characters, stripped of control characters and the marks that reorder text, and escaped.
+The SVG has `role="img"`, an `aria-label` and a `<title>` that say what it shows.
+
+**Why.** D12 asks for "an SVG such as "sprint 3: 12 of 20 points"". A README badge is the board's
+one view that strangers see, so it must be right with no server: it is a file a workflow commits
+or publishes with the static board. A sprint name is written by anyone with commit access, and
+an SVG is markup, so its text is treated as hostile like any ticket's.
+
+**Rejected.**
+- Pointing at a badge service with the numbers in the URL. It sends the board to a third party
+  and breaks Clara's promise of no network calls but the ones the user configured.
+- Measuring text with a font library. It would be the first runtime dependency for one badge.
+- Printing to a redirect only. PowerShell 5 writes a redirect as UTF-16, which browsers refuse
+  as SVG; `--out` writes UTF-8 on every platform.
+- An MCP tool for it. Agents have no README to put it in, and the tool count stays under twenty.

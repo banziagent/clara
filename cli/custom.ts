@@ -1043,6 +1043,7 @@ const scorecard: Custom = async (context, input) =>
   (await import('./insights.js')).scorecard(context, input);
 
 const sync: Custom = async (context, input) => (await import('./sync.js')).sync(context, input);
+const badge: Custom = async (context, input) => (await import('./badge.js')).badge(context, input);
 const hooksInstall: Custom = async (context, input) =>
   (await import('./hooks.js')).hooksInstall(context, input);
 const hooksRemove: Custom = async (context, input) =>
@@ -1077,6 +1078,7 @@ export const CUSTOM: Record<string, Custom> = {
   sync,
   'hooks install': hooksInstall,
   'hooks remove': hooksRemove,
+  badge,
   setup,
   mcp,
   serve,
