@@ -134,3 +134,12 @@ export const BUILT_VIEWS: readonly ViewEntry[] = [
     listed: false,
   },
 ];
+
+/**
+ * The views a snapshot of the board can show (D-132). The rest need a server or someone on
+ * the board: review reads a branch's changes, runs and the idea view start and steer agents,
+ * settings changes the board, and what needs you is asked for the person signed in.
+ */
+export const SNAPSHOT_VIEWS: readonly ViewEntry[] = BUILT_VIEWS.filter((view) =>
+  ['board', 'backlog', 'sprint', 'graph', 'activity', 'docs', 'insights'].includes(view.name),
+);

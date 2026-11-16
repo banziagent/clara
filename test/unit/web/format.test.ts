@@ -17,6 +17,7 @@ import {
   spans,
   stampTime,
   statusLabel,
+  utcStamp,
 } from '../../../web/lib/format.js';
 import { HUES, hueOf } from '../../../web/lib/hue.js';
 import type { Choice } from '../../../web/state/ui.js';
@@ -77,6 +78,9 @@ describe('format', () => {
     expect(relativeTime('not a time', NOW)).toBe('not a time');
     expect(shortDate('2026-11-17')).toBe('17 Nov 2026');
     expect(shortDate('soon')).toBe('soon');
+    expect(utcStamp('2026-11-19T09:05:42Z')).toBe('19 Nov 2026, 09:05');
+    expect(utcStamp('2026-11-19T23:30:00-02:00')).toBe('20 Nov 2026, 01:30');
+    expect(utcStamp('not a time')).toBe('not a time');
     expect(dateSpan('2026-11-16', '2026-11-20')).toBe('16–20 Nov 2026');
     expect(dateSpan('2026-11-28', '2026-12-04')).toBe('28 Nov – 4 Dec 2026');
     expect(dateSpan('2026-12-29', '2027-01-09')).toBe('29 Dec 2026 – 9 Jan 2027');

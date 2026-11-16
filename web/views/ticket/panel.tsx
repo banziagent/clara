@@ -19,7 +19,7 @@ import { AlertIcon, CloseIcon, StatusIcon } from '../../icons.js';
 import { actorName, criteriaMet, isAgent, shortDate, statusLabel } from '../../lib/format.js';
 import { criteriaOf, splitHandoff } from '../../lib/ticket-text.js';
 import { answerTicket, archiveTicket, saveBody, updateTicket } from '../../state/actions.js';
-import { useClara } from '../../state/context.js';
+import { canChange, useClara } from '../../state/context.js';
 import { isRefusal } from '../../state/store.js';
 import { useReading } from '../reading.js';
 import { CodeLinks, hasCode } from './code.js';
@@ -148,7 +148,7 @@ function Question({ card }: { card: Card }) {
       ) : (
         <Markdown text={question} class="panel-callout-text" />
       )}
-      {me === undefined || isAgent(me) ? (
+      {!canChange(clara) ? null : me === undefined || isAgent(me) ? (
         <p class="panel-none">Only a person answers a question.</p>
       ) : (
         <Reply
@@ -461,6 +461,8 @@ export function TicketPanel({ id }: { id: string }) {
   }
 
   const live = card !== undefined;
+  // A ticket can be edited only while it is on a board that can be changed.
+  const editable = live && canChange(clara);
   const body = saved?.id === id ? saved.body : read;
   const timelineValue = timeline === undefined || isRefusal(timeline) ? undefined : timeline;
   const events = timelineValue?.events.slice().reverse();
@@ -480,7 +482,7 @@ export function TicketPanel({ id }: { id: string }) {
         {close}
       </header>
       <div class="panel-body">
-        <Title front={front} live={live} />
+        <Title front={front} live={editable} />
         {live ? null : (
           <div class="panel-note">
             <p>
@@ -488,7 +490,7 @@ export function TicketPanel({ id }: { id: string }) {
                 ? 'This ticket is archived. It keeps its history and can come back to the board.'
                 : 'This ticket is not on the board.'}
             </p>
-            {detail?.archived === true ? (
+            {detail?.archived === true && canChange(clara) ? (
               <Button size="sm" onClick={() => void archiveTicket(clara, front.id, false)}>
                 Restore
               </Button>
@@ -502,14 +504,14 @@ export function TicketPanel({ id }: { id: string }) {
           key={front.id}
           front={front}
           body={body}
-          live={live}
+          live={editable}
           onBody={(next) => setSaved(next === undefined ? undefined : { id, body: next })}
         />
         <section class="panel-section" aria-labelledby={`${id}-links`}>
           <h3 class="panel-section-title" id={`${id}-links`}>
             Dependencies
           </h3>
-          <Links front={front} detail={detail} live={live} />
+          <Links front={front} detail={detail} live={editable} />
         </section>
         {hasCode(detail?.code) ? (
           <section class="panel-section" aria-labelledby={`${id}-code`}>
@@ -524,9 +526,9 @@ export function TicketPanel({ id }: { id: string }) {
             Activity
           </h3>
           <Timeline events={events} more={timelineValue?.more === true} />
-          {card === undefined ? null : <CommentBox key={card.id} card={card} />}
+          {card === undefined || !editable ? null : <CommentBox key={card.id} card={card} />}
         </section>
-        {live ? (
+        {editable ? (
           <footer class="panel-footer">
             <Button
               size="sm"

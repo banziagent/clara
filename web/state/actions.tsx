@@ -15,7 +15,7 @@ import {
   type Status,
   statusLabel,
 } from '../lib/format.js';
-import type { Clara } from './context.js';
+import { type Clara, canChange } from './context.js';
 import { isRefusal } from './store.js';
 import type { Choice } from './ui.js';
 
@@ -358,8 +358,12 @@ const PICKERS: Record<
   },
 };
 
-/** Opens a picker for one ticket. Says nothing and opens nothing when the ticket is gone. */
+/**
+ * Opens a picker for one ticket. Says nothing and opens nothing when the ticket is gone, or
+ * when the board cannot be changed: every picker here changes the ticket.
+ */
 export function openPicker(clara: Clara, kind: PickerKind, id: string): boolean {
+  if (!canChange(clara)) return false;
   const card = clara.store.byId.value.get(id);
   if (card === undefined) return false;
   const picker = PICKERS[kind];

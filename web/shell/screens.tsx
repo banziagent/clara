@@ -5,6 +5,7 @@
  */
 import type { ComponentChildren } from 'preact';
 import { AlertIcon, InfoIcon, LockIcon } from '../icons.js';
+import { utcStamp } from '../lib/format.js';
 import { useClara } from '../state/context.js';
 
 function Screen({
@@ -78,11 +79,29 @@ export function Banners() {
   const problems = store.board.value?.problems ?? [];
   const problem = store.problem.value;
   const simulation = store.simulation.value;
-  if (!offline && problems.length === 0 && problem === undefined && simulation === undefined) {
+  const snapshot = store.readOnly;
+  if (
+    !offline &&
+    problems.length === 0 &&
+    problem === undefined &&
+    simulation === undefined &&
+    snapshot === undefined
+  ) {
     return null;
   }
   return (
     <div class="banners">
+      {snapshot === undefined ? null : (
+        // In UTC, so every reader of the same snapshot reads the same moment.
+        <p class="banner banner-snapshot" role="note">
+          <InfoIcon size={14} />
+          <span>
+            A snapshot of the board as it stood on {utcStamp(snapshot.at)} UTC
+            {snapshot.commit === undefined ? null : <>, at commit {snapshot.commit.slice(0, 7)}</>}.
+            It changes when the board is exported again.
+          </span>
+        </p>
+      )}
       {simulation === undefined ? null : (
         <p class="banner banner-simulation" role="note">
           <InfoIcon size={14} />

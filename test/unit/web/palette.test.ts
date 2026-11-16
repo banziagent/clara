@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { filterChoices } from '../../../web/lib/choices.js';
 import { paletteChoices } from '../../../web/shell/palette.js';
-import { BUILT_VIEWS } from '../../../web/views/index.js';
+import { BUILT_VIEWS, SNAPSHOT_VIEWS } from '../../../web/views/index.js';
 import { board, card, fakePage, flush } from './fakes.js';
 
 let stop: (() => void) | undefined;
@@ -41,6 +41,21 @@ describe('paletteChoices', () => {
     expect(hints['action-shortcuts']).toBe('?');
     expect(hints['action-needs']).toBe('n');
     expect(choices.find((choice) => choice.id === 'view-board')?.current).toBe(true);
+  });
+
+  it('offers no new ticket on a snapshot, and still offers the views, the keys and the tickets', async () => {
+    const page = fakePage(board([card('CLA-1')]), () => ({}), {
+      readOnly: { at: '2026-11-19T09:30:00Z' },
+    });
+    stop = page.stop;
+    await flush();
+    const ids = paletteChoices(page.clara, SNAPSHOT_VIEWS).map((choice) => choice.id);
+    expect(ids).not.toContain('action-add');
+    expect(ids).not.toContain('action-needs');
+    expect(ids).not.toContain('view-settings');
+    expect(ids).toEqual(
+      expect.arrayContaining(['view-board', 'view-docs', 'action-shortcuts', 'ticket-CLA-1']),
+    );
   });
 
   it('leaves out what needs you on a page without that view', async () => {

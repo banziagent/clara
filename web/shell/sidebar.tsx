@@ -15,6 +15,7 @@ const CONNECTION_WORDS = {
   live: 'Live',
   offline: 'Reconnecting…',
   locked: 'Locked',
+  snapshot: 'Snapshot',
 } as const;
 
 const NEXT_THEME: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' };

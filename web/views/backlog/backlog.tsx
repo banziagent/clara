@@ -27,7 +27,7 @@ import {
 } from '../../lib/format.js';
 import { isTyping } from '../../shell/keys.js';
 import { assignees, moveChange } from '../../state/actions.js';
-import { type Clara, useClara } from '../../state/context.js';
+import { type Clara, canChange, useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
 import { isRefusal } from '../../state/store.js';
 import type { Choice } from '../../state/ui.js';
@@ -253,6 +253,7 @@ const BULK_PICKERS: { field: BulkField; label: string; title: string; placeholde
 export function BacklogView() {
   const clara = useClara();
   const { store, router, ui } = clara;
+  const changes = canChange(clara);
   const board = store.board.value;
   const query = (router.route.value.params.q ?? '').trim();
   const filter = useFilter(clara, query, board?.version);
@@ -279,7 +280,10 @@ export function BacklogView() {
     () => (carried === undefined ? groups : placeCarried(groups, carried.id, carried.spot)),
     [groups, carried],
   );
-  const layout = useMemo(() => layOut(shown, folded, sizes), [shown, folded, sizes]);
+  const layout = useMemo(
+    () => layOut(shown, folded, sizes, changes),
+    [shown, folded, sizes, changes],
+  );
   const order = useMemo(
     () => layout.items.flatMap((item) => (item.kind === 'row' ? [item.card.id] : [])) as string[],
     [layout],
@@ -425,7 +429,9 @@ export function BacklogView() {
       }
       return;
     }
-    if (event.key === ' ') {
+    // On a board that cannot be changed nothing is picked up or chosen, and Space opens the
+    // ticket as Enter does, as it would any button.
+    if (event.key === ' ' && changes) {
       event.preventDefault();
       const spot = spotOf(groups, card.id);
       if (spot === undefined) return;
@@ -433,10 +439,10 @@ export function BacklogView() {
       say(
         `Picked up ${card.id}, in ${place(spot, card.id)}. Arrow keys move it, Space drops it, Escape puts it back.`,
       );
-    } else if (event.key === 'Enter') {
+    } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       router.openTicket(card.id);
-    } else if (event.key === 'x') {
+    } else if (event.key === 'x' && changes) {
       event.preventDefault();
       toggle(card.id, event.shiftKey);
     } else if (
@@ -458,7 +464,8 @@ export function BacklogView() {
   };
 
   const onRowPointer = (event: TargetedPointerEvent<HTMLDivElement>, card: Card) => {
-    if (carried !== undefined || root.current === null) return;
+    // A row on a board that cannot be changed is only clicked open, never dragged.
+    if (!changes || carried !== undefined || root.current === null) return;
     pressCard<Spot>(
       event,
       card.id,
@@ -507,20 +514,27 @@ export function BacklogView() {
   if (!listed) {
     return (
       <div class="backlog backlog-empty">
-        <EmptyState
-          title="Nothing planned yet"
-          action={
-            <Button
-              kind="primary"
-              icon={<PlusIcon />}
-              onClick={() => (ui.creating.value = { status: 'backlog' })}
-            >
-              Add a ticket
-            </Button>
-          }
-        >
-          The backlog lists the work to do, ranked and grouped by sprint.
-        </EmptyState>
+        {changes ? (
+          <EmptyState
+            title="Nothing planned yet"
+            action={
+              <Button
+                kind="primary"
+                icon={<PlusIcon />}
+                onClick={() => (ui.creating.value = { status: 'backlog' })}
+              >
+                Add a ticket
+              </Button>
+            }
+          >
+            The backlog lists the work to do, ranked and grouped by sprint.
+          </EmptyState>
+        ) : (
+          <EmptyState title="Nothing planned yet">
+            The backlog lists the work to do, ranked and grouped by sprint. The board’s people plan
+            it with <code>clara</code> in its repository, and the next export shows it here.
+          </EmptyState>
+        )}
       </div>
     );
   }
@@ -559,9 +573,11 @@ export function BacklogView() {
             is shown.
           </p>
         )}
-        <Button size="sm" icon={<PlusIcon size={14} />} class="backlog-new" onClick={addSprint}>
-          Add a sprint
-        </Button>
+        {changes ? (
+          <Button size="sm" icon={<PlusIcon size={14} />} class="backlog-new" onClick={addSprint}>
+            Add a sprint
+          </Button>
+        ) : null}
       </div>
       {chosen.length === 0 ? null : (
         <section class="backlog-bulk" aria-label="Edit the chosen tickets">
@@ -612,7 +628,7 @@ export function BacklogView() {
                       ...(item.card.id === after ? { drop: 'after' as const } : {}),
                       onKey: onRowKey,
                       onPointer: onRowPointer,
-                      onChoose: toggle,
+                      onChoose: changes ? toggle : undefined,
                     }
                   : undefined
               }
@@ -634,7 +650,8 @@ interface RowProps {
   drop?: 'before' | 'after';
   onKey(event: TargetedKeyboardEvent<HTMLDivElement>, card: Card): void;
   onPointer(event: TargetedPointerEvent<HTMLDivElement>, card: Card): void;
-  onChoose(id: string, range: boolean): void;
+  /** Chooses the row for editing with others; none on a board that cannot be changed. */
+  onChoose: ((id: string, range: boolean) => void) | undefined;
 }
 
 /** One line of the list, placed where the layout says. */
@@ -758,16 +775,18 @@ function Row({
   if (drop !== undefined) classes.push(`backlog-drop-${drop}`);
   return (
     <div class={classes.join(' ')} style={style} data-row={card.id}>
-      <label class="backlog-pick">
-        <input
-          type="checkbox"
-          class="backlog-check"
-          checked={chosen}
-          tabIndex={tabbable ? 0 : -1}
-          aria-label={`Choose ${card.id}`}
-          onClick={(event) => onChoose(card.id, event.shiftKey)}
-        />
-      </label>
+      {onChoose === undefined ? null : (
+        <label class="backlog-pick">
+          <input
+            type="checkbox"
+            class="backlog-check"
+            checked={chosen}
+            tabIndex={tabbable ? 0 : -1}
+            aria-label={`Choose ${card.id}`}
+            onClick={(event) => onChoose(card.id, event.shiftKey)}
+          />
+        </label>
+      )}
       {/* biome-ignore lint/a11y/useSemanticElements: a row holds a title, chips and a mark, and is dragged; a button cannot hold all of it. */}
       <div
         class="backlog-face"

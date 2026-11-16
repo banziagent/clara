@@ -78,9 +78,10 @@ export interface BoardProblem {
 
 /**
  * Where the page stands with the board: still connecting, following it live, cut off and
- * trying again, or turned away because the key is not this server's.
+ * trying again, turned away because the key is not this server's, or showing a snapshot that
+ * never changes (D-132).
  */
-export type Connection = 'connecting' | 'live' | 'offline' | 'locked';
+export type Connection = 'connecting' | 'live' | 'offline' | 'locked' | 'snapshot';
 
 export interface Follower {
   board(board: BoardValue): void;

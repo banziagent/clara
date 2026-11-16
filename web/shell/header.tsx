@@ -17,7 +17,7 @@ import {
   type Suggestions,
   suggest,
 } from '../lib/suggest.js';
-import { useClara } from '../state/context.js';
+import { canChange, useClara } from '../state/context.js';
 import { formatRoute } from '../state/router.js';
 import type { ViewEntry } from '../views/registry.js';
 
@@ -192,7 +192,8 @@ function Counter({ views }: { views: readonly ViewEntry[] }) {
 }
 
 export function Header({ views }: { views: readonly ViewEntry[] }) {
-  const { router, ui } = useClara();
+  const clara = useClara();
+  const { router, ui } = clara;
   const route = router.route.value;
   const view = views.find((entry) => entry.name === route.view) ?? views[0];
   return (
@@ -224,17 +225,19 @@ export function Header({ views }: { views: readonly ViewEntry[] }) {
             <Kbd>K</Kbd>
           </span>
         </button>
-        <Button
-          kind="primary"
-          size="sm"
-          icon={<PlusIcon size={14} />}
-          aria-label="Add ticket"
-          onClick={() => {
-            ui.creating.value = {};
-          }}
-        >
-          <span class="add-label">Add ticket</span>
-        </Button>
+        {canChange(clara) ? (
+          <Button
+            kind="primary"
+            size="sm"
+            icon={<PlusIcon size={14} />}
+            aria-label="Add ticket"
+            onClick={() => {
+              ui.creating.value = {};
+            }}
+          >
+            <span class="add-label">Add ticket</span>
+          </Button>
+        ) : null}
       </div>
     </header>
   );

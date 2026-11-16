@@ -11,7 +11,7 @@ import { StatusIcon } from '../icons.js';
 import { isAgent } from '../lib/format.js';
 import { askWhat } from '../lib/runs.js';
 import { answerAsk } from '../state/actions.js';
-import { useClara } from '../state/context.js';
+import { canChange, useClara } from '../state/context.js';
 import { Actor, Button, Hidden, Time } from './ui.js';
 
 export function AskItem({ ask }: { ask: Ask }) {
@@ -45,7 +45,8 @@ export function AskItem({ ask }: { ask: Ask }) {
         <Hidden>{ask.tool}: </Hidden>
         {askWhat(ask)}
       </pre>
-      {me === undefined || isAgent(me) ? (
+      {/* On a board that cannot be changed, nobody answers here, so neither is shown. */}
+      {!canChange(clara) ? null : me === undefined || isAgent(me) ? (
         <p class="need-note">Only a person answers what an agent asks.</p>
       ) : (
         <div class="ask-actions">

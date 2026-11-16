@@ -1,16 +1,17 @@
 /**
  * A ticket's fields in the panel, each changed where it is shown: status, holder and priority
  * through the same pickers as `s`, `a` and `p`; the rest in place. Every change shows on the
- * card at once and comes with an undo. An archived ticket's fields only show.
+ * card at once and comes with an undo. An archived ticket's fields only show, and on a board
+ * that cannot be changed every field is plain text.
  */
 import type { ComponentChildren } from 'preact';
 import { TICKET_TYPES } from '../../../library/model/types.js';
 import type { Card } from '../../client/types.js';
 import { Chip, Hidden, Mark } from '../../components/ui.js';
 import { CloseIcon, PriorityIcon, StatusIcon } from '../../icons.js';
-import { actorName, isAgent, priorityLabel, statusLabel } from '../../lib/format.js';
+import { actorName, isAgent, priorityLabel, shortDate, statusLabel } from '../../lib/format.js';
 import { openPicker, type PickerKind, updateTicket } from '../../state/actions.js';
-import { type Clara, useClara } from '../../state/context.js';
+import { type Clara, canChange, useClara } from '../../state/context.js';
 import { InlineInput, InlineSelect } from './inline.js';
 import type { Front } from './panel.js';
 
@@ -150,8 +151,97 @@ function Labels({ front, live, known }: { front: Front; live: boolean; known: re
   );
 }
 
+/** A value as text, cut short rather than widening the row; or "None". */
+function Value({ text }: { text: string | undefined }) {
+  if (text === undefined || text === '') return <span class="prop-none">None</span>;
+  return (
+    <span class="prop-static">
+      <span class="prop-text">{text}</span>
+    </span>
+  );
+}
+
+const typeWord = (type: string) => type.charAt(0).toUpperCase() + type.slice(1);
+
+/**
+ * The fields on a board that cannot be changed: the same rows, each value as text, so none
+ * looks like a control that would change it.
+ */
+function ReadFields({ front }: { front: Front }) {
+  const { store } = useClara();
+  const board = store.board.value;
+  const holder = front.assignee;
+  const sprint = board?.sprints.find((one) => one.id === front.sprint);
+  const epic = front.epic === undefined ? undefined : store.byId.value.get(front.epic);
+  const release = board?.releases.find((one) => one.id === front.release);
+  return (
+    <div class="props">
+      <Row label="Status">
+        <span class="prop-static">
+          <StatusIcon status={front.status} size={14} />
+          {statusLabel(front.status)}
+        </span>
+      </Row>
+      <Row label="Assignee">
+        <span class="prop-static">
+          {holder === undefined ? null : <Mark actor={holder} size="sm" />}
+          {holder === undefined ? 'Nobody' : actorName(holder)}
+          {holder !== undefined && isAgent(holder) ? <Hidden> (agent)</Hidden> : null}
+        </span>
+      </Row>
+      <Row label="Priority">
+        <span class="prop-static">
+          <PriorityIcon priority={front.priority} size={14} />
+          {priorityLabel(front.priority)}
+        </span>
+      </Row>
+      <Row label="Type">
+        <Value text={typeWord(front.type)} />
+      </Row>
+      <Row label="Points">
+        <Value text={front.points === undefined ? undefined : String(front.points)} />
+      </Row>
+      <Row label="Labels">
+        <Labels front={front} live={false} known={[]} />
+      </Row>
+      <Row label="Sprint">
+        <Value
+          text={
+            sprint === undefined
+              ? front.sprint
+              : `${sprint.id} · ${sprint.name}${sprint.status === 'active' ? ' (active)' : ''}`
+          }
+        />
+      </Row>
+      {front.type === 'epic' ? null : (
+        <Row label="Epic">
+          <Value text={epic === undefined ? front.epic : `${epic.id} · ${epic.title}`} />
+        </Row>
+      )}
+      <Row label="Release">
+        <Value
+          text={release?.name === undefined ? front.release : `${release.id} · ${release.name}`}
+        />
+      </Row>
+      <Row label="Due">
+        <Value text={front.due === undefined ? undefined : shortDate(front.due)} />
+      </Row>
+      <Row label="Parent">
+        <Value text={front.parent} />
+      </Row>
+      <Row label="Branch">
+        <Value text={front.branch} />
+      </Row>
+      <Row label="Pull request">
+        <Value text={front.pr} />
+      </Row>
+    </div>
+  );
+}
+
 export function Fields({ front, live }: { front: Front; live: boolean }) {
   const clara = useClara();
+  if (!canChange(clara)) return <ReadFields front={front} />;
   const { store } = clara;
   const board = store.board.value;
   const id = front.id;
@@ -254,7 +344,7 @@ export function Fields({ front, live }: { front: Front; live: boolean }) {
           disabled={!live}
           options={TICKET_TYPES.map((type) => ({
             value: type,
-            label: type.charAt(0).toUpperCase() + type.slice(1),
+            label: typeWord(type),
           }))}
           onSave={(type) => saveField(clara, front, 'type', type, `${id} is now a ${type}.`)}
         />

@@ -77,7 +77,27 @@ export interface StoreOptions {
   inboxMs?: number;
   /** How often the runs are asked again while one is going. */
   runsMs?: number;
+  /**
+   * A board that cannot be changed from this page, as the static board `clara export --static`
+   * writes (D-132): nothing is asked of a person here, and every change is refused.
+   */
+  readOnly?: ReadOnlyBoard;
 }
+
+/** A board shown as it stood at one moment, and changed only in its repository. */
+export interface ReadOnlyBoard {
+  /** When it was taken, as an ISO timestamp. */
+  at: string;
+  /** The commit it was taken at, when it was taken in a git repository. */
+  commit?: string;
+}
+
+/** What a change on a read-only board is answered with. */
+export const READ_ONLY_REFUSAL = {
+  code: 'READ_ONLY',
+  message: 'This board is a snapshot, so nothing on it can be changed here.',
+  hint: 'Change the board with clara in its repository; the next export shows it.',
+} as const;
 
 /** What the live region says about other people's and agents' changes. */
 const ANNOUNCED = new Set([
@@ -135,6 +155,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
   const announceMs = options.announceMs ?? 2000;
   const inboxMs = options.inboxMs ?? 300;
   const runsMs = options.runsMs ?? 2000;
+  const readOnly = options.readOnly;
 
   const board: Signal<BoardValue | undefined> = signal(undefined);
   const connection: Signal<Connection> = signal('connecting');
@@ -339,6 +360,8 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
       remember(next.version);
       settleWaiting();
     });
+    // A read-only board asks nothing of whoever reads it, and keeps no runs.
+    if (readOnly !== undefined) return;
     askInbox();
     askRuns();
   }
@@ -393,7 +416,8 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     });
     client.session().then(
       (session) => {
-        me.value = session.actor;
+        // Whoever reads a read-only board is nobody on it.
+        if (readOnly === undefined) me.value = session.actor;
         serverVersion.value = session.version;
         simulation.value = session.simulation;
       },
@@ -453,6 +477,12 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     steps: readonly Step[],
     opts: ActOptions = {},
   ): Promise<Answer<unknown>[] | CallError> {
+    if (readOnly !== undefined) {
+      const { code, message, hint } = READ_ONLY_REFUSAL;
+      const refusal = new CallError(code, message, hint, 0);
+      if (opts.quiet !== true) notify({ tone: 'error', message, hint });
+      return refusal;
+    }
     const token = nextToken++;
     if (opts.optimistic !== undefined && opts.optimistic.length > 0) lay(opts.optimistic, token);
     const answers: Answer<unknown>[] = [];
@@ -512,6 +542,8 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
 
   return {
     board,
+    /** Set when nothing on this board can be changed from the page (D-132). */
+    readOnly,
     connection,
     /**
      * The board's settings, or the ones a change made on this page was answered with while

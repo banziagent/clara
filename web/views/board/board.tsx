@@ -19,7 +19,7 @@ import {
 } from '../../lib/format.js';
 import { isTyping } from '../../shell/keys.js';
 import { moveChange } from '../../state/actions.js';
-import { type Clara, useClara } from '../../state/context.js';
+import { type Clara, canChange, useClara } from '../../state/context.js';
 import { useFilter } from '../filter.js';
 import { BoardCard } from './card.js';
 import { type DragTarget, pressCard } from './drag.js';
@@ -135,6 +135,7 @@ function dropCard(
 export function BoardView() {
   const clara = useClara();
   const { store, router, ui } = clara;
+  const changes = canChange(clara);
   const params = router.route.value.params;
   const query = (params.q ?? '').trim();
   const grouping = groupingOf(params.group);
@@ -280,7 +281,9 @@ export function BoardView() {
       }
       return;
     }
-    if (event.key === ' ') {
+    // On a board that cannot be changed nothing is picked up, and Space opens the card as
+    // Enter does, as it would any button.
+    if (event.key === ' ' && changes) {
       event.preventDefault();
       const spot = spotOf(laid, card.id);
       if (spot === undefined) return;
@@ -288,7 +291,7 @@ export function BoardView() {
       say(
         `Picked up ${card.id}, in ${place(spot)}. Arrow keys move it, Space drops it, Escape puts it back.`,
       );
-    } else if (event.key === 'Enter') {
+    } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       router.openTicket(card.id);
     } else if (direction !== undefined) {
@@ -301,7 +304,8 @@ export function BoardView() {
   };
 
   const onCardPointer = (event: TargetedPointerEvent<HTMLDivElement>, card: Card) => {
-    if (carried !== undefined || root.current === null) return;
+    // A card on a board that cannot be changed is only clicked open, never dragged.
+    if (!changes || carried !== undefined || root.current === null) return;
     pressCard(event, card.id, event.currentTarget, root.current, {
       start: (id) => setDragging(id),
       over: (target) => setOver(target),
@@ -331,16 +335,23 @@ export function BoardView() {
   if (all.length === 0) {
     return (
       <div class="board board-empty">
-        <EmptyState
-          title="No tickets yet"
-          action={
-            <Button kind="primary" icon={<PlusIcon />} onClick={() => (ui.creating.value = {})}>
-              Add a ticket
-            </Button>
-          }
-        >
-          Add the first one here, or from a terminal with <code>clara add</code>.
-        </EmptyState>
+        {changes ? (
+          <EmptyState
+            title="No tickets yet"
+            action={
+              <Button kind="primary" icon={<PlusIcon />} onClick={() => (ui.creating.value = {})}>
+                Add a ticket
+              </Button>
+            }
+          >
+            Add the first one here, or from a terminal with <code>clara add</code>.
+          </EmptyState>
+        ) : (
+          <EmptyState title="No tickets yet">
+            The board’s people add tickets with <code>clara add</code> in its repository, and the
+            next export shows them here.
+          </EmptyState>
+        )}
       </div>
     );
   }
@@ -409,7 +420,11 @@ export function BoardView() {
               status={status}
               count={fullTotals[status]}
               config={board.config}
-              onAdd={() => (ui.creating.value = { status: status as 'backlog' | 'todo' })}
+              onAdd={
+                changes
+                  ? () => (ui.creating.value = { status: status as 'backlog' | 'todo' })
+                  : undefined
+              }
             />
           ))}
         </div>
@@ -498,7 +513,8 @@ function ColumnHead({
   status: Status;
   count: number;
   config: Config;
-  onAdd(): void;
+  /** Adds a ticket to the column; none on a board that cannot be changed. */
+  onAdd: (() => void) | undefined;
 }) {
   const limit = (config.wip_limits as Partial<Record<Status, number>> | undefined)?.[status];
   const overLimit = limit !== undefined && count > limit;
@@ -510,7 +526,7 @@ function ColumnHead({
         {limit === undefined ? count : `${count} of ${limit}`}
         {overLimit ? <span class="column-over">, over the limit</span> : null}
       </span>
-      {status === 'backlog' || status === 'todo' ? (
+      {onAdd !== undefined && (status === 'backlog' || status === 'todo') ? (
         <Button
           size="sm"
           kind="quiet"

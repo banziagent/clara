@@ -574,6 +574,11 @@ code {
   animation: clara-pulse 1.6s ease-in-out infinite;
 }
 
+/* A snapshot is neither live nor a fault, so its dot is still and neutral. */
+.connection-snapshot .connection-dot {
+  background: var(--clara-text-3);
+}
+
 /* The rail: icons only, each name shown beside its icon on hover or focus. */
 @media (max-width: 1199px) {
   .shell {
@@ -922,6 +927,16 @@ code {
 }
 
 .banner-simulation .icon {
+  color: var(--clara-text-2);
+}
+
+/* A snapshot is not a fault, so it reads as quiet as a simulation does. */
+.banner-snapshot {
+  border-bottom-color: var(--clara-border);
+  background: var(--clara-sunken);
+}
+
+.banner-snapshot .icon {
   color: var(--clara-text-2);
 }
 
@@ -2954,6 +2969,13 @@ code {
   font: var(--clara-text-sm);
 }
 
+/* A field's value as text, on a board that cannot be changed: one line, cut short. */
+.prop-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* Dependencies and links. */
 .link-group {
   display: flex;
@@ -3278,6 +3300,31 @@ code {
   width: calc(100% + var(--clara-space-2));
   height: var(--clara-control-md);
   font: var(--clara-text-md);
+}
+
+/* On a board that cannot be changed, the name, goal and dates are text where the fields were. */
+.sprint-name-text {
+  display: flex;
+  align-items: center;
+  min-height: var(--clara-row);
+  margin: 0;
+  font: var(--clara-text-xl);
+}
+
+.sprint-goal-text {
+  display: flex;
+  align-items: center;
+  min-height: var(--clara-control-md);
+  margin: 0;
+  font: var(--clara-text-md);
+}
+
+.sprint-date-text {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--clara-control-sm);
+  font: var(--clara-text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Rows far enough apart that a finger's reach on one does not cover the next. */

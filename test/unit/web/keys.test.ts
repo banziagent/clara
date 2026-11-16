@@ -1,7 +1,14 @@
 /** The page's keyboard: what each key does, and when a key is text rather than a shortcut. */
 import { afterEach, describe, expect, it } from 'vitest';
-import { createKeys, GO_KEYS, isTyping, SEQUENCE_MS, SHORTCUTS } from '../../../web/shell/keys.js';
-import { VIEWS } from '../../../web/state/router.js';
+import {
+  createKeys,
+  GO_KEYS,
+  isTyping,
+  SEQUENCE_MS,
+  SHORTCUTS,
+  shortcutsFor,
+} from '../../../web/shell/keys.js';
+import { VIEWS, type ViewName } from '../../../web/state/router.js';
 import { board, card, fakePage, flush, press } from './fakes.js';
 
 let stop: (() => void) | undefined;
@@ -155,5 +162,84 @@ describe('createKeys', () => {
     for (const key of ['c', '/', '?', 'n', 's', 'a', 'p', 'Escape', 'Enter'])
       expect(listed).toContain(key);
     for (const key of Object.keys(GO_KEYS)) expect(listed).toContain(`g ${key}`);
+  });
+});
+
+/** The views a snapshot offers, as web/main.tsx passes them. */
+const SNAPSHOT: readonly ViewName[] = [
+  'board',
+  'backlog',
+  'sprint',
+  'activity',
+  'insights',
+  'graph',
+  'docs',
+];
+
+describe('createKeys on a snapshot', () => {
+  function snapshot() {
+    const page = fakePage(board([card('CLA-1')]), () => ({}), {
+      readOnly: { at: '2026-11-19T09:30:00Z', commit: '8f0fa5a1c2' },
+    });
+    stop = page.stop;
+    const keys = createKeys(page.clara, { views: SNAPSHOT, filtered: ['board', 'backlog'] });
+    return { ...page, keys };
+  }
+
+  it('leaves c, s, a and p as plain letters, since each would change the board', async () => {
+    const { clara, keys, calls } = snapshot();
+    await flush();
+    clara.ui.focused.value = 'CLA-1';
+    for (const key of ['c', 's', 'a', 'p']) {
+      const event = press(key);
+      keys(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    clara.router.openTicket('CLA-1');
+    keys(press('s'));
+    expect(clara.ui.creating.value).toBeUndefined();
+    expect(clara.ui.picker.value).toBeUndefined();
+    expect(calls.filter((call) => call.name.startsWith('ticket.'))).toEqual([]);
+  });
+
+  it('still reads: ? shows the keys, / finds, and g goes only to the views offered', () => {
+    const { clara, keys, hash } = snapshot();
+    keys(press('?'));
+    expect(clara.ui.shortcuts.value).toBe(true);
+    clara.ui.shortcuts.value = false;
+    const slash = press('/');
+    keys(slash);
+    expect(slash.defaultPrevented).toBe(true);
+    keys(press('g'));
+    keys(press('n'));
+    expect(hash()).toBe('#/insights');
+    for (const [key, view] of Object.entries(GO_KEYS)) {
+      if (SNAPSHOT.includes(view)) continue;
+      keys(press('g'));
+      keys(press(key));
+      expect(hash()).toBe('#/insights');
+    }
+    keys(press('n'));
+    expect(hash()).toBe('#/insights');
+  });
+});
+
+describe('shortcutsFor', () => {
+  const listed = (shortcuts: readonly { keys: string[][] }[]) =>
+    shortcuts.flatMap((s) => s.keys.map((k) => k.join(' ')));
+
+  it('lists every shortcut on a page that has every view and can change the board', () => {
+    expect(shortcutsFor(VIEWS, true)).toEqual([...SHORTCUTS]);
+  });
+
+  it('leaves out what changes the board, and keys for views a snapshot does not offer', () => {
+    const keys = listed(shortcutsFor(SNAPSHOT, false));
+    for (const key of ['c', 's', 'a', 'p', 'n']) expect(keys).not.toContain(key);
+    for (const key of ['/', '?', 'Escape', 'Enter']) expect(keys).toContain(key);
+    for (const [key, view] of Object.entries(GO_KEYS)) {
+      if (SNAPSHOT.includes(view)) expect(keys).toContain(`g ${key}`);
+      else expect(keys).not.toContain(`g ${key}`);
+    }
+    expect(shortcutsFor(SNAPSHOT, false).some((s) => s.changes === true)).toBe(false);
   });
 });

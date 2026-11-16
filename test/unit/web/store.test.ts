@@ -747,4 +747,38 @@ describe('createStore', () => {
     await flush();
     expect(store.connection.value).toBe('locked');
   });
+
+  it('keeps a read-only board to itself: nobody on it, nothing asked, every change refused', async () => {
+    const fake = fakeClient({
+      'ticket.move': () => answer({}, 'v2'),
+    });
+    const time = clock();
+    const store = createStore(fake.client, {
+      setTimeout: time.setTimeout,
+      clearTimeout: time.clearTimeout,
+      inboxMs: 300,
+      runsMs: 2000,
+      readOnly: { at: '2026-11-19T09:30:00Z', commit: '8f0fa5a1c2' },
+    });
+    store.start();
+    fake.follower().board(board('v1', [card('APP-1', 'a')]));
+    time.advance(10_000);
+    await flush();
+    // The page's reader is not the person who exported it, and holds nothing on the board.
+    expect(store.me.value).toBeUndefined();
+    expect(store.readOnly).toEqual({ at: '2026-11-19T09:30:00Z', commit: '8f0fa5a1c2' });
+    expect(fake.calls.map((c) => c.name)).not.toContain('activity.inbox');
+    expect(fake.calls.map((c) => c.name)).not.toContain('run.list');
+
+    const refused = await store.act('ticket.move', { id: 'APP-1', to: 'done' });
+    expect(refused).toBeInstanceOf(CallError);
+    expect(refused).toMatchObject({ code: 'READ_ONLY' });
+    expect(fake.calls.map((c) => c.name)).not.toContain('ticket.move');
+    expect(store.toasts.value.at(-1)).toMatchObject({
+      tone: 'error',
+      message: 'This board is a snapshot, so nothing on it can be changed here.',
+    });
+    expect(store.board.value?.tickets[0]?.status).toBe('todo');
+    store.stop();
+  });
 });

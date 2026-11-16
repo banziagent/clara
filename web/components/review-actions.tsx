@@ -7,7 +7,7 @@ import { useState } from 'preact/hooks';
 import type { Card } from '../client/types.js';
 import { CheckIcon } from '../icons.js';
 import { approveTicket, rejectTicket, requestChanges } from '../state/actions.js';
-import { useClara } from '../state/context.js';
+import { canChange, useClara } from '../state/context.js';
 import { Dialog } from './dialog.js';
 import { Reply } from './reply.js';
 import { Button } from './ui.js';
@@ -31,6 +31,8 @@ export function ReviewActions({ card }: { card: Card }) {
     }
   };
 
+  // Every one of the three changes the ticket, so a board that cannot be changed has none.
+  if (!canChange(clara)) return null;
   return (
     <>
       <Reply

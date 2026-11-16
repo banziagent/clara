@@ -2,7 +2,7 @@
 import type { Answer, BoardValue, Card, ClaraClient, Follower } from '../../../web/client/types.js';
 import type { Clara } from '../../../web/state/context.js';
 import { createRouter } from '../../../web/state/router.js';
-import { createStore } from '../../../web/state/store.js';
+import { createStore, type StoreOptions } from '../../../web/state/store.js';
 import { createUi } from '../../../web/state/ui.js';
 
 export function card(id: string, extra: Partial<Card> = {}): Card {
@@ -38,10 +38,14 @@ export function board(tickets: Card[], extra: Partial<BoardValue> = {}): BoardVa
   };
 }
 
-/** A page following `value`, with every call recorded and answered by `answer`. */
+/**
+ * A page following `value`, with every call recorded and answered by `answer`. `options` go
+ * to the store, so a test can show the board as a snapshot that cannot be changed.
+ */
 export function fakePage(
   value: BoardValue,
   answer: (name: string, input: Record<string, unknown>) => unknown = () => ({}),
+  options: StoreOptions = {},
 ) {
   const calls: { name: string; input: Record<string, unknown> }[] = [];
   let hash = '#/board';
@@ -97,7 +101,7 @@ export function fakePage(
       return { reconnect() {}, close() {} };
     },
   };
-  const store = createStore(client);
+  const store = createStore(client, options);
   const router = createRouter(
     {
       get hash() {

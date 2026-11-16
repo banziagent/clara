@@ -16,7 +16,7 @@ import { liveLine } from '../../lib/events.js';
 import { actorName, isAgent, priorityLabel, statusLabel } from '../../lib/format.js';
 import { hueOf } from '../../lib/hue.js';
 import { answerTicket } from '../../state/actions.js';
-import { useClara } from '../../state/context.js';
+import { canChange, useClara } from '../../state/context.js';
 
 const SHOWN_LABELS = 3;
 
@@ -145,7 +145,7 @@ function Question({ card }: { card: Card }) {
           {question}
         </p>
       )}
-      {me === undefined || isAgent(me) ? null : (
+      {!canChange(clara) || me === undefined || isAgent(me) ? null : (
         <Reply
           draft={`answer:${card.id}`}
           open="Answer"

@@ -8,7 +8,7 @@ import type { ComponentType } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { Announcer, Toasts } from '../components/toasts.js';
 import { applyTheme } from '../lib/theme.js';
-import { type Clara, ClaraContext, useClara } from '../state/context.js';
+import { type Clara, ClaraContext, canChange, useClara } from '../state/context.js';
 import type { ViewEntry } from '../views/registry.js';
 import { Header } from './header.js';
 import { createKeys } from './keys.js';
@@ -73,8 +73,8 @@ function Shell({ views, panel: Panel }: Pick<AppProps, 'views' | 'panel'>) {
       {Panel === undefined || route.ticket === undefined ? null : <Panel id={route.ticket} />}
       <Palette views={views} />
       <PickerHost />
-      <Shortcuts />
-      <NewTicketDialog />
+      <Shortcuts views={views.map((entry) => entry.name)} />
+      {canChange(clara) ? <NewTicketDialog /> : null}
       <NavSheet views={views} />
       <Toasts />
       <Announcer />

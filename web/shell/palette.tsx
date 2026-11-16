@@ -15,7 +15,7 @@ import {
 } from '../icons.js';
 import { statusLabel } from '../lib/format.js';
 import type { Clara } from '../state/context.js';
-import { useClara } from '../state/context.js';
+import { canChange, useClara } from '../state/context.js';
 import type { Choice } from '../state/ui.js';
 import type { ViewEntry } from '../views/registry.js';
 
@@ -37,8 +37,9 @@ export function paletteChoices(clara: Clara, views: readonly ViewEntry[]): Choic
       run: () => router.go({ view: view.name, params: {} }),
     });
   }
-  choices.push(
-    {
+  // A board that cannot be changed takes no new ticket, so the palette offers none.
+  if (canChange(clara)) {
+    choices.push({
       id: 'action-add',
       label: 'Add a ticket',
       keywords: 'new create',
@@ -49,7 +50,9 @@ export function paletteChoices(clara: Clara, views: readonly ViewEntry[]): Choic
         close();
         ui.creating.value = {};
       },
-    },
+    });
+  }
+  choices.push(
     {
       id: 'action-light',
       label: 'Use the light theme',

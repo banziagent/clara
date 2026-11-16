@@ -123,12 +123,14 @@ export interface Layout {
 
 /**
  * Where every line of the list is drawn, top to bottom: each group's head, then (unless the
- * group is folded) its rows, or a line saying it has none, and its quick-add line.
+ * group is folded) its rows, or a line saying it has none, and its quick-add line. With
+ * `adds` false, as on a board that cannot be changed, no group has a quick-add line.
  */
 export function layOut(
   groups: readonly Group[],
   folded: ReadonlySet<string>,
   sizes: Sizes,
+  adds = true,
 ): Layout {
   const items: Item[] = [];
   let top = 0;
@@ -144,8 +146,10 @@ export function layOut(
         items.push({ kind: 'row', key: card.id, group, card, index, top, height: sizes.row });
         top += sizes.row;
       }
-      items.push({ kind: 'add', key: `${group.key}/add`, group, top, height: sizes.foot });
-      top += sizes.foot;
+      if (adds) {
+        items.push({ kind: 'add', key: `${group.key}/add`, group, top, height: sizes.foot });
+        top += sizes.foot;
+      }
     }
     top += sizes.gap;
   }

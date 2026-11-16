@@ -2,10 +2,11 @@
  * The page's keyboard (docs/DESIGN.md, "Keyboard"). Single keys act only when no text field
  * has the keyboard, so typing a ticket's title never moves a card; `Ctrl K` and `⌘ K` work
  * from anywhere. Moving between cards and picking one up belong to the board, which has the
- * cards in hand; everything that works from any view is here.
+ * cards in hand; everything that works from any view is here. On a board that cannot be
+ * changed, the keys that would change it do nothing, and the `?` sheet leaves them out.
  */
 import { openPicker, type PickerKind } from '../state/actions.js';
-import type { Clara } from '../state/context.js';
+import { type Clara, canChange } from '../state/context.js';
 import type { ViewName } from '../state/router.js';
 
 /** The parts of a keyboard event this needs, so a test can make one by hand. */
@@ -112,8 +113,11 @@ export function createKeys(
       return;
     }
 
+    const changes = canChange(clara);
     const kind = PICKER_KEYS[event.key];
     if (kind !== undefined) {
+      // Every picker changes the ticket, so on a snapshot the letter stays a plain letter.
+      if (!changes) return;
       const id = router.route.value.ticket ?? ui.focused.value;
       if (id !== undefined && openPicker(clara, kind, id)) event.preventDefault();
       return;
@@ -123,6 +127,7 @@ export function createKeys(
         sequence = now();
         return;
       case 'c':
+        if (!changes) return;
         event.preventDefault();
         ui.creating.value = {};
         return;
@@ -146,8 +151,17 @@ export function createKeys(
   };
 }
 
+export interface Shortcut {
+  keys: string[][];
+  does: string;
+  /** It changes the board, so a board that cannot be changed has no such key. */
+  changes?: true;
+  /** It works only on, or goes only to, this view. */
+  view?: ViewName;
+}
+
 /** Every shortcut, for the `?` sheet; the same table as docs/DESIGN.md. */
-export const SHORTCUTS: readonly { keys: string[][]; does: string }[] = [
+export const SHORTCUTS: readonly Shortcut[] = [
   {
     keys: [
       ['Ctrl', 'K'],
@@ -155,34 +169,48 @@ export const SHORTCUTS: readonly { keys: string[][]; does: string }[] = [
     ],
     does: 'Open the command palette',
   },
-  { keys: [['c']], does: 'Add a ticket' },
+  { keys: [['c']], does: 'Add a ticket', changes: true },
   { keys: [['/']], does: 'Filter the view' },
   { keys: [['j'], ['k'], ['↑'], ['↓']], does: 'Move between cards or rows' },
   { keys: [['Enter']], does: 'Open the focused ticket' },
   { keys: [['Escape']], does: 'Close the panel, menu or dialog' },
-  { keys: [['s']], does: 'Change the focused ticket’s status' },
-  { keys: [['a']], does: 'Assign the focused ticket' },
-  { keys: [['p']], does: 'Change its priority' },
-  { keys: [['n']], does: 'What needs you' },
-  { keys: [['g', 'b']], does: 'Go to the board' },
-  { keys: [['g', 'l']], does: 'Go to the backlog' },
-  { keys: [['g', 's']], does: 'Go to the sprint' },
-  { keys: [['g', 'g']], does: 'Go to the graph' },
-  { keys: [['g', 'r']], does: 'Go to the review queue' },
-  { keys: [['g', 'u']], does: 'Go to the runs' },
-  { keys: [['g', 'a']], does: 'Go to activity' },
-  { keys: [['g', 'i']], does: 'Go to the idea' },
-  { keys: [['g', 'd']], does: 'Go to the docs' },
-  { keys: [['g', 'n']], does: 'Go to insights' },
-  { keys: [['g', ',']], does: 'Go to settings' },
+  { keys: [['s']], does: 'Change the focused ticket’s status', changes: true },
+  { keys: [['a']], does: 'Assign the focused ticket', changes: true },
+  { keys: [['p']], does: 'Change its priority', changes: true },
+  { keys: [['n']], does: 'What needs you', view: 'needs' },
+  { keys: [['g', 'b']], does: 'Go to the board', view: 'board' },
+  { keys: [['g', 'l']], does: 'Go to the backlog', view: 'backlog' },
+  { keys: [['g', 's']], does: 'Go to the sprint', view: 'sprint' },
+  { keys: [['g', 'g']], does: 'Go to the graph', view: 'graph' },
+  { keys: [['g', 'r']], does: 'Go to the review queue', view: 'review' },
+  { keys: [['g', 'u']], does: 'Go to the runs', view: 'runs' },
+  { keys: [['g', 'a']], does: 'Go to activity', view: 'activity' },
+  { keys: [['g', 'i']], does: 'Go to the idea', view: 'idea' },
+  { keys: [['g', 'd']], does: 'Go to the docs', view: 'docs' },
+  { keys: [['g', 'n']], does: 'Go to insights', view: 'insights' },
+  { keys: [['g', ',']], does: 'Go to settings', view: 'settings' },
   {
     keys: [
       ['Ctrl', 'S'],
       ['⌘', 'S'],
     ],
     does: 'Save the idea, on the idea view',
+    changes: true,
+    view: 'idea',
   },
-  { keys: [['Space']], does: 'Pick up the focused card, then drop it' },
-  { keys: [['←'], ['→']], does: 'Carry a picked-up card to another column' },
+  { keys: [['Space']], does: 'Pick up the focused card, then drop it', changes: true },
+  { keys: [['←'], ['→']], does: 'Carry a picked-up card to another column', changes: true },
   { keys: [['?']], does: 'Show these shortcuts' },
 ];
+
+/**
+ * The shortcuts this page answers to: none for a view it does not have, and none that
+ * changes the board when the board cannot be changed, so the sheet lists only keys that work.
+ */
+export function shortcutsFor(views: readonly ViewName[], changes: boolean): Shortcut[] {
+  return SHORTCUTS.filter(
+    (shortcut) =>
+      (changes || shortcut.changes !== true) &&
+      (shortcut.view === undefined || views.includes(shortcut.view)),
+  );
+}

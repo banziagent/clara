@@ -104,6 +104,17 @@ export function stampTime(iso: string): string {
   return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}, ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+/**
+ * A moment in UTC, the same for every reader: "17 Nov 2026, 14:05". For a time the page
+ * states rather than one it counts from, such as when a snapshot was taken.
+ */
+export function utcStamp(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const utc = date.toISOString();
+  return `${shortDate(utc)}, ${utc.slice(11, 16)}`;
+}
+
 /** "CLA-2", "CLA-2 and CLA-3", "CLA-2, CLA-3 and CLA-4". */
 export function andList(items: readonly string[]): string {
   if (items.length < 2) return items.join('');

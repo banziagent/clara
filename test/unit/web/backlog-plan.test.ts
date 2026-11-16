@@ -129,6 +129,20 @@ describe('layOut and windowOf', () => {
     expect(row?.kind === 'row' && row.index).toBe(1);
   });
 
+  it('has no add lines where the board cannot be changed', () => {
+    const layout = layOut(groups, new Set(), SIZES, false);
+    expect(layout.items.map((item) => [item.key, item.top])).toEqual([
+      ['group-S1/head', 0],
+      ['CLA-1', 40],
+      ['CLA-2', 70],
+      ['group-S2/head', 110],
+      ['group-S2/empty', 150],
+      ['group-none/head', 180],
+      ['CLA-3', 220],
+    ]);
+    expect(layout.height).toBe(260);
+  });
+
   it('shows only the head of a folded group', () => {
     const layout = layOut(groups, new Set(['group-S1']), SIZES);
     expect(layout.items.slice(0, 2).map((item) => [item.key, item.top])).toEqual([

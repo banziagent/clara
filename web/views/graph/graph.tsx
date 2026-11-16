@@ -17,7 +17,7 @@ import { Button, EmptyState, Hidden, Mark } from '../../components/ui.js';
 import { ChevronDownIcon, StatusIcon } from '../../icons.js';
 import { actorName, isAgent } from '../../lib/format.js';
 import { hueOf } from '../../lib/hue.js';
-import { type Clara, useClara } from '../../state/context.js';
+import { type Clara, canChange, useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
 import { isRefusal } from '../../state/store.js';
 import { dateWord, type ForecastReading } from '../insights/facts.js';
@@ -82,7 +82,12 @@ export function GraphView() {
           : undefined;
     return (
       <div class="graph">
-        {wanted === undefined ? (
+        {wanted === undefined && !canChange(clara) ? (
+          <EmptyState title="Nothing to draw yet.">
+            The graph draws a sprint’s or an epic’s tickets and what each waits for. This board has
+            no sprint, and no epic with tickets in it, yet.
+          </EmptyState>
+        ) : wanted === undefined ? (
           <EmptyState
             title="Nothing to draw yet."
             action={
@@ -179,9 +184,11 @@ function GraphPage({ scope }: { scope: Scope }) {
             </a>
           }
         >
-          {scope.kind === 'sprint'
-            ? 'Add tickets to it from the backlog, and the order they can be done in shows here.'
-            : 'Put tickets in this epic, and the order they can be done in shows here.'}
+          {!canChange(clara)
+            ? 'Once it has tickets, the order they can be done in shows here.'
+            : scope.kind === 'sprint'
+              ? 'Add tickets to it from the backlog, and the order they can be done in shows here.'
+              : 'Put tickets in this epic, and the order they can be done in shows here.'}
         </EmptyState>
       ) : (
         <Drawing graph={graph} scope={scope} />

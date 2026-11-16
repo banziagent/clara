@@ -14,8 +14,8 @@ import { Dialog } from '../../components/dialog.js';
 import { Markdown } from '../../components/markdown.js';
 import { Button, EmptyState, Hidden, Mark } from '../../components/ui.js';
 import { ChevronDownIcon, PlusIcon, StatusIcon } from '../../icons.js';
-import { actorName, dateSpan, plural, statusLabel } from '../../lib/format.js';
-import { type Clara, useClara } from '../../state/context.js';
+import { actorName, dateSpan, plural, shortDate, statusLabel } from '../../lib/format.js';
+import { type Clara, canChange, useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
 import { isRefusal } from '../../state/store.js';
 import { useReading } from '../reading.js';
@@ -73,7 +73,12 @@ export function SprintView() {
   if (sprint === undefined) {
     return (
       <div class="sprint">
-        {wanted === undefined ? (
+        {wanted === undefined && !canChange(clara) ? (
+          <EmptyState title="No sprints yet.">
+            A sprint is a few weeks of work with a goal. The board’s people plan sprints with{' '}
+            <code>clara</code> in its repository, and the next export shows them here.
+          </EmptyState>
+        ) : wanted === undefined ? (
           <EmptyState
             title="No sprints yet."
             action={
@@ -105,6 +110,7 @@ export function SprintView() {
 function SprintPage({ sprint, sprints }: { sprint: Sprint; sprints: readonly Sprint[] }) {
   const clara = useClara();
   const { store } = clara;
+  const changes = canChange(clara);
   const [closing, setClosing] = useState(false);
   const version = store.board.value?.version ?? '';
   const today = new Date(store.clock.value).toISOString().slice(0, 10);
@@ -147,74 +153,112 @@ function SprintPage({ sprint, sprints }: { sprint: Sprint; sprints: readonly Spr
           {STATE_LABEL[sprint.status]}
         </span>
         <span class="sprint-when">{timeText(sprint, today)}</span>
-        <span class="sprint-actions">
-          <Button size="sm" icon={<PlusIcon />} onClick={() => void planSprint(clara)}>
-            Plan a sprint
-          </Button>
-          {sprint.status === 'planned' && active === undefined ? (
-            <Button size="sm" kind="primary" onClick={start}>
-              Start sprint
+        {changes ? (
+          <span class="sprint-actions">
+            <Button size="sm" icon={<PlusIcon />} onClick={() => void planSprint(clara)}>
+              Plan a sprint
             </Button>
-          ) : null}
-          {sprint.status === 'active' ? (
-            <Button size="sm" kind="primary" onClick={() => setClosing(true)}>
-              Close sprint
-            </Button>
-          ) : null}
-        </span>
+            {sprint.status === 'planned' && active === undefined ? (
+              <Button size="sm" kind="primary" onClick={start}>
+                Start sprint
+              </Button>
+            ) : null}
+            {sprint.status === 'active' ? (
+              <Button size="sm" kind="primary" onClick={() => setClosing(true)}>
+                Close sprint
+              </Button>
+            ) : null}
+          </span>
+        ) : null}
       </div>
 
-      <section class="sprint-about" aria-label="About this sprint">
-        {/* The header holds the page's h1; the name is edited in place, and named here for reading. */}
-        <h2 class="visually-hidden">
-          {sprint.id}, {sprint.name}
-        </h2>
-        <InlineInput
-          id="sprint-name"
-          class="input-lg sprint-name-field"
-          label="Sprint name"
-          value={sprint.name}
-          onSave={async (value) => value !== '' && (await update({ name: value }))}
-        />
-        <InlineInput
-          id="sprint-goal"
-          class="sprint-goal-field"
-          label="Goal"
-          placeholder="Add a goal: what will be true when the sprint ends"
-          value={sprint.goal ?? ''}
-          onSave={(value) => update({ goal: value === '' ? null : value })}
-        />
-        <div class="sprint-dates">
-          <span class="sprint-date">
-            <label class="sprint-date-label" for="sprint-start">
-              Starts
-            </label>
-            <InlineInput
-              id="sprint-start"
-              type="date"
-              value={sprint.start ?? ''}
-              onSave={(value) => update({ start: value === '' ? null : value })}
-            />
-          </span>
-          <span class="sprint-date">
-            <label class="sprint-date-label" for="sprint-end">
-              Ends
-            </label>
-            <InlineInput
-              id="sprint-end"
-              type="date"
-              value={sprint.end ?? ''}
-              onSave={(value) => update({ end: value === '' ? null : value })}
-            />
-          </span>
-        </div>
-        {sprint.status === 'planned' && active !== undefined ? (
-          <p class="sprint-note">
-            <a href={formatRoute({ view: 'sprint', sprint: active.id, params: {} })}>{active.id}</a>{' '}
-            is running. Close it before starting this one.
-          </p>
-        ) : null}
-      </section>
+      {changes ? null : (
+        // On a board that cannot be changed, the name, goal and dates are text, not fields.
+        <section class="sprint-about" aria-label="About this sprint">
+          <h2 class="sprint-name-text">
+            <Hidden>{sprint.id}, </Hidden>
+            {sprint.name}
+          </h2>
+          {sprint.goal === undefined ? null : <p class="sprint-goal-text">{sprint.goal}</p>}
+          <div class="sprint-dates">
+            <span class="sprint-date">
+              <span class="sprint-date-label">Starts</span>
+              <span class="sprint-date-text">
+                {sprint.start === undefined ? 'Not set' : shortDate(sprint.start)}
+              </span>
+            </span>
+            <span class="sprint-date">
+              <span class="sprint-date-label">Ends</span>
+              <span class="sprint-date-text">
+                {sprint.end === undefined ? 'Not set' : shortDate(sprint.end)}
+              </span>
+            </span>
+          </div>
+          {sprint.status === 'planned' && active !== undefined ? (
+            <p class="sprint-note">
+              <a href={formatRoute({ view: 'sprint', sprint: active.id, params: {} })}>
+                {active.id}
+              </a>{' '}
+              is running, so this one starts after it closes.
+            </p>
+          ) : null}
+        </section>
+      )}
+      {changes ? (
+        <section class="sprint-about" aria-label="About this sprint">
+          {/* The header holds the page's h1; the name is edited in place, and named here for reading. */}
+          <h2 class="visually-hidden">
+            {sprint.id}, {sprint.name}
+          </h2>
+          <InlineInput
+            id="sprint-name"
+            class="input-lg sprint-name-field"
+            label="Sprint name"
+            value={sprint.name}
+            onSave={async (value) => value !== '' && (await update({ name: value }))}
+          />
+          <InlineInput
+            id="sprint-goal"
+            class="sprint-goal-field"
+            label="Goal"
+            placeholder="Add a goal: what will be true when the sprint ends"
+            value={sprint.goal ?? ''}
+            onSave={(value) => update({ goal: value === '' ? null : value })}
+          />
+          <div class="sprint-dates">
+            <span class="sprint-date">
+              <label class="sprint-date-label" for="sprint-start">
+                Starts
+              </label>
+              <InlineInput
+                id="sprint-start"
+                type="date"
+                value={sprint.start ?? ''}
+                onSave={(value) => update({ start: value === '' ? null : value })}
+              />
+            </span>
+            <span class="sprint-date">
+              <label class="sprint-date-label" for="sprint-end">
+                Ends
+              </label>
+              <InlineInput
+                id="sprint-end"
+                type="date"
+                value={sprint.end ?? ''}
+                onSave={(value) => update({ end: value === '' ? null : value })}
+              />
+            </span>
+          </div>
+          {sprint.status === 'planned' && active !== undefined ? (
+            <p class="sprint-note">
+              <a href={formatRoute({ view: 'sprint', sprint: active.id, params: {} })}>
+                {active.id}
+              </a>{' '}
+              is running. Close it before starting this one.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       <dl class="report-stats">
         <Stat label="Committed">
@@ -244,7 +288,7 @@ function SprintPage({ sprint, sprints }: { sprint: Sprint; sprints: readonly Spr
             {sprint.status === 'closed'
               ? 'No finished work stayed in this sprint. '
               : 'No tickets in this sprint yet. '}
-            {sprint.status === 'closed' ? null : (
+            {sprint.status === 'closed' || !changes ? null : (
               <a href={formatRoute({ view: 'backlog', params: {} })}>Plan it in the backlog</a>
             )}
           </p>
@@ -293,7 +337,7 @@ function SprintPage({ sprint, sprints }: { sprint: Sprint; sprints: readonly Spr
         </section>
       )}
 
-      {sprint.status === 'active' ? (
+      {sprint.status === 'active' && changes ? (
         <CloseSprint
           open={closing}
           sprint={sprint}

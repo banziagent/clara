@@ -17,6 +17,14 @@ export interface Clara {
 
 export const ClaraContext = createContext<Clara | undefined>(undefined);
 
+/**
+ * Whether the board can be changed from this page. On a read-only board, as the static board
+ * is, no control that changes it is drawn (D-132).
+ */
+export function canChange(clara: Clara): boolean {
+  return clara.store.readOnly === undefined;
+}
+
 export function useClara(): Clara {
   const clara = useContext(ClaraContext);
   if (clara === undefined) throw new Error('A Clara view was drawn outside <ClaraContext>.');

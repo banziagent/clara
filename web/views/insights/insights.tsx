@@ -13,7 +13,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { CallError } from '../../client/types.js';
 import { EmptyState, Hidden, Mark } from '../../components/ui.js';
 import { plural } from '../../lib/format.js';
-import { useClara } from '../../state/context.js';
+import { canChange, useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
 import { isRefusal } from '../../state/store.js';
 import { useReading } from '../reading.js';
@@ -513,6 +513,7 @@ function CumulativeFlow({ flow }: { flow: FlowReport }) {
 
 /** Points committed and done in the sprints closed most recently. */
 function Velocity({ flow }: { flow: FlowReport }) {
+  const changes = canChange(useClara());
   return (
     <section class="report-section" aria-labelledby="insights-velocity">
       <h2 class="report-heading" id="insights-velocity">
@@ -520,8 +521,13 @@ function Velocity({ flow }: { flow: FlowReport }) {
       </h2>
       {flow.velocity.length === 0 ? (
         <p class="report-empty">
-          No sprint has closed yet. Velocity starts when one does:{' '}
-          <a href={formatRoute({ view: 'sprint', params: {} })}>close a sprint</a>.
+          No sprint has closed yet. Velocity starts when one does
+          {changes ? (
+            <>
+              : <a href={formatRoute({ view: 'sprint', params: {} })}>close a sprint</a>
+            </>
+          ) : null}
+          .
         </p>
       ) : (
         <table class="report-table">
@@ -596,6 +602,7 @@ function ForecastBody({
   today: string;
   days: number;
 }) {
+  const changes = canChange(useClara());
   const { forecast } = reading;
   const left = plural(forecast.remaining, 'ticket');
   const scope = (
@@ -608,7 +615,7 @@ function ForecastBody({
       <>
         {scope}
         <p class="report-empty">
-          {forecast.cannot} {forecastHint(forecast, days)}
+          {forecast.cannot} {forecastHint(forecast, days, changes)}
         </p>
         <p class="insights-about">{basisOf(forecast)}</p>
       </>
@@ -644,6 +651,7 @@ function AgentsPart({
   reading: ScorecardReading | CallError | undefined;
   days: number;
 }) {
+  const changes = canChange(useClara());
   if (reading === undefined) {
     return <section class="report-section insights-waiting-short" aria-busy="true" />;
   }
@@ -656,8 +664,14 @@ function AgentsPart({
         <Refused error={reading} />
       ) : reading.rows.length === 0 ? (
         <p class="report-empty">
-          No agent has handed in work or finished a run in this time. Start one with{' '}
-          <code>clara start &lt;id&gt;</code>, or connect one with <code>clara mcp</code>.
+          No agent has handed in work or finished a run in this time.
+          {changes ? (
+            <>
+              {' '}
+              Start one with <code>clara start &lt;id&gt;</code>, or connect one with{' '}
+              <code>clara mcp</code>.
+            </>
+          ) : null}
         </p>
       ) : (
         <section

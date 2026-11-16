@@ -280,13 +280,25 @@ export function byWord(forecast: Forecast, today: string): string | undefined {
 
 /**
  * What to do when there is no forecast: give the work tickets when it has none left, else look
- * further back while a longer window is offered, else finish something.
+ * further back while a longer window is offered, else finish something. On a board that
+ * cannot be changed (`changes` false) only the looking back is the reader's to do, so the
+ * rest says what would start the forecast instead.
  */
-export function forecastHint(forecast: Forecast, days: number): string {
-  if (forecast.remaining === 0) return 'Add tickets to the work and the forecast starts.';
+export function forecastHint(forecast: Forecast, days: number, changes = true): string {
+  if (forecast.remaining === 0) {
+    return changes
+      ? 'Add tickets to the work and the forecast starts.'
+      : 'The forecast starts once the work has tickets.';
+  }
   const longest = WINDOWS[WINDOWS.length - 1] as number;
-  if (days < longest) return `Look further back with ${longest} days, or finish a ticket.`;
-  return 'Finish a ticket and the forecast starts from it.';
+  if (days < longest) {
+    return changes
+      ? `Look further back with ${longest} days, or finish a ticket.`
+      : `Look further back with ${longest} days.`;
+  }
+  return changes
+    ? 'Finish a ticket and the forecast starts from it.'
+    : 'The forecast starts once a ticket is finished.';
 }
 
 /** Where the forecast's numbers come from, so a reader can trust or doubt them. */

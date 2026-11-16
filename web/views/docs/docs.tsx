@@ -18,7 +18,7 @@ import { Markdown } from '../../components/markdown.js';
 import { Actor, Button, Chip, EmptyState, Hidden, Time } from '../../components/ui.js';
 import { ArrowLeftIcon, CheckIcon } from '../../icons.js';
 import { isAgent } from '../../lib/format.js';
-import { useClara } from '../../state/context.js';
+import { canChange, useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
 import { isRefusal } from '../../state/store.js';
 import { useReading } from '../reading.js';
@@ -409,7 +409,9 @@ function DocReader({ doc, version }: { doc: DocRef; version: string }) {
   if (reading === undefined) return <section class="run-detail" aria-busy="true" />;
   if (isRefusal(reading)) return <Unread doc={doc} error={reading} />;
   const me = store.me.value;
-  const person = me !== undefined && !isAgent(me);
+  const changes = canChange(clara);
+  // Only a person accepts or rejects, and only on a board that can be changed.
+  const person = me !== undefined && !isAgent(me) && changes;
   const note = 'note' in reading ? reading.note : undefined;
   const page = 'page' in reading ? reading.page : undefined;
   const shown = note ?? page;
@@ -448,7 +450,8 @@ function DocReader({ doc, version }: { doc: DocRef; version: string }) {
         <p class="docs-file">
           <Hidden>The file: </Hidden>
           <code>.clara/{shown.path}</code>
-          {note?.status === 'draft' ? null : <span> · edit the file to change it</span>}
+          {/* A snapshot's reader has no file to edit; the board's people do, in its repository. */}
+          {note?.status === 'draft' || !changes ? null : <span> · edit the file to change it</span>}
         </p>
       </article>
     </section>
@@ -500,10 +503,20 @@ export function DocsView() {
             </a>
           }
         >
-          Agents propose playbooks and decisions as they learn how this project works, and each
-          waits here for a person to accept it. Propose one yourself with{' '}
-          <code>clara docs propose</code>, and keep the conventions in{' '}
-          <code>.clara/docs/conventions.md</code>.
+          {canChange(clara) ? (
+            <>
+              Agents propose playbooks and decisions as they learn how this project works, and each
+              waits here for a person to accept it. Propose one yourself with{' '}
+              <code>clara docs propose</code>, and keep the conventions in{' '}
+              <code>.clara/docs/conventions.md</code>.
+            </>
+          ) : (
+            <>
+              Agents propose playbooks and decisions as they learn how this project works, and the
+              board’s people accept them with <code>clara</code> in its repository. The next export
+              shows them here.
+            </>
+          )}
         </EmptyState>
       </div>
     );

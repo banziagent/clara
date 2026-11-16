@@ -1,11 +1,13 @@
 /** Every shortcut, from `?` (docs/DESIGN.md, "Keyboard"). */
 import { Dialog } from '../components/dialog.js';
 import { Kbd } from '../components/ui.js';
-import { useClara } from '../state/context.js';
-import { SHORTCUTS } from './keys.js';
+import { canChange, useClara } from '../state/context.js';
+import type { ViewName } from '../state/router.js';
+import { shortcutsFor } from './keys.js';
 
-export function Shortcuts() {
-  const { ui } = useClara();
+export function Shortcuts({ views }: { views: readonly ViewName[] }) {
+  const clara = useClara();
+  const { ui } = clara;
   return (
     <Dialog
       open={ui.shortcuts.value}
@@ -18,7 +20,7 @@ export function Shortcuts() {
     >
       <p class="dialog-text">Single keys work when no text field has the keyboard.</p>
       <dl class="shortcuts">
-        {SHORTCUTS.map((shortcut) => (
+        {shortcutsFor(views, canChange(clara)).map((shortcut) => (
           <div class="shortcut" key={shortcut.does}>
             <dt class="shortcut-keys">
               {shortcut.keys.map((combo, index) => (
