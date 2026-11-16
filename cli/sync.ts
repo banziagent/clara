@@ -33,8 +33,16 @@ interface Synced {
 
 const short = (sha: string) => sha.slice(0, 7);
 
-function git(root: string, args: readonly string[], timeout?: number): GitRan {
-  return runGit(root, args, { env: SYNCING, ...(timeout !== undefined && { timeout }) });
+function git(
+  root: string,
+  args: readonly string[],
+  timeout?: number,
+  env: Record<string, string> = {},
+): GitRan {
+  return runGit(root, args, {
+    env: { ...env, ...SYNCING },
+    ...(timeout !== undefined && { timeout }),
+  });
 }
 
 /**
@@ -103,29 +111,60 @@ export function syncMessage(synced: Synced): string {
   return body.length === 0 ? subject : `${subject}\n\n${body.join('\n')}`;
 }
 
-export const sync: Custom = async (context, input) => {
+/** What a sync did, for the command to say and for the GitHub Action to go on from. */
+export interface SyncOutcome {
+  synced: Synced;
+  /** The remote branch pulled from, or null. */
+  pulled: string | null;
+  /** The commit the board was committed as, or null. */
+  committed: string | null;
+  /** The remote branch pushed to, or null. */
+  pushed: string | null;
+  /** Whether this checkout is the board's own, not a linked worktree. */
+  own: boolean;
+  /** What a person is told before the tickets, about the pull. */
+  notes: string[];
+}
+
+export interface SyncInput {
+  dry_run?: boolean;
+  pull?: boolean;
+  commit?: boolean;
+  push?: boolean;
+}
+
+/**
+ * Pulls, applies the merge rules, commits the board and pushes, as asked. `env` is added to
+ * the pull's, the commit's and the push's environment, as the GitHub Action's identity and
+ * credentials are. A push git refuses throws GIT_ERROR whose details name the commit sync
+ * made, so a caller can take it back and sync again.
+ */
+export async function runSync(
+  context: Context,
+  input: SyncInput,
+  env: Record<string, string> = {},
+): Promise<SyncOutcome> {
   const p = context.printer.paint;
-  const human = !context.globals.json && !context.globals.quiet;
   const dryRun = input.dry_run === true;
   const root = context.place.root;
   // In a linked worktree the board is the main checkout's, and so is its branch: sync leaves
   // pulling, committing and pushing there to whoever works in it.
   const own = context.place.worktree === undefined;
-  const lines: string[] = [];
+  const notes: string[] = [];
   const board = relative(root, context.place.dir) || '.clara';
 
   let pulled: string | null = null;
   if (!dryRun && own && input.pull !== false) {
     const from = upstream(root);
     if (from === undefined) {
-      if (human) lines.push(p.dim('Nothing to pull: this branch tracks no remote branch.'));
+      notes.push(p.dim('Nothing to pull: this branch tracks no remote branch.'));
     } else {
       // The board's changes from earlier commands wait uncommitted, and the pulled commits may
       // change the same files: git stashes them, pulls and puts them back, merging the
       // activity log line by line. With work of the person's outside the board, nothing is
       // stashed, and git refuses the pull itself if that work is in its way.
       const carry = workOutside(root, board) ? [] : ['--autostash'];
-      const ran = git(root, ['pull', '--ff-only', ...carry, '--quiet'], NETWORK_MS);
+      const ran = git(root, ['pull', '--ff-only', ...carry, '--quiet'], NETWORK_MS, env);
       if (!ran.ok) {
         throw fail(
           'GIT_ERROR',
@@ -142,7 +181,7 @@ export const sync: Custom = async (context, input) => {
         );
       }
       pulled = from;
-      if (human) lines.push(`Pulled from ${from}.`);
+      notes.push(`Pulled from ${from}.`);
     }
   }
 
@@ -155,7 +194,9 @@ export const sync: Custom = async (context, input) => {
     if (status.ok && status.stdout.trim() !== '') {
       const message = syncMessage(synced);
       const added = git(root, ['add', '--all', '--', board]);
-      const made = added.ok ? git(root, ['commit', '--quiet', '-m', message, '--', board]) : added;
+      const made = added.ok
+        ? git(root, ['commit', '--quiet', '-m', message, '--', board], undefined, env)
+        : added;
       if (!made.ok) {
         throw fail(
           'GIT_ERROR',
@@ -177,16 +218,28 @@ export const sync: Custom = async (context, input) => {
         'Push it once yourself with `git push -u origin <branch>`, then `clara sync --push` pushes there.',
       );
     }
-    const ran = git(root, ['push', '--quiet'], NETWORK_MS);
+    const ran = git(root, ['push', '--quiet'], NETWORK_MS, env);
     if (!ran.ok) {
       throw fail(
         'GIT_ERROR',
         `Pushing to ${to} failed: ${gitSaid(ran)}`,
         'When someone pushed first, run `clara sync --push` again: it pulls their work before it pushes.',
+        { stage: 'push', committed },
       );
     }
     pushed = to;
   }
+  return { synced, pulled, committed, pushed, own, notes };
+}
+
+export const sync: Custom = async (context, input) => {
+  const p = context.printer.paint;
+  const human = !context.globals.json && !context.globals.quiet;
+  const dryRun = input.dry_run === true;
+  const board = relative(context.place.root, context.place.dir) || '.clara';
+  const { synced, pulled, committed, pushed, own, notes } = await runSync(context, input);
+  const root = context.place.root;
+  const lines = [...notes];
 
   if (context.globals.json) {
     context.json({ ...synced, pulled, committed, pushed });
