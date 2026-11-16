@@ -1523,6 +1523,7 @@ Starts an agent on every ticket that is ready for one, as `clara start` does for
 | `--once` | Work only the tickets ready now, and end when their runs do. |
 | `--max <n>` | At most this many runs at once, instead of conductor.max_parallel. |
 | `--dry-run` | Print the plan, wave by wave, and start nothing. |
+| `--runtime <runtime>` | Work only the tickets of agents whose profile's runtime is this. Default local; the clara-work workflow uses actions. |
 
 ```sh
 clara work
@@ -1863,6 +1864,7 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `UNDO_CHANGED` | `refused` | 3 | The files changed after the operation, so it cannot be undone safely. |
 | `NOT_TRUSTED` | `refused` | 3 | The commands in this repo have not been trusted on this machine. |
 | `NO_ROUTE` | `refused` | 3 | No agent is assigned to the ticket, and no routing rule matches it. |
+| `OTHER_RUNTIME` | `refused` | 3 | The ticket's agent runs somewhere else: in GitHub Actions, or on a machine. |
 | `RUN_ACTIVE` | `refused` | 3 | The ticket has a run going on this machine already. |
 | `DAILY_LIMIT` | `refused` | 3 | Agents have spent the day's ceiling on this machine. |
 | `UNCOMMITTED_CHANGES` | `refused` | 3 | The checkout has changes that are not committed, so no commit matches it. |

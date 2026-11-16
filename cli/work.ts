@@ -14,6 +14,7 @@ import { fail } from '../library/errors.js';
 import { isAgentActor } from '../library/model/ids.js';
 import { ENDED, outcomeTone } from '../library/model/outcomes.js';
 import type { RunOutcome, RunRecord } from '../library/model/run.js';
+import type { Runtime } from '../library/model/types.js';
 import { claraHome } from '../library/node/home.js';
 import { loadBoard } from '../library/ops/load.js';
 import { answeredLine, askLines } from './asks.js';
@@ -261,6 +262,7 @@ export async function runWork(context: Context, input: Record<string, unknown>):
   const watch = input.watch === true;
   const once = input.once === true;
   const max = maxOf(input);
+  const runtime: Runtime = input.runtime === 'actions' ? 'actions' : 'local';
   if (watch && once) {
     throw fail(
       'INVALID_INPUT',
@@ -278,6 +280,7 @@ export async function runWork(context: Context, input: Record<string, unknown>):
     const plan = await planWork(board, runs, {
       now: clock.now(),
       adapters: adapters.map((adapter) => adapter.id),
+      runtime,
     });
     if (max !== undefined) plan.maxParallel = max;
     if (context.globals.json) context.json(planJson(plan));
@@ -342,6 +345,7 @@ export async function runWork(context: Context, input: Record<string, unknown>):
     ...(watch && { watch }),
     ...(once && { once }),
     ...(max !== undefined && { maxParallel: max }),
+    runtime,
     onNotice(notice) {
       if (!human) return;
       context.out(noticeLines(context, notice));

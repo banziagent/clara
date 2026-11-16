@@ -873,6 +873,13 @@ export const COMMANDS: readonly CommandSpec[] = [
         kind: 'switch',
         description: 'Print the plan, wave by wave, and start nothing.',
       },
+      {
+        key: 'runtime',
+        kind: 'text',
+        choices: ['local', 'actions'],
+        description:
+          "Work only the tickets of agents whose profile's runtime is this. Default local; the clara-work workflow uses actions.",
+      },
     ],
     examples: ['clara work', 'clara work --dry-run', 'clara work --max 3', 'clara work --watch'],
   },

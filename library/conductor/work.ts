@@ -10,7 +10,7 @@ import { type ClaraError, fail, isClaraError } from '../errors.js';
 import { baseCommit, branchExists, commitsAhead } from '../git/worktree.js';
 import { activeSprintOf, type Board, lookupIn } from '../model/board.js';
 import type { RunRecord } from '../model/run.js';
-import type { Ticket } from '../model/types.js';
+import type { AgentProfile, Runtime, Ticket } from '../model/types.js';
 import { BRANCH } from '../model/values.js';
 import { loadBoard } from '../ops/load.js';
 import { compareReady } from '../rules/ready.js';
@@ -131,6 +131,29 @@ export interface PlannedTicket extends Candidate {
   choice: RouteChoice | null;
 }
 
+/** Where a runtime's agents run, as a refusal says it. */
+const RUNS: Record<Runtime, string> = {
+  local: 'on a machine, with `clara work` or `clara start`',
+  actions: 'in GitHub Actions, in the clara-work workflow',
+};
+
+/**
+ * Refuses a ticket whose agent runs elsewhere (D8, D-133): a loop on a machine leaves the
+ * tickets of `runtime: actions` agents to the workflow, and the workflow leaves the rest to
+ * the machines. Starting one ticket by hand with `clara start` is not a loop, and is not asked.
+ */
+export function inRuntime(ticket: Ticket, profile: AgentProfile, runtime: Runtime): void {
+  if (profile.runtime === runtime) return;
+  throw fail(
+    'OTHER_RUNTIME',
+    `${ticket.id} is for agent:${profile.name}, which runs ${RUNS[profile.runtime]}.`,
+    profile.runtime === 'actions'
+      ? `The clara-work workflow takes it on its next run; \`clara start ${ticket.id}\` starts it here instead.`
+      : `Work it on a machine with \`clara work\`, or set \`runtime: actions\` in .clara/agents/${profile.name}.md.`,
+    { agent: profile.name, runtime: profile.runtime },
+  );
+}
+
 export interface WorkPlan {
   /** Tickets that can run together, wave after wave: each waits only on earlier waves. */
   waves: PlannedTicket[][];
@@ -151,7 +174,7 @@ export interface WorkPlan {
 export async function planWork(
   board: Board,
   runs: readonly RunRecord[],
-  options: { now: Date; adapters: readonly string[] },
+  options: { now: Date; adapters: readonly string[]; runtime?: Runtime },
 ): Promise<WorkPlan> {
   const lookup = lookupIn(board);
   const sprint = activeSprintOf(board.sprints.values())?.id;
@@ -162,7 +185,8 @@ export async function planWork(
     if (ticket.assignee === undefined && board.config.router.command !== null) return null;
     try {
       const choice = await chooseAgent(board, ticket, { now: options.now });
-      agentProfile(board, choice.agent, options.adapters);
+      const profile = agentProfile(board, choice.agent, options.adapters);
+      inRuntime(ticket, profile, options.runtime ?? 'local');
       return choice;
     } catch (error) {
       if (!isClaraError(error)) throw error;
@@ -252,6 +276,11 @@ export interface WorkOptions
   maxParallel?: number;
   /** Default `WATCH_POLL_MS`. */
   pollMs?: number;
+  /**
+   * Where this loop runs: it works only the tickets of agents whose profile says so, and skips
+   * the rest once each (OTHER_RUNTIME). Default `local`.
+   */
+  runtime?: Runtime;
   onNotice?: (notice: WorkNotice) => void;
 }
 
@@ -444,7 +473,9 @@ export async function work(options: WorkOptions): Promise<WorkResult> {
           now: session.env.clock.now(),
           ...(router !== undefined && { router }),
         });
-        limit = agentProfile(board, choice.agent, adapters).max_parallel;
+        const profile = agentProfile(board, choice.agent, adapters);
+        inRuntime(ticket, profile, options.runtime ?? 'local');
+        limit = profile.max_parallel;
       } catch (error) {
         if (!isClaraError(error)) throw error;
         skip(ticket.id, error);

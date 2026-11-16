@@ -294,6 +294,46 @@ describe('work', { timeout: 180_000 }, () => {
     expect(plan.unrouted.map(({ ticket }) => ticket.id)).toEqual(['APP-1']);
   });
 
+  it("works only its own runtime's tickets, and leaves the rest to the other, said once", async () => {
+    const b = await board();
+    writeFileSync(
+      join(b.s.dir, '.clara', 'agents', 'beta.md'),
+      serializeAgent({ ...defaultAgent('beta', 'claude'), runtime: 'actions' }),
+    );
+    await b.s.ok(['add', 'Store the sign-in tokens']);
+    await b.s.ok(['add', 'Show the sign-in form', '-l', 'web']);
+    const plan = async (runtime?: 'actions') =>
+      planWork(await loadBoard(b.session.storage), await b.runs(), {
+        now: NOW,
+        adapters: ['claude'],
+        ...(runtime !== undefined && { runtime }),
+      });
+    const ids = (tickets: readonly { ticket: Ticket }[]) => tickets.map(({ ticket }) => ticket.id);
+    const local = await plan();
+    expect(local.waves.map(ids)).toEqual([['APP-1']]);
+    expect(local.unrouted.map(({ ticket, reason }) => [ticket.id, reason])).toEqual([
+      [
+        'APP-2',
+        'APP-2 is for agent:beta, which runs in GitHub Actions, in the clara-work workflow.',
+      ],
+    ]);
+    const actions = await plan('actions');
+    expect(actions.waves.map(ids)).toEqual([['APP-2']]);
+    expect(ids(actions.unrouted)).toEqual(['APP-1']);
+
+    const here = await b.work();
+    expect(here.runs.map((run) => [run.ticket, run.outcome])).toEqual([['APP-1', 'review']]);
+    expect(here.skipped).toEqual([
+      { ticket: 'APP-2', code: 'OTHER_RUNTIME', message: expect.stringContaining('agent:beta') },
+    ]);
+    expect((await b.ticket('APP-2')).status).toBe('todo');
+
+    b.notices.length = 0;
+    const there = await b.work({ runtime: 'actions' });
+    expect(there.runs.map((run) => [run.ticket, run.outcome])).toEqual([['APP-2', 'review']]);
+    expect(there.skipped).toEqual([]);
+  });
+
   it('carries on a ticket once its question is answered', async () => {
     const b = await board();
     await b.s.ok(['add', 'Store the sign-in tokens']);
