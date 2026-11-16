@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import { ULID } from '../env.js';
 import { fail } from '../errors.js';
-import { concerns, effectiveEvents, movedCreations } from '../log/log.js';
+import { activityFeed, effectiveEvents } from '../log/effective.js';
 import { isAgentActor } from '../model/ids.js';
 import type { Event, Ticket } from '../model/types.js';
 import { compareRank } from '../rules/rank.js';
@@ -33,16 +33,8 @@ export const activityList = defineOperation({
   doors: NO_MCP,
   readOnly: true,
   async run(tx, input) {
-    const id = input.ticket === undefined ? undefined : tx.ticketId(input.ticket);
-    const effective = effectiveEvents((await tx.log()).events);
-    const moved = movedCreations(effective);
-    const matched = effective.filter(
-      (event) =>
-        (id === undefined || concerns(event, id, moved)) &&
-        (input.actor === undefined || event.actor === input.actor),
-    );
-    matched.reverse();
-    return { events: matched.slice(0, input.limit), more: matched.length > input.limit };
+    const ticket = input.ticket === undefined ? undefined : tx.ticketId(input.ticket);
+    return activityFeed((await tx.log()).events, { ...input, ticket });
   },
 });
 

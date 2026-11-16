@@ -11,6 +11,14 @@ import { splitTicketId } from '../model/ids.js';
 import type { Event, EventKind, FileProblem } from '../model/types.js';
 import type { Storage } from '../storage/types.js';
 
+export {
+  cancelledBy,
+  cancelledIds,
+  concerns,
+  effectiveEvents,
+  movedCreations,
+} from './effective.js';
+
 /**
  * Builds one event. `ts` defaults to the clock; an operation passes its own so all its events
  * agree. `after` is the newest event the caller has read: the new one sorts after it.
@@ -29,81 +37,6 @@ export function makeEvent(
     event.data = options.data;
   }
   return event;
-}
-
-/** The ids an `undone` event cancels. */
-export function cancelledBy(event: Event): string[] {
-  const ids = event.kind === 'undone' ? event.data?.events : undefined;
-  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
-}
-
-/** Every id that some `undone` event in the list cancels. */
-export function cancelledIds(events: readonly Event[]): Set<string> {
-  const cancelled = new Set<string>();
-  for (const event of events) for (const id of cancelledBy(event)) cancelled.add(id);
-  return cancelled;
-}
-
-/**
- * The events that still count: everything except what an undo cancelled. The `undone`
- * events themselves stay, because they are part of the history, and change no state.
- */
-export function effectiveEvents(events: readonly Event[]): Event[] {
-  const cancelled = cancelledIds(events);
-  return cancelled.size === 0 ? [...events] : events.filter((event) => !cancelled.has(event.id));
-}
-
-/**
- * The ticket each `created` event belongs to after `clara doctor` renumbered it: a
- * `renumbered` event names the creation it replaces in `data.event`, and its own `ticket` is
- * the new number. A ticket renumbered again is followed to its last number, and so is the
- * `renumbered` event that a later one replaced.
- */
-export function movedCreations(events: readonly Event[]): Map<string, string> {
-  const replacedBy = new Map<string, Event>();
-  for (const event of events) {
-    const from = event.data?.event;
-    if (event.kind === 'renumbered' && typeof from === 'string' && event.ticket !== undefined) {
-      replacedBy.set(from, event);
-    }
-  }
-  const owners = new Map<string, string>();
-  for (const [id, first] of replacedBy) {
-    let last = first;
-    // Hand-edited data could make a loop; each event is followed once.
-    const seen = new Set<string>();
-    while (!seen.has(last.id)) {
-      seen.add(last.id);
-      const next = replacedBy.get(last.id);
-      if (next === undefined) break;
-      last = next;
-    }
-    owners.set(id, last.ticket as string);
-  }
-  return owners;
-}
-
-/**
- * True when the event belongs on a ticket's timeline. Events that touch many tickets at
- * once (an undo, a sprint closing) name them in their data instead of the `ticket` field. A
- * creation `clara doctor` renumbered belongs to the ticket it became (`moved`, from
- * `movedCreations`), not to the number it was made with.
- */
-export function concerns(
-  event: Event,
-  ticket: string,
-  moved: ReadonlyMap<string, string> = new Map(),
-): boolean {
-  const owner = moved.get(event.id);
-  if (owner !== undefined) return owner === ticket;
-  if (event.ticket === ticket) return true;
-  const data = event.data;
-  if (data === undefined) return false;
-  for (const key of ['tickets', 'done', 'returned'] as const) {
-    const list = data[key];
-    if (Array.isArray(list) && list.includes(ticket)) return true;
-  }
-  return false;
 }
 
 export interface LoadedLog {

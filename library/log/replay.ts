@@ -23,9 +23,11 @@
  * Kinds the reducer does not know are read by the same conventions, so a newer Clara can add
  * kinds without breaking an older reader.
  */
+import { ticketNumber } from '../model/ids.js';
 import type { Event, Status } from '../model/types.js';
 import { STATUSES } from '../model/types.js';
-import { effectiveEvents } from './log.js';
+import { DATE, isTimestamp } from '../model/values.js';
+import { effectiveEvents } from './effective.js';
 
 /** The `created` events a `renumbered` event replaced. */
 function replacedCreations(events: readonly Event[]): Set<string> {
@@ -227,6 +229,81 @@ function inTimeOrder(events: readonly Event[]): { event: Event; time: number }[]
 export function eventsUntil(events: readonly Event[], at: string): Event[] {
   const limit = Date.parse(at);
   return events.filter((event) => Date.parse(event.ts) <= limit);
+}
+
+/** The last millisecond of a day. */
+const DAY_END = 24 * 60 * 60 * 1000 - 1;
+
+/** A moment as a caller writes it: a day, meaning its end in UTC, or a time with a zone. */
+export function momentOf(text: string): number | undefined {
+  if (DATE.test(text)) {
+    const start = Date.parse(`${text}T00:00:00Z`);
+    return Number.isNaN(start) ? undefined : start + DAY_END;
+  }
+  return isTimestamp(text) ? Date.parse(text) : undefined;
+}
+
+/** One ticket on the board at a past moment, as `board.at` answers. */
+export interface TicketThen {
+  id: string;
+  title: string;
+  status: Status;
+  assignee?: string;
+  sprint?: string;
+  points?: number;
+}
+
+/** The board at a past moment, and the range of the log there is to look back over. */
+export interface BoardThen {
+  at: string;
+  first: string | null;
+  last: string | null;
+  tickets: TicketThen[];
+}
+
+/**
+ * The board as it stood at a moment: every ticket that existed then and was not archived,
+ * in number order. `titleOf` names a ticket the log never titled, which only `doctor`
+ * recorded. `early` is set when the moment comes before anything happened. The static board
+ * runs this in the page (D-132); `board.at` runs it here.
+ */
+export function boardThen(
+  events: readonly Event[],
+  moment: number,
+  titleOf: (id: string) => string | undefined,
+): { board: BoardThen; early: boolean } {
+  // The log's first and last moments, as it wrote them: the range there is to look over.
+  let first: string | null = null;
+  let last: string | null = null;
+  for (const { ts } of events) {
+    const time = Date.parse(ts);
+    if (!Number.isFinite(time)) continue;
+    if (first === null || time < Date.parse(first)) first = ts;
+    if (last === null || time > Date.parse(last)) last = ts;
+  }
+  const at = new Date(moment).toISOString();
+  // The log as it stood then: an undo written later had not happened yet, so what it took
+  // back is on the board at this moment, as it was.
+  const replayed = replayer(eventsUntil(events, at)).at(moment);
+  const tickets = [...replayed.values()]
+    .filter((ticket) => !ticket.archived)
+    .sort((a, b) => ticketNumber(a.id) - ticketNumber(b.id))
+    .map((ticket) => ({
+      id: ticket.id,
+      title: ticket.title ?? titleOf(ticket.id) ?? ticket.id,
+      status: ticket.status,
+      ...(ticket.assignee !== undefined && { assignee: ticket.assignee }),
+      ...(ticket.sprint !== undefined && { sprint: ticket.sprint }),
+      ...(ticket.points !== undefined && { points: ticket.points }),
+    }));
+  const early = first !== null && moment < Date.parse(first);
+  return { board: { at, first, last, tickets }, early };
+}
+
+/** What `board.at` warns when the moment comes before the log starts. */
+export function earlyWarning(first: string): string {
+  const day = new Date(Date.parse(first)).toISOString().slice(0, 10);
+  return `The log starts on ${day}; nothing had happened yet.`;
 }
 
 /** What the files say about one ticket, in the terms replay uses. */

@@ -5,7 +5,7 @@
  * copy of anything.
  */
 import { z } from 'zod';
-import { DAY, dateOf, flowReport, MAX_FLOW_DAYS } from '../insights/flow.js';
+import { DAY, flowReport, MAX_FLOW_DAYS } from '../insights/flow.js';
 import {
   DEFAULT_HISTORY_DAYS,
   DEFAULT_SEED,
@@ -15,11 +15,10 @@ import {
 } from '../insights/forecast.js';
 import { ticketHistories } from '../insights/history.js';
 import { type Scorecard, scorecard } from '../insights/scorecard.js';
-import { eventsUntil, replayer } from '../log/replay.js';
+import { boardThen, earlyWarning, momentOf } from '../log/replay.js';
 import { activeSprintOf } from '../model/board.js';
 import { ticketNumber } from '../model/ids.js';
 import { type Sprint, STATUSES, type Ticket } from '../model/types.js';
-import { DATE, isTimestamp } from '../model/values.js';
 import { queryTickets, sprintIn } from './common.js';
 import { defineOperation } from './define.js';
 import { DURATION } from './project.js';
@@ -249,15 +248,6 @@ export const insightsScorecard = defineOperation({
 // The board at a past moment
 // -----------------------------------------------------------------------------------------
 
-/** A moment as a caller writes it: a day, meaning its end in UTC, or a time with a zone. */
-function momentOf(text: string): number | undefined {
-  if (DATE.test(text)) {
-    const start = Date.parse(`${text}T00:00:00Z`);
-    return Number.isNaN(start) ? undefined : start + DAY - 1;
-  }
-  return isTimestamp(text) ? Date.parse(text) : undefined;
-}
-
 export const boardAt = defineOperation({
   name: 'board.at',
   title: 'Show the board at a past moment',
@@ -292,38 +282,13 @@ export const boardAt = defineOperation({
   readOnly: true,
   async run(tx, input) {
     const moment = momentOf(input.at) as number;
-    const events = await tx.allEvents();
-    // The log's first and last moments, as it wrote them: the range there is to look over.
-    let first: string | null = null;
-    let last: string | null = null;
-    for (const { ts } of events) {
-      const time = Date.parse(ts);
-      if (!Number.isFinite(time)) continue;
-      if (first === null || time < Date.parse(first)) first = ts;
-      if (last === null || time > Date.parse(last)) last = ts;
-    }
-    if (first !== null && moment < Date.parse(first)) {
-      tx.warn(`The log starts on ${dateOf(Date.parse(first))}; nothing had happened yet.`);
-    }
-    // The log as it stood then: an undo written later had not happened yet, so what it took
-    // back is on the board at this moment, as it was.
-    const replayed = replayer(eventsUntil(events, new Date(moment).toISOString())).at(moment);
-    const tickets = [...replayed.values()]
-      .filter((ticket) => !ticket.archived)
-      .sort((a, b) => ticketNumber(a.id) - ticketNumber(b.id))
-      .map((ticket) => ({
-        id: ticket.id,
-        // The log names every ticket it creates; a ticket only `doctor` recorded may not be.
-        title:
-          ticket.title ??
-          tx.liveTickets().get(ticket.id)?.title ??
-          tx.archivedTickets().get(ticket.id)?.title ??
-          ticket.id,
-        status: ticket.status,
-        ...(ticket.assignee !== undefined && { assignee: ticket.assignee }),
-        ...(ticket.sprint !== undefined && { sprint: ticket.sprint }),
-        ...(ticket.points !== undefined && { points: ticket.points }),
-      }));
-    return { at: new Date(moment).toISOString(), first, last, tickets };
+    // The log names every ticket it creates; a ticket only `doctor` recorded may not be.
+    const { board, early } = boardThen(
+      await tx.allEvents(),
+      moment,
+      (id) => tx.liveTickets().get(id)?.title ?? tx.archivedTickets().get(id)?.title,
+    );
+    if (early && board.first !== null) tx.warn(earlyWarning(board.first));
+    return board;
   },
 });
