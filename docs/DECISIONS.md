@@ -1292,7 +1292,7 @@ The export session leaves out `.clara/.local`, so runs, plans and undo history n
 public page; the snapshot holds only what the repository holds. The commit is recorded only when
 `.clara` has no uncommitted changes, so a page never vouches for a commit that is not what it
 shows. The page carries its own content security policy in a meta element, the server's with
-`connect-src 'none'`. Every `<` in the snapshot is written as `<`, so no ticket's text can
+`connect-src 'none'`. Every `<` in the snapshot is written as `\u003c`, so no ticket's text can
 close the element. `--out` must be a folder inside the repository after following links, and
 not the repository itself, `.git`, `.clara` or the build; a folder that holds other files is
 refused, and one Clara exported before has its page and scripts replaced and keeps the rest,
