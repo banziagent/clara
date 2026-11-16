@@ -913,7 +913,7 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `board_created` | `project.init` | no | `key`, `name` |
 | `created` | `ticket.create` | yes | `title`, `type`, `status`, `priority`; `assignee`, `sprint`, `points` and `epic` when set |
 | `updated` | `ticket.update` | yes | `fields`: the names of the changed fields; `sprint` and `points` (the new value or `null`) when they changed; `title` when it changed |
-| `moved` | `ticket.move`; Clara (`system`) and `doctor.fix` when an epic follows its tickets | yes | `from`, `to`; `assignee` when a person moved an unassigned ticket into `in_progress`, `blocked` or `in_review` and took it; `via: "epic"` for an epic |
+| `moved` | `ticket.move`; Clara (`system`) and `doctor.fix` when an epic follows its tickets; `sync.apply`, as the person who merged, when a closing commit lands on the base branch | yes | `from`, `to`; `assignee` when a person moved an unassigned ticket into `in_progress`, `blocked` or `in_review` and took it; `via: "epic"` for an epic; `via: "merge"` and `commit`, the closing commit, for a merge, with `merge`, the commit that brought it onto the base branch, when that is another one |
 | `assigned` | `ticket.assign` | yes | `assignee` (or `null`); `was` when it had one |
 | `claimed` | `ticket.claim`; `ticket.move` by an agent from `todo` to `in_progress` | yes | `from`, `to: "in_progress"`, `assignee` |
 | `released` | `ticket.release`; `ticket.move` by an agent back to `todo`; `doctor.fix` for a stale claim | yes | `from` and `to: "todo"` when the ticket was `in_progress` or `blocked`; `assignee: null`; `was` when it had one; `note` when given |
@@ -951,9 +951,19 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `run_started` | the conductor (`run.start`), as the person or agent who started the run | yes | `run`: the run's id, `agent` (`agent:<name>`), `adapter`, `branch`; `model` when one was chosen; `resumes: true` when the run carries on the session of the ticket's last run; `purpose: "review"` when the run is a reviewer agent's second opinion on work handed in |
 | `run_finished` | the conductor (`run.finish`) | yes | `run`, `agent`, `outcome` (a work run: `review` or `blocked`; a review run: `approved`, `changes` or `commented`; either: `failed`, `limit`, `stopped` or `crashed`), `duration_s`, `cost_usd` (what the agent reported spending, `0` when it reports nothing), `attempts`; `reason`, with secrets hidden, when the run ended another way than its purpose meant: a work run not handed in, a review run without a verdict |
 | `undone` | `activity.undo` | no | `events`: the cancelled ids, `op`: the operation undone; `tickets`, sorted, when the cancelled events named any |
+| `synced` | `sync.apply`, as Clara (`system`) | yes | what git said about the ticket that no earlier `synced` event recorded, each key when it has any: `commits`, the commits whose message names the ticket, newest first, at most 200, each `{sha, subject, at, author}` (the first line of its message, cut at 200 characters, and its author's name as git has it); `branches`, the names of the branches whose name holds its id, without a remote's name; `landed`, the commits on the base branch whose message closes it (D-129) |
 
 These kinds are in the list of known kinds, `EVENT_KINDS`, and no operation in this version
-writes them: `reviewed`, `agent_saved`, `imported` and `synced`.
+writes them: `reviewed`, `agent_saved` and `imported`.
+
+#### `synced`
+
+A `synced` event is a record of git, not a change to the ticket: replay reads nothing from it.
+`sync.apply` reads every `synced` event of a ticket to know what it recorded before, so a
+commit, a branch or a closing commit is recorded once however often sync runs. A closing commit
+in `landed` never closes the ticket again, even after a person reopens it. When `sync.apply`
+closes a ticket, it writes the `synced` event that names the closing commit in `landed`, then
+the `moved` event, in one append.
 
 A reader must accept a kind it does not know. Clara reads such an event like any other and
 replays it by the conventions below.
@@ -1014,7 +1024,9 @@ without knowing the kind.
 | `files` | Paths inside `.clara`, as a list. |
 | `events` | Event ids, as a list. `event` is one event id, and `event_count` a number of events. |
 | `old_id` | A ticket's id before `doctor.fix` renumbered it. |
-| `via` | What made Clara change a ticket instead of a person: `gates` when its checks passed, `epic` when an epic followed its tickets. |
+| `via` | What made Clara change a ticket instead of a person: `gates` when its checks passed, `epic` when an epic followed its tickets, `merge` when a commit that closes it landed on the base branch. |
+| `commit`, `merge` | A git commit's full id: the commit work was handed in or checked at, or the one whose message closes a ticket; and the merge that brought that commit onto the base branch. |
+| `commits`, `branches`, `landed` | Git commits linked to a ticket, as `{sha, subject, at, author}`; branch names; the full ids of the commits that closed it. |
 | `setting`, `old_value`, `new_value` | A board setting by its dotted name, and its value before and after. |
 | `from_version`, `to_version` | Format versions. |
 | `fields` | The names of the fields that changed. |

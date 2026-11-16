@@ -1042,6 +1042,8 @@ const forecast: Custom = async (context, input) =>
 const scorecard: Custom = async (context, input) =>
   (await import('./insights.js')).scorecard(context, input);
 
+const sync: Custom = async (context, input) => (await import('./sync.js')).sync(context, input);
+
 const plan: Custom = async (context, input) => {
   // Loaded when used: it carries the conductor, which no other command here needs.
   const { runPlan } = await import('./plan.js');
@@ -1068,6 +1070,7 @@ export const CUSTOM: Record<string, Custom> = {
   'release show': releaseShow,
   trust,
   verify,
+  sync,
   setup,
   mcp,
   serve,

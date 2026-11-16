@@ -188,6 +188,7 @@ sprintShow
 sprintStart
 sprintUpdate
 storyOrder
+syncApply
 systemEnv
 ticketAnswer
 ticketApprove

@@ -1,14 +1,17 @@
 /**
  * The repository a board lives in, read for review (D-115): what a ticket's branch changes,
- * through the same git calls `clara review` makes. Nothing is written and nothing is fetched.
+ * through the same git calls `clara review` makes; and for sync (D-129), its branches and the
+ * commits that name a ticket. Nothing is written and nothing is fetched.
  */
 import type { BranchChanges, RepoReader } from '../model/changes.js';
 import { branchDiff, diffStat } from './branch.js';
+import { gitHistory } from './history.js';
 import { baseCommit, branchExists } from './worktree.js';
 
 /** Reads the checkout at `root`. */
 export function gitRepoReader(root: string): RepoReader {
   return {
+    history: gitHistory(root),
     async changes(base, branch, limit): Promise<BranchChanges | undefined> {
       try {
         if (!branchExists(root, branch)) return undefined;

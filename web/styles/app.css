@@ -3031,6 +3031,51 @@ code {
   min-width: calc(var(--clara-space-16) * 2);
 }
 
+/* The code sync linked to a ticket. */
+.code-branches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clara-space-2);
+}
+
+.code-branch {
+  padding: 0 var(--clara-space-1);
+  border-radius: var(--clara-radius-sm);
+  background: var(--clara-sunken);
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+  font-family: var(--clara-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.code-commits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-2);
+}
+
+.code-commit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--clara-space-2);
+}
+
+.code-sha {
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+  font-family: var(--clara-font-mono);
+}
+
+.code-subject {
+  overflow-wrap: anywhere;
+}
+
+.code-by {
+  grid-column: 2;
+  color: var(--clara-text-3);
+  font: var(--clara-text-xs);
+}
+
 /* The description's editor. */
 .editor {
   display: flex;

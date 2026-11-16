@@ -15,6 +15,10 @@ export interface GitRan {
 export interface GitOptions {
   /** Ends git after this long, as for a push to a remote that does not answer. */
   timeout?: number;
+  /** The most output read, in bytes; 16 MB when not given. More fails the command. */
+  maxBuffer?: number;
+  /** Variables added to git's environment, as for the hooks it runs. */
+  env?: Record<string, string>;
 }
 
 export function runGit(cwd: string, args: readonly string[], options: GitOptions = {}): GitRan {
@@ -22,9 +26,9 @@ export function runGit(cwd: string, args: readonly string[], options: GitOptions
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
-    maxBuffer: 16 * 1024 * 1024,
+    maxBuffer: options.maxBuffer ?? 16 * 1024 * 1024,
     // Git asks nothing of a person here: a prompt for a password would hang the command.
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    env: { ...process.env, ...options.env, GIT_TERMINAL_PROMPT: '0' },
     ...(options.timeout !== undefined && { timeout: options.timeout }),
   });
   return {

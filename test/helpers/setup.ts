@@ -28,7 +28,17 @@ process.env.GIT_TERMINAL_PROMPT = '0';
 
 process.env.NO_COLOR = '1';
 process.env.TZ = 'UTC';
-for (const name of ['CLARA_ACTOR', 'CLARA_DIR', 'CLARA_TOKEN', 'GITHUB_TOKEN', 'GH_TOKEN']) {
+// Nothing a person, an agent's run or a hook set in the environment may reach the tests.
+for (const name of [
+  'CLARA_ACTOR',
+  'CLARA_DIR',
+  'CLARA_RUN',
+  'CLARA_SYNCING',
+  'CLARA_TICKET',
+  'CLARA_TOKEN',
+  'GITHUB_TOKEN',
+  'GH_TOKEN',
+]) {
   delete process.env[name];
 }
 

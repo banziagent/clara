@@ -44,6 +44,7 @@ import {
   sprintStart,
   sprintUpdate,
 } from './sprints.js';
+import { syncApply } from './sync.js';
 import {
   ticketArchive,
   ticketAssign,
@@ -107,6 +108,7 @@ export const OPERATIONS: readonly AnyOperation[] = [
   ticketApprove,
   ticketRequestChanges,
   ticketReject,
+  syncApply,
   runStart,
   runFinish,
   runAsk,

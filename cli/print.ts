@@ -146,8 +146,13 @@ export function eventText(event: Event): string {
   switch (event.kind) {
     case 'created':
       return `created${quoted(text('title'))}`;
-    case 'moved':
-      return `moved to ${statusWord(text('to'))}`;
+    case 'moved': {
+      if (data.via !== 'merge') return `moved to ${statusWord(text('to'))}`;
+      const merge = text('merge') || text('commit');
+      return `moved to ${statusWord(text('to'))} by a merge${merge === '' ? '' : ` in ${merge.slice(0, 7)}`}`;
+    }
+    case 'synced':
+      return syncedText(data);
     case 'commented':
       return `commented${quoted(text('text'))}`;
     case 'blocked':
@@ -194,6 +199,19 @@ export function eventText(event: Event): string {
     default:
       return event.kind.replaceAll('_', ' ');
   }
+}
+
+/** What a `synced` event recorded: "linked 2 commits and branch app-12-login". */
+function syncedText(data: Record<string, unknown>): string {
+  const list = (key: string) => (Array.isArray(data[key]) ? (data[key] as unknown[]) : []);
+  const branches = list('branches').filter((name): name is string => typeof name === 'string');
+  const parts: string[] = [];
+  if (list('commits').length > 0) parts.push(plural(list('commits').length, 'commit'));
+  if (branches.length > 0) {
+    parts.push(`${branches.length === 1 ? 'branch' : 'branches'} ${branches.join(', ')}`);
+  }
+  if (parts.length > 0) return `linked ${parts.join(' and ')}`;
+  return list('landed').length > 0 ? 'saw a closing commit land' : 'synced';
 }
 
 /** What a `plan_applied` event did: ": 4 new tickets, 1 changed, 1 archived". */

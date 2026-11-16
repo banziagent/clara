@@ -1139,3 +1139,56 @@ in the future, whenever the demo runs.
   and nothing about the demo's project is an epic: it is one release.
 - A faster pace for the journey through a setting only tests know. The demo is tested as it
   ships; the journey waits for the first merge, about half a minute, not for the whole run.
+
+### D-129. Sync reads git and writes only what is new
+
+**What.** `clara sync` pulls (fast-forward only, when the branch tracks a remote one), then
+runs `sync.apply`. That operation asks git, through the session's repo reader, for every branch
+here (local and fetched), the commits on any of them whose message names a ticket, and those
+on the base branch, `origin/<base>` first and then `<base>`. A commit message links the ids it
+holds as the board writes them (`APP-12`), and a branch name the ids it holds in any case
+(`app-12-login`). A commit on the base branch whose message puts `close`, `fix` or `resolve`,
+in any of their forms GitHub reads, right before an id moves that ticket to done. It is
+credited to the committer of the commit on the base branch's first-parent line that brought it
+in: the merge, or the commit itself when it was made or fast-forwarded there. When GitHub's
+website made that commit (`noreply@github.com`), the author is credited, since GitHub commits
+for whoever pressed the button. The name becomes a board name as `clara init` makes one from
+`git config user.name`; a name that cannot be one is credited to `system`. Each ticket gets one
+`synced` event recording what was new (commits, branches, closing commits seen on the base
+branch), and earlier `synced` events are what "new" is measured against. Then sync commits
+`.clara`, and only that path, with a message that lists what it recorded, and pushes with
+`--push`. Its git commands carry `CLARA_SYNCING=1`.
+
+Five guards keep the board from lying:
+
+- A commit or branch older than its ticket, by more than an hour for a slow clock, is about
+  whatever had the id before, such as a tracker the team used before Clara.
+- A commit whose subject starts `clara:` is the board's own, and names tickets to say what
+  happened to them, not to link work.
+- A closing commit is recorded in `landed` the first time sync sees it on the base branch,
+  whatever the ticket's status, so a ticket a person reopens stays open.
+- An epic is never closed by a merge: it follows its tickets (rule 10).
+- When git cannot say how a closing commit reached the base branch, nothing is closed.
+
+**Why.** D12 says the board "should not be able to lie, because it is derived from the repo".
+Recording git's facts as events keeps the board a plain folder that any reader replays, and
+measuring against them makes sync safe to run from a hook after every commit, from an Action on
+every push, and by hand, on any number of machines whose logs git merges as a union. Messages
+link only the uppercase form because a key like `UTF` would otherwise link every `utf-8` in a
+message; branch names are lowercase by habit, and a branch has no prose in it. Finding the
+landing by halving the first-parent line costs a few `merge-base --is-ancestor` calls per
+closing commit, where `--ancestry-path --first-parent` cannot see a merge through its second
+parent. Squash merges made on GitHub credit the pull request's author, who is GitHub's author
+of the squashed commit; that is who did the work, but not always who merged it, and the hosted
+app's merge (M8) knows the difference.
+
+**Rejected.**
+- Asking GitHub's API who merged. Sync runs offline, in hooks and in Actions alike, and a
+  board must not need a token to follow its own repository.
+- Writing the links into the ticket's file. Ticket files are what people edit and merge;
+  commits on every branch would make them conflict on every sync. The log merges as a union.
+- Closing on any commit that names a ticket. A commit that mentions work is not the work being
+  finished; GitHub's closing words are the convention teams already write.
+- Reading `git log --all`. It includes stashes and notes, which are nobody's work.
+- Rebuilding the links from scratch on each sync without events. Then a reopened ticket would
+  be closed again by the commit that closed it the first time.

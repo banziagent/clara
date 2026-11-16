@@ -127,6 +127,12 @@ describe('eventSentence', () => {
     expect(eventSentence(event('moved', { to: 'in_review' }))).toBe(
       'claude moved CLA-12 to In review',
     );
+    expect(eventSentence(event('moved', { to: 'done', via: 'merge' }, 'grace-hopper'))).toBe(
+      'grace-hopper moved CLA-12 to Done with a merge',
+    );
+    expect(
+      eventSentence(event('synced', { commits: [{ sha: 'a' }], branches: ['fix-it'] }, 'system')),
+    ).toBe('system linked 1 commit and the branch fix-it to CLA-12');
     expect(eventSentence(event('claimed', {}, 'ada'))).toBe('ada claimed CLA-12');
     expect(eventSentence(event('released'))).toBe('claude let go of CLA-12');
     expect(eventSentence(event('blocked', { question: 'Which?' }))).toBe(
@@ -230,6 +236,24 @@ describe('eventParts', () => {
     expect(line(event('assigned', { assignee: 'agent:codex' }))).toBe('assigned [CLA-12] to codex');
     expect(line(event('assigned', {}))).toBe('unassigned [CLA-12]');
     expect(line(event('renumbered', { old_id: 'CLA-9' }))).toBe('renumbered [CLA-12] from CLA-9');
+    expect(line(event('moved', { to: 'done', via: 'merge' }))).toBe(
+      'moved [CLA-12] to Done with a merge',
+    );
+  });
+
+  it('puts the ticket where a sync says it, whatever its branches are called', () => {
+    const synced = (data: Record<string, unknown>) => line(event('synced', data, 'system'));
+    expect(synced({ commits: [{ sha: 'a' }, { sha: 'b' }], branches: [] })).toBe(
+      'linked 2 commits to [CLA-12]',
+    );
+    // A branch whose name holds "it" is a name, not the ticket.
+    expect(synced({ commits: [], branches: ['fix-it', 'it'] })).toBe(
+      'linked the branches fix-it and it to [CLA-12]',
+    );
+    expect(synced({ commits: [], branches: [], landed: ['a'] })).toBe(
+      'saw a commit that closes [CLA-12] land',
+    );
+    expect(synced({})).toBe('followed git on [CLA-12]');
   });
 
   it('names the fields edited, and where a sentence says it or its', () => {

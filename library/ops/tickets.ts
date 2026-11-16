@@ -36,8 +36,10 @@ import {
 import { epicChildren, epicProgress } from '../rules/epics.js';
 import { compareRank, lastRank, rankAfter, rankBetween, spacedRanks } from '../rules/rank.js';
 import { readyTickets } from '../rules/ready.js';
+import { codeOf } from '../rules/sync.js';
 import {
   checkWip,
+  history,
   idIn,
   queryTickets,
   requireHolder,
@@ -246,7 +248,7 @@ export const ticketGet = defineOperation({
   name: 'ticket.get',
   title: 'Show a ticket',
   description:
-    'One ticket, live or archived, with what it waits for, what waits for it, its acceptance criteria and, for an epic, its progress.',
+    'One ticket, live or archived, with what it waits for, what waits for it, its acceptance criteria, the commits and branches `clara sync` linked to it and, for an epic, its progress.',
   input: z.strictObject({ id: idIn }),
   output: z.object({
     ticket: ticketOut,
@@ -263,11 +265,19 @@ export const ticketGet = defineOperation({
         percent: z.number(),
       })
       .optional(),
+    /** The code `clara sync` linked to the ticket (D12). */
+    code: z.object({
+      commits: z.array(
+        z.object({ sha: z.string(), subject: z.string(), at: z.string(), author: z.string() }),
+      ),
+      commit_count: z.number(),
+      branches: z.array(z.string()),
+    }),
   }),
   callers: PEOPLE_AND_AGENTS,
   doors: EVERY_DOOR,
   readOnly: true,
-  run(tx, input) {
+  async run(tx, input) {
     const ticket = tx.anyTicket(input.id);
     const live = tx.liveTickets();
     const result = {
@@ -276,6 +286,7 @@ export const ticketGet = defineOperation({
       waiting_for: unmetDependencies(ticket, tx.lookup),
       blocks: dependents(ticket.id, live.values()).map((other) => other.id),
       criteria: parseCriteria(ticket.body),
+      code: codeOf(await history(tx), ticket.id),
     };
     return ticket.type === 'epic'
       ? { ...result, progress: epicProgress(epicChildren(ticket.id, live.values())) }

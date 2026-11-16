@@ -249,7 +249,7 @@ It takes an empty object, `{}`.
 
 ### ticket.get
 
-**Show a ticket.** One ticket, live or archived, with what it waits for, what waits for it, its acceptance criteria and, for an epic, its progress.
+**Show a ticket.** One ticket, live or archived, with what it waits for, what waits for it, its acceptance criteria, the commits and branches `clara sync` linked to it and, for an epic, its progress.
 
 `POST /api/ops/ticket.get`. Reads only.
 

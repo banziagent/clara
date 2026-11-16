@@ -4,7 +4,9 @@
  * name, then the login name of the machine (D-054).
  */
 import { fail } from '../library/errors.js';
-import { formatActor, tryParseActor } from '../library/model/ids.js';
+import { boardName, formatActor, tryParseActor } from '../library/model/ids.js';
+
+export { boardName };
 
 export interface ActorSources {
   flag?: string | undefined;
@@ -13,21 +15,6 @@ export interface ActorSources {
   gitName?: () => string | undefined;
   /** The login name of the machine, or undefined. */
   loginName?: () => string | undefined;
-}
-
-/** A name as people write it, made into a board name: `Ada Lovelace` -> `ada-lovelace`. */
-export function boardName(text: string): string | undefined {
-  const name = text
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, '-')
-    .replace(/[^\p{L}\p{N}._-]/gu, '')
-    .replace(/^[._-]+|[._-]+$/g, '')
-    .slice(0, 40)
-    .replace(/[._-]+$/g, '');
-  return tryParseActor(name)?.kind === 'person' ? name : undefined;
 }
 
 /**

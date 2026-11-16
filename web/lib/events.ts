@@ -35,7 +35,9 @@ export function eventText(event: Event, max = 80, quote = true): string {
     case 'created':
       return `created${quoted(text('title'))}`;
     case 'moved':
-      return `moved to ${statusLabel(text('to'))}`;
+      return `moved to ${statusLabel(text('to'))}${data.via === 'merge' ? ' with a merge' : ''}`;
+    case 'synced':
+      return syncedText(data);
     case 'commented':
       return `commented${quoted(text('text'))}`;
     case 'blocked':
@@ -172,6 +174,22 @@ export function eventNote(event: Event): string | undefined {
   }
 }
 
+/**
+ * What a `synced` event recorded, with "it" for the ticket: "linked 2 commits and the branch
+ * app-12-login to it", "saw a commit that closes it land".
+ */
+function syncedText(data: Record<string, unknown>): string {
+  const list = (key: string) => (Array.isArray(data[key]) ? (data[key] as unknown[]) : []);
+  const branches = list('branches').filter((name): name is string => typeof name === 'string');
+  const parts: string[] = [];
+  if (list('commits').length > 0) parts.push(plural(list('commits').length, 'commit'));
+  if (branches.length > 0) {
+    parts.push(`${branches.length === 1 ? 'the branch' : 'the branches'} ${listed(branches)}`);
+  }
+  if (parts.length > 0) return `linked ${listed(parts)} to it`;
+  return list('landed').length > 0 ? 'saw a commit that closes it land' : 'followed git on it';
+}
+
 /** What a `plan_applied` event did: ": 4 new tickets, 1 changed, 1 archived". */
 function planned(data: Record<string, unknown>): string {
   const many = (key: string) => (Array.isArray(data[key]) ? (data[key] as unknown[]).length : 0);
@@ -205,8 +223,8 @@ export function eventSentence(event: Event): string {
   const who = actorName(event.actor);
   if (event.ticket === undefined) return `${who} ${eventText(event, 60)}`;
   if (event.kind === 'moved') {
-    const to = (event.data as { to?: string } | undefined)?.to ?? '';
-    return `${who} moved ${event.ticket} to ${statusLabel(to)}`;
+    const { after } = eventParts(event, 60);
+    return `${who} moved ${event.ticket}${after}`;
   }
   const verb = TAKES_TICKET[event.kind];
   if (verb !== undefined) return `${who} ${verb} ${event.ticket}`;
@@ -215,7 +233,7 @@ export function eventSentence(event: Event): string {
   if (event.kind === 'commented') return `${who} commented on ${event.ticket}`;
   if (event.kind === 'changes_requested') return `${who} asked for changes on ${event.ticket}`;
   if (event.kind === 'verified') return `${event.ticket} ${eventText(event)} (${who})`;
-  if (event.kind === 'run_finished') {
+  if (event.kind === 'run_finished' || event.kind === 'synced') {
     const { before, after } = eventParts(event, 60);
     return `${who} ${before} ${event.ticket}${after}`;
   }
@@ -269,6 +287,13 @@ export function eventParts(event: Event, max = 80): { before: string; after: str
     }
     case 'renumbered':
       return { before: 'renumbered', after: rest('renumbered') };
+    case 'synced': {
+      // A branch's name may hold the word "it", so the ticket goes where this sentence says.
+      const at = text.endsWith(' it') ? text.length - ' it'.length : text.indexOf(' it ');
+      return at === -1
+        ? { before: `${text} on`, after: '' }
+        : { before: text.slice(0, at), after: text.slice(at + ' it'.length) };
+    }
     case 'run_finished': {
       const colon = text.indexOf(': ');
       return colon === -1

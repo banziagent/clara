@@ -279,6 +279,7 @@ export {
   sprintStart,
   sprintUpdate,
 } from './ops/sprints.js';
+export { syncApply } from './ops/sync.js';
 export {
   ticketArchive,
   ticketAssign,

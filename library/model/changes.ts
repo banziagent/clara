@@ -5,6 +5,7 @@
  * hosted app has neither, and says so.
  */
 import { z } from 'zod';
+import type { GitHistory } from './history.js';
 import { branchSchema } from './schemas.js';
 
 /** Characters of diff a review shows before it is cut, at a line's end. */
@@ -42,4 +43,6 @@ export interface RepoReader {
    * files are read, and the diff is left empty.
    */
   changes(base: string, branch: string, limit: number): Promise<BranchChanges | undefined>;
+  /** What sync reads (D-129). Absent where there is no checkout to read. */
+  history?: GitHistory;
 }

@@ -13,6 +13,7 @@ import type { Event, Release, Sprint, Ticket, View } from '../library/model/type
 import type { ContextPack } from '../library/ops/context.js';
 import type { NoteOut, NoteSummary, PageOut, PageSummary } from '../library/ops/knowledge.js';
 import type { PlanApplied, PlanShown, PlanSummary } from '../library/ops/plan.js';
+import type { TicketCode } from '../library/rules/sync.js';
 import type { CommandSpec } from './commands.js';
 import { appliedLines, editedLines, planLines, planListLines } from './plan-print.js';
 import {
@@ -222,9 +223,39 @@ function showTicket(pr: Printer, value: Value): string[] {
       `${p.dim('Progress')}  ${progress.done} of ${progress.total} done (${progress.percent}%)`,
     );
   }
+  lines.push(...codeLines(pr, t.id, value.code as TicketCode | undefined));
   const body = t.body.trim();
   if (body !== '') lines.push('', ...body.split('\n'));
   lines.push('', p.dim(`Created ${when(t.created)} · updated ${when(t.updated)} (UTC)`));
+  return lines;
+}
+
+/** The commits and branches `clara sync` linked to a ticket, newest commit first. */
+function codeLines(pr: Printer, id: string, code: TicketCode | undefined): string[] {
+  if (code === undefined || code.commit_count + code.branches.length === 0) return [];
+  const p = pr.paint;
+  const lines = [''];
+  if (code.branches.length > 0) {
+    lines.push(
+      `${p.dim(code.branches.length === 1 ? 'Branch' : 'Branches')}  ${code.branches.join(', ')}`,
+    );
+  }
+  if (code.commit_count > 0) {
+    lines.push(`${p.dim('Commits')}  ${code.commit_count}`);
+    lines.push(
+      ...table(
+        code.commits.map((commit) => [
+          p.dim(commit.sha.slice(0, 7)),
+          commit.subject,
+          p.dim(commit.author),
+        ]),
+        pr.columns - 2,
+        1,
+      ).map((row) => `  ${row}`),
+    );
+    const older = code.commit_count - code.commits.length;
+    if (older > 0) lines.push(p.dim(`  and ${older} older: git log --grep=${id}`));
+  }
   return lines;
 }
 

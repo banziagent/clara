@@ -22,6 +22,7 @@ import { answerTicket, archiveTicket, saveBody, updateTicket } from '../../state
 import { useClara } from '../../state/context.js';
 import { isRefusal } from '../../state/store.js';
 import { useReading } from '../reading.js';
+import { CodeLinks, hasCode } from './code.js';
 import { Fields } from './fields.js';
 import { Links } from './links.js';
 import { CommentBox, TIMELINE_LIMIT, Timeline } from './timeline.js';
@@ -510,6 +511,14 @@ export function TicketPanel({ id }: { id: string }) {
           </h3>
           <Links front={front} detail={detail} live={live} />
         </section>
+        {hasCode(detail?.code) ? (
+          <section class="panel-section" aria-labelledby={`${id}-code`}>
+            <h3 class="panel-section-title" id={`${id}-code`}>
+              Code
+            </h3>
+            <CodeLinks id={front.id} code={detail.code} />
+          </section>
+        ) : null}
         <section class="panel-section" aria-labelledby={`${id}-activity`}>
           <h3 class="panel-section-title" id={`${id}-activity`}>
             Activity

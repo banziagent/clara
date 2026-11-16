@@ -21,6 +21,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
 - **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
+- **Git:** [`sync`](#clara-sync)
 - **Numbers:** [`stats`](#clara-stats), [`forecast`](#clara-forecast), [`scorecard`](#clara-scorecard)
 
 ## Global flags
@@ -255,7 +256,7 @@ Show a ticket.
 clara show <id>
 ```
 
-One ticket, live or archived, with what it waits for, what waits for it, its acceptance criteria and, for an epic, its progress.
+One ticket, live or archived, with what it waits for, what waits for it, its acceptance criteria, the commits and branches `clara sync` linked to it and, for an epic, its progress.
 
 ```sh
 clara show 12
@@ -1650,6 +1651,34 @@ clara resume --as agent:claude --quiet
 ```
 
 Runs `ticket.list`.
+
+## Git
+
+### clara sync
+
+Let the board follow the repository: link commits, close what merged.
+
+```
+clara sync [flags]
+```
+
+Pulls when this branch tracks a remote one, only ever fast-forwarding, and carries the board's waiting changes across the pull when nothing outside .clara has changes; a person's own work is never stashed. Then links each commit and branch that names a ticket to it, and moves a ticket to done when a commit whose message says `closes APP-12`, `fixes APP-12` or `resolves APP-12` is on the base branch, credited to who merged it: the committer of the commit that brought it onto the base branch, or its author when GitHub's website made that commit. A commit message names a ticket as the board writes its id; a branch name may hold it in any case. A commit made before its ticket existed is not linked to it, nor does it close it. Then commits the changes in .clara, and only those, with a message that says what changed, and pushes with --push. Each commit, branch and closing commit is recorded once, so sync can run any number of times, and a ticket reopened by hand is not closed again by the same commit. In a linked worktree it records on the main checkout's board and leaves committing it to that checkout.
+
+| Flag | What it does |
+| --- | --- |
+| `--dry-run` | Say what sync would record, and change nothing: no pull, no commit. |
+| `--pull` | Pull before reading the history. On unless --no-pull. |
+| `--commit` | Commit the board's changes. On unless --no-commit. |
+| `--push` | Push the branch after committing. |
+
+```sh
+clara sync
+clara sync --dry-run
+clara sync --push
+clara sync --no-pull --quiet
+```
+
+Runs `sync.apply`.
 
 ## Numbers
 

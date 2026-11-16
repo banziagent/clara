@@ -41,7 +41,7 @@ Runs `ticket.list`.
 
 ## clara_get
 
-One ticket, live or archived, with what it waits for, what waits for it, its acceptance criteria and, for an epic, its progress.
+One ticket, live or archived, with what it waits for, what waits for it, its acceptance criteria, the commits and branches `clara sync` linked to it and, for an epic, its progress.
 
 Reads only: annotated `readOnlyHint`.
 

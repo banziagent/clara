@@ -157,6 +157,24 @@ export function tryParseActor(text: string): Actor | undefined {
   return isPersonName(name) ? { kind: 'person', name } : undefined;
 }
 
+/**
+ * A name as people write it, made into a board name: `Ada Lovelace` -> `ada-lovelace`. How the
+ * git user name becomes the actor (D-054), and how sync credits whoever merged (D-129).
+ */
+export function boardName(text: string): string | undefined {
+  const name = text
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^\p{L}\p{N}._-]/gu, '')
+    .replace(/^[._-]+|[._-]+$/g, '')
+    .slice(0, 40)
+    .replace(/[._-]+$/g, '');
+  return tryParseActor(name)?.kind === 'person' ? name : undefined;
+}
+
 export function parseActor(text: string): Actor {
   const actor = tryParseActor(text);
   if (actor) return actor;
