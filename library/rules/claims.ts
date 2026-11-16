@@ -144,7 +144,11 @@ export function checkClaim(
  * on it for `stale_after_minutes`. Blocked tickets and tickets in review wait for a person,
  * so they never go stale.
  */
-export function isStale(ticket: Ticket, config: Config, now: Date): boolean {
+export function isStale(
+  ticket: Ticket,
+  config: Pick<Config, 'stale_after_minutes'>,
+  now: Date,
+): boolean {
   if (ticket.status !== 'in_progress' || !isAgentActor(ticket.assignee)) return false;
   return now.getTime() - Date.parse(ticket.updated) > config.stale_after_minutes * 60_000;
 }

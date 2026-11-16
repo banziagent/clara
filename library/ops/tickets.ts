@@ -26,6 +26,7 @@ import {
 import type { Ticket } from '../model/types.js';
 import { PRIORITIES, STATUSES, TICKET_TYPES } from '../model/types.js';
 import { unique } from '../model/values.js';
+import { listTickets } from '../query/tickets.js';
 import { holderOf } from '../rules/claims.js';
 import {
   dependents,
@@ -41,7 +42,7 @@ import {
   checkWip,
   history,
   idIn,
-  queryTickets,
+  poolOf,
   requireHolder,
   sprintIn,
   ticketOut,
@@ -314,13 +315,7 @@ export const ticketList = defineOperation({
   readOnly: true,
   run(tx, input) {
     tx.warnUnreadable(input.archived);
-    const tickets = queryTickets(tx, input.query, input.archived);
-    const waiting: Record<string, string[]> = {};
-    for (const ticket of tickets) {
-      const unmet = unmetDependencies(ticket, tx.lookup);
-      if (unmet.length > 0) waiting[ticket.id] = unmet;
-    }
-    return { tickets, count: tickets.length, waiting };
+    return listTickets(input.query, poolOf(tx), input.archived);
   },
 });
 

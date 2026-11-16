@@ -5,7 +5,6 @@
 import { z } from 'zod';
 import { fail } from '../errors.js';
 import { effectiveEvents } from '../log/log.js';
-import { activeSprintOf } from '../model/board.js';
 import {
   configSchema,
   eventSchema,
@@ -15,10 +14,8 @@ import {
   timestampSchema,
 } from '../model/schemas.js';
 import type { Event, Status, Ticket } from '../model/types.js';
-import { mustParseQuery } from '../query/parser.js';
-import { runQuery } from '../query/run.js';
-import { holderOf, isStale, wipLimitHit, wipWarning } from '../rules/claims.js';
-import { isReady } from '../rules/ready.js';
+import { findTickets, type TicketPool } from '../query/tickets.js';
+import { holderOf, wipLimitHit, wipWarning } from '../rules/claims.js';
 import type { Transaction } from './tx.js';
 
 const extraSchema = z.record(z.string(), z.unknown()).optional();
@@ -120,15 +117,18 @@ export function wrongStatus(
  * too, in the order the query asks for. `is:mine` means the caller.
  */
 export function queryTickets(tx: Transaction, text: string, archived = false): Ticket[] {
-  const query = mustParseQuery(text);
-  const pool = [...tx.liveTickets().values()];
-  if (archived) pool.push(...tx.archivedTickets().values());
-  return runQuery(query, pool, {
+  return findTickets(text, poolOf(tx), archived);
+}
+
+/** The board a transaction read, as a query runs against it. */
+export function poolOf(tx: Transaction): TicketPool {
+  return {
+    live: tx.liveTickets().values(),
+    archived: tx.archivedTickets().values(),
+    sprints: tx.sprints().values(),
+    config: tx.config,
+    lookup: tx.lookup,
     now: tx.now,
     me: tx.actor,
-    activeSprint: activeSprintOf(tx.sprints().values())?.id,
-    key: tx.config.key,
-    isReady: (ticket) => isReady(ticket, tx.lookup, tx.actor),
-    isStale: (ticket) => isStale(ticket, tx.config, tx.now),
-  });
+  };
 }
