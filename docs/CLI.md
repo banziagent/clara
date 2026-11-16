@@ -1890,6 +1890,7 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `LOCKED` | `error` | 1 | Another Clara process is writing to the board. |
 | `STORAGE_ERROR` | `error` | 1 | The storage layer failed. |
 | `GIT_ERROR` | `error` | 1 | A git command failed. |
+| `GITHUB_ERROR` | `error` | 1 | GitHub's API refused the request or did not answer. |
 | `ROUTER_FAILED` | `error` | 1 | The board's router command failed or gave an answer Clara cannot read. |
 | `AGENT_UNAVAILABLE` | `error` | 1 | The agent could not be started on this machine. |
 | `LAND_FAILED` | `error` | 1 | The work was approved, but landing it failed part way. |

@@ -1319,3 +1319,68 @@ the same history and requires the same answers; the exported page is compared wi
   repository and `CLARA_HOME` (D-038), and replacing a folder it did not write would lose work.
 - A JavaScript hash in the policy instead of a data element. The snapshot is data, not script,
   and a policy that allows one inline script is one more thing to get wrong.
+
+### D-133. The GitHub Action is Clara's own command line, run by a composite action
+
+**What.** `action/action.yml` is a composite action with one input that matters, `mode`:
+`validate`, `sync`, `work`, `publish` or `digest`. It sets up Node, then runs
+`clara github action <mode>` from npm at the version the workflow names, or from the checkout
+itself when `version` is `workspace`, as Clara's own repository does. Inputs reach the script
+only as environment variables, never written into it, so no input or event text can become
+shell. Each mode is code in `cli/github/`, run in the same process as any other command, through
+the same operations; the Action adds nothing the command line cannot do and holds no state.
+
+- `validate`, on pull requests: runs the doctor on the pull request's checkout, finds the
+  tickets it closes in its title and its commits with the merge rules' own reading (D-129), and
+  keeps one comment on the pull request up to date with both, written to the job's summary too.
+  It fails the check only when the doctor finds an error. Ticket titles and doctor text are
+  escaped as Markdown and stripped of mentions, so a ticket cannot notify anyone or inject
+  markup into the comment. A pull request from a fork gets a token that cannot comment, so it
+  gets the summary alone.
+- `sync`, on pushes to the base branch: `clara sync --push` as `github-actions[bot]`. It does
+  nothing on another branch, or when the newest commit is the board's own, so its own push never
+  starts another round. A push refused because the branch moved drops only the commit this run
+  made, which is derived and can be made again, and syncs again on the new tip, three times at
+  most. The workflow's concurrency group keeps two syncs from racing.
+- `work`, on a schedule or by hand: trusts the board's commands, since the workflow runs only
+  what is merged into the base branch, and runs `clara work --once --runtime actions`. Agents
+  whose profile says `runtime: actions` run here; `clara work` on a machine leaves their tickets
+  to the workflow and says so, and the workflow leaves every other ticket to the machines. Each
+  ticket handed in has its branch pushed and a pull request opened whose title says
+  `(closes APP-12)`, so merging it marks the ticket done by the merge rules, credited to the
+  person who merged. The board's changes are committed and pushed after a rebase. The GitHub
+  token is kept from the agents: the workflow checks out without keeping credentials, Clara
+  passes the token to git and `gh` only for its own push and pull request, and it is not in the
+  environment agents are started with. The agent's own key comes from a repository secret, and
+  a workflow without it skips cleanly.
+- `publish`: `clara export --static` (D-132) and `clara badge` into `_site`, which the workflow
+  deploys to GitHub Pages with GitHub's own Pages actions.
+- `digest`, on a schedule: the standup, or the sprint's summary, posted to the webhook in the
+  `CLARA_WEBHOOK_URL` secret, shaped for Slack, Discord or any service that takes `{ "text" }`.
+  Without the secret it says so and succeeds. Only `https` addresses are posted to, the address
+  is never printed, and ticket text is escaped for the service it goes to.
+
+`clara github setup` writes the workflows a person picks into `.github/workflows/`, from
+templates in `templates/workflows/`: `validate` and `sync` by default. Each pins every action to
+a commit, gives every job a timeout and only the permissions it needs, and sets a concurrency
+group. It never replaces a workflow that differs from its template without `--force`.
+
+**Why.** D12 asks for an Action with these five modes, the runtime from D8, and guards against
+commit loops and concurrent runs. Running the command line keeps one implementation: what the
+Action does on GitHub is what a person can run and test on their machine, and the tests run each
+mode against real temporary repositories with a bare remote, a local server standing in for
+GitHub's API and the webhook, the fake agent and a fake `gh`. A composite action needs no build
+of its own and no image, and runs on every kind of runner.
+
+**Rejected.**
+- A JavaScript action bundled with `ncc`. A second build of Clara, committed, that would drift
+  from the published one; the composite action runs the published package itself.
+- Parsing commits and pull requests in YAML and shell. Untestable, and a classic way to let a
+  title run as a command.
+- A personal access token in the templates. The workflow's own token is enough for every mode;
+  the one cost, that a pull request opened with it starts no workflows, is written down with how
+  to use a GitHub App's token instead.
+- Letting the agent hold the GitHub token. D15 says agents never push; a token in their
+  environment would let them.
+- Posting digests to any `http` address. A webhook address is a secret, and it should not
+  travel in clear text.
