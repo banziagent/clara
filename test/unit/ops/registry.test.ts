@@ -14,6 +14,7 @@ import { findOperation, OPERATIONS, operationsFor } from '../../../library/ops/r
 import * as runReads from '../../../library/ops/run-reads.js';
 import * as runs from '../../../library/ops/runs.js';
 import * as sprints from '../../../library/ops/sprints.js';
+import * as sync from '../../../library/ops/sync.js';
 import * as tickets from '../../../library/ops/tickets.js';
 import * as workflow from '../../../library/ops/workflow.js';
 
@@ -36,6 +37,7 @@ describe('the operations registry', () => {
       runReads,
       runs,
       sprints,
+      sync,
       tickets,
       workflow,
     ];
@@ -77,10 +79,12 @@ describe('the operations registry', () => {
   it('hides only the operations the library calls itself', () => {
     // verify.record stores check results that Clara ran; an agent must not be able to
     // report `passed: true` for checks that never ran (D-033). run.start and run.finish
-    // record runs the conductor made, with the spend it measured (D-103).
+    // record runs the conductor made, with the spend it measured (D-103). sync.apply reads
+    // the git history of the checkout it runs in, so only `clara sync` and the git hooks that
+    // call it run it there (D-129, D-130).
     expect(
       OPERATIONS.filter((operation) => operation.doors.length === 0).map((op) => op.name),
-    ).toEqual(['verify.record', 'run.start', 'run.finish']);
+    ).toEqual(['verify.record', 'sync.apply', 'run.start', 'run.finish']);
   });
 
   it('describes every input and output as JSON Schema, for MCP, REST and the docs', () => {
@@ -95,10 +99,10 @@ describe('the operations registry', () => {
   it('finds an operation by name, and lists what each door offers', () => {
     expect(findOperation('ticket.claim')?.title).toBe('Claim a ticket');
     expect(findOperation('ticket.delete')).toBeUndefined();
-    // Every operation but the three the library keeps to itself, and run.ask, which only an
+    // Every operation but the four the library keeps to itself, and run.ask, which only an
     // agent's CLI calls, inside a run (D-107).
     const sdk = operationsFor('sdk');
-    expect(sdk).toHaveLength(OPERATIONS.length - 4);
+    expect(sdk).toHaveLength(OPERATIONS.length - 5);
     expect(OPERATIONS.filter((op) => op.doors.join() === 'mcp').map((op) => op.name)).toEqual([
       'run.ask',
     ]);

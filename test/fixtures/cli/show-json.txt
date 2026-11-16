@@ -29,5 +29,10 @@
   "blocks": [
     "WEB-2"
   ],
-  "criteria": []
+  "criteria": [],
+  "code": {
+    "commits": [],
+    "commit_count": 0,
+    "branches": []
+  }
 }

@@ -99,6 +99,13 @@ Agents
   deny <id> [note...]   Refuse a tool an agent asked for
   resume                What you were in the middle of, with its last handoff note
 
+Git
+  sync            Let the board follow the repository: link commits, close what merged
+  hooks install   Have git run clara sync after each commit and merge
+  hooks remove    Take away the git hooks clara hooks install wrote
+  badge [sprint]  Draw the sprint's progress as an SVG badge for a README
+  export          Write the board as a read-only website for GitHub Pages or any static host
+
 Numbers
   stats                How work flowed: done, cycle time, lead time, velocity
   forecast [query...]  Forecast when work will be done
