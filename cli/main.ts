@@ -82,6 +82,7 @@ if (argv.length === 1 && (argv[0] === '--version' || argv[0] === '-v' || argv[0]
         template: fileURLToPath(new URL('../templates/demo/', import.meta.url)),
       };
     },
+    workflows: () => fileURLToPath(new URL('../templates/workflows/', import.meta.url)),
     streams: () => ({
       stdin: process.stdin,
       stdout: process.stdout,

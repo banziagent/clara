@@ -1080,6 +1080,28 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara export --static --out site', 'clara export --static --out site --json'],
   },
   {
+    name: 'github setup',
+    group: 'Git',
+    summary: 'Write the GitHub workflows that keep the board, for you to commit',
+    description:
+      'Writes GitHub Actions workflows into .github/workflows, each running a mode of `clara github action` from npm at this version of Clara: `validate` comments on each pull request with what merging it closes and any problem with the board, `sync` applies the merge rules on each push to the base branch and commits the board, `work` works the tickets of agents whose profile says `runtime: actions` every hour and opens their pull requests, `publish` deploys the board as a website to GitHub Pages, and `digest` posts the standup to a webhook each weekday. With no name it writes validate and sync; `all` writes all five. Every action is pinned to a commit, every job has a timeout and only the permissions it needs, and no two runs of a workflow race. A workflow that needs a secret or a setting the repository lacks says so and passes. Clara never writes over a workflow that differs from what it would write without --force, and commits nothing: read the workflows, then commit and push them.',
+    args: [{ key: 'workflows', rest: true, optional: true }],
+    flags: [
+      {
+        key: 'force',
+        kind: 'switch',
+        description: 'Replace a workflow that differs from what this version writes.',
+      },
+    ],
+    uses: ['config.get'],
+    examples: [
+      'clara github setup',
+      'clara github setup publish digest',
+      'clara github setup all',
+      'clara github setup sync --force',
+    ],
+  },
+  {
     name: 'github action',
     group: 'Git',
     summary: "Run a mode of Clara's GitHub Action, as its workflow does",

@@ -1,0 +1,125 @@
+# Clara's GitHub Action: one step that runs `clara github action <mode>`, Clara's own command
+# line, so what it does on GitHub is what anyone can run and test on their machine (D-133).
+# Every input reaches the script as an environment variable, never written into it, so no
+# input or event text can become shell.
+#
+#   - uses: sherwinvishesh/Clara/action@<commit> # the Clara version at that commit
+#     with:
+#       mode: sync
+#
+# The workflows `clara github setup` writes run the same command from npm instead.
+
+name: Clara
+description: Validate pull requests, sync the board, work agents' tickets, publish the board or post a digest.
+author: Clara
+branding:
+  icon: check-square
+  color: blue
+
+inputs:
+  mode:
+    description: validate, sync, work, publish or digest.
+    required: true
+  version:
+    description: >-
+      The version of Clara to run from npm, such as 1.2.0. Empty runs the version this action's
+      commit holds, so pinning the action pins Clara. `workspace` builds and runs the Clara in
+      the checkout, as Clara's own repository does.
+    required: false
+    default: ''
+  token:
+    description: The token Clara uses to comment, push and open pull requests.
+    required: false
+    default: ${{ github.token }}
+  digest:
+    description: 'digest: standup or sprint.'
+    required: false
+    default: standup
+  since:
+    description: 'digest: how far back the standup looks, such as 24h or 7d.'
+    required: false
+    default: 24h
+  out:
+    description: 'publish: the folder to build the site into.'
+    required: false
+    default: _site
+  max:
+    description: 'work: at most this many runs at once. Empty takes conductor.max_parallel.'
+    required: false
+    default: ''
+  node-version:
+    description: The Node.js version to run Clara on.
+    required: false
+    default: '24'
+
+outputs:
+  closes:
+    description: 'validate: the tickets merging the pull request marks done, by id.'
+    value: ${{ steps.clara.outputs.closes }}
+  errors:
+    description: "validate: how many errors the doctor found."
+    value: ${{ steps.clara.outputs.errors }}
+  committed:
+    description: 'sync and work: the commit the board was saved in, if any.'
+    value: ${{ steps.clara.outputs.committed }}
+  closed:
+    description: 'sync: the tickets marked done.'
+    value: ${{ steps.clara.outputs.closed }}
+  handed_in:
+    description: 'work: the tickets handed in.'
+    value: ${{ steps.clara.outputs.handed_in }}
+  opened:
+    description: "work: the pull requests opened."
+    value: ${{ steps.clara.outputs.opened }}
+  deploy:
+    description: 'publish: true when GitHub Pages takes the site.'
+    value: ${{ steps.clara.outputs.deploy }}
+  path:
+    description: 'publish: the folder the site was built into.'
+    value: ${{ steps.clara.outputs.path }}
+  posted:
+    description: 'digest: true when the digest was posted.'
+    value: ${{ steps.clara.outputs.posted }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: ${{ inputs.node-version }}
+    - name: Run Clara
+      id: clara
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        VERSION: ${{ inputs.version }}
+        ACTION_PATH: ${{ github.action_path }}
+        GITHUB_TOKEN: ${{ inputs.token }}
+        DIGEST: ${{ inputs.digest }}
+        SINCE: ${{ inputs.since }}
+        OUT: ${{ inputs.out }}
+        MAX: ${{ inputs.max }}
+      run: |
+        case "$MODE" in
+          validate|sync|work|publish|digest) ;;
+          *) echo "::error::The mode must be validate, sync, work, publish or digest."; exit 2 ;;
+        esac
+        set -- "$MODE"
+        case "$MODE" in
+          digest) set -- "$@" --digest "$DIGEST" --since "$SINCE" ;;
+          publish) set -- "$@" --out "$OUT" ;;
+          work) if [ -n "$MAX" ]; then set -- "$@" --max "$MAX"; fi ;;
+        esac
+        if [ "$VERSION" = workspace ]; then
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm run --silent build
+          node dist/cli.js github action "$@"
+        else
+          if [ -z "$VERSION" ]; then
+            VERSION=$(node -p 'require(process.argv[1]).version' "$ACTION_PATH/../package.json")
+          fi
+          case "$VERSION" in
+            *[!0-9A-Za-z.+-]*) echo "::error::The version must be one npm publishes, such as 1.2.0."; exit 2 ;;
+          esac
+          npx --yes "clara@$VERSION" github action "$@"
+        fi

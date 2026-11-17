@@ -2,7 +2,8 @@
 // made through it on disk reads back the same from a second process, and the format's JSON
 // Schemas resolve as `clara/schemas/<name>.schema.json`. Then E1's two commands: `clara
 // doctor` on that board, and `clara demo --headless`, which needs the scripted agent, its
-// template and the MCP server all to be in the package and to find each other.
+// template and the MCP server all to be in the package and to find each other. Last, `clara
+// github setup`, whose workflow templates must ship in the package and name its version.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -62,4 +63,17 @@ console.log(JSON.parse(readFileSync(new URL(url), 'utf8')).title);
     throw new Error(`clara demo --headless gave ${JSON.stringify(demo)}`);
   }
   console.log(`clara demo --headless -> ${demo.merged} merged, checks pass`);
+
+  const setup = JSON.parse(
+    sh(clara, ['--as', 'sherwin', 'github', 'setup', 'all', '--json'], { cwd: project, env }),
+  );
+  if (setup.written.length !== 5)
+    throw new Error(`clara github setup gave ${JSON.stringify(setup)}`);
+  const sync = readFileSync(join(project, '.github', 'workflows', 'clara-sync.yml'), 'utf8');
+  if (!sync.includes(`npx --yes ${pkg.name}@${pkg.version} github action sync`)) {
+    throw new Error(`clara-sync.yml does not run ${pkg.name}@${pkg.version}`);
+  }
+  console.log(
+    `clara github setup all -> ${setup.written.length} workflows, ${pkg.name}@${pkg.version}`,
+  );
 }

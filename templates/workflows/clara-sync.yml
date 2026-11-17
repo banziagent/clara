@@ -1,0 +1,43 @@
+# Written by `clara github setup` from Clara __CLARA_VERSION__.
+#
+# On each push to the base branch, Clara applies the board's merge rules: commits and branches
+# that name a ticket are linked to it, and a commit or merged pull request whose title says
+# `closes APP-12` or `fixes APP-12` marks APP-12 done, credited to whoever merged it. The board
+# is committed as github-actions[bot] and pushed. Its own commit never starts another run: a push
+# made with the workflow's token starts no workflow, and Clara skips the board's own commits.
+# A protected base branch must let GitHub Actions push.
+
+name: Clara sync
+
+on:
+  push:
+    branches: [__BASE_BRANCH__]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  # One sync at a time, in the order the pushes came. Clara syncs again if someone pushed first.
+  group: clara-sync-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Apply the merge rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every commit the push brought, for the tickets they close.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Run Clara's sync mode
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npx --yes __CLARA_PACKAGE__@__CLARA_VERSION__ github action sync

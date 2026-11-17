@@ -1,0 +1,92 @@
+# Written by `clara github setup` from Clara __CLARA_VERSION__.
+#
+# Every hour, and when started by hand, Clara works the tickets of agents whose profile says
+# `runtime: actions`, as `clara work --once` does on a machine. Each ticket handed in has its
+# branch pushed and a pull request opened whose title says `(closes APP-12)`, so merging it marks
+# the ticket done. The board is committed and pushed after. It runs only what the base branch
+# holds, never a pull request's code.
+#
+# Each agent uses its vendor's key from a repository secret, the way the vendor documents for CI:
+# ANTHROPIC_API_KEY for Claude Code, OPENAI_API_KEY for Codex, GEMINI_API_KEY for Gemini CLI.
+# Without any of them, the run says so and passes. Agent runs are billed by their vendor.
+#
+# The agents never see the workflow's token: the checkout does not keep it, and Clara takes it
+# out of their environment, using it only for its own push and pull requests. For Clara to open
+# pull requests, the repository's Settings > Actions > General must allow GitHub Actions to create
+# them. A pull request opened with the workflow's token starts no other workflow; to have CI run
+# on it, pass a GitHub App's token as GITHUB_TOKEN instead.
+
+name: Clara work
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      max:
+        description: At most this many agent runs at once
+        type: number
+        default: 1
+
+permissions: {}
+
+concurrency:
+  # One run at a time; a run never stops another's agents part way.
+  group: clara-work
+  cancel-in-progress: false
+
+jobs:
+  work:
+    name: Work the agents' tickets
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Look for an agent's key
+        id: keys
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          found=false
+          if [ -n "$ANTHROPIC_API_KEY" ]; then echo "claude=true" >> "$GITHUB_OUTPUT"; found=true; fi
+          if [ -n "$OPENAI_API_KEY" ]; then echo "codex=true" >> "$GITHUB_OUTPUT"; found=true; fi
+          if [ -n "$GEMINI_API_KEY" ]; then echo "gemini=true" >> "$GITHUB_OUTPUT"; found=true; fi
+          echo "found=$found" >> "$GITHUB_OUTPUT"
+          if [ "$found" = false ]; then
+            echo "::notice::Nothing was worked: the repository has no agent key. Add ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY as a repository secret."
+          fi
+      - if: steps.keys.outputs.found == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          # The agents run in this checkout, so it must not keep the token where they can read it.
+          persist-credentials: false
+      - if: steps.keys.outputs.found == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Install the agents' command lines
+        if: steps.keys.outputs.found == 'true'
+        env:
+          CLAUDE: ${{ steps.keys.outputs.claude }}
+          CODEX: ${{ steps.keys.outputs.codex }}
+          GEMINI: ${{ steps.keys.outputs.gemini }}
+        run: |
+          set --
+          if [ "$CLAUDE" = true ]; then set -- "$@" @anthropic-ai/claude-code; fi
+          if [ "$CODEX" = true ]; then set -- "$@" @openai/codex; fi
+          if [ "$GEMINI" = true ]; then set -- "$@" @google/gemini-cli; fi
+          npm install --global --no-fund --no-audit "$@"
+      - name: Run Clara's work mode
+        if: steps.keys.outputs.found == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MAX: ${{ inputs.max || 1 }}
+        run: npx --yes __CLARA_PACKAGE__@__CLARA_VERSION__ github action work --max "$MAX"

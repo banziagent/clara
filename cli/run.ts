@@ -78,6 +78,8 @@ export interface CliIO {
   self?: () => { command: string; args: string[] };
   /** How to start `clara demo`'s scripted agent, and where its template is. */
   demo?: () => { agent: { command: string; args: string[] }; template: string };
+  /** The folder of the workflow templates `clara github setup` writes from. */
+  workflows?: () => string;
 }
 
 export interface Globals {

@@ -1384,3 +1384,28 @@ of its own and no image, and runs on every kind of runner.
   environment would let them.
 - Posting digests to any `http` address. A webhook address is a secret, and it should not
   travel in clear text.
+
+### D-134. The workflows `clara github setup` writes run Clara from npm, at its own version
+
+**What.** Each workflow `clara github setup` writes runs `npx --yes <package>@<version> github action
+<mode>`, the version being the Clara that wrote it, after GitHub's own checkout and setup-node
+actions, pinned to commits. The composite action in `action/` runs the same command; it is for
+Clara's own repository, which runs the checkout itself with `version: workspace`, and for anyone
+who prefers `uses:`. Left empty, its `version` is the one in the `package.json` beside it, so
+pinning the action to a commit pins Clara too. The `work` workflow looks for an agent's key
+before anything else and passes when there is none; it installs only the command lines of the
+agents whose key the repository has. `publish` runs after each sync, since the board's commit is
+pushed with the workflow's token, which starts no workflow by itself.
+
+**Why.** E2 asks that every action be pinned to a commit. When a person runs setup, the commit
+of Clara's action that matches their version is not something their Clara can know, while the
+npm version is exactly itself; the board on GitHub is then kept by the very code that keeps it on
+their machine. Running setup again from a newer Clara is how the workflows are upgraded, and the
+change shows in a diff.
+
+**Rejected.**
+- `uses: sherwinvishesh/Clara/action@v1` in the templates. A tag can be moved, so it is not a pin.
+- Writing the latest version (`clara@latest`). A new release would change what runs on GitHub
+  with no commit in the repository saying so.
+- Installing every vendor's agent in `work`. Slower, and it would put command lines the board
+  does not use into a job that holds a write token.

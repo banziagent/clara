@@ -17,6 +17,7 @@ import {
   demoAgentFromSource,
   fakeClaude,
   fakeGh,
+  WORKFLOW_TEMPLATES,
 } from './agents.js';
 import { sharedTempDir, tempDir } from './tmp.js';
 
@@ -112,6 +113,7 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
       gh: fakeGh,
       self: claraFromSource,
       demo: () => ({ agent: demoAgentFromSource(), template: DEMO_TEMPLATE }),
+      workflows: () => WORKFLOW_TEMPLATES,
       launch: (command, launchArgs) => {
         launched.push({ command, args: launchArgs });
         return 0;

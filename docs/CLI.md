@@ -21,7 +21,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
 - **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
-- **Git:** [`sync`](#clara-sync), [`hooks install`](#clara-hooks-install), [`hooks remove`](#clara-hooks-remove), [`badge`](#clara-badge), [`export`](#clara-export), [`github action`](#clara-github-action)
+- **Git:** [`sync`](#clara-sync), [`hooks install`](#clara-hooks-install), [`hooks remove`](#clara-hooks-remove), [`badge`](#clara-badge), [`export`](#clara-export), [`github setup`](#clara-github-setup), [`github action`](#clara-github-action)
 - **Numbers:** [`stats`](#clara-stats), [`forecast`](#clara-forecast), [`scorecard`](#clara-scorecard)
 
 ## Global flags
@@ -1753,6 +1753,29 @@ clara export --static --out site --json
 ```
 
 Runs `board.get`, `ticket.list`, `ticket.get`, `insights.flow`, `insights.forecast`, `insights.scorecard`, `sprint.burndown`, `knowledge.list`, `knowledge.get`, `knowledge.pages`, `knowledge.page`.
+
+### clara github setup
+
+Write the GitHub workflows that keep the board, for you to commit.
+
+```
+clara github setup [workflows...] [flags]
+```
+
+Writes GitHub Actions workflows into .github/workflows, each running a mode of `clara github action` from npm at this version of Clara: `validate` comments on each pull request with what merging it closes and any problem with the board, `sync` applies the merge rules on each push to the base branch and commits the board, `work` works the tickets of agents whose profile says `runtime: actions` every hour and opens their pull requests, `publish` deploys the board as a website to GitHub Pages, and `digest` posts the standup to a webhook each weekday. With no name it writes validate and sync; `all` writes all five. Every action is pinned to a commit, every job has a timeout and only the permissions it needs, and no two runs of a workflow race. A workflow that needs a secret or a setting the repository lacks says so and passes. Clara never writes over a workflow that differs from what it would write without --force, and commits nothing: read the workflows, then commit and push them.
+
+| Flag | What it does |
+| --- | --- |
+| `--force` | Replace a workflow that differs from what this version writes. |
+
+```sh
+clara github setup
+clara github setup publish digest
+clara github setup all
+clara github setup sync --force
+```
+
+Runs `config.get`.
 
 ### clara github action
 

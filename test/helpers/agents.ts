@@ -69,6 +69,9 @@ export function demoAgentFromSource(): { command: string; args: string[] } {
 /** Demo 1's template, as it ships. */
 export const DEMO_TEMPLATE = join(root, 'templates', 'demo');
 
+/** The workflow templates `clara github setup` writes from, in the source tree. */
+export const WORKFLOW_TEMPLATES = join(root, 'templates', 'workflows');
+
 /** `clara mcp` from source, so the server the agent reaches needs no build. */
 export function claraMcpFromSource(env: Record<string, string> = {}): McpServerSpec {
   const clara = claraFromSource();

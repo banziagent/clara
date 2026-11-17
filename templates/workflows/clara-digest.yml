@@ -1,0 +1,45 @@
+# Written by `clara github setup` from Clara __CLARA_VERSION__.
+#
+# Each weekday morning, Clara posts the standup to the webhook in the CLARA_WEBHOOK_URL secret,
+# shaped for Slack, Discord or any service that takes { "text" }. Start it by hand to post the
+# sprint's summary instead. Without the secret it posts nothing and passes. Only https addresses
+# are posted to, and the address is never printed.
+
+name: Clara digest
+
+on:
+  schedule:
+    - cron: '0 9 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: What to post
+        type: choice
+        options: [standup, sprint]
+        default: standup
+
+permissions: {}
+
+concurrency:
+  group: clara-digest
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    name: Post the digest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Run Clara's digest mode
+        env:
+          CLARA_WEBHOOK_URL: ${{ secrets.CLARA_WEBHOOK_URL }}
+          DIGEST: ${{ inputs.digest || 'standup' }}
+        run: npx --yes __CLARA_PACKAGE__@__CLARA_VERSION__ github action digest --digest "$DIGEST"

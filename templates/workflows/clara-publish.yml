@@ -1,0 +1,68 @@
+# Written by `clara github setup` from Clara __CLARA_VERSION__.
+#
+# Builds the board as a read-only website with its badge, and deploys it to GitHub Pages: after
+# each sync, when the board changes on the base branch, and when started by hand. Turn Pages on
+# in the repository's Settings > Pages, with GitHub Actions as the source; until then the site is
+# built, not deployed, and the run passes. The badge is at badge.svg beside the board.
+
+name: Clara publish
+
+on:
+  push:
+    branches: [__BASE_BRANCH__]
+    paths: ['.clara/**']
+  workflow_run:
+    # Sync commits the board with the workflow's token, which starts no workflow by itself.
+    workflows: [Clara sync]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  # Deployments go one after another, and one under way is never cut off.
+  group: clara-publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the board's website
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      deploy: ${{ steps.clara.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Run Clara's publish mode
+        id: clara
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npx --yes __CLARA_PACKAGE__@__CLARA_VERSION__ github action publish
+      - if: steps.clara.outputs.deploy == 'true'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: ${{ steps.clara.outputs.path }}
+
+  deploy:
+    name: Deploy it to GitHub Pages
+    needs: build
+    if: needs.build.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
