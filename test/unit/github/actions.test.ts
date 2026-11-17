@@ -69,6 +69,25 @@ describe('actionsRun', () => {
       expect(() => actionsRun(env)).toThrow(/runs as a step of a GitHub Actions workflow/u);
     }
   });
+
+  it('takes only a repository name that is safe in an API path', () => {
+    for (const name of ['acme/ledger', 'a/b.c', 'Acme-1/.github', 'x/..y']) {
+      expect(actionsRun({ ...RUN, GITHUB_REPOSITORY: name }).repository).toBe(name);
+    }
+    for (const name of [
+      'acme',
+      'acme/..',
+      'acme/.',
+      'acme/a/b',
+      'acme/a?x=1',
+      '-acme/a',
+      'acme/a b',
+    ]) {
+      expect(() => actionsRun({ ...RUN, GITHUB_REPOSITORY: name }), name).toThrow(
+        /not a repository's owner\/name/u,
+      );
+    }
+  });
 });
 
 describe('the run’s files', () => {

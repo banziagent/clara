@@ -67,6 +67,21 @@ function log(root: string, refs: readonly string[], key: string): GitCommit[] | 
   return ran.ok ? parseCommits(ran.stdout) : undefined;
 }
 
+/**
+ * The commits `head` has that `base` lacks, newest first: those of a pull request, for the
+ * Action to find the tickets it closes in. Undefined when this checkout lacks either commit, as
+ * a shallow clone does.
+ */
+export function commitsBetween(root: string, base: string, head: string): GitCommit[] | undefined {
+  if (!SHA.test(base) || !SHA.test(head)) return undefined;
+  const ran = runGit(
+    root,
+    ['log', '-z', `--format=${FORMAT}`, `--max-count=${COMMITS_READ}`, `${base}..${head}`, '--'],
+    { maxBuffer: OUTPUT },
+  );
+  return ran.ok ? parseCommits(ran.stdout) : undefined;
+}
+
 /** The refs the base branch has here: fetched first, as the one everyone shares, then local. */
 export function baseRefs(root: string, base: string): string[] {
   return [`refs/remotes/origin/${base}`, `refs/heads/${base}`].filter(

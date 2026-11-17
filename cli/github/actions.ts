@@ -56,6 +56,9 @@ export interface ActionsRun {
   output: string | undefined;
 }
 
+/** `owner/name` as GitHub allows it, which is safe to put in an API path: never `.` or `..`. */
+const REPOSITORY = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/;
+
 const set = (value: string | undefined): string | undefined =>
   value === undefined || value.trim() === '' ? undefined : value;
 
@@ -66,7 +69,14 @@ export function actionsRun(env: Record<string, string | undefined>): ActionsRun 
     throw fail(
       'INVALID_INPUT',
       'clara github action runs as a step of a GitHub Actions workflow, and this is not one.',
-      'Install the workflows with `clara github setup`. On this machine, run the command itself, such as `clara doctor` or `clara sync`.',
+      'On this machine, run the command itself, such as `clara doctor` or `clara sync`.',
+    );
+  }
+  if (!REPOSITORY.test(repository)) {
+    throw fail(
+      'INVALID_INPUT',
+      `GITHUB_REPOSITORY is "${repository.slice(0, 120)}", which is not a repository's owner/name.`,
+      'GITHUB_REPOSITORY comes from GitHub Actions; a workflow should not set it.',
     );
   }
   return {

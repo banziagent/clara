@@ -1050,6 +1050,8 @@ const hooksInstall: Custom = async (context, input) =>
   (await import('./hooks.js')).hooksInstall(context, input);
 const hooksRemove: Custom = async (context, input) =>
   (await import('./hooks.js')).hooksRemove(context, input);
+const githubAction: Custom = async (context, input) =>
+  (await import('./github/action.js')).githubAction(context, input);
 
 const plan: Custom = async (context, input) => {
   // Loaded when used: it carries the conductor, which no other command here needs.
@@ -1082,6 +1084,7 @@ export const CUSTOM: Record<string, Custom> = {
   'hooks remove': hooksRemove,
   badge,
   export: exportBoard,
+  'github action': githubAction,
   setup,
   mcp,
   serve,

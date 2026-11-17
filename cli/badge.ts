@@ -21,7 +21,7 @@ interface Shown {
   points_done: number;
 }
 
-async function makeBadge(context: Context, id: string | undefined): Promise<Badge> {
+export async function makeBadge(context: Context, id: string | undefined): Promise<Badge> {
   try {
     const op = findOperation('sprint.show') as AnyOperation;
     const shown = (await context.call<Shown>(op, id === undefined ? {} : { id })).value;

@@ -109,21 +109,20 @@ async function makeRoom(folder: string, out: string): Promise<void> {
   await rm(join(folder, 'assets'), { recursive: true, force: true });
 }
 
-export const exportBoard: Custom = async (context, input) => {
-  if (input.static !== true) {
-    throw fail(
-      'INVALID_INPUT',
-      'clara export writes the board as a static website, and needs --static to say so.',
-      'Run `clara export --static --out site`.',
-    );
-  }
-  if (typeof input.out !== 'string' || input.out.trim() === '') {
-    throw fail(
-      'INVALID_INPUT',
-      'clara export --static needs a folder to write the website into.',
-      'Add --out with a folder inside the repository, as in `clara export --static --out site`.',
-    );
-  }
+/** What `writeStaticBoard` wrote. */
+export interface StaticBoard {
+  folder: string;
+  at: string;
+  /** The commit the board is as, or undefined when it has changes not committed. */
+  commit: string | undefined;
+  /** The checkout's commit, or undefined outside git. */
+  head: string | undefined;
+  tickets: number;
+  events: number;
+}
+
+/** Writes the board as a website into `out`, a folder inside the repository. */
+export async function writeStaticBoard(context: Context, out: string): Promise<StaticBoard> {
   const build = (context.io.webBuild ?? findWebBuild)();
   if (build === undefined) {
     throw fail(
@@ -132,7 +131,6 @@ export const exportBoard: Custom = async (context, input) => {
       'Build it with `npm run build`; an installed Clara comes with it built.',
     );
   }
-  const out = input.out;
   const folder = await outFolder(context, out, build);
 
   // Only what the repository holds goes on a public page, so the session leaves out the store
@@ -177,15 +175,36 @@ export const exportBoard: Custom = async (context, input) => {
   await writeFile(join(folder, 'index.html'), page, 'utf8');
 
   const tickets = Object.keys(snapshot.answers).filter((key) => key.startsWith('ticket.get '));
+  return {
+    folder,
+    at: snapshot.at,
+    commit: snapshot.commit,
+    head,
+    tickets: tickets.length,
+    events: snapshot.events.length,
+  };
+}
+
+export const exportBoard: Custom = async (context, input) => {
+  if (input.static !== true) {
+    throw fail(
+      'INVALID_INPUT',
+      'clara export writes the board as a static website, and needs --static to say so.',
+      'Run `clara export --static --out site`.',
+    );
+  }
+  if (typeof input.out !== 'string' || input.out.trim() === '') {
+    throw fail(
+      'INVALID_INPUT',
+      'clara export --static needs a folder to write the website into.',
+      'Add --out with a folder inside the repository, as in `clara export --static --out site`.',
+    );
+  }
+  const written = await writeStaticBoard(context, input.out);
+  const { folder, at, commit, head, tickets } = written;
   const where = relative(context.io.cwd, folder) || '.';
   if (context.globals.json) {
-    context.json({
-      folder,
-      at: snapshot.at,
-      commit: snapshot.commit ?? null,
-      tickets: tickets.length,
-      events: snapshot.events.length,
-    });
+    context.json({ folder, at, commit: commit ?? null, tickets, events: written.events });
     return 0;
   }
   if (!context.globals.quiet) {
@@ -196,7 +215,7 @@ export const exportBoard: Custom = async (context, input) => {
           ? ', with changes not committed yet'
           : `, at commit ${commit.slice(0, 7)}`;
     context.out([
-      `Wrote the board to ${where}: ${plural(tickets.length, 'ticket')}, as it stands at ${snapshot.at}${source}.`,
+      `Wrote the board to ${where}: ${plural(tickets, 'ticket')}, as it stands at ${at}${source}.`,
       'Publish the folder as it is: the page asks nothing of the network, and nobody can change the board from it.',
     ]);
   }

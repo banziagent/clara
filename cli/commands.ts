@@ -1080,6 +1080,57 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara export --static --out site', 'clara export --static --out site --json'],
   },
   {
+    name: 'github action',
+    group: 'Git',
+    summary: "Run a mode of Clara's GitHub Action, as its workflow does",
+    description:
+      "What Clara's GitHub Action runs in a workflow, and nowhere else: it refuses to run outside GitHub Actions. `validate`, on a pull request, runs the doctor and finds the tickets merging it marks done, from the closing keywords in its title and its commits; it keeps one comment on the pull request up to date with both, marks each problem on its file, and fails only when the doctor finds an error. `sync`, on a push to the base branch, applies the merge rules as `clara sync` does, commits the board as the Actions bot and pushes it, syncing again if someone pushed first; it does nothing for its own commit, so it never starts itself again. `publish` builds the board as a static website with its badge, for the workflow's next steps to deploy to GitHub Pages when Pages is on. `digest` posts the standup or the sprint's summary to the webhook in the CLARA_WEBHOOK_URL secret, and posts nothing without one. Ticket titles and the doctor's words are escaped wherever they go, so the board can neither notify anyone nor add markup. The token is sent to GitHub in a header or to git in its environment, never anywhere else.",
+    args: [{ key: 'mode' }],
+    flags: [
+      {
+        key: 'out',
+        kind: 'text',
+        description:
+          'publish: the folder to build the site into, inside the repository. Default _site.',
+      },
+      {
+        key: 'digest',
+        kind: 'text',
+        choices: ['standup', 'sprint'],
+        description:
+          "digest: what to post, the standup or the active sprint's summary. Default standup.",
+      },
+      {
+        key: 'since',
+        kind: 'text',
+        description: 'digest: how far back the standup looks, such as 24h or 7d. Default 24h.',
+      },
+    ],
+    uses: [
+      'doctor.check',
+      'ticket.get',
+      'sync.apply',
+      'project.standup',
+      'sprint.show',
+      'board.get',
+      'ticket.list',
+      'insights.flow',
+      'insights.forecast',
+      'insights.scorecard',
+      'sprint.burndown',
+      'knowledge.list',
+      'knowledge.get',
+      'knowledge.pages',
+      'knowledge.page',
+    ],
+    examples: [
+      'clara github action validate',
+      'clara github action sync',
+      'clara github action publish',
+      'clara github action digest --digest sprint',
+    ],
+  },
+  {
     name: 'stats',
     group: 'Numbers',
     op: 'insights.flow',
