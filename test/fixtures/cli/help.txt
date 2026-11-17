@@ -100,11 +100,13 @@ Agents
   resume                What you were in the middle of, with its last handoff note
 
 Git
-  sync            Let the board follow the repository: link commits, close what merged
-  hooks install   Have git run clara sync after each commit and merge
-  hooks remove    Take away the git hooks clara hooks install wrote
-  badge [sprint]  Draw the sprint's progress as an SVG badge for a README
-  export          Write the board as a read-only website for GitHub Pages or any static host
+  sync                         Let the board follow the repository: link commits, close what merged
+  hooks install                Have git run clara sync after each commit and merge
+  hooks remove                 Take away the git hooks clara hooks install wrote
+  badge [sprint]               Draw the sprint's progress as an SVG badge for a README
+  export                       Write the board as a read-only website for GitHub Pages or any static host
+  github setup [workflows...]  Write the GitHub workflows that keep the board, for you to commit
+  github action <mode>         Run a mode of Clara's GitHub Action, as its workflow does
 
 Numbers
   stats                How work flowed: done, cycle time, lead time, velocity
