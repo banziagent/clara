@@ -162,6 +162,8 @@ describe('the workflows (D15)', () => {
       );
       expect(uses.length, name).toBeGreaterThan(0);
       for (const use of uses) {
+        // Clara's own action, from the same commit as the workflow: nothing outside to pin.
+        if (use === './action') continue;
         // A tag or branch can be moved to other code; a commit hash cannot.
         expect(use, name).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)*$/);
       }
@@ -185,10 +187,14 @@ describe('the workflows (D15)', () => {
 
   it('read by default, and write only where a job needs it', () => {
     // The one write each job needs, and why: CodeQL uploads its findings; the release proves
-    // to npm where the package was built.
+    // to npm where the package was built; Clara's own board comments on a pull request when it
+    // checks it, and its sync, started by hand, commits the board; Pages deploys the board's
+    // page and proves to GitHub which workflow built it.
     const writes: Record<string, string[]> = {
       'codeql.yml': ['security-events'],
       'release.yml': ['id-token'],
+      'clara.yml': ['pull-requests', 'contents'],
+      'pages.yml': ['pages', 'id-token'],
     };
     for (const name of WORKFLOWS) {
       const text = workflow(name);

@@ -1,0 +1,60 @@
+name: Clara
+
+# Clara keeps its own board with its own Action (SPEC E2), built from this checkout rather than
+# from npm (`version: workspace`), so every change to the Action runs on Clara's board first.
+#
+#   validate: on each pull request, the board's doctor and the tickets the pull request closes.
+#   sync:     started by hand, links commits to tickets and marks done what merged with
+#             `closes CLA-12`, then pushes the board:
+#
+#   gh workflow run clara.yml --ref main
+#
+# Sync is not run on every push while the repository is private, to save runner minutes
+# (D-028); docs/LAUNCH-CHECKLIST.md says how to turn that on.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: clara-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate:
+    name: Check the board
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./action
+        with:
+          mode: validate
+          version: workspace
+
+  sync:
+    name: Sync the board
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./action
+        with:
+          mode: sync
+          version: workspace

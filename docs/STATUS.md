@@ -3,7 +3,7 @@
 What exists, what is tested, and what is not built. This file is the source of truth for
 every claim in the README: a feature is "done" only when it has a test that runs in CI.
 
-Last updated during milestone **M5** (2026-11-18). M4 ended with its fresh-eyes review.
+Last updated during milestone **M7** (2026-11-24). M6 ended with its fresh-eyes review.
 
 ## Built
 
@@ -16,7 +16,7 @@ Last updated during milestone **M5** (2026-11-18). M4 ended with its fresh-eyes 
 | Model: tickets, sprints, releases, agents, views, config, events; id, key and actor rules | done | `test/unit/model/` |
 | File format: deterministic, round-trip safe, unknown keys kept, Windows line endings read | done | `test/unit/format/`, `test/property/format.property.test.ts` |
 | Format version and migrations (`project.migrate`) | done | `test/unit/format/migrate.test.ts`, `test/unit/ops/load-migration.test.ts` |
-| JSON Schemas of the format, published as `clara/schemas/<name>.schema.json` | done | `test/unit/model/json-schemas.test.ts`, `scripts/pack-smoke-extra.mjs` |
+| JSON Schemas of the format, published as `clara-ipm/schemas/<name>.schema.json` | done | `test/unit/model/json-schemas.test.ts`, `scripts/pack-smoke-extra.mjs` |
 | Storage interface and the memory adapter | done | `test/conformance/storage.ts`, `test/unit/storage/memory.test.ts` |
 | Disk storage: lock, journal, crash recovery, watching, safe paths | done | `test/unit/storage/fs.test.ts`, `test/integration/storage-disk.test.ts` |
 | Many processes on one folder: one claim wins, no lost appends, no half commits | done | `test/integration/storage-disk.test.ts`; `docs/EVIDENCE/M1.md` |
@@ -26,7 +26,7 @@ Last updated during milestone **M5** (2026-11-18). M4 ended with its fresh-eyes 
 | Operations engine: retries on conflict, undo of your last change or of one named by its first event, derived events | done | `test/unit/ops/engine.test.ts` |
 | Operations registry: 45 operations, each named, described and schema-checked | done | `test/unit/ops/registry.test.ts` and one test file per area in `test/unit/ops/` |
 | Doctor: `doctor.check` finds and `doctor.fix` repairs what a merge or a hand edit broke | done | `test/unit/doctor/`, `test/unit/ops/doctor.test.ts` |
-| Library public API: `clara` (runs anywhere) and `clara/node` (adds disk storage) | done | `test/unit/core/public-api.test.ts`, `test/unit/core/boundaries.test.ts`, `scripts/pack-smoke-extra.mjs` |
+| Library public API: `clara-ipm` (runs anywhere) and `clara-ipm/node` (adds disk storage) | done | `test/unit/core/public-api.test.ts`, `test/unit/core/boundaries.test.ts`, `scripts/pack-smoke-extra.mjs` |
 | Budget: board data for 10,000 tickets, warm, under 500 ms (74 ms) | done | `scripts/budgets-library.mjs`; `docs/BENCHMARKS.md` |
 | CLI: 80 commands for setting up, tickets, flow, review, sprints, releases, saved views, agents (`agents`, `context`, `mcp`, `setup`, `start`, `work`, `runs`, `logs`, `stop`, `allow`, `deny`, `resume`), planning (`idea`, `plan`), insights (`stats`, `forecast`, `scorecard`), notes (`docs`), the board in a browser (`serve`) and the demo (`demo`); D4 without `top`, `ask` and `do` | done | `test/integration/cli-lifecycle.test.ts`, `test/unit/cli/` |
 | CLI conventions: `--json` everywhere, `--as`, `--quiet`, colour rules, exit codes 0 to 3, ids as `12`, `gen-12` or `GEN-12`, near-miss suggestions | done | `test/unit/cli/run.test.ts`, `test/unit/cli/args.test.ts`, `test/unit/cli/colour.test.ts` |
@@ -85,6 +85,9 @@ Last updated during milestone **M5** (2026-11-18). M4 ended with its fresh-eyes 
 | Linking and merge means done (D12, D-129): `clara sync` pulls by fast-forward only, links each commit and branch that names a ticket, moves a ticket to done when a `closes`, `fixes` or `resolves` commit lands on the base branch, credited to who merged it, commits `.clara` and only `.clara`, and pushes with `--push`; each commit, branch and closing commit is recorded once, so a reopened ticket stays open; the links show on the ticket's timeline in the CLI and the web | done | `test/unit/rules/sync.test.ts`, `test/integration/sync.test.ts` (real temporary repositories, merges, squash merges and pulls) |
 | Git hooks (D12, D-130): `clara hooks install` and `hooks remove`, `post-commit` and `post-merge` hooks that run `clara sync --no-pull --no-commit --quiet`, never stop git, do nothing inside a run or while sync commits, and never replace another tool's hooks | done | `test/integration/hooks.test.ts` |
 | The badge (D12, D-131): `clara badge [sprint]`, an SVG of the sprint's points or tickets done, or the open tickets, to stdout or `--out` a file in the repository | done | `test/unit/export/badge.test.ts`, `test/integration/badge.test.ts` |
+| The GitHub Action (D12, D-133): `clara github action <mode>` and the composite action in `action/`. `validate` runs the doctor on a pull request's board and keeps one comment saying what it finds and which tickets the merge closes; `sync` runs `clara sync` on the base branch and pushes the board, skipping its own commits; `work` runs `clara work --once` for agents whose profile says `runtime: actions`, with the agent's key from a secret and never the workflow's token, opens a pull request per ticket that closes it, and skips cleanly with no key; `publish` builds the static board and badge for GitHub Pages and deploys only when Pages takes it; `digest` posts the standup or the sprint to a webhook and skips cleanly without one. Outputs and a job summary for each | done | `test/integration/github-validate.test.ts`, `github-sync.test.ts`, `github-work.test.ts`, `github-publish.test.ts`, `github-digest.test.ts` (real temporary repositories, a stand-in GitHub API and `gh`, the fake agent), `test/unit/github/*`, `test/integration/github-action-entry.test.ts` (the composite action's script under bash) |
+| `clara github setup [workflows] [--force]` (D-134): writes any of the five workflows into `.github/workflows/`, each running this exact version from npm, pinned to commits, least-privilege, with a timeout and a concurrency group; never over a changed file without `--force`, never through a link | done | `test/integration/github-setup.test.ts`, `test/unit/github/workflows.test.ts`, `scripts/pack-smoke-extra.mjs` |
+| Clara's own workflows (E2): `clara.yml` validates pull requests and syncs by hand, `pages.yml` builds and deploys Clara's board, both with the Action built from the checkout; started by hand while the repository is private (D-028) | done, not yet run on GitHub | `test/unit/github/workflows.test.ts` (pins, permissions, timeouts) |
 | The static board (D12, D-132): `clara export --static --out <folder>`, the web app with a snapshot of the board written into its page; the board, backlog, sprint, graph, activity, docs and insights views, with filters, timelines and replay worked out in the page, read-only, with no network access and a policy of its own; never what `.clara/.local` holds; the commit named only when the board is committed | done | `test/unit/export/snapshot.test.ts` (the page's answers equal the operations'), `test/unit/export/static.test.ts`, `test/integration/export.test.ts`, the page kept in `test/fixtures/export/` |
 
 The operations run through the library and the command line. Each declares the doors it
@@ -99,7 +102,6 @@ and `clara` answers it as an unknown command or flag.
 
 | Area | Commands and features | Milestone |
 |---|---|---|
-| GitHub native | The GitHub Action (`validate`, `sync`, `work`, `publish`, `digest`), `github setup`, and the pages workflow publishing Clara's own board | M7 |
 | Hosted | GitHub storage, sign-in, hosted MCP, the Vercel deploy | M8 |
 | Many projects | Workspaces (`init --workspace`) and the home view | M9 |
 | Reach | Notifications and routines, and their settings in the settings view, templates, importers (`import`, and `init` offering to import issues and TODOs), export to JSON, CSV and Markdown, attachments, `ask`, `do`, `scan`, `split`, `estimate`, live terminal views (`board --watch`, `top`) | M10 |
