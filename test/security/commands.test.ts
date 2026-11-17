@@ -238,10 +238,13 @@ describe('commands from the repository (D15)', () => {
     expect(fs.existsSync(mark)).toBe(false);
   });
 
-  it('is given in two places only: a person’s yes, and the demo to its own board', () => {
+  it('is given in three places only: a person’s yes, the demo to its own board, and the Action’s work on the base branch', () => {
     // The demo (D-111) trusts the checks of the board it has just made from Clara's own
     // template, in a home of its own in a temporary folder, never the person's
     // (test/integration/demo.test.ts and cli-demo.test.ts check that home stays empty).
+    // The Action's work mode (D-133) trusts what the base branch holds, which only those who
+    // may push to it change, and only after refusing every event but a schedule, a start by
+    // hand or a push, and every branch but the base (test/integration/github-work.test.ts).
     const ROOT = join(import.meta.dirname, '..', '..');
     const walk = (dir: string): string[] =>
       fs.readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((entry) => {
@@ -254,8 +257,17 @@ describe('commands from the repository (D15)', () => {
       .filter((path) => /\.grant\(/.test(fs.readFileSync(join(ROOT, path), 'utf8')));
     expect(granting.sort()).toEqual([
       join('cli', 'gates.ts'),
+      join('cli', 'github', 'work.ts'),
       join('library', 'conductor', 'demo.ts'),
     ]);
+    const work = fs.readFileSync(join(ROOT, 'cli', 'github', 'work.ts'), 'utf8');
+    expect(work.match(/\.grant\(/g)).toHaveLength(1);
+    expect(work).toMatch(/const EVENTS = new Set\(\['schedule', 'workflow_dispatch', 'push'\]\);/);
+    const granted = work.indexOf('.grant(');
+    expect(work.indexOf('if (!EVENTS.has(run.event))')).toBeGreaterThan(-1);
+    expect(work.indexOf('if (!EVENTS.has(run.event))')).toBeLessThan(granted);
+    expect(work.indexOf('if (refBranch(run.ref) !== base)')).toBeGreaterThan(-1);
+    expect(work.indexOf('if (refBranch(run.ref) !== base)')).toBeLessThan(granted);
     const demo = fs.readFileSync(join(ROOT, 'library', 'conductor', 'demo.ts'), 'utf8');
     expect(demo.match(/\.grant\(/g)).toHaveLength(1);
     expect(demo).toMatch(/trustStore\(home\)\.grant\(root,/);

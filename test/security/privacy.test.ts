@@ -204,7 +204,7 @@ describe('what the source can reach (D15)', () => {
     ]);
   });
 
-  it('asks git only about the checkout, and reaches a remote only to land approved work', () => {
+  it('asks git only about the checkout, and reaches a remote only to land approved work or sync the board', () => {
     const LOCAL = new Set([
       'rev-parse',
       'symbolic-ref',
@@ -280,13 +280,54 @@ describe('what the source can reach (D15)', () => {
       if (starting.some((end) => path.endsWith(end))) continue;
       expect(text(path), path).not.toMatch(/(?:execFile|spawn|exec)(?:Sync)?\(\s*['"]git['"]/);
     }
-    // The runner runs only what the files checked above name.
+    // The runner runs only what the files checked here name.
     const runners = source().filter((path) =>
       /from '\.\/exec\.js'|git\/exec\.js'/.test(text(path)),
     );
-    expect(runners.sort()).toEqual([
-      join('library', 'git', 'branch.ts'),
-      join('library', 'git', 'worktree.ts'),
+    const syncing = [
+      join('cli', 'github', 'sync.ts'),
+      join('cli', 'github', 'work.ts'),
+      join('cli', 'hooks.ts'),
+      join('cli', 'sync.ts'),
+      join('library', 'git', 'history.ts'),
+    ];
+    expect(runners.sort()).toEqual(
+      [
+        join('library', 'git', 'branch.ts'),
+        join('library', 'git', 'worktree.ts'),
+        ...syncing,
+      ].sort(),
+    );
+    // Linking and merge means done (D12): reading the history, committing the board, and the
+    // Action's sync taking back its own refused commit. Every call names its command in place,
+    // but for sync.ts's one wrapper, and the remote is reached only by sync.ts's one pull and one
+    // push, which run when a person or the Action asks for them.
+    const SYNC_LOCAL = new Set([
+      ...LOCAL,
+      'log',
+      'merge-base',
+      'for-each-ref',
+      'add',
+      'commit',
+      'reset',
     ]);
+    const syncCalled = (source: string) =>
+      [...source.matchAll(/\b(?:runGit|git)\(\s*root,\s*\[\s*'([a-z-]+)'/g)].map(
+        (match) => match[1] as string,
+      );
+    for (const path of syncing) {
+      const file = text(path);
+      const called = syncCalled(file);
+      const wrapper = path === join('cli', 'sync.ts') ? 2 : 0;
+      expect(file.match(/\b(?:runGit|git)\(/g)?.length, path).toBe(called.length + wrapper);
+      const remote = called.filter((command) => command === 'pull' || command === 'push');
+      expect(remote, path).toEqual(path === join('cli', 'sync.ts') ? ['pull', 'push'] : []);
+      for (const command of called.filter((each) => each !== 'pull' && each !== 'push')) {
+        expect(SYNC_LOCAL, `${path}: ${command}`).toContain(command);
+      }
+    }
+    expect(text(join('cli', 'sync.ts'))).toMatch(
+      /function git\(\s*root: string,\s*args: readonly string\[\],[\s\S]*?return runGit\(root, args,/,
+    );
   });
 });
