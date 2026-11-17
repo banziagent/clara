@@ -200,9 +200,10 @@ export function digestText(digest: Digest, target: Target): string {
 /** What is posted: each chat's own shape, or plain text and the report as JSON. */
 export function digestBody(digest: Digest, target: Target): unknown {
   const text = digestText(digest, target);
-  if (target === 'slack') return { text, mrkdwn: true, unfurl_links: false };
-  // No mention in the text may ping anyone, whatever it looks like.
-  if (target === 'discord') return { content: text, allowed_mentions: { parse: [] } };
+  // A link in a title shows no preview: unfurling fetches it, and the page could be anyone's.
+  if (target === 'slack') return { text, mrkdwn: true, unfurl_links: false, unfurl_media: false };
+  // No mention in the text may ping anyone, whatever it looks like; flag 4 suppresses embeds.
+  if (target === 'discord') return { content: text, allowed_mentions: { parse: [] }, flags: 4 };
   return { text, clara: digest };
 }
 
