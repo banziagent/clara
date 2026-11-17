@@ -64,7 +64,8 @@
  * does: signed in, unless `FAKE_AGENT_SIGNED_OUT` is set.
  *
  * `FAKE_AGENT_LOG`, when set, is a file each call adds one JSON line to: the call, the mode,
- * the arguments, the prompt, the folder and Clara's variables, for tests to read back.
+ * the arguments, the prompt, the folder and Clara's variables, for tests to read back, and the
+ * names of any credential variables it was started with, never their values.
  */
 import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import {
@@ -219,7 +220,10 @@ if (process.env.FAKE_AGENT_LOG) {
   const instructions = file === undefined ? null : readFileSync(file, 'utf8');
   const review = reviewing ? reviewMode : null;
   const plan = planning ? planMode : null;
-  const entry = { call, mode, review, plan, argv, prompt, instructions, cwd, env };
+  const credentials = Object.keys(process.env).filter((name) =>
+    /TOKEN|^ACTIONS_|^GIT_CONFIG_/.test(name),
+  );
+  const entry = { call, mode, review, plan, argv, prompt, instructions, cwd, env, credentials };
   appendFileSync(process.env.FAKE_AGENT_LOG, `${JSON.stringify(entry)}\n`);
 }
 

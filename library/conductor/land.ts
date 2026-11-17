@@ -263,10 +263,50 @@ async function openPullRequest(
   plan: Extract<LandingPlan, { how: 'pr' }>,
   again: string,
 ): Promise<Landed> {
-  const { root } = options;
-  pushBranch(root, REMOTE, plan.branch, plan.commit);
-  const review = (await execute(ticketReview, options.session, options.by, { id: plan.id })).value;
-  const gh = options.gh ?? GH;
+  const { url, existed } = await openTicketPullRequest({ ...options, ...plan, again });
+  // The pull request has the branch now; the ticket's worktree is done with.
+  const tidy = tidyUp(options, plan.id, plan.branch, false);
+  return {
+    how: 'pr',
+    branch: plan.branch,
+    url,
+    existed,
+    ...(tidy.left !== undefined && { left: tidy.left }),
+  };
+}
+
+export interface PullRequestRequest
+  extends Pick<LandOptions, 'root' | 'session' | 'env' | 'by' | 'gh'> {
+  id: string;
+  branch: string;
+  /** The commit pushed as the branch. */
+  commit: string;
+  base: string;
+  /** What a failure's hint says to do. */
+  again: string;
+  /** Added to git's environment for the push alone, as the GitHub Action's credentials are. */
+  pushEnv?: Record<string, string>;
+  /**
+   * Says `(closes APP-12)` in the title, so merging the pull request marks the ticket done by
+   * the merge rules (D12). The Action's work mode asks for it; a person's approval does not,
+   * having marked the ticket done already.
+   */
+  closes?: boolean;
+}
+
+/**
+ * Pushes the ticket's branch and opens its pull request with `gh`, or finds the one open for
+ * the branch already, and records it on the ticket. Fails with LAND_FAILED.
+ */
+export async function openTicketPullRequest(
+  request: PullRequestRequest,
+): Promise<{ url: string; existed: boolean }> {
+  const { root, again } = request;
+  pushBranch(root, REMOTE, request.branch, request.commit, request.pushEnv);
+  const review = (await execute(ticketReview, request.session, request.by, { id: request.id }))
+    .value;
+  const gh = request.gh ?? GH;
+  const closes = request.closes === true ? ` (closes ${review.ticket.id})` : '';
   const ran = spawnSync(
     gh.command,
     [
@@ -274,18 +314,18 @@ async function openPullRequest(
       'pr',
       'create',
       '--base',
-      plan.base,
+      request.base,
       '--head',
-      plan.branch,
+      request.branch,
       '--title',
-      `${review.ticket.id}: ${review.ticket.title}`,
+      `${review.ticket.id}: ${review.ticket.title}${closes}`,
       '--body-file',
       '-',
     ],
     {
       cwd: root,
-      env: ghEnv(options.env),
-      input: pullRequestBody(review, options.by),
+      env: ghEnv(request.env),
+      input: pullRequestBody(review, request.by),
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'pipe'],
       timeout: GH_TIMEOUT_MS,
@@ -301,31 +341,23 @@ async function openPullRequest(
     const first = /already exists/i.test(err) ? pullRequestUrl(err) : undefined;
     if (first === undefined) {
       const said =
-        redact(err, options.env).trim().split('\n').slice(0, 4).join(' ') ||
+        redact(err, request.env).trim().split('\n').slice(0, 4).join(' ') ||
         ran.error?.message ||
         'gh gave no reason';
       throw fail(
         'LAND_FAILED',
-        `gh could not open the pull request for ${plan.branch}: ${said}`,
+        `gh could not open the pull request for ${request.branch}: ${said}`,
         again,
         {
-          branch: plan.branch,
+          branch: request.branch,
         },
       );
     }
     url = first;
     existed = true;
   }
-  await execute(ticketUpdate, options.session, options.by, { id: plan.id, pr: url });
-  // The pull request has the branch now; the ticket's worktree is done with.
-  const tidy = tidyUp(options, plan.id, plan.branch, false);
-  return {
-    how: 'pr',
-    branch: plan.branch,
-    url,
-    existed,
-    ...(tidy.left !== undefined && { left: tidy.left }),
-  };
+  await execute(ticketUpdate, request.session, request.by, { id: request.id, pr: url });
+  return { url, existed };
 }
 
 async function mergeLocally(

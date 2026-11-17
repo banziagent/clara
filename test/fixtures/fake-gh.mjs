@@ -12,7 +12,8 @@
  *   broken  fails even `gh --version`, as a gh that does not start
  *
  * `FAKE_GH_LOG`, when set, is a file each call adds one JSON line to: the arguments, the body
- * read from stdin, and the variables Clara set for gh.
+ * read from stdin, the variables Clara set for gh, and whether it was given a token, never
+ * the token itself.
  */
 import { appendFileSync, readFileSync } from 'node:fs';
 
@@ -24,6 +25,8 @@ function record(body) {
   const env = {
     GH_PROMPT_DISABLED: process.env.GH_PROMPT_DISABLED ?? null,
     GH_NO_UPDATE_NOTIFIER: process.env.GH_NO_UPDATE_NOTIFIER ?? null,
+    GH_HOST: process.env.GH_HOST ?? null,
+    GH_TOKEN: process.env.GH_TOKEN === undefined ? null : 'set',
   };
   appendFileSync(process.env.FAKE_GH_LOG, `${JSON.stringify({ args, body, env })}\n`);
 }

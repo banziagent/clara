@@ -131,11 +131,17 @@ export function hasRemote(root: string, remote: string): boolean {
  * `commit`, it pushes that commit as the branch, and nothing the branch gained since. Never
  * forced: a branch the remote has moved on is refused by git, and so here.
  */
-export function pushBranch(root: string, remote: string, branch: string, commit?: string): void {
+export function pushBranch(
+  root: string,
+  remote: string,
+  branch: string,
+  commit?: string,
+  env?: Record<string, string>,
+): void {
   const ran = git(
     root,
     ['push', '--set-upstream', remote, `${commit ?? `refs/heads/${branch}`}:refs/heads/${branch}`],
-    { timeout: PUSH_TIMEOUT_MS },
+    { timeout: PUSH_TIMEOUT_MS, ...(env !== undefined && { env }) },
   );
   if (ran.ok && commit !== undefined) {
     // Git makes no upstream for a push named by a commit. It is a convenience for the person's

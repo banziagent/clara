@@ -14,6 +14,7 @@ const MODES: Record<string, () => Promise<Mode>> = {
   sync: async () => (await import('./sync.js')).syncMode,
   publish: async () => (await import('./publish.js')).publish,
   digest: async () => (await import('./digest.js')).digest,
+  work: async () => (await import('./work.js')).workMode,
 };
 
 /** The modes there are, in the order the help lists them. */

@@ -1084,7 +1084,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Git',
     summary: "Run a mode of Clara's GitHub Action, as its workflow does",
     description:
-      "What Clara's GitHub Action runs in a workflow, and nowhere else: it refuses to run outside GitHub Actions. `validate`, on a pull request, runs the doctor and finds the tickets merging it marks done, from the closing keywords in its title and its commits; it keeps one comment on the pull request up to date with both, marks each problem on its file, and fails only when the doctor finds an error. `sync`, on a push to the base branch, applies the merge rules as `clara sync` does, commits the board as the Actions bot and pushes it, syncing again if someone pushed first; it does nothing for its own commit, so it never starts itself again. `publish` builds the board as a static website with its badge, for the workflow's next steps to deploy to GitHub Pages when Pages is on. `digest` posts the standup or the sprint's summary to the webhook in the CLARA_WEBHOOK_URL secret, and posts nothing without one. Ticket titles and the doctor's words are escaped wherever they go, so the board can neither notify anyone nor add markup. The token is sent to GitHub in a header or to git in its environment, never anywhere else.",
+      "What Clara's GitHub Action runs in a workflow, and nowhere else: it refuses to run outside GitHub Actions. `validate`, on a pull request, runs the doctor and finds the tickets merging it marks done, from the closing keywords in its title and its commits; it keeps one comment on the pull request up to date with both, marks each problem on its file, and fails only when the doctor finds an error. `sync`, on a push to the base branch, applies the merge rules as `clara sync` does, commits the board as the Actions bot and pushes it, syncing again if someone pushed first; it does nothing for its own commit, so it never starts itself again. `publish` builds the board as a static website with its badge, for the workflow's next steps to deploy to GitHub Pages when Pages is on. `digest` posts the standup or the sprint's summary to the webhook in the CLARA_WEBHOOK_URL secret, and posts nothing without one. `work`, on a schedule or by hand, works the tickets of agents whose profile says `runtime: actions` as `clara work --once` does, trusting the commands the base branch holds; it pushes each branch handed in and opens a pull request whose title says `(closes APP-12)`, then commits the board and pushes it. The agents never see the token: the checkout must not keep it, and it is taken out of their environment. It never runs for a pull request. Ticket titles and the doctor's words are escaped wherever they go, so the board can neither notify anyone nor add markup. The token is sent to GitHub in a header or to git in its environment, never anywhere else.",
     args: [{ key: 'mode' }],
     flags: [
       {
@@ -1105,9 +1105,27 @@ export const COMMANDS: readonly CommandSpec[] = [
         kind: 'text',
         description: 'digest: how far back the standup looks, such as 24h or 7d. Default 24h.',
       },
+      {
+        key: 'max',
+        kind: 'integer',
+        description:
+          'work: at most this many runs at once, from 1 to 32. Default conductor.max_parallel.',
+      },
     ],
     uses: [
       'doctor.check',
+      'config.get',
+      'ticket.context',
+      'ticket.claim',
+      'ticket.release',
+      'ticket.block',
+      'ticket.complete',
+      'verify.record',
+      'ticket.review',
+      'ticket.comment',
+      'ticket.update',
+      'run.start',
+      'run.finish',
       'ticket.get',
       'sync.apply',
       'project.standup',
@@ -1128,6 +1146,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       'clara github action sync',
       'clara github action publish',
       'clara github action digest --digest sprint',
+      'clara github action work --max 2',
     ],
   },
   {

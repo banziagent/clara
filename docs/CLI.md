@@ -21,7 +21,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
 - **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
-- **Git:** [`sync`](#clara-sync), [`hooks install`](#clara-hooks-install), [`hooks remove`](#clara-hooks-remove), [`badge`](#clara-badge), [`export`](#clara-export)
+- **Git:** [`sync`](#clara-sync), [`hooks install`](#clara-hooks-install), [`hooks remove`](#clara-hooks-remove), [`badge`](#clara-badge), [`export`](#clara-export), [`github action`](#clara-github-action)
 - **Numbers:** [`stats`](#clara-stats), [`forecast`](#clara-forecast), [`scorecard`](#clara-scorecard)
 
 ## Global flags
@@ -1754,6 +1754,33 @@ clara export --static --out site --json
 
 Runs `board.get`, `ticket.list`, `ticket.get`, `insights.flow`, `insights.forecast`, `insights.scorecard`, `sprint.burndown`, `knowledge.list`, `knowledge.get`, `knowledge.pages`, `knowledge.page`.
 
+### clara github action
+
+Run a mode of Clara's GitHub Action, as its workflow does.
+
+```
+clara github action <mode> [flags]
+```
+
+What Clara's GitHub Action runs in a workflow, and nowhere else: it refuses to run outside GitHub Actions. `validate`, on a pull request, runs the doctor and finds the tickets merging it marks done, from the closing keywords in its title and its commits; it keeps one comment on the pull request up to date with both, marks each problem on its file, and fails only when the doctor finds an error. `sync`, on a push to the base branch, applies the merge rules as `clara sync` does, commits the board as the Actions bot and pushes it, syncing again if someone pushed first; it does nothing for its own commit, so it never starts itself again. `publish` builds the board as a static website with its badge, for the workflow's next steps to deploy to GitHub Pages when Pages is on. `digest` posts the standup or the sprint's summary to the webhook in the CLARA_WEBHOOK_URL secret, and posts nothing without one. `work`, on a schedule or by hand, works the tickets of agents whose profile says `runtime: actions` as `clara work --once` does, trusting the commands the base branch holds; it pushes each branch handed in and opens a pull request whose title says `(closes APP-12)`, then commits the board and pushes it. The agents never see the token: the checkout must not keep it, and it is taken out of their environment. It never runs for a pull request. Ticket titles and the doctor's words are escaped wherever they go, so the board can neither notify anyone nor add markup. The token is sent to GitHub in a header or to git in its environment, never anywhere else.
+
+| Flag | What it does |
+| --- | --- |
+| `--out <text>` | publish: the folder to build the site into, inside the repository. Default _site. |
+| `--digest <digest>` | digest: what to post, the standup or the active sprint's summary. Default standup. |
+| `--since <text>` | digest: how far back the standup looks, such as 24h or 7d. Default 24h. |
+| `--max <n>` | work: at most this many runs at once, from 1 to 32. Default conductor.max_parallel. |
+
+```sh
+clara github action validate
+clara github action sync
+clara github action publish
+clara github action digest --digest sprint
+clara github action work --max 2
+```
+
+Runs `doctor.check`, `config.get`, `ticket.context`, `ticket.claim`, `ticket.release`, `ticket.block`, `ticket.complete`, `verify.record`, `ticket.review`, `ticket.comment`, `ticket.update`, `run.start`, `run.finish`, `ticket.get`, `sync.apply`, `project.standup`, `sprint.show`, `board.get`, `ticket.list`, `insights.flow`, `insights.forecast`, `insights.scorecard`, `sprint.burndown`, `knowledge.list`, `knowledge.get`, `knowledge.pages`, `knowledge.page`.
+
 ## Numbers
 
 ### clara stats
@@ -1891,6 +1918,7 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `STORAGE_ERROR` | `error` | 1 | The storage layer failed. |
 | `GIT_ERROR` | `error` | 1 | A git command failed. |
 | `GITHUB_ERROR` | `error` | 1 | GitHub's API refused the request or did not answer. |
+| `WEBHOOK_ERROR` | `error` | 1 | The webhook refused the message or did not answer. |
 | `ROUTER_FAILED` | `error` | 1 | The board's router command failed or gave an answer Clara cannot read. |
 | `AGENT_UNAVAILABLE` | `error` | 1 | The agent could not be started on this machine. |
 | `LAND_FAILED` | `error` | 1 | The work was approved, but landing it failed part way. |
