@@ -20,35 +20,7 @@ import { SNAPSHOT_ELEMENT, type Snapshot } from '../../library/export/snapshot.j
 import { VERSION } from '../../library/version.js';
 import { type CliSession, cliSession } from '../helpers/cli.js';
 import { tempDir } from '../helpers/tmp.js';
-
-/** A build with the parts the export reads and copies. */
-function webBuild(dir = tempDir('clara-web-')): string {
-  mkdirSync(join(dir, 'assets'), { recursive: true });
-  mkdirSync(join(dir, '.vite'), { recursive: true });
-  writeFileSync(
-    join(dir, 'index.html'),
-    [
-      '<!doctype html>',
-      '<html lang="en">',
-      '  <head>',
-      '    <meta charset="utf-8" />',
-      '    <meta name="viewport" content="width=device-width, initial-scale=1" />',
-      '    <title>Clara</title>',
-      '    <script type="module" crossorigin src="./assets/index-4f2a9c.js"></script>',
-      '    <link rel="stylesheet" crossorigin href="./assets/index-81be07.css">',
-      '  </head>',
-      '  <body>',
-      '    <div id="clara"></div>',
-      '  </body>',
-      '</html>',
-      '',
-    ].join('\n'),
-  );
-  writeFileSync(join(dir, 'assets', 'index-4f2a9c.js'), 'export {};\n');
-  writeFileSync(join(dir, 'assets', 'index-81be07.css'), 'body{margin:0}\n');
-  writeFileSync(join(dir, '.vite', 'manifest.json'), '{}\n');
-  return dir;
-}
+import { webBuild } from '../helpers/web.js';
 
 /** A small board with a sprint under way, some of it done and some of it stuck. */
 async function board(options: { git?: boolean } = {}): Promise<CliSession> {
@@ -97,11 +69,21 @@ describe('clara export --static', () => {
       'index-81be07.css',
     ]);
 
-    // The version of Clara changes with every release; nothing else here changes by itself.
-    const kept = page.replaceAll(`"clara":"${VERSION}"`, '"clara":"<version>"');
+    // The version of Clara changes with every release, and the board's version ends in random
+    // hex with every write; nothing else here changes by itself.
+    const taken = snapshotIn(page);
+    const { version } = taken.board as { version: string };
+    expect(version).toMatch(/^\d+-[0-9a-f]{8}$/u);
+    const kept = page
+      .replaceAll(`"clara":"${VERSION}"`, '"clara":"<version>"')
+      .replaceAll(`"version":"${version}"`, '"version":"<board version>"');
     await expect(kept).toMatchFileSnapshot('../fixtures/export/index.html');
     // The same snapshot laid out, so a change to it reads in review.
-    const snapshot = { ...snapshotIn(page), clara: '<version>' };
+    const snapshot = {
+      ...taken,
+      clara: '<version>',
+      board: { ...(taken.board as object), version: '<board version>' },
+    };
     await expect(`${JSON.stringify(snapshot, null, 2)}\n`).toMatchFileSnapshot(
       '../fixtures/export/snapshot.json',
     );

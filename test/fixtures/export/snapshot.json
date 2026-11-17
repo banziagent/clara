@@ -3,7 +3,7 @@
   "at": "2026-11-16T09:00:18.000Z",
   "clara": "<version>",
   "board": {
-    "version": "9-8998b1b4",
+    "version": "<board version>",
     "config": {
       "version": 1,
       "key": "APP",
