@@ -145,7 +145,13 @@ export function httpClient(options: HttpOptions): ClaraClient {
           retry();
           return;
         }
+        /** The server ended this stream on purpose and asked for another (D-139). */
+        let again = false;
         const parser = sseParser((event, data) => {
+          if (event === 'again') {
+            again = true;
+            return;
+          }
           let parsed: unknown;
           try {
             parsed = JSON.parse(data);
@@ -169,7 +175,11 @@ export function httpClient(options: HttpOptions): ClaraClient {
         } catch {
           // The stream broke; the reconnect below starts again from a whole board.
         }
-        if (!mine.signal.aborted) retry();
+        if (mine.signal.aborted) return;
+        if (again) {
+          tries = 0;
+          timer = later(open, 0);
+        } else retry();
       }
 
       follower.connection('connecting');

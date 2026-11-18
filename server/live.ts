@@ -29,6 +29,12 @@ export interface LiveOptions {
   heartbeatMs?: number;
   /** How often the board's version is looked at when its storage cannot be watched. */
   pollMs?: number;
+  /**
+   * How long one stream lasts before it tells the page to connect again and ends: for hosts
+   * that cut a response off after a while (Vercel, D-139). Unset, a stream lasts as long as
+   * the page.
+   */
+  streamMs?: number;
   /** How many of the newest events each look reads; a page keeps no more than this. */
   eventWindow?: number;
   /** Told of anything that escaped a read and was not a ClaraError: a bug. */
@@ -169,6 +175,7 @@ export function liveBoard(options: LiveOptions): LiveBoard {
   return {
     stream(request) {
       let follower: Follower | undefined;
+      let limit: ReturnType<typeof setTimeout> | undefined;
       const body = new ReadableStream<Uint8Array>({
         async start(controller) {
           let open = true;
@@ -189,12 +196,23 @@ export function liveBoard(options: LiveOptions): LiveBoard {
           else if (problem !== undefined) follower.send(message('problem', problem));
           followers.add(follower);
           follow();
+          if (options.streamMs !== undefined) {
+            const mine = follower;
+            limit = setTimeout(() => {
+              mine.send(message('again', {}));
+              mine.end();
+              leave(mine);
+            }, options.streamMs);
+            limit.unref?.();
+          }
         },
         cancel() {
+          clearTimeout(limit);
           leave(follower);
         },
       });
       request.signal.addEventListener('abort', () => {
+        clearTimeout(limit);
         follower?.end();
         leave(follower);
       });

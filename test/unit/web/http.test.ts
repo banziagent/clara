@@ -233,6 +233,41 @@ describe('httpClient.follow', () => {
     expect(states).toEqual(['connecting', 'offline', 'offline', 'offline', 'live', 'offline']);
   });
 
+  it('connects again at once, and stays live, when the server ends a stream on purpose', async () => {
+    const clock = timers();
+    let calls = 0;
+    const states: Connection[] = [];
+    const client = httpClient({
+      base: '/',
+      key: undefined,
+      backoff: [10, 20, 40],
+      setTimeout: clock.setTimeout,
+      clearTimeout: clock.clearTimeout,
+      fetch: async () => {
+        calls++;
+        return stream([
+          `event: board\ndata: ${JSON.stringify(BOARD)}\n\n`,
+          'event: again\ndata: {}\n\n',
+        ]);
+      },
+    });
+    let boards = 0;
+    client.follow({
+      board: () => boards++,
+      patch() {},
+      problem() {},
+      connection: (state) => states.push(state),
+    });
+    await settle();
+    expect(clock.next()).toBe(0);
+    await settle();
+    expect(clock.next()).toBe(0);
+    await settle();
+    expect(calls).toBe(3);
+    expect(boards).toBe(3);
+    expect(states).not.toContain('offline');
+  });
+
   it('stops trying when the key is not this server’s', async () => {
     const clock = timers();
     const states: Connection[] = [];

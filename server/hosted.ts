@@ -60,10 +60,14 @@ export interface HostedOptions {
   sessionSeconds?: number;
   /** How often an open page asks GitHub whether the board changed, in milliseconds. */
   pollMs?: number;
+  /** How long one live stream lasts before the page is asked to connect again. */
+  streamMs?: number;
   onBug?(error: unknown): void;
 }
 
 const SESSION_SECONDS = 8 * 60 * 60;
+/** Under the 60 seconds vercel.json gives the function, so the stream ends before the host cuts it. */
+const STREAM_MS = 50_000;
 const STATE_SECONDS = 10 * 60;
 /** Who an agent's token belongs to, remembered briefly so each call does not ask again. */
 const WHO_SECONDS = 5 * 60;
@@ -528,6 +532,7 @@ export function hostedApp(options: HostedOptions): Hono {
         session,
         actor,
         ...(options.pollMs === undefined ? {} : { pollMs: options.pollMs }),
+        streamMs: options.streamMs ?? STREAM_MS,
         ...(options.onBug === undefined ? {} : { onBug: options.onBug }),
       }),
     ...(options.assets === undefined ? {} : { assets: options.assets }),

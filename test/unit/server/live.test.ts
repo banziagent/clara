@@ -54,6 +54,17 @@ describe('the live board', () => {
     expect(live.followers).toBe(0);
   });
 
+  it('ends a stream after its time, asking the page to connect again', async () => {
+    const board = testBoard();
+    await board.create('Store sign-in tokens');
+    const live = liveBoard({ session: board.session, actor: PERSON, streamMs: 20 });
+    const events = eventReader(open(live));
+    expect((await events.next()).event).toBe('board');
+    expect(await events.next()).toEqual({ event: 'again', data: {} });
+    await expect(events.next()).rejects.toThrow('The stream ended.');
+    expect(live.followers).toBe(0);
+  });
+
   it('never follows for a page that went away before the board was first read', async () => {
     const board = testBoard();
     const live = liveBoard({ session: board.session, actor: PERSON });
