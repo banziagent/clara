@@ -1186,19 +1186,19 @@ change is easy to review. The log is never migrated.
 ## JSON Schemas
 
 Clara publishes a JSON Schema for each kind of file, for editors and other tools. The package
-exports them as `clara/schemas/<name>.schema.json`, and `jsonSchemas()` returns the same objects
+exports them as `clara-ipm/schemas/<name>.schema.json`, and `jsonSchemas()` returns the same objects
 in code.
 
 | File | Title | Describes |
 | --- | --- | --- |
-| `clara/schemas/config.schema.json` | Clara board config | `config.json` |
-| `clara/schemas/ticket.schema.json` | Clara ticket | the front matter of `tickets/<ID>.md` and `archive/<ID>.md` |
-| `clara/schemas/sprint.schema.json` | Clara sprint | the front matter of `sprints/<ID>.md` |
-| `clara/schemas/release.schema.json` | Clara release | the front matter of `releases/<ID>.md` |
-| `clara/schemas/agent.schema.json` | Clara agent profile | the front matter of `agents/<name>.md` |
-| `clara/schemas/note.schema.json` | Clara note | the front matter of `playbooks/<name>.md` and `docs/decisions/<name>.md` |
-| `clara/schemas/view.schema.json` | Clara saved view | `views/<name>.json` |
-| `clara/schemas/event.schema.json` | Clara activity event | one line of `activity/<YYYY-MM>.jsonl` |
+| `clara-ipm/schemas/config.schema.json` | Clara board config | `config.json` |
+| `clara-ipm/schemas/ticket.schema.json` | Clara ticket | the front matter of `tickets/<ID>.md` and `archive/<ID>.md` |
+| `clara-ipm/schemas/sprint.schema.json` | Clara sprint | the front matter of `sprints/<ID>.md` |
+| `clara-ipm/schemas/release.schema.json` | Clara release | the front matter of `releases/<ID>.md` |
+| `clara-ipm/schemas/agent.schema.json` | Clara agent profile | the front matter of `agents/<name>.md` |
+| `clara-ipm/schemas/note.schema.json` | Clara note | the front matter of `playbooks/<name>.md` and `docs/decisions/<name>.md` |
+| `clara-ipm/schemas/view.schema.json` | Clara saved view | `views/<name>.json` |
+| `clara-ipm/schemas/event.schema.json` | Clara activity event | one line of `activity/<YYYY-MM>.jsonl` |
 
 Each schema uses JSON Schema draft 2020-12 and has a `title` and a `description`. The guarantee,
 as `jsonSchemas()` states it:
@@ -1211,7 +1211,7 @@ as `jsonSchemas()` states it:
 > forgiven; it needs quotes, and Clara says so. They also refuse an offset that might take a
 > time on the first day of year 0 or the last of year 9999 out of range, which takes a sum to
 > tell. What a single file cannot show, such as whether an epic exists, is checked by
-> `clara doctor`. The build publishes them as `clara/schemas/<name>.schema.json`.
+> `clara doctor`. The build publishes them as `clara-ipm/schemas/<name>.schema.json`.
 
 - The schemas come from the same definitions Clara uses to read files, so the field names,
   types, defaults, allowed values, number ranges and lengths are the ones on this page.

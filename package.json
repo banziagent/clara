@@ -1,5 +1,5 @@
 {
-  "name": "clara",
+  "name": "clara-ipm",
   "version": "0.1.0",
   "description": "Project management for software teams that work with coding agents. No server. No database. No daemon. A folder in your repo.",
   "keywords": [
@@ -14,7 +14,7 @@
     "issue-tracker",
     "cli"
   ],
-  "license": "MIT",
+  "license": "Apache-2.0",
   "author": "Sherwin Vishesh",
   "contributors": [
     "Bharat"
@@ -33,7 +33,7 @@
   },
   "bin": {
     "clara": "dist/cli.js",
-    "clara-pm": "dist/cli.js"
+    "clara-ipm": "dist/cli.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/types/library/index.d.ts",
@@ -60,7 +60,8 @@
     "dist",
     "plugin",
     "templates",
-    ".claude-plugin"
+    ".claude-plugin",
+    "NOTICE"
   ],
   "scripts": {
     "build": "node scripts/build.mjs && node scripts/build-web.mjs",

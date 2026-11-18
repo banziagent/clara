@@ -11,9 +11,9 @@ is written by release-please from the commit history.
 - Project foundations: TypeScript in strict mode, the build, the test runner with a coverage
   gate, performance and size budgets, and `npm run ci`, which runs every gate CI runs.
 - `clara --version`.
-- The library, importable as `clara` (runs anywhere) and `clara/node` (adds disk storage):
+- The library, importable as `clara-ipm` (runs anywhere) and `clara-ipm/node` (adds disk storage):
   - the model of tickets, sprints, releases, agents, views and events, with JSON Schemas
-    published as `clara/schemas/<name>.schema.json` that state Clara's own rules, so a file
+    published as `clara-ipm/schemas/<name>.schema.json` that state Clara's own rules, so a file
     a schema accepts is a file Clara reads;
   - the `.clara` file format: Markdown with front matter and a JSON Lines activity log,
     written deterministically, read back exactly, with unknown keys kept and format
@@ -26,7 +26,7 @@ is written by release-please from the commit history.
   - 45 operations in one registry, each with an input schema, retried on conflict and
     recorded in the activity log, which replays to the board and can undo;
   - doctor, which finds and repairs what a merge or a hand edit broke.
-- The command line, `clara` (also installed as `clara-pm`), with a command for every board
+- The command line, `clara` (also installed as `clara-ipm`), with a command for every board
   operation people use:
   - setting up and keeping a board well: `init`, `doctor --fix`, `migrate`, `config`, and
     completion scripts for bash, zsh and fish;
@@ -234,6 +234,28 @@ is written by release-please from the commit history.
   or any static host. It is Clara's own web app reading a snapshot written into its page, with
   the board, backlog, sprint, graph, activity, docs and insights, filters, ticket timelines and
   replay, no network access and a content security policy of its own.
+- Clara's GitHub Action (D12, D-133), a composite action in `action/` that runs
+  `clara github action <mode>`, in five modes:
+  - `validate` checks a pull request with the doctor and keeps one comment on it saying which
+    tickets it closes;
+  - `sync` runs `clara sync --push` on the base branch, never starting itself again, and syncs
+    again when someone pushed first;
+  - `work` runs the agents whose profile says `runtime: actions`, opens a pull request for each
+    ticket they hand in, and keeps the GitHub token from them;
+  - `publish` writes the static board and the badge for GitHub Pages;
+  - `digest` posts the standup or the sprint's summary to a Slack, Discord or other webhook.
+- `clara github setup [workflows...]` (D-134) writes the workflows for those modes into
+  `.github/workflows/`, `validate` and `sync` by default, each running this very version of
+  Clara from npm, with every action pinned to a commit, a timeout, least permissions and a
+  concurrency group. It never writes over a workflow someone changed without `--force`.
+- Clara keeps its own board with its own Action: pull requests are checked by `validate`, and
+  `sync` and the Pages board are started by hand.
+
+### Changed
+
+- The npm package is `clara-ipm` (D-135). It installs the commands `clara` and `clara-ipm`;
+  the plugin, `clara setup` and the GitHub workflows start Clara by that name.
+- Clara is licensed under Apache-2.0 (D-136), with a `NOTICE` file.
 
 ### Fixed
 

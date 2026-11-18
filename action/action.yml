@@ -121,5 +121,5 @@ runs:
           case "$VERSION" in
             *[!0-9A-Za-z.+-]*) echo "::error::The version must be one npm publishes, such as 1.2.0."; exit 2 ;;
           esac
-          npx --yes "clara@$VERSION" github action "$@"
+          npx --yes "clara-ipm@$VERSION" github action "$@"
         fi

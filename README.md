@@ -19,4 +19,4 @@ npm run ci     # every gate CI runs: lint, types, build, tests with coverage, bu
 - [`docs/PLAN.md`](docs/PLAN.md) and [`docs/PROGRESS.md`](docs/PROGRESS.md): the plan and where it stands.
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): every choice, with what was rejected.
 
-MIT licensed.
+Licensed under [Apache-2.0](LICENSE). Install it from npm as `clara-ipm`; the command is `clara`.

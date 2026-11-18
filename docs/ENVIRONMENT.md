@@ -48,7 +48,8 @@ Checked in the order the brief gives (`npm view <name>`):
 | `clara-project-management` | free |
 | `clara-pm` | free |
 | `@sherwinvishesh/clara` | free |
+| `clara-ipm` | free (checked 2026-11-24) |
 
-The brief's order gives `clara-project-management`. The owner then chose **`clara`** during the
-build (see D-001 in `DECISIONS.md`). That name belongs to another publisher today, so obtaining
-it is the first human step in `docs/LAUNCH-CHECKLIST.md`. Nothing was published.
+The brief's order gives `clara-project-management`. The owner first chose `clara`, which
+belongs to another publisher (D-001), and then **`clara-ipm`**, for Clara intelligent project
+management (D-135). `npm view clara-ipm` found nothing on 2026-11-24. Nothing was published.

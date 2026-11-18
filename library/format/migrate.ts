@@ -5,7 +5,7 @@
  * place and tested with synthetic steps, so version 2 only has to add its step here.
  */
 import { fail } from '../errors.js';
-import { FORMAT_VERSION } from '../version.js';
+import { FORMAT_VERSION, PACKAGE_NAME } from '../version.js';
 
 /** The files of a board by path, as text. A step returns the files it changes. */
 export type BoardFiles = ReadonlyMap<string, string>;
@@ -45,7 +45,7 @@ export function planMigration(
     throw fail(
       'UNSUPPORTED_VERSION',
       `The board uses format version ${from}, and this Clara reads up to version ${to}.`,
-      'Upgrade Clara: npm install -g clara@latest, or run it with npx clara@latest.',
+      `Upgrade Clara: npm install -g ${PACKAGE_NAME}@latest, or run it with npx ${PACKAGE_NAME}@latest.`,
       { board: from, supported: to },
     );
   }

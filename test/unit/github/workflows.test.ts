@@ -189,6 +189,11 @@ describe("Clara's composite action", () => {
     expect(action.inputs.mode?.required).toBe(true);
   });
 
+  it('runs the package by the name package.json gives it', () => {
+    const named = [...text.matchAll(/npx --yes "([\w@/.-]+)@\$VERSION"/g)].map((m) => m[1]);
+    expect(named).toEqual([PACKAGE_NAME]);
+  });
+
   it('passes every input to its script through the environment', () => {
     expect(expressionsInScripts(action.runs.steps)).toEqual([]);
     const script = action.runs.steps.find((step) => step.run !== undefined);

@@ -11,7 +11,7 @@ import { makeConfig } from '../../helpers/factory.js';
 
 vi.mock('../../../library/version.js', () => ({
   VERSION: '0.0.0-dev',
-  PACKAGE_NAME: 'clara',
+  PACKAGE_NAME: 'clara-ipm',
   FORMAT_VERSION: 2,
 }));
 

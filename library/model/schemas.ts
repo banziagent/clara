@@ -465,7 +465,7 @@ export function describeIssues(issues: readonly SchemaIssue[], limit = 3): strin
   return shown.join('; ') + more;
 }
 
-/** What each published schema describes, by its file name in `clara/schemas`. */
+/** What each published schema describes, by its file name in `clara-ipm/schemas`. */
 const SCHEMA_TITLES = {
   config: [
     'Clara board config',
@@ -495,7 +495,7 @@ const SCHEMA_TITLES = {
  * forgiven; it needs quotes, and Clara says so. They also refuse an offset that might take a
  * time on the first day of year 0 or the last of year 9999 out of range, which takes a sum to
  * tell. What a single file cannot show, such as whether an epic exists, is checked by
- * `clara doctor`. The build publishes them as `clara/schemas/<name>.schema.json`.
+ * `clara doctor`. The build publishes them as `clara-ipm/schemas/<name>.schema.json`.
  */
 export function jsonSchemas(): Record<keyof typeof SCHEMA_TITLES, Record<string, unknown>> {
   const options = { io: 'input', unrepresentable: 'any' } as const;

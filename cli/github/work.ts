@@ -138,7 +138,7 @@ export async function workMode(
     throw fail(
       'INVALID_INPUT',
       "The checkout kept the workflow's token in git's configuration, where every agent could read it.",
-      'Check out with `persist-credentials: false`, in the step that checks the repository out. Clara gives git the token for its own pushes only.',
+      'Check out with `persist-credentials: false`, as the workflow `clara github setup` writes does. Clara gives git the token for its own pushes only.',
     );
   }
   if (run.token === undefined) {

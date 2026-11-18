@@ -39,7 +39,7 @@ list what brought `list` down from 230 ms and what was tried and rejected. On Wi
 first measurement there (D-071, and the table below).
 
 **Board data for 10,000 tickets, warm** (`scripts/budgets-library.mjs`). A board of 10,000
-ticket files is written to a temporary `.clara` through the built `clara/node`, with statuses,
+ticket files is written to a temporary `.clara` through the built `clara-ipm/node`, with statuses,
 types, priorities, people, agents, labels, sprints and dependencies spread over it by a seeded
 generator. It is read once to fill the cache. The measured step is `ticket.list` over every
 live ticket, which the web board runs whenever the board changes: it lists the folder,

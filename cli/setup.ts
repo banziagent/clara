@@ -111,7 +111,7 @@ interface AgentSpec extends SetupAgentInfo {
 // ------------------------------------------------------------------------------------------
 
 /**
- * How every agent starts Clara's server: `npx -y clara mcp`, as the agent named. A repository's
+ * How every agent starts Clara's server: `npx -y clara-ipm mcp`, as the agent named. A repository's
  * own settings already decide what runs in it, so they keep the plain command, which also runs
  * the version the repository installs. A user's settings start Clara in whatever repository is
  * open, so they look the package up from the home folder, never from that repository.

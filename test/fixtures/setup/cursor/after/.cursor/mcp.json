@@ -6,7 +6,7 @@
 			"command": "npx",
 			"args": [
 				"-y",
-				"clara",
+				"clara-ipm",
 				"mcp",
 				"--as",
 				"agent:cursor"

@@ -17,6 +17,7 @@ import { delimiter, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { findBoard } from '../../cli/where.js';
+import { PACKAGE_NAME } from '../../library/version.js';
 import { PLUGIN_ROOT } from '../../mcp/channels.js';
 import { cliSession } from '../helpers/cli.js';
 import { HOOK_PATH, loadHook } from '../helpers/hook.js';
@@ -213,12 +214,12 @@ describe('the hook as Claude Code runs it', () => {
     const project = tempDir('clara-project-');
     tree(project, { '.git/': '', '.clara/config.json': '{}', 'src/': '' });
     const [, , ...command] = hookCommand();
-    expect(command).toEqual(['npx', '-y', '--prefix', pluginRoot, 'clara']);
+    expect(command).toEqual(['npx', '-y', '--prefix', pluginRoot, PACKAGE_NAME]);
     const ran = runHook(command, join(project, 'src'), npx.env);
     expect(ran.status).toBe(0);
     const [said, where] = ran.stdout.trim().split(/\r?\n/);
     expect(said?.trim()).toBe(
-      `fake npx -y --prefix ${pluginRoot} clara resume --quiet --as agent:claude`,
+      `fake npx -y --prefix ${pluginRoot} ${PACKAGE_NAME} resume --quiet --as agent:claude`,
     );
     expect(realpathSync(where?.trim() ?? '')).toBe(realpathSync(join(project, 'src')));
     expect(existsSync(npx.mark)).toBe(true);

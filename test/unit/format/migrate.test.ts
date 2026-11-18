@@ -73,7 +73,7 @@ describe('planning a migration', () => {
     expect(error.message).toBe(
       'The board uses format version 4, and this Clara reads up to version 3.',
     );
-    expect(error.hint).toContain('clara@latest');
+    expect(error.hint).toContain('npx clara-ipm@latest');
     expect(error.details).toEqual({ board: 4, supported: 3 });
   });
 

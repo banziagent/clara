@@ -10,7 +10,7 @@ Legend: `[ ]` open, `[x]` done. Progress and commit hashes live in `docs/PROGRES
 
 | Task | Acceptance check |
 |---|---|
-| Git repo, remote, licence, ignore files | `git remote -v` shows origin; `LICENSE` is MIT |
+| Git repo, remote, licence, ignore files | `git remote -v` shows origin; `LICENSE` is Apache-2.0 (the owner's change from the brief's MIT, D-136) |
 | `package.json`, TypeScript strict config, Biome | `npm run lint` and `npm run typecheck` pass |
 | Build script (esbuild, lazy chunks, licences file) | `npm run build` writes `dist/cli.js`; `node dist/cli.js --version` prints the version |
 | Vitest with coverage thresholds, test folder layout from E1 | `npm test` passes |

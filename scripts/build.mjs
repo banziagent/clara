@@ -168,7 +168,7 @@ writeFileSync(
 );
 if (args.has('--analyze')) console.log(await analyzeMetafile(result.metafile));
 
-// The JSON Schemas of the file format, published as `clara/schemas/<name>.schema.json`.
+// The JSON Schemas of the file format, published as `clara-ipm/schemas/<name>.schema.json`.
 // They come from the bundle just built, so they describe exactly what ships.
 const library = await import(pathToFileURL(join(dist, 'index.js')).href);
 mkdirSync(join(dist, 'schemas'), { recursive: true });

@@ -6,13 +6,13 @@
  *
  * Most callers need three things: a storage, an environment and `execute`.
  *
- *   import { execute, memoryStorage, systemEnv, ticketCreate } from 'clara';
+ *   import { execute, memoryStorage, systemEnv, ticketCreate } from 'clara-ipm';
  *   const session = { storage: memoryStorage(), env: systemEnv() };
  *   const { value } = await execute(ticketCreate, session, 'sherwin', { title: 'Email links' });
  *
  * Every change to a board goes through an operation, so the rules, the activity log and
  * the commit happen the same way from the CLI, the MCP server, the web board and here.
- * Import `clara/node` for the storage that reads and writes a `.clara` folder on disk.
+ * Import `clara-ipm/node` for the storage that reads and writes a `.clara` folder on disk.
  */
 
 // Context for agents: the working agreement, and board text fenced as information.

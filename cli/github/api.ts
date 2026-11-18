@@ -99,7 +99,7 @@ export function gitHubApi(base: string, token: string, fetcher: Fetch = fetch): 
           'GITHUB_ERROR',
           `GitHub refused ${method} ${path} with ${response.status}: ${reason}`,
           response.status === 403 || response.status === 404
-            ? "Give the workflow's job the permission this needs, as the workflow Clara wrote does, and check the repository's Actions settings allow it."
+            ? "Give the workflow's job the permission this needs, as the workflows `clara github setup` writes do, and check the repository's Actions settings allow it."
             : 'Run the workflow again; if it keeps failing, see https://www.githubstatus.com.',
           { method, path, status: response.status },
         );

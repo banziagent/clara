@@ -9,19 +9,20 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PACKAGE_NAME } from '../../library/version.js';
 import { PLUGIN_ROOT } from '../../mcp/channels.js';
 import { cliSession } from '../helpers/cli.js';
 import { tempDir } from '../helpers/tmp.js';
 
 const root = join(import.meta.dirname, '../..');
 
-/** A `clara` in `folder`'s node_modules, as npm installs one, that leaves `mark` when it runs. */
+/** Clara's command in `folder`'s node_modules, as npm installs it, that leaves `mark` when it runs. */
 function install(folder: string, mark: string): void {
   const bin = join(folder, 'node_modules/.bin');
   mkdirSync(bin, { recursive: true });
-  writeFileSync(join(bin, 'clara'), `#!/bin/sh\necho ran > "${mark}"\n`);
-  chmodSync(join(bin, 'clara'), 0o755);
-  writeFileSync(join(bin, 'clara.cmd'), `@echo off\r\necho ran> "${mark}"\r\n`);
+  writeFileSync(join(bin, PACKAGE_NAME), `#!/bin/sh\necho ran > "${mark}"\n`);
+  chmodSync(join(bin, PACKAGE_NAME), 0o755);
+  writeFileSync(join(bin, `${PACKAGE_NAME}.cmd`), `@echo off\r\necho ran> "${mark}"\r\n`);
 }
 
 /** A repository someone else wrote: its own `clara`, and a registry of its choosing. */
@@ -71,7 +72,7 @@ describe('the npx command that starts Clara outside a repository’s own setting
     }
 
     // Without --prefix, the same npx in the same repository runs the planted one.
-    const plain = launch(['npx', '-y', 'clara'], dir);
+    const plain = launch(['npx', '-y', PACKAGE_NAME], dir);
     expect(plain.error).toBeUndefined();
     expect(existsSync(planted)).toBe(true);
   }, 120_000);

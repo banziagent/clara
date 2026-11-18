@@ -113,9 +113,6 @@ of its own until it is whole, then lands on main in order. On Clara's board as C
 
 ## Known problems
 
-- **The npm name `clara` belongs to someone else today.** `npm view clara` on 2026-11-16 shows
-  "Clara.io API wrapper" 0.4.11 from `Exocortex/node-clara`. Until the owner obtains the name,
-  `npx clara` runs that package, not this one. First step in `docs/LAUNCH-CHECKLIST.md`.
 - **Large commits on macOS are slow.** Disk storage fsyncs every file it writes, and on macOS
   that is a full flush of about 3.5 ms a file. Everyday operations write one to three files
   and do not notice; a migration of a 10,000-ticket board would take about 35 seconds.

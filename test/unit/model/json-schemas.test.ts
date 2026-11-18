@@ -1,5 +1,5 @@
 /**
- * The JSON Schemas the package publishes (`clara/schemas/*.schema.json`) hold for the files
+ * The JSON Schemas the package publishes (`clara-ipm/schemas/*.schema.json`) hold for the files
  * Clara writes: the golden files, every file and event of a whole lifecycle, and any ticket
  * the serialiser can produce. And the other way round: every file a schema accepts, Clara
  * reads, field by field and file by file, except the few things the schemas' description

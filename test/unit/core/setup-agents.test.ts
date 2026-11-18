@@ -10,7 +10,7 @@ describe('the agents clara setup knows', () => {
   });
 
   it('gives the command a person types in the repository', () => {
-    expect(setupCommand('claude')).toBe('npx clara setup claude');
-    expect(setupCommand('copilot')).toBe('npx clara setup copilot');
+    expect(setupCommand('claude')).toBe('npx clara-ipm setup claude');
+    expect(setupCommand('copilot')).toBe('npx clara-ipm setup copilot');
   });
 });

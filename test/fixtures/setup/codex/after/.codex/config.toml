@@ -8,5 +8,5 @@ args = ["mcp", "serve"]
 # clara:begin. `clara setup` rewrites what is between these two lines; edit outside them.
 [mcp_servers.clara]
 command = "npx"
-args = ["-y", "clara", "mcp", "--as", "agent:codex"]
+args = ["-y", "clara-ipm", "mcp", "--as", "agent:codex"]
 # clara:end

@@ -178,10 +178,10 @@ _clara_complete() {
   local program="\${COMP_WORDS[0]}"
   COMPREPLY=($("$program" __complete "\${COMP_WORDS[@]:1:COMP_CWORD}" 2>/dev/null))
 }
-complete -o default -F _clara_complete clara clara-pm
+complete -o default -F _clara_complete clara clara-ipm
 `;
 
-const ZSH = `#compdef clara clara-pm
+const ZSH = `#compdef clara clara-ipm
 # Clara completion for zsh.
 # Save it as _clara in a folder on your fpath:  clara completion zsh > "\${fpath[1]}/_clara"
 # Or load it in this shell:                     source <(clara completion zsh)
@@ -199,7 +199,7 @@ _clara() {
 if [[ \${zsh_eval_context[-1]} == loadautofunc ]]; then
   _clara "$@"
 else
-  compdef _clara clara clara-pm
+  compdef _clara clara clara-ipm
 fi
 `;
 
@@ -212,7 +212,7 @@ function __clara_complete
     $program __complete $words (commandline -ct) 2>/dev/null
 end
 complete -c clara -f -a '(__clara_complete)'
-complete -c clara-pm -f -a '(__clara_complete)'
+complete -c clara-ipm -f -a '(__clara_complete)'
 `;
 
 /** The completion script for `shell`. */

@@ -380,7 +380,7 @@ describe('completionScript', () => {
     const script = completionScript(shell);
     expect(script).toContain('__complete');
     expect(script).toContain('clara');
-    expect(script).toContain('clara-pm');
+    expect(script).toContain('clara-ipm');
     expect(script.endsWith('\n')).toBe(true);
   });
 

@@ -12,7 +12,7 @@ export const VERSION: string =
 
 /** The name to use in `npx <name> ...` commands that Clara writes into config files. */
 export const PACKAGE_NAME: string =
-  typeof __CLARA_PACKAGE__ === 'string' ? __CLARA_PACKAGE__ : 'clara';
+  typeof __CLARA_PACKAGE__ === 'string' ? __CLARA_PACKAGE__ : 'clara-ipm';
 
 /**
  * A digest of the sources and locked dependencies this build was made from, stamped in by

@@ -216,7 +216,7 @@ describe('clara setup, in a repository', () => {
     expect(error.hint).toContain(
       'Add Clara\'s server to .cursor/mcp.json by hand, at "mcpServers" › "clara":',
     );
-    expect(error.hint).toContain('"args":["-y","clara","mcp","--as","agent:cursor"]');
+    expect(error.hint).toContain(`"args":["-y","${PACKAGE_NAME}","mcp","--as","agent:cursor"]`);
     expect(error.hint).toContain('Then run `clara setup cursor` again');
     expect(existsSync(join(s.dir, 'AGENTS.md'))).toBe(false);
     expect(existsSync(join(s.dir, '.agents'))).toBe(false);
@@ -408,7 +408,9 @@ describe('clara setup --global', () => {
       const settings = paths.filter((path) => /\.(json|toml)$/.test(path));
       expect(settings).toHaveLength(1);
       const text = readFileSync(join(home, settings[0] ?? ''), 'utf8');
-      expect(text.replace(/\s+/g, '')).toContain(`"--prefix",${JSON.stringify(home)},"clara"`);
+      expect(text.replace(/\s+/g, '')).toContain(
+        `"--prefix",${JSON.stringify(home)},${JSON.stringify(PACKAGE_NAME)}`,
+      );
       expect(tree(s.dir)).toEqual([]);
       expect(await s.ok(['setup', agent, '--global'], { env })).toContain('nothing changed');
     },
@@ -425,7 +427,7 @@ describe('clara setup --global', () => {
       'copilot/mcp-config.json',
     ]);
     expect(readFileSync(join(elsewhere, 'codex/config.toml'), 'utf8')).toContain(
-      `args = ${tomlValue(['-y', '--prefix', home, 'clara', 'mcp', '--as', 'agent:codex'])}`,
+      `args = ${tomlValue(['-y', '--prefix', home, PACKAGE_NAME, 'mcp', '--as', 'agent:codex'])}`,
     );
     expect(tree(home)).toContain('.copilot/copilot-instructions.md');
   });
@@ -436,14 +438,14 @@ describe('clara setup --global', () => {
     const out = await s.ok(['setup', 'claude', '--global'], { env });
     expect(out).toContain(`claude plugin install clara --marketplace ${MARKETPLACE}`);
     expect(out).toContain(
-      `claude mcp add --scope user clara -- npx -y --prefix ${home} clara mcp --as agent:claude`,
+      `claude mcp add --scope user clara -- npx -y --prefix ${home} ${PACKAGE_NAME} mcp --as agent:claude`,
     );
     expect(tree(home)).toEqual([]);
 
     // A home folder the shell would split or unquote is quoted, so the line can be pasted.
     const odd = join(home, "Ada's files");
     const quoted = await s.ok(['setup', 'claude', '--global'], { env: { HOME: odd } });
-    expect(quoted).toContain(`npx -y --prefix ${shellWord(odd)} clara mcp`);
+    expect(quoted).toContain(`npx -y --prefix ${shellWord(odd)} ${PACKAGE_NAME} mcp`);
   });
 
   it('quotes a word the way the person’s shell reads it back', () => {

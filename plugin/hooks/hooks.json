@@ -13,7 +13,7 @@
               "-y",
               "--prefix",
               "${CLAUDE_PLUGIN_ROOT}",
-              "clara"
+              "clara-ipm"
             ],
             "timeout": 20
           }

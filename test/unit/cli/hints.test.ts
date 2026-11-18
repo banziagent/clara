@@ -39,7 +39,7 @@ const NOT_COMMANDS: ReadonlyArray<{ file: string; text: string; why: string }> =
   },
   {
     file: 'cli/completion.ts',
-    text: 'clara clara-pm',
+    text: 'clara clara-ipm',
     why: 'the completion scripts register both program names',
   },
   {

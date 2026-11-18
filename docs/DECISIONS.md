@@ -10,7 +10,8 @@ choice the brief left open.
 
 | # | Brief says | Clara does |
 |---|---|---|
-| D-001 | First free name in the order given: `clara-project-management` | `clara`, by the owner's instruction during the build; the name is held by another publisher today |
+| D-001, D-135 | First free name in the order given: `clara-project-management`; commands `clara` and `clara-pm` | `clara-ipm`, by the owner's instruction during the build; commands `clara` and `clara-ipm` |
+| D-136 | Licence: MIT | Apache-2.0, by the owner's instruction during the build |
 | D-003 | Runtime dependencies are installed | Runtime libraries are bundled; the package installs with zero dependencies |
 | D-004 | CI runs 3 OS x 3 Node on every push | Full matrix once the repo is public; reduced matrix while it is private |
 | D-005 | Permission mode `default` | Still the config value, but shown as "Manual"; headless runs deny by default, so the mode and the approval bridge are always passed explicitly |
@@ -1409,3 +1410,15 @@ change shows in a diff.
   with no commit in the repository saying so.
 - Installing every vendor's agent in `work`. Slower, and it would put command lines the board
   does not use into a job that holds a write token.
+
+### D-135. The npm package is `clara-ipm`; the command stays `clara`
+
+**What.** The package is published as `clara-ipm`, for Clara intelligent project management. It installs two commands, `clara` and `clara-ipm`, both the same program. The repository, the product, the `.clara` folder, the MCP server's name, the plugin's name and `CLARA_HOME` (`~/.clara-pm`) keep their names. Everything that starts Clara through npx (the plugin, `clara setup`, `clara github setup`, the composite action, hints) takes the name from `package.json`, so the rename is that one field plus regenerated docs and test fixtures.
+**Why.** The owner chose it during M7. `clara` belongs to another publisher (D-001), so `npx clara` would run their package; `clara-ipm` was free on 2026-11-24. npx runs the command named like the package, so `clara-ipm` must be one of the commands; it takes the place of the brief's `clara-pm`, which existed for the same reason, a second name when another tool owns `clara`.
+**Rejected.** Three commands (`clara`, `clara-pm`, `clara-ipm`): one fallback name is enough. Renaming `CLARA_HOME` to `~/.clara-ipm`: the brief names `~/.clara-pm`, and the folder is not the package. Supersedes the name in D-001.
+
+### D-136. Clara is licensed under Apache-2.0
+
+**What.** `LICENSE` is the Apache License 2.0, verbatim, and a `NOTICE` names the copyright holder and where the bundled packages' licences are. `package.json`, and from it the plugin's manifest, say `Apache-2.0`. `NOTICE` ships in the package.
+**Why.** The owner's change from the brief's MIT (C1), during M7. Apache-2.0 is as permissive for users and adds an explicit patent grant. Nothing had been published under MIT.
+**Rejected.** Dual licensing under MIT and Apache-2.0: the owner asked for Apache-2.0.

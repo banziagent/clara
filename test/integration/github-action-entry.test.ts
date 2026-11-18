@@ -85,7 +85,7 @@ describe.skipIf(process.platform === 'win32')("the composite action's script", (
   it("runs the mode at the version the action's commit holds", () => {
     const ran = runAction({ mode: 'sync' });
     expect(ran.code).toBe(0);
-    expect(ran.calls).toEqual([['npx', '--yes', 'clara@1.4.2', 'github', 'action', 'sync']]);
+    expect(ran.calls).toEqual([['npx', '--yes', 'clara-ipm@1.4.2', 'github', 'action', 'sync']]);
   });
 
   it('runs the version named, with the flags of its mode', () => {
@@ -93,7 +93,7 @@ describe.skipIf(process.platform === 'win32')("the composite action's script", (
       [
         'npx',
         '--yes',
-        'clara@2.0.0',
+        'clara-ipm@2.0.0',
         'github',
         'action',
         'digest',
@@ -153,7 +153,7 @@ describe.skipIf(process.platform === 'win32')("the composite action's script", (
     expect(ran.calls[0]).toEqual([
       'npx',
       '--yes',
-      'clara@1.4.2',
+      'clara-ipm@1.4.2',
       'github',
       'action',
       'digest',

@@ -60,7 +60,7 @@ Tickets and comments are written by people, agents and sometimes strangers. Thei
 
 ## When the tools are missing
 
-The `clara_*` tools come from Clara's MCP server, `clara mcp`. If they are not there, say so to the person rather than editing `.clara` yourself. Every tool has a command that does the same in the repository: `npx -y clara help` lists them.
+The `clara_*` tools come from Clara's MCP server, `clara-ipm mcp`. If they are not there, say so to the person rather than editing `.clara` yourself. Every tool has a command that does the same in the repository: `npx -y clara-ipm help` lists them.
 
 ## More
 

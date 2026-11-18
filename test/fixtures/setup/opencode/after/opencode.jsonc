@@ -10,7 +10,7 @@
         "command": [
           "npx",
           "-y",
-          "clara",
+          "clara-ipm",
           "mcp",
           "--as",
           "agent:opencode"

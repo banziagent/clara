@@ -58,7 +58,7 @@ describe('Node entry', () => {
     expect('diskStorage' in clara).toBe(false);
   });
 
-  it('is published as clara/node', () => {
+  it('is published as clara-ipm/node', () => {
     expect(pkg.exports['./node']).toEqual({
       types: './dist/types/library/node.d.ts',
       import: './dist/node.js',
