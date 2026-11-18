@@ -119,4 +119,22 @@ not use yours (D-113). Until this step is done, Clara labels its Claude Code ada
 - [ ] If it passed, set `experimental: false` in `library/conductor/adapters/claude.ts`, update
       the Claude Code row of `docs/STATUS.md`, and run `npm run ci`.
 
-Later milestones add their steps below (Vercel, the OAuth app, GitHub Pages, release-please).
+## 7. A hosted board on Vercel
+
+Each team that wants a hosted board does this once, for its own repository. The build made
+none, and created no OAuth app (B5). [HOSTED.md](HOSTED.md) explains each step.
+
+- [ ] Create a GitHub OAuth app (Settings → Developer settings → OAuth Apps → New). Homepage:
+      the deployment's address. Callback URL: `https://<deployment>/api/auth/callback`. Keep
+      the client secret somewhere safe.
+- [ ] Make the cookie secret: `openssl rand -base64 32`.
+- [ ] Import the repository into Vercel, leaving the build settings to `vercel.json`, and set
+      `CLARA_REPO`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `CLARA_SECRET` (and
+      `CLARA_PUBLIC_READ=true` only for a public repository whose board anyone may read).
+- [ ] Deploy, open it, sign in, and move a ticket. Check that the commit on the board's branch
+      carries your name.
+- [ ] For agents: make a fine-grained token limited to the board's repository with `Contents:
+      Read and write`, and point the agent's MCP settings at `https://<deployment>/api/mcp`
+      as HOSTED.md shows.
+
+Later milestones add their steps below (GitHub Pages, release-please).

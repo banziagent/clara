@@ -111,4 +111,27 @@ describe('the built hosted board', () => {
       SECURITY_HEADERS,
     );
   });
+
+  it('cannot start a process: nothing it bundles imports one', async () => {
+    const { build } = await import('esbuild');
+    const result = await build({
+      entryPoints: [join(root, 'server/hosted-entry.ts')],
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      packages: 'external',
+      write: false,
+      metafile: true,
+      logLevel: 'silent',
+    });
+    const imported = Object.values(result.metafile.inputs).flatMap((input) =>
+      input.imports.map((entry) => entry.path),
+    );
+    expect(imported).not.toContain('node:child_process');
+    expect(imported).not.toContain('child_process');
+    expect(imported).not.toContain('node:worker_threads');
+    expect(Object.keys(result.metafile.inputs).filter((file) => file.startsWith('cli/'))).toEqual(
+      [],
+    );
+  });
 });

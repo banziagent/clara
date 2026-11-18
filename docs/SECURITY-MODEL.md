@@ -40,7 +40,7 @@ accounts of its own, so there is no service to attack.
 | Item | State | Enforced in | Tested in |
 |---|---|---|---|
 | [Paths](#paths) | Built. Attachments come with M10. | `library/storage/paths.ts`, `library/model/ids.ts`, `library/storage/fs.ts` | `test/security/paths.test.ts` |
-| [Commands](#commands) | Built. The hosted app comes with M8. | `library/conductor/trust.ts`, `cli/gates.ts` | `test/security/commands.test.ts` |
+| [Commands](#commands) | Built. The hosted board runs none. | `library/conductor/trust.ts`, `cli/gates.ts` | `test/security/commands.test.ts` |
 | [Content](#content) | Built | `cli/colour.ts`, `web/lib/markdown-html.ts`, `web/lib/markdown.ts`, `server/http.ts` | `test/security/terminal.test.ts`, `test/unit/web/markdown.test.ts`, `test/e2e/markdown.spec.ts` |
 | [Secrets in what checks print](#secrets) | Built | `library/conductor/redact.ts` | `test/security/secrets.test.ts` |
 | [Agent settings](#agent-settings) | Built | `cli/setup.ts`, `cli/config-edit.ts`, `mcp/channels.ts` | `test/integration/cli-setup.test.ts`, `test/security/launcher.test.ts` |
@@ -49,7 +49,7 @@ accounts of its own, so there is no service to attack.
 | [Supply chain](#supply-chain) | Built. Publishing is a person's step. | `package.json`, `package-lock.json`, `.github/workflows/` | `test/security/supply-chain.test.ts`, `scripts/pack-smoke.mjs` |
 | [Privacy](#privacy) | Built | the whole package | `test/security/privacy.test.ts` |
 | [Local server](#local-server) | Built | `server/http.ts`, `server/app.ts`, `server/index.ts`, `cli/serve.ts` | `test/security/server.test.ts`, `test/unit/server/http.test.ts`, `test/integration/server.test.ts`, `test/integration/cli-serve.test.ts` |
-| [Tokens](#tokens) | GitHub's built (M7); the hosted app's not built (M8) | `cli/github/actions.ts`, `cli/github/action.ts`, `cli/github/work.ts`, `cli/github/land.ts`, `cli/github/handoff.ts`, `templates/workflows/`, `action/action.yml` | `test/integration/github-work.test.ts`, `test/integration/github-sync.test.ts`, `test/integration/github-action-entry.test.ts`, `test/unit/github/workflows.test.ts` |
+| [Tokens](#tokens) | Built: GitHub's in the Action (M7), and the hosted board's (M8). Direct mode is not built (D-140). | `cli/github/actions.ts`, `cli/github/action.ts`, `cli/github/work.ts`, `cli/github/land.ts`, `cli/github/handoff.ts`, `templates/workflows/`, `action/action.yml`, `server/hosted.ts`, `server/hosted-entry.ts`, `library/storage/github.ts` | `test/integration/github-work.test.ts`, `test/integration/github-sync.test.ts`, `test/integration/github-action-entry.test.ts`, `test/unit/github/workflows.test.ts`, `test/unit/server/hosted.test.ts`, `test/integration/hosted-build.test.ts`, `test/unit/storage/github.test.ts` |
 
 "Built" means the behaviour exists, has a test under `test/security/` (or the one named), and
 runs in `npm run ci` on every change.
@@ -699,5 +699,42 @@ What the agents' job can still do: write records a person reads in the board's h
 push branches whose pull requests a person reviews, which is what it is for. Its artifact token
 lasts for the job.
 
-**The hosted app's (M8).** Not built. Tokens will never be logged, never put in a URL, and never
-stored on a server.
+**The hosted board's (M8, D-138).** [HOSTED.md](HOSTED.md) describes the board; here is what
+guards it.
+
+- *Nothing is stored on the server.* A person's token lives in a cookie the server sealed with
+  AES-GCM under a key made from `CLARA_SECRET`, with the cookie's name bound in, so it cannot be
+  read, changed or passed off as another cookie. It is `HttpOnly` (the page's scripts never see
+  it), `SameSite=Lax`, and over HTTPS `Secure` with the `__Host-` prefix. It lasts eight hours.
+  A cookie that was changed, expired, made for another name or under another secret is no
+  cookie: the request is a stranger's.
+- *Sign-in cannot be finished by someone else.* The random `state` sent to GitHub is held in a
+  second sealed cookie for ten minutes and must come back with the code. A person whose token
+  cannot read the board is told so and is not signed in.
+- *Only the board's page changes the board.* A `POST` to an operation, and sign-out, must carry
+  the board's own `Origin` (and no cross-site `Sec-Fetch-Site`); anything else is refused with
+  `CROSS_SITE` before the operation runs. The policy forbids forms (`form-action 'none'`), so
+  sign-out is a `fetch` from the page.
+- *Permissions are GitHub's.* Every read and write is a GitHub call made with the token of who
+  asked, so nobody can do on the board what they could not do in the repository, and every
+  commit carries their name. A public reader (`CLARA_PUBLIC_READ`) reads through anonymous
+  calls and every write is refused with `NOT_SIGNED_IN`.
+- *Tokens are never logged or put in a URL.* The token travels in the `Authorization` header to
+  GitHub and nowhere else. Errors shown to a person or written to the host's log are Clara's
+  messages, never GitHub's request. The cache of who a token belongs to and of the branch's
+  ETag is keyed by a SHA-256 fingerprint of the token, never the token.
+- *MCP takes a token on every request.* `/api/mcp` refuses a request without
+  `Authorization: Bearer`, asks GitHub whose the token is, and keeps no session between
+  requests. What the recommended fine-grained token can do is listed in HOSTED.md.
+- *The hosted board runs no command and no agent.* It has no route that starts one, and
+  nothing it bundles can: no module in it imports `node:child_process` or a worker, and none
+  of the command line's code is in it.
+- *Missing settings say which, never their values.*
+
+What it does not guard against: the OAuth app asks for the `repo` scope, which GitHub gives
+for every repository the person can reach, not only the board's. The server uses it for the
+board's repository only, but anyone who can run code on the server (the deploy's owner, or
+someone who compromised it) could use a signed-in person's token while their request is
+handled. Deploy it where you trust whoever controls the deployment, as you would any OAuth
+app you sign in to. A person's browser holds their token for eight hours; signing out on a
+shared machine clears it.
