@@ -12,8 +12,9 @@ clean checkout before each push.
 ## State of the world
 
 Build started 2026-11-16 in an empty folder against an empty private remote. The brief is
-saved verbatim in `docs/SPEC.md`. The npm name is `clara` by the owner's decision (D-001); that
-name is held by another publisher today, so nothing can be published until it is obtained.
+saved verbatim in `docs/SPEC.md`. The npm package is `clara-ipm` and the command `clara`, by the
+owner's decision during M7 (D-135); the name was free on 2026-11-24, and the first publish, a
+person's step, claims it. Clara is licensed under Apache-2.0 (D-136).
 
 **The library (M1)** is the model and its JSON Schemas, the file format, memory and disk
 storage, the activity log and replay, the board rules, the query language, the operations in
@@ -29,7 +30,7 @@ lifecycles and 21 golden files (`docs/EVIDENCE/M2.md`).
 **The security model (D15)** is written in `docs/SECURITY-MODEL.md` for what exists: paths,
 commands and trust, control characters in the terminal, secrets in what checks print, the
 review gate, the supply chain and privacy, each with tests under `test/security/`. M4 added
-the local server and ticket text in the browser; tokens come with M7 and M8.
+the local server and ticket text in the browser; GitHub's token in the Action is handled since M7 (D-137); the hosted app's comes with M8.
 
 **Clara's own work is on Clara's board** (D-043): an epic per milestone, worked as
 `agent:claude` with `review.mode: gates`. The maintainers should switch it to `human` after
@@ -82,6 +83,20 @@ the idea, and the replay scrubber in the activity view. Proof: a plan from the f
 applied, replay equal to history in a browser journey, forecasts the same under a seed
 (`docs/EVIDENCE/M6.md`). A fresh-eyes review found eight problems; all eight are fixed.
 
+**GitHub native (M7)** keeps the board with the repository. `clara sync` links each commit and
+branch that names a ticket and moves a ticket to done when a `closes`, `fixes` or `resolves`
+commit lands on the base branch, credited to who merged it; it pulls by fast-forward only and
+commits `.clara` alone. `clara hooks install` has git do the linking after each commit and
+merge. `clara badge` draws the sprint for a README, and `clara export --static` writes the
+board as a read-only website. Clara's GitHub Action runs the same command line in five modes,
+`validate`, `sync`, `work`, `publish` and `digest`, and `clara github setup` writes their
+workflows, pinned, least-privileged and running this very version from npm. Clara's own
+repository checks its pull requests with the Action. Proof: sync against real temporary
+repositories with a bare remote, the Action's entry point run by bash with stand-ins for npx
+and npm, the static export compared to a kept page (`docs/EVIDENCE/M7.md`). A fresh-eyes review
+found ten problems; all ten are fixed, the worst by running the Action's agents in a job with no
+token and landing their work from another (D-137).
+
 ## Milestones
 
 - [x] M0. Foundations (`d1d6428`, CI fix `cbffdb7`)
@@ -91,7 +106,7 @@ applied, replay equal to history in a browser journey, forecasts the same under 
 - [x] M4. The board (`14d7f00`..`89c837f`, review fixes `61f3bf3`..`1225b76`; hosted run green; `docs/EVIDENCE/M4.md`)
 - [x] M5. The conductor (`25ff0da`..`fd33c7b`, hosted CI's fixes `ecdf64f`..`129cb1a`; hosted run green; `docs/EVIDENCE/M5.md`)
 - [x] M6. The brain (`ed24717`..`0831520`; `docs/EVIDENCE/M6.md`)
-- [ ] M7. GitHub native
+- [x] M7. GitHub native (`aadd9ef`..the commit closing CLA-72; `docs/EVIDENCE/M7.md`)
 - [ ] M8. Hosted
 - [ ] M9. Many projects
 - [ ] M10. Reach
@@ -99,17 +114,10 @@ applied, replay equal to history in a browser journey, forecasts the same under 
 
 ## In flight
 
-M7, GitHub native (D12). Its proof: sync rules against real temporary repositories, the
-Action's entry point tested, the static export compared to a snapshot. The work is on a branch
-of its own until it is whole, then lands on main in order. On Clara's board as CLA-67 to CLA-72.
-
-1. Done on the branch: `clara sync` with the merge rules (D-129), `clara hooks install` and
-   `remove` (D-130), `clara badge` (D-131), `clara export --static` and the read-only board
-   (D-132), `clara work --runtime` (D-133), and the Action's groundwork: the run it reads,
-   GitHub's API and board text made safe for GitHub and chat.
-2. Left: the Action's five modes (`validate`, `sync`, `work`, `publish`, `digest`),
-   `clara github setup` and its workflow templates, Clara's own `clara` and `pages`
-   workflows, then the evidence, the fresh-eyes review and the hosted run.
+M8, Hosted (D13): the GitHub storage adapter behind the same storage interface, the Vercel
+entry points, sign-in with GitHub, the hosted MCP endpoint and direct mode. Its proof: storage
+conformance and write races against a fake GitHub, the sign-in flow against a mock, MCP over
+HTTP, and a local production build. Deploying and creating the OAuth app are a person's steps.
 
 ## Known problems
 
@@ -136,6 +144,10 @@ of its own until it is whole, then lands on main in order. On Clara's board as C
   screenshots are compared on macOS before every push. Linux has no committed set since the
   runs and review views changed every view's navigation (D-116); each hosted run writes one,
   and M6's is the one to look at and commit. Windows has none.
+- The Action's modes have not run on GitHub itself. Each runs in the tests against real
+  temporary repositories, a local server standing in for GitHub's API and a fake `gh`;
+  Clara's own `clara.yml` first runs on a pull request, and `pages.yml` and `sync` when a
+  person starts them (`docs/LAUNCH-CHECKLIST.md`).
 - No model has called Clara's tools through Claude Code: the isolated Claude Code used for the
   M3 proof is not signed in, and the owner's own settings are not touched. Everything below
   the model was run for real; the signed-in run is in `docs/LAUNCH-CHECKLIST.md`.

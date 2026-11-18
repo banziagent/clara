@@ -259,6 +259,26 @@ is written by release-please from the commit history.
 
 ### Fixed
 
+- The Action's `work` mode started its agents in a job holding a token able to push, which any
+  process on the runner can read. The agents now run in a job with no token, and a second job
+  that runs no agent checks what they left and pushes it (D-137). A push that clashed with
+  someone else's lost the run's board changes; the board is now rebased on theirs, or kept on a
+  branch of its own for a person to merge.
+- In the Action's other modes, git and the hooks it runs inherited the token, and sync gave it
+  to its commit as well as its pull and push. Clara now drops the credential variables once it
+  has the token.
+- A revert of a commit saying `closes APP-12` closed APP-12 again. A revert now closes nothing.
+- A ticket's title could close another ticket when its work landed, as "Follow-up that fixes
+  APP-3" did. Titles are now defused like descriptions.
+- The badge, `clara export --static` and the Action's publish wrote through links in the
+  repository, out of it. They now refuse links and write plain files only.
+- Clara's git hooks ran for each commit a rebase replayed, and ran `node_modules/.bin/clara`
+  even when that came in a commit. They now wait for the rebase, and use only a `clara` that
+  git does not track.
+- The publish workflow followed any workflow named "Clara sync", including one in a pull
+  request or a failed sync. It now follows only a sync that passed on a push or by hand.
+- A digest sent to a plain webhook could ping a whole chat with `@channel` or `<!here>` in a
+  title. It now pings nobody.
 - `clara list` on a board of 1,000 tickets took over its 200 ms limit on a slow runner. Node
   now keeps the code it compiled of Clara under `CLARA_HOME/cache`, once that folder exists
   and never for the demo; commands that only read no longer load Node's crypto module; and
