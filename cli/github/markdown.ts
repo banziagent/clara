@@ -65,6 +65,18 @@ export function discordText(text: string): string {
 }
 
 /**
+ * Text for a webhook Clara does not know by its address, which may be a chat that reads
+ * `@channel`, `@all`, `@here`, `<!channel>` or Google Chat's `<users/all>` as a ping: a
+ * zero-width space after each `@` and `<` leaves the words as they read and pings nobody.
+ */
+export function plainText(text: string): string {
+  return oneLine(text)
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .replace(/[@<]/g, (mark) => `${mark}\u200b`);
+}
+
+/**
  * A message for a workflow command such as `::error::`, which GitHub reads to the end of the
  * line: `%`, carriage returns and line feeds are written the way the runner reads them back.
  */

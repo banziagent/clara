@@ -2,7 +2,7 @@
  * The Action's `digest` mode (D12, D-133), on a schedule: the standup or the sprint's summary,
  * posted to a webhook. Slack's and Discord's webhooks get their own markup, with everything
  * the board says escaped so a ticket title can neither ping a channel nor add a link; any other
- * address gets plain text and the same report as JSON.
+ * address gets plain text, its mentions defused as well, and the same report as JSON.
  *
  * The address is a secret, `CLARA_WEBHOOK_URL`, since anyone who has it can post. It is never
  * printed and never put in a message, and it must be https (or plain http to this machine,
@@ -18,7 +18,7 @@ import { plural } from '../print.js';
 import type { Context } from '../run.js';
 import { type ActionsRun, addSummary, annotation, setOutput } from './actions.js';
 import { safeAddress } from './api.js';
-import { discordText, markdownText, slackText } from './markdown.js';
+import { discordText, markdownText, plainText, slackText } from './markdown.js';
 
 /** How long the webhook has to answer. */
 const POST_MS = 30_000;
@@ -167,12 +167,7 @@ async function sprintSummary(context: Context, name: string): Promise<Digest | u
 
 /** The digest as the chat it goes to reads it. */
 export function digestText(digest: Digest, target: Target): string {
-  const clean =
-    target === 'slack'
-      ? slackText
-      : target === 'discord'
-        ? discordText
-        : (text: string) => text.replace(/\s+/gu, ' ').trim();
+  const clean = target === 'slack' ? slackText : target === 'discord' ? discordText : plainText;
   const bold = (text: string) =>
     target === 'slack' ? `*${text}*` : target === 'discord' ? `**${text}**` : text;
   const lines = [bold(clean(digest.title)), ...digest.lead.map(clean)];

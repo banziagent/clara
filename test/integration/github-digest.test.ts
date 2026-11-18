@@ -139,7 +139,8 @@ describe('clara github action digest', () => {
       '• APP-2 Expire sign-in links (ada-lovelace; Keep links an hour?)',
       '',
       'Not started (1)',
-      '• APP-3 Rate-limit sign-in attempts <!channel> @here',
+      // A plain webhook may be a chat that reads these as pings, so they are defused.
+      '• APP-3 Rate-limit sign-in attempts <\u200b!channel> @\u200bhere',
     ]);
   });
 

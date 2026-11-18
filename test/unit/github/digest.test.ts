@@ -85,6 +85,25 @@ describe('digestText', () => {
     expect(line).not.toContain('<');
   });
 
+  it('keeps a title from pinging anyone in a chat Clara does not know', () => {
+    const text = digestText(
+      digest({
+        sections: [
+          {
+            heading: 'Done',
+            count: 1,
+            items: [{ id: 'APP-9', title: '@channel @all <!here> <users/all> ada@example.com' }],
+          },
+        ],
+      }),
+      'plain',
+    );
+    expect(text.split('\n').at(-1)).toBe(
+      `• APP-9 @${ZWSP}channel @${ZWSP}all <${ZWSP}!here> <${ZWSP}users/all> ada@${ZWSP}example.com`,
+    );
+    expect(text).not.toMatch(/[@<][^\u200b]/u);
+  });
+
   it("escapes Discord's markup, and keeps every title on one line", () => {
     const text = digestText(
       digest({
