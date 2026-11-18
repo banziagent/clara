@@ -250,6 +250,12 @@ is written by release-please from the commit history.
   concurrency group. It never writes over a workflow someone changed without `--force`.
 - Clara keeps its own board with its own Action: pull requests are checked by `validate`, and
   `sync` and the Pages board are started by hand.
+- GitHub storage (D13), `gitHubStorage` in the library: the board read and written through
+  GitHub's API, one commit per change, run again on top when the branch moved first.
+- The hosted board (D13, D-138, `docs/HOSTED.md`): sign-in with GitHub, where each person's own
+  token does every read and write and lives only in a sealed cookie; an optional read-only
+  public board; MCP over HTTP at `/api/mcp` with a fine-grained token; a Vercel deploy from
+  `vercel.json` and `api/index.mjs` (D-139).
 
 ### Changed
 

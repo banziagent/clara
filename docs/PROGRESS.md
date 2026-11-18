@@ -30,7 +30,7 @@ lifecycles and 21 golden files (`docs/EVIDENCE/M2.md`).
 **The security model (D15)** is written in `docs/SECURITY-MODEL.md` for what exists: paths,
 commands and trust, control characters in the terminal, secrets in what checks print, the
 review gate, the supply chain and privacy, each with tests under `test/security/`. M4 added
-the local server and ticket text in the browser; GitHub's token in the Action is handled since M7 (D-137); the hosted app's comes with M8.
+the local server and ticket text in the browser; GitHub's token in the Action is handled since M7 (D-137), and the hosted board's since M8 (D-138).
 
 **Clara's own work is on Clara's board** (D-043): an epic per milestone, worked as
 `agent:claude` with `review.mode: gates`. The maintainers should switch it to `human` after
@@ -96,6 +96,13 @@ repositories with a bare remote, the Action's entry point run by bash with stand
 and npm, the static export compared to a kept page (`docs/EVIDENCE/M7.md`). A fresh-eyes review
 found ten problems; all ten are fixed, the worst by running the Action's agents in a job with no
 token and landing their work from another (D-137).
+
+**Hosted (M8)** is the board on the web for a team (`docs/HOSTED.md`): a GitHub storage
+adapter that passes the same conformance suite as disk and memory, sign-in with GitHub where
+each person's own token does every read and write and lives only in a sealed cookie, MCP over
+HTTP with a bearer token, and a Vercel deploy whose `vercel.json` is generated from the server's
+headers. Proven against a fake GitHub and as a local production build (`docs/EVIDENCE/M8.md`).
+Direct mode is not built: the library in the page would break C2's lazy-chunk budget (D-140).
 
 ## Milestones
 
