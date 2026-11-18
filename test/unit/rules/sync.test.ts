@@ -14,6 +14,7 @@ import {
   idsInBranch,
   idsInMessage,
   isBoardCommit,
+  isRevert,
   LINKS_PER_SYNC,
   mergedBy,
   type SyncChange,
@@ -365,6 +366,36 @@ describe('one sync', () => {
       facts({ tickets: byId([reopened, reset, epic]), onBase: [work], events: recorded(first) }),
     );
     expect(again).toEqual([]);
+  });
+
+  it('closes nothing with a revert, which quotes the closing words of what it undoes', () => {
+    const work = commit('Login (closes GEN-1)');
+    const first = syncChanges(facts({ onBase: [work] }));
+    const reopened = makeTicket({ id: 'GEN-1', status: 'in_progress' });
+    const reverts = [
+      commit(`Revert "Login (closes GEN-1)"\n\nThis reverts commit ${work.sha}.`),
+      // GitHub's Revert button, and a person who rewrote the subject but kept git's body.
+      commit('Revert "Login (closes GEN-1)"'),
+      commit(`Undo the login (fixes GEN-1)\n\nThis reverts commit ${work.sha.slice(0, 7)}.`),
+    ];
+    for (const revert of reverts) {
+      const again = syncChanges(
+        facts({
+          tickets: byId([reopened, reset, epic]),
+          naming: [revert],
+          onBase: [revert, work],
+          events: recorded(first),
+        }),
+      );
+      expect(again.map((change) => [change.ticket, change.close, change.landed])).toEqual([
+        ['GEN-1', undefined, []],
+      ]);
+      // It is still linked: the ticket shows the work was undone.
+      expect(again[0]?.commits.map((each) => each.sha)).toEqual([revert.sha]);
+    }
+    // A commit that only mentions reverting closes as any other does.
+    expect(isRevert('Fixes GEN-1, which a revert broke')).toBe(false);
+    expect(isRevert('Reverting the flag (fixes GEN-1)')).toBe(false);
   });
 
   it('orders what it records by ticket number', () => {

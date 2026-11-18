@@ -1160,7 +1160,7 @@ branch), and earlier `synced` events are what "new" is measured against. Then sy
 `.clara`, and only that path, with a message that lists what it recorded, and pushes with
 `--push`. Its git commands carry `CLARA_SYNCING=1`.
 
-Five guards keep the board from lying:
+Six guards keep the board from lying:
 
 - A commit or branch older than its ticket, by more than an hour for a slow clock, is about
   whatever had the id before, such as a tracker the team used before Clara.
@@ -1168,6 +1168,9 @@ Five guards keep the board from lying:
   happened to them, not to link work.
 - A closing commit is recorded in `landed` the first time sync sees it on the base branch,
   whatever the ticket's status, so a ticket a person reopens stays open.
+- A revert closes nothing, though git's message for it quotes the closing words of the commit
+  it undoes: a subject `Revert "…"`, or a body saying `This reverts commit <sha>`. Undoing work
+  never finishes a ticket, and a ticket reopened because its work was reverted stays open.
 - An epic is never closed by a merge: it follows its tickets (rule 10).
 - When git cannot say how a closing commit reached the base branch, nothing is closed.
 

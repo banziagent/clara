@@ -14,6 +14,8 @@
  *   times, and a ticket a person reopens is not closed again by the same commit.
  * - A commit whose subject starts `clara:` is the board's own record of what happened, as sync
  *   and the hosted app write it, so it neither links nor closes anything.
+ * - A revert closes nothing: git's message for it quotes the commit it undoes, closing words
+ *   and all, and undoing work never finishes a ticket. It still links to the tickets it names.
  */
 import type { GitBranch, GitCommit } from '../model/history.js';
 import { boardName } from '../model/ids.js';
@@ -40,6 +42,14 @@ function idPattern(key: string, flags: string): RegExp {
 /** Whether a commit is the board's own, as `clara: sync, APP-12 done` is. */
 export function isBoardCommit(message: string): boolean {
   return /^clara:/.test(message);
+}
+
+/**
+ * Whether a commit undoes another, by the message `git revert` and GitHub's Revert button
+ * write: a subject `Revert "…"`, or a body saying `This reverts commit <sha>`.
+ */
+export function isRevert(message: string): boolean {
+  return /^Revert "/.test(message) || /^This reverts commit [0-9a-f]{7,64}\b/m.test(message);
 }
 
 function unique(ids: Iterable<string>): string[] {
@@ -245,7 +255,7 @@ export function syncChanges(facts: SyncFacts): SyncChange[] {
 
   // Oldest first, so the first merge that closed a ticket is the one credited.
   for (const commit of [...facts.onBase].reverse()) {
-    if (isBoardCommit(commit.message)) continue;
+    if (isBoardCommit(commit.message) || isRevert(commit.message)) continue;
     for (const id of idsClosed(commit.message, facts.key)) {
       const ticket = facts.tickets.get(id);
       if (ticket === undefined || !about(ticket, commit.at)) continue;
