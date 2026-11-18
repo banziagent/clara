@@ -1,0 +1,549 @@
+/**
+ * The hosted board (D13): a team's board in its GitHub repository, in a browser, with no
+ * database. It is `createApp` with GitHub behind it, on any host that runs a `fetch` handler,
+ * such as Vercel (`api/index.mjs`).
+ *
+ * - Sign-in is GitHub's OAuth. The signed-in person's own token does every read and write, so
+ *   what they can do is exactly what GitHub lets them do in the repository, and each commit is
+ *   theirs. The token lives only in the session cookie: encrypted and authenticated with a key
+ *   made from `CLARA_SECRET`, http-only, and sent only to this site. Nothing is kept on the
+ *   server, so signing out is deleting the cookie, and changing `CLARA_SECRET` signs everyone
+ *   out.
+ * - `/api/mcp` serves Clara's tools over Streamable HTTP to an agent holding a GitHub token,
+ *   checked with GitHub on every request; the agent acts with exactly that token's access.
+ * - The page follows the board by asking GitHub whether the branch moved, with the branch's
+ *   ETag, which costs no quota when it has not.
+ * - It never runs an agent or a command: no `approve` that lands work, no checks, no hooks.
+ */
+import { createMcpHandler } from '@modelcontextprotocol/server';
+import { Hono } from 'hono';
+import { type Env, systemEnv } from '../library/env.js';
+import { fail, isClaraError } from '../library/errors.js';
+import type { Session } from '../library/ops/engine.js';
+import {
+  type GitHubCache,
+  gitHubCache,
+  gitHubStorage,
+  isBranchName,
+  isRepoName,
+} from '../library/storage/github.js';
+import { createServer } from '../mcp/server.js';
+import { createApp } from './app.js';
+import type { Assets } from './assets.js';
+import { isWrite, SECURITY_HEADERS } from './http.js';
+import { liveBoard } from './live.js';
+
+export interface HostedOptions {
+  /** `owner/name` of the repository holding the board (`CLARA_REPO`). */
+  repo: string;
+  /** The branch holding the board (`CLARA_BRANCH`). */
+  branch: string;
+  /** The board's folder in the repository (`CLARA_PATH`). */
+  path: string;
+  /** The GitHub OAuth app (or GitHub App) that people sign in through. */
+  clientId: string;
+  clientSecret: string;
+  /** At least 32 characters of randomness (`CLARA_SECRET`): the key to every session cookie. */
+  secret: string;
+  /** Lets anyone read the board of a public repository without signing in (`CLARA_PUBLIC_READ`). */
+  publicRead: boolean;
+  /** The site's own address, such as https://board.example.com, when its Host is not to be trusted. */
+  url?: string;
+  /** The built web app. */
+  assets?: Assets;
+  /** GitHub's API and its website, for GitHub Enterprise and for tests. */
+  api?: string;
+  web?: string;
+  fetch?: typeof fetch;
+  env?: Env;
+  /** How long a sign-in lasts, in seconds. GitHub's own user tokens last eight hours. */
+  sessionSeconds?: number;
+  /** How often an open page asks GitHub whether the board changed, in milliseconds. */
+  pollMs?: number;
+  onBug?(error: unknown): void;
+}
+
+const SESSION_SECONDS = 8 * 60 * 60;
+const STATE_SECONDS = 10 * 60;
+/** Who an agent's token belongs to, remembered briefly so each call does not ask again. */
+const WHO_SECONDS = 5 * 60;
+
+/** Reads the hosted app's settings from the environment, refusing any that are missing or wrong. */
+export function hostedOptionsFromEnv(env: Record<string, string | undefined>): HostedOptions {
+  const missing = ['CLARA_REPO', 'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'CLARA_SECRET'].filter(
+    (name) => (env[name] ?? '') === '',
+  );
+  if (missing.length > 0) {
+    throw fail(
+      'INVALID_INPUT',
+      `The hosted board needs ${missing.join(', ')} set.`,
+      'Set them in the host’s environment variables; docs/HOSTED.md says what each is.',
+    );
+  }
+  const repo = env.CLARA_REPO as string;
+  const branch = env.CLARA_BRANCH || 'main';
+  if (!isRepoName(repo)) {
+    throw fail('INVALID_INPUT', 'CLARA_REPO is not a repository.', 'Name it as owner/name.');
+  }
+  if (!isBranchName(branch)) {
+    throw fail(
+      'INVALID_INPUT',
+      'CLARA_BRANCH is not a branch name.',
+      'Name a branch such as main.',
+    );
+  }
+  const secret = env.CLARA_SECRET as string;
+  if (secret.length < 32) {
+    throw fail(
+      'INVALID_INPUT',
+      'CLARA_SECRET is shorter than 32 characters.',
+      'Make one with `openssl rand -base64 32`.',
+    );
+  }
+  const read = (env.CLARA_PUBLIC_READ ?? '').toLowerCase();
+  return {
+    repo,
+    branch,
+    path: env.CLARA_PATH || '.clara',
+    clientId: env.GITHUB_CLIENT_ID as string,
+    clientSecret: env.GITHUB_CLIENT_SECRET as string,
+    secret,
+    publicRead: read === '1' || read === 'true' || read === 'yes',
+    ...(env.CLARA_URL ? { url: env.CLARA_URL.replace(/\/+$/, '') } : {}),
+  };
+}
+
+// The cookie: AES-GCM, which encrypts and authenticates in one, under a key made from the
+// secret. Its name is bound in as additional data, so one cookie cannot stand in for another.
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+function base64url(bytes: Uint8Array): string {
+  let text = '';
+  for (const byte of bytes) text += String.fromCharCode(byte);
+  return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function unbase64url(text: string): Uint8Array<ArrayBuffer> | undefined {
+  if (!/^[A-Za-z0-9_-]*$/.test(text) || text.length % 4 === 1) return undefined;
+  const raw = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+}
+
+export interface Sealer {
+  seal(name: string, value: unknown, seconds: number): Promise<string>;
+  open<T>(name: string, sealed: string | undefined): Promise<T | undefined>;
+}
+
+export function sealer(secret: string, now: () => number = Date.now): Sealer {
+  const key = crypto.subtle
+    .digest('SHA-256', encoder.encode(`clara-session-v1\0${secret}`))
+    .then((bytes) =>
+      crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']),
+    );
+  return {
+    async seal(name, value, seconds) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const body = encoder.encode(JSON.stringify({ v: value, e: now() + seconds * 1000 }));
+      const sealed = new Uint8Array(
+        await crypto.subtle.encrypt(
+          { name: 'AES-GCM', iv, additionalData: encoder.encode(name) },
+          await key,
+          body,
+        ),
+      );
+      const out = new Uint8Array(iv.length + sealed.length);
+      out.set(iv);
+      out.set(sealed, iv.length);
+      return base64url(out);
+    },
+    async open<T>(name: string, sealed: string | undefined): Promise<T | undefined> {
+      if (sealed === undefined || sealed.length > 8192) return undefined;
+      const bytes = unbase64url(sealed);
+      if (bytes === undefined || bytes.length < 29) return undefined;
+      try {
+        const plain = await crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv: bytes.subarray(0, 12), additionalData: encoder.encode(name) },
+          await key,
+          bytes.subarray(12),
+        );
+        const { v, e } = JSON.parse(decoder.decode(plain)) as { v: T; e: number };
+        return typeof e === 'number' && e > now() ? v : undefined;
+      } catch {
+        return undefined;
+      }
+    },
+  };
+}
+
+function cookies(request: Request): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const part of (request.headers.get('cookie') ?? '').split(';')) {
+    const at = part.indexOf('=');
+    if (at > 0) found.set(part.slice(0, at).trim(), part.slice(at + 1).trim());
+  }
+  return found;
+}
+
+/** Whether the site is reached over https, as it always is but on this machine. */
+function secureRequest(request: Request): boolean {
+  return (
+    new URL(request.url).protocol === 'https:' ||
+    request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() === 'https'
+  );
+}
+
+/** `__Host-` binds a cookie to this exact site over https; plain http is only ever local. */
+function cookieName(base: string, secure: boolean): string {
+  return secure ? `__Host-${base}` : base;
+}
+
+function setCookie(name: string, value: string, seconds: number, secure: boolean): string {
+  return [
+    `${name}=${value}`,
+    'Path=/',
+    `Max-Age=${seconds}`,
+    'HttpOnly',
+    'SameSite=Lax',
+    ...(secure ? ['Secure'] : []),
+  ].join('; ');
+}
+
+interface Signed {
+  /** The person's GitHub token. */
+  t: string;
+  /** Their login. */
+  l: string;
+}
+
+/** Hashes a token for a cache key, so no map in memory holds it in the clear. */
+async function fingerprint(token: string): Promise<string> {
+  return base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(token))));
+}
+
+function page(title: string, lines: string[], status: number): Response {
+  const escaped = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+  const body = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escaped(title)}</title><body style="font:16px/1.5 system-ui,sans-serif;max-width:36rem;margin:4rem auto;padding:0 1rem"><h1 style="font-size:1.25rem">${escaped(title)}</h1>${lines.map((line) => `<p>${escaped(line)}</p>`).join('')}<p><a href="/">Back to the board</a></p></body></html>`;
+  return new Response(body, {
+    status,
+    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
+
+/** The hosted app: Clara's API and web app, GitHub sign-in, and MCP over HTTP. */
+export function hostedApp(options: HostedOptions): Hono {
+  const api = (options.api ?? 'https://api.github.com').replace(/\/+$/, '');
+  const web = (options.web ?? 'https://github.com').replace(/\/+$/, '');
+  const request = options.fetch ?? globalThis.fetch.bind(globalThis);
+  const env = options.env ?? systemEnv();
+  const seal = sealer(options.secret, () => env.clock.now().getTime());
+  const sessionSeconds = options.sessionSeconds ?? SESSION_SECONDS;
+  // Commits, trees and blobs never change, so everyone's requests share what was read; a
+  // branch's last answer is kept per token, as GitHub answers each token for itself.
+  const objects = gitHubCache();
+  const who = new Map<string, { login: string; until: number }>();
+  const guests = new WeakSet<Session>();
+
+  const storageFor = (token: string | undefined, cache: GitHubCache = objects) =>
+    gitHubStorage({
+      repo: options.repo,
+      branch: options.branch,
+      path: options.path,
+      api,
+      fetch: request,
+      cache,
+      poll: options.pollMs ?? 15_000,
+      ...(token === undefined ? {} : { token }),
+    });
+
+  /** A cache that shares objects but keeps each token's branch ETag apart. */
+  const cacheFor = (key: string): GitHubCache => ({
+    get: (name) => objects.get(name.startsWith('ref:') ? `${key}:${name}` : name),
+    set: (name, value) => objects.set(name.startsWith('ref:') ? `${key}:${name}` : name, value),
+  });
+
+  const sessionFor = (token: string | undefined, key: string): Session => ({
+    storage: storageFor(token, cacheFor(key)),
+    env,
+  });
+
+  const signedIn = async (raw: Request): Promise<Signed | undefined> =>
+    seal.open<Signed>(
+      cookieName('clara', secureRequest(raw)),
+      cookies(raw).get(cookieName('clara', secureRequest(raw))),
+    );
+
+  const caller = async (raw: Request) => {
+    const signed = await signedIn(raw);
+    if (signed !== undefined) {
+      return { session: sessionFor(signed.t, await fingerprint(signed.t)), actor: signed.l };
+    }
+    if (options.publicRead) {
+      // A reader who has not signed in reads with no token, as anyone may read a public
+      // repository, and can change nothing: the storage refuses every write.
+      const session = sessionFor(undefined, 'guest');
+      guests.add(session);
+      return { session, actor: 'guest' };
+    }
+    throw fail(
+      'NOT_SIGNED_IN',
+      'Sign in with GitHub to see this board.',
+      'Its repository decides who can read it and who can change it.',
+    );
+  };
+
+  /** Who a GitHub token belongs to, as GitHub says; refused when GitHub does not know it. */
+  const login = async (token: string): Promise<string> => {
+    const key = await fingerprint(token);
+    const known = who.get(key);
+    const now = env.clock.now().getTime();
+    if (known !== undefined && known.until > now) return known.login;
+    let answer: Response;
+    try {
+      answer = await request(`${api}/user`, {
+        headers: {
+          accept: 'application/vnd.github+json',
+          authorization: `Bearer ${token}`,
+          'x-github-api-version': '2022-11-28',
+        },
+        redirect: 'error',
+      });
+    } catch {
+      throw fail(
+        'STORAGE_ERROR',
+        'Clara could not reach GitHub to check the token.',
+        'Try again in a moment.',
+      );
+    }
+    if (!answer.ok) {
+      throw fail(
+        'NOT_SIGNED_IN',
+        'GitHub does not accept this token.',
+        'Make a fine-grained token for the board’s repository with Contents read and write, and send it as `Authorization: Bearer <token>`.',
+      );
+    }
+    const { login: name } = (await answer.json()) as { login?: unknown };
+    if (typeof name !== 'string' || name === '') {
+      throw fail('STORAGE_ERROR', 'GitHub did not say whose token this is.', 'Try again.');
+    }
+    if (who.size > 1000) who.clear();
+    who.set(key, { login: name, until: now + WHO_SECONDS * 1000 });
+    return name;
+  };
+
+  const app = new Hono();
+
+  // Every response, the sign-in pages and MCP included, carries the same headers as the board.
+  app.use(async (c, next) => {
+    await next();
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) c.res.headers.set(name, value);
+  });
+
+  /** The site's own origin, as the browser sees it. */
+  const origin = (raw: Request) => {
+    if (options.url !== undefined) return options.url;
+    const host = raw.headers.get('host') ?? new URL(raw.url).host;
+    return `${secureRequest(raw) ? 'https' : 'http'}://${host}`;
+  };
+
+  /**
+   * Whether a write came from the board's own page. The cookie goes with any request to this
+   * site, and SameSite=Lax still lets a top-level form post from elsewhere carry it, so a write
+   * needs the browser's word, in Origin and Sec-Fetch-Site, that the page was this site's.
+   */
+  const fromOwnPage = (raw: Request) => {
+    const said = raw.headers.get('origin');
+    if (said === null || said.toLowerCase() !== origin(raw).toLowerCase()) return false;
+    const site = raw.headers.get('sec-fetch-site');
+    return site === null || site === 'same-origin';
+  };
+
+  const crossSite = (message: string, hint: string) =>
+    new Response(JSON.stringify({ ok: false, error: { code: 'CROSS_SITE', message, hint } }), {
+      status: 403,
+      headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+    });
+
+  app.get('/api/auth/login', async (c) => {
+    const secure = secureRequest(c.req.raw);
+    const state = base64url(crypto.getRandomValues(new Uint8Array(24)));
+    const sealed = await seal.seal(cookieName('clara-state', secure), state, STATE_SECONDS);
+    const to = new URL(`${web}/login/oauth/authorize`);
+    to.searchParams.set('client_id', options.clientId);
+    to.searchParams.set('redirect_uri', `${origin(c.req.raw)}/api/auth/callback`);
+    to.searchParams.set('state', state);
+    // An OAuth app needs `repo` to write a private repository; a GitHub App ignores it and
+    // grants only what it was installed with.
+    to.searchParams.set('scope', 'repo');
+    to.searchParams.set('allow_signup', 'false');
+    c.header(
+      'set-cookie',
+      setCookie(cookieName('clara-state', secure), sealed, STATE_SECONDS, secure),
+    );
+    c.header('cache-control', 'no-store');
+    return c.redirect(to.href, 302);
+  });
+
+  app.get('/api/auth/callback', async (c) => {
+    const secure = secureRequest(c.req.raw);
+    const stateName = cookieName('clara-state', secure);
+    const expected = await seal.open<string>(stateName, cookies(c.req.raw).get(stateName));
+    const state = c.req.query('state');
+    const code = c.req.query('code');
+    c.header('set-cookie', setCookie(stateName, '', 0, secure));
+    if (expected === undefined || state === undefined || state !== expected || code === undefined) {
+      return page(
+        'Sign-in did not finish',
+        [
+          'The sign-in came back without the details this browser started it with, or too late.',
+          'Start it again from the board.',
+        ],
+        400,
+      );
+    }
+    let token: string | undefined;
+    try {
+      const answer = await request(`${web}/login/oauth/access_token`, {
+        method: 'POST',
+        headers: {
+          accept: 'application/json',
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          client_id: options.clientId,
+          client_secret: options.clientSecret,
+          code,
+          redirect_uri: `${origin(c.req.raw)}/api/auth/callback`,
+        }).toString(),
+        redirect: 'error',
+      });
+      const body = (await answer.json()) as { access_token?: unknown };
+      if (typeof body.access_token === 'string' && body.access_token !== '')
+        token = body.access_token;
+    } catch {
+      token = undefined;
+    }
+    if (token === undefined) {
+      return page(
+        'Sign-in did not finish',
+        ['GitHub did not accept the sign-in.', 'Start it again from the board.'],
+        400,
+      );
+    }
+    let name: string;
+    try {
+      name = await login(token);
+      await storageFor(token, cacheFor(await fingerprint(token))).version();
+    } catch (error) {
+      if (!isClaraError(error)) throw error;
+      const reach = error.code === 'NO_ACCESS' || error.code === 'NO_BOARD';
+      return page(
+        reach ? 'This account cannot reach the board' : 'Sign-in did not finish',
+        [
+          reach
+            ? `GitHub does not let this account read ${options.repo}, or it has no branch ${options.branch}.`
+            : error.message,
+          reach
+            ? 'Ask someone who looks after the repository to add you, then sign in again.'
+            : error.hint,
+        ],
+        403,
+      );
+    }
+    const sealed = await seal.seal(
+      cookieName('clara', secure),
+      { t: token, l: name } satisfies Signed,
+      sessionSeconds,
+    );
+    c.res.headers.append(
+      'set-cookie',
+      setCookie(cookieName('clara', secure), sealed, sessionSeconds, secure),
+    );
+    c.header('cache-control', 'no-store');
+    return c.redirect('/', 302);
+  });
+
+  app.post('/api/auth/logout', (c) => {
+    // Only the board's own page signs someone out.
+    if (!fromOwnPage(c.req.raw)) {
+      return crossSite('Only the board’s own page can sign out.', 'Use the button on the board.');
+    }
+    const secure = secureRequest(c.req.raw);
+    c.header('set-cookie', setCookie(cookieName('clara', secure), '', 0, secure));
+    c.header('cache-control', 'no-store');
+    return c.redirect('/', 303);
+  });
+
+  // MCP: a fresh server for each request, acting with the token that came with it. It keeps
+  // nothing between requests, so it runs on a host that starts a function per request.
+  app.all('/api/mcp', async (c) => {
+    const header = c.req.header('authorization') ?? '';
+    const token = /^Bearer\s+(\S+)$/i.exec(header)?.[1];
+    const refuse = (message: string, hint: string) =>
+      c.json(
+        { jsonrpc: '2.0', id: null, error: { code: -32001, message: `${message} ${hint}` } },
+        401,
+        {
+          'www-authenticate': 'Bearer realm="clara"',
+        },
+      );
+    if (token === undefined) {
+      return refuse(
+        'This endpoint needs a GitHub token.',
+        'Send a fine-grained token for the board’s repository as `Authorization: Bearer <token>`.',
+      );
+    }
+    try {
+      await login(token);
+    } catch (error) {
+      if (isClaraError(error)) return refuse(error.message, error.hint);
+      throw error;
+    }
+    const key = await fingerprint(token);
+    const session = sessionFor(token, key);
+    const handler = createMcpHandler(
+      () =>
+        createServer({
+          session: () => session,
+          ...(options.onBug === undefined ? {} : { onBug: options.onBug }),
+        }),
+      { responseMode: 'json', ...(options.onBug === undefined ? {} : { onerror: options.onBug }) },
+    );
+    try {
+      const answer = await handler.fetch(c.req.raw);
+      const out = new Response(answer.body, answer);
+      out.headers.set('cache-control', 'no-store');
+      return out;
+    } finally {
+      await handler.close();
+    }
+  });
+
+  const board = createApp({
+    caller,
+    account: ({ session }) => ({ repo: options.repo, signedIn: !guests.has(session) }),
+    live: ({ session, actor }) =>
+      liveBoard({
+        session,
+        actor,
+        ...(options.pollMs === undefined ? {} : { pollMs: options.pollMs }),
+        ...(options.onBug === undefined ? {} : { onBug: options.onBug }),
+      }),
+    ...(options.assets === undefined ? {} : { assets: options.assets }),
+    ...(options.onBug === undefined ? {} : { onBug: options.onBug }),
+  });
+
+  app.use('/api/ops/*', async (c, next) => {
+    if (isWrite(c.req.method) && !fromOwnPage(c.req.raw)) {
+      return crossSite(
+        'Only the board’s own page can change the board.',
+        'Open the board and make the change there.',
+      );
+    }
+    return next();
+  });
+
+  app.route('/', board);
+  return app;
+}

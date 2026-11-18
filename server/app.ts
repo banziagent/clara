@@ -58,6 +58,11 @@ export interface AppOptions {
   /** What the page says on every screen when the board is a simulation, as `clara demo`'s is. */
   simulation?: string;
   /**
+   * On the hosted board, the repository it lives in and whether the caller is signed in, so
+   * the page can offer to sign in or out (D-138).
+   */
+  account?(caller: Caller): { repo: string; signedIn: boolean };
+  /**
    * Approves a ticket in place of the plain operation, landing the work in the checkout as
    * `clara approve` does (D-115). `clara serve` gives one; an app without a checkout, as the
    * hosted app, runs nothing, and leaves it out to approve only.
@@ -138,6 +143,7 @@ export function createApp(options: AppOptions): Hono {
         actor: caller.actor,
         version: VERSION,
         ...(simulation !== undefined && { simulation }),
+        ...(options.account !== undefined && { account: options.account(caller) }),
       },
     });
   });
