@@ -12,7 +12,9 @@ on:
     branches: [__BASE_BRANCH__]
     paths: ['.clara/**']
   workflow_run:
-    # Sync commits the board with the workflow's token, which starts no workflow by itself.
+    # Sync commits the board with the workflow's token, which starts no workflow by itself. GitHub
+    # matches this by the workflow's name, so the build job below follows only a sync that passed
+    # on a push or by hand.
     workflows: [Clara sync]
     types: [completed]
   workflow_dispatch:
@@ -27,6 +29,13 @@ concurrency:
 jobs:
   build:
     name: Build the board's website
+    # A workflow named Clara sync in a pull request, a fork's among them, sets workflow_run off
+    # too: such a run, or one that failed, publishes nothing.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.event == 'push' ||
+      github.event.workflow_run.event == 'workflow_dispatch'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -169,6 +169,17 @@ describe('the workflows clara github setup writes', () => {
     for (const step of rest) expect(step.if).toBe("steps.keys.outputs.found == 'true'");
   });
 
+  it('publish after a sync only when the sync passed, on a push or by hand', () => {
+    const publish = templates.find(({ name }) => name === 'publish')?.workflow as Workflow;
+    expect(publish.on.workflow_run).toEqual({ workflows: ['Clara sync'], types: ['completed'] });
+    const when = publish.jobs.build?.if?.replace(/\s+/g, ' ').trim();
+    expect(when).toBe(
+      "github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch'))",
+    );
+    // Deploying needs the build, so nothing runs past a refused one.
+    expect((publish.jobs.deploy as Job & { needs?: string }).needs).toBe('build');
+  });
+
   it('quote the base branch, whatever its name', () => {
     const text = workflowText(templates[0]?.raw as string, 'release/2026.11');
     const workflow = parse(text) as Workflow;

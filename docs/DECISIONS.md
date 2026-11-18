@@ -1406,7 +1406,10 @@ who prefers `uses:`. Left empty, its `version` is the one in the `package.json` 
 pinning the action to a commit pins Clara too. The `work` workflow looks for an agent's key
 before anything else and passes when there is none; it installs only the command lines of the
 agents whose key the repository has. `publish` runs after each sync, since the board's commit is
-pushed with the workflow's token, which starts no workflow by itself.
+pushed with the workflow's token, which starts no workflow by itself. GitHub matches
+`workflow_run` by a workflow's name, and a pull request, a fork's among them, can bring a
+workflow named Clara sync; so publish builds after a sync only when that sync passed and ran on
+a push or by hand.
 
 **Why.** E2 asks that every action be pinned to a commit. When a person runs setup, the commit
 of Clara's action that matches their version is not something their Clara can know, while the
