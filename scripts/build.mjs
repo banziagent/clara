@@ -40,6 +40,8 @@ const candidates = {
   index: 'library/index.ts',
   node: 'library/node.ts',
   server: 'server/index.ts',
+  // The hosted board, for Vercel's api/index.mjs and any host that runs a fetch handler.
+  hosted: 'server/hosted-entry.ts',
   action: 'action/main.ts',
 };
 const entryPoints = Object.fromEntries(

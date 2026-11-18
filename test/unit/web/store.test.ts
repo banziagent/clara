@@ -734,6 +734,31 @@ describe('createStore', () => {
     expect(demo.simulation.value).toBe('This is a simulation.');
   });
 
+  it('keeps who is signed in to a hosted board, and asks for a sign-in when nobody is', async () => {
+    const hosted = fakeClient();
+    hosted.client.session = async () => ({
+      actor: 'sam',
+      version: '0.1.0',
+      account: { repo: 'acme/web', signedIn: true },
+    });
+    const signed = createStore(hosted.client, { setTimeout: clock().setTimeout });
+    signed.start();
+    await flush();
+    expect(signed.account.value).toEqual({ repo: 'acme/web', signedIn: true });
+    expect(signed.connection.value).not.toBe('locked');
+
+    const out = fakeClient();
+    out.client.session = async () => {
+      throw new CallError('NOT_SIGNED_IN', 'Sign in.', 'With GitHub.', 401);
+    };
+    const nobody = createStore(out.client, { setTimeout: clock().setTimeout });
+    nobody.start();
+    await flush();
+    expect(nobody.account.value).toEqual({ signedIn: false });
+    expect(nobody.connection.value).toBe('locked');
+    expect(createStore(fakeClient().client).account.value).toBeUndefined();
+  });
+
   it('shows a locked page when the session is refused', async () => {
     const fake = fakeClient();
     fake.client.session = async () => {

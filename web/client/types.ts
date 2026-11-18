@@ -101,6 +101,13 @@ export interface Session {
   version: string;
   /** Set when the board is `clara demo`'s: what the page says about it on every screen. */
   simulation?: string;
+  /** Set on the hosted board: the repository it lives in, and whether this browser signed in. */
+  account?: Account;
+}
+
+export interface Account {
+  repo?: string;
+  signedIn: boolean;
 }
 
 export interface ClaraClient {

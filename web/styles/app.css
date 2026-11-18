@@ -6268,3 +6268,14 @@ a.plan-ref,
     transition: none;
   }
 }
+
+/* Sign in or out, inside a banner on the hosted board: it reads as a link in the sentence. */
+.banner-action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -28,8 +28,40 @@ function Screen({
   );
 }
 
-/** The key is missing or is not this server's. */
+/** Where the hosted board signs in and out (server/hosted.ts). */
+const SIGN_IN = '/api/auth/login';
+const SIGN_OUT = '/api/auth/logout';
+
+function signOut(): void {
+  void fetch(SIGN_OUT, { method: 'POST', credentials: 'same-origin' })
+    .catch(() => undefined)
+    .finally(() => location.assign('/'));
+}
+
+/** The hosted board, before anyone has signed in. */
+function SignIn() {
+  return (
+    <Screen icon={<LockIcon size={20} />} title="Sign in to see this board">
+      <p class="screen-text">
+        This board lives in a GitHub repository. Sign in with GitHub, and you can read it and change
+        it exactly as far as the repository lets you.
+      </p>
+      <p class="screen-text">
+        <a class="button button-primary" href={SIGN_IN}>
+          Sign in with GitHub
+        </a>
+      </p>
+      <p class="screen-text screen-quiet">
+        Your GitHub token stays in an encrypted cookie in this browser; the board keeps nothing.
+      </p>
+    </Screen>
+  );
+}
+
+/** The key is missing or is not this server's, or, hosted, nobody has signed in. */
 export function Locked() {
+  const { store } = useClara();
+  if (store.account.value?.signedIn === false) return <SignIn />;
   return (
     <Screen icon={<LockIcon size={20} />} title="This page needs its key">
       <p class="screen-text">
@@ -80,7 +112,9 @@ export function Banners() {
   const problem = store.problem.value;
   const simulation = store.simulation.value;
   const snapshot = store.readOnly;
+  const account = store.account.value;
   if (
+    account === undefined &&
     !offline &&
     problems.length === 0 &&
     problem === undefined &&
@@ -100,6 +134,28 @@ export function Banners() {
             {snapshot.commit === undefined ? null : <>, at commit {snapshot.commit.slice(0, 7)}</>}.
             It changes when the board is exported again.
           </span>
+        </p>
+      )}
+      {account === undefined ? null : (
+        <p class="banner banner-simulation" role="note">
+          <InfoIcon size={14} />
+          {account.signedIn ? (
+            <span>
+              Signed in with GitHub as {store.me.value}
+              {account.repo === undefined ? null : <>, on {account.repo}</>}.{' '}
+              <button type="button" class="banner-action" onClick={signOut}>
+                Sign out
+              </button>
+            </span>
+          ) : (
+            <span>
+              Reading without signing in, so nothing here can be changed.{' '}
+              <a class="banner-action" href={SIGN_IN}>
+                Sign in with GitHub
+              </a>{' '}
+              to change it.
+            </span>
+          )}
         </p>
       )}
       {simulation === undefined ? null : (

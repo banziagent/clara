@@ -13,6 +13,7 @@
 import { batch, computed, type ReadonlySignal, type Signal, signal } from '@preact/signals';
 import { applyPatch, compareCards } from '../../library/model/patch.js';
 import {
+  type Account,
   type Answer,
   type BoardProblem,
   type BoardValue,
@@ -164,6 +165,8 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
   const serverVersion: Signal<string | undefined> = signal(undefined);
   /** What the server says about a simulated board, as `clara demo`'s; undefined for a real one. */
   const simulation: Signal<string | undefined> = signal(undefined);
+  /** On the hosted board, who is signed in: what the page offers, to sign in or out (D-138). */
+  const account: Signal<Account | undefined> = signal(undefined);
   const events: Signal<readonly Event[]> = signal([]);
   const toasts: Signal<readonly Toast[]> = signal([]);
   const announcement: Signal<string> = signal('');
@@ -420,9 +423,13 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
         if (readOnly === undefined) me.value = session.actor;
         serverVersion.value = session.version;
         simulation.value = session.simulation;
+        account.value = session.account;
       },
       (error: unknown) => {
-        if (asRefusal(error).status === 401 || asRefusal(error).status === 403) {
+        const refusal = asRefusal(error);
+        // The hosted board, for someone who has not signed in: the page offers to.
+        if (refusal.code === 'NOT_SIGNED_IN') account.value = { signedIn: false };
+        if (refusal.status === 401 || refusal.status === 403) {
           connection.value = 'locked';
         }
       },
@@ -554,6 +561,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     me,
     serverVersion,
     simulation,
+    account,
     events,
     toasts,
     announcement,
