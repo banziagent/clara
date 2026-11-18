@@ -268,6 +268,50 @@ describe('the GitHub storage adapter', () => {
     ).toMatch(/^NOT_SIGNED_IN: /);
   });
 
+  it('says a protected branch is protected, after one try, instead of racing it five times', async () => {
+    const { github, repo, open } = setup({ '.clara/config.json': '{}\n' });
+    github.protect(repo);
+    const storage = open();
+    const said = await codeOf(() =>
+      storage.commit([{ type: 'write', path: 'a.md', content: 'a\n' }], 'clara: a (sam)'),
+    );
+    expect(said).toMatch(
+      /^NO_ACCESS: GitHub would not move main in acme\/board-\d+: the branch is protected/,
+    );
+    expect(said).toContain('CLARA_BRANCH');
+    expect(github.requests.filter((request) => request.method === 'PATCH')).toHaveLength(1);
+    expect(github.log(repo)).toHaveLength(1);
+  });
+
+  it('trusts a recent look at the branch for as long as it is told, then asks again', async () => {
+    const github = fakeGitHub();
+    github.repo('acme/open', { '.clara/config.json': '{}\n' }, { private: false });
+    let at = 0;
+    const storage = gitHubStorage({
+      repo: 'acme/open',
+      branch: 'main',
+      fetch: github.fetch,
+      fresh: 60_000,
+      now: () => at,
+    });
+    const first = await storage.version();
+    const refs = () =>
+      github.requests.filter((request) => request.path.includes('/git/ref/')).length;
+    expect(refs()).toBe(1);
+    const pushed = github.push('acme/open', { '.clara/config.json': '{"a":1}\n' });
+    at = 59_999;
+    expect(await storage.version()).toBe(first);
+    expect(refs()).toBe(1);
+    at = 60_000;
+    expect(await storage.version()).toBe(pushed);
+    expect(refs()).toBe(2);
+    // Without a token every call counts against the host's allowance, a 304 too.
+    at = 200_000;
+    await storage.version();
+    expect(github.requests.at(-1)?.status).toBe(304);
+    expect(github.counted()).toBe(github.requests.length);
+  });
+
   it('refuses a repository, branch or folder that is not one', () => {
     for (const repo of ['acme', 'acme/x/y', '../x', 'acme/x.git', 'a b/c', 'acme/.hidden']) {
       expect(isRepoName(repo), repo).toBe(false);

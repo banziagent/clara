@@ -23,6 +23,7 @@ import type { Session } from '../library/ops/engine.js';
 import {
   type GitHubCache,
   gitHubCache,
+  gitHubRefusal,
   gitHubStorage,
   isBranchName,
   isRepoName,
@@ -30,7 +31,7 @@ import {
 import { createServer } from '../mcp/server.js';
 import { createApp } from './app.js';
 import type { Assets } from './assets.js';
-import { isWrite, SECURITY_HEADERS } from './http.js';
+import { isWrite, SECURITY_HEADERS, statusOf } from './http.js';
 import { liveBoard } from './live.js';
 
 export interface HostedOptions {
@@ -71,6 +72,12 @@ const STREAM_MS = 50_000;
 const STATE_SECONDS = 10 * 60;
 /** Who an agent's token belongs to, remembered briefly so each call does not ask again. */
 const WHO_SECONDS = 5 * 60;
+/**
+ * How long everyone reading without signing in trusts one look at the branch. GitHub allows
+ * 60 calls an hour with no token, a `304` included, for the whole host; looking at most every
+ * two minutes, shared by every guest, leaves most of them for reading what changed.
+ */
+const GUEST_FRESH_MS = 2 * 60 * 1000;
 
 /** Reads the hosted app's settings from the environment, refusing any that are missing or wrong. */
 export function hostedOptionsFromEnv(env: Record<string, string | undefined>): HostedOptions {
@@ -258,7 +265,9 @@ export function hostedApp(options: HostedOptions): Hono {
       fetch: request,
       cache,
       poll: options.pollMs ?? 15_000,
-      ...(token === undefined ? {} : { token }),
+      ...(token === undefined
+        ? { fresh: GUEST_FRESH_MS, now: () => env.clock.now().getTime() }
+        : { token }),
     });
 
   /** A cache that shares objects but keeps each token's branch ETag apart. */
@@ -320,13 +329,15 @@ export function hostedApp(options: HostedOptions): Hono {
         'Try again in a moment.',
       );
     }
-    if (!answer.ok) {
+    if (answer.status === 401) {
       throw fail(
         'NOT_SIGNED_IN',
         'GitHub does not accept this token.',
         'Make a fine-grained token for the board’s repository with Contents read and write, and send it as `Authorization: Bearer <token>`.',
       );
     }
+    // Anything else (a rate limit, GitHub having trouble) says nothing about the token.
+    if (!answer.ok) throw gitHubRefusal(answer, 'check whose token this is', options.repo);
     const { login: name } = (await answer.json()) as { login?: unknown };
     if (typeof name !== 'string' || name === '') {
       throw fail('STORAGE_ERROR', 'GitHub did not say whose token this is.', 'Try again.');
@@ -452,7 +463,7 @@ export function hostedApp(options: HostedOptions): Hono {
             ? 'Ask someone who looks after the repository to add you, then sign in again.'
             : error.hint,
         ],
-        403,
+        reach ? 403 : statusOf(error),
       );
     }
     const sealed = await seal.seal(
@@ -484,13 +495,13 @@ export function hostedApp(options: HostedOptions): Hono {
   app.all('/api/mcp', async (c) => {
     const header = c.req.header('authorization') ?? '';
     const token = /^Bearer\s+(\S+)$/i.exec(header)?.[1];
-    const refuse = (message: string, hint: string) =>
+    // Only a missing or refused token asks the client to authenticate; a rate limit or
+    // GitHub having trouble is not a reason for it to drop the token it has.
+    const refuse = (message: string, hint: string, status = 401) =>
       c.json(
         { jsonrpc: '2.0', id: null, error: { code: -32001, message: `${message} ${hint}` } },
-        401,
-        {
-          'www-authenticate': 'Bearer realm="clara"',
-        },
+        status as 401,
+        status === 401 ? { 'www-authenticate': 'Bearer realm="clara"' } : {},
       );
     if (token === undefined) {
       return refuse(
@@ -501,7 +512,7 @@ export function hostedApp(options: HostedOptions): Hono {
     try {
       await login(token);
     } catch (error) {
-      if (isClaraError(error)) return refuse(error.message, error.hint);
+      if (isClaraError(error)) return refuse(error.message, error.hint, statusOf(error));
       throw error;
     }
     const key = await fingerprint(token);

@@ -299,6 +299,18 @@ describe('reading without signing in', () => {
     expect((await made.json()).error.code).toBe('NOT_SIGNED_IN');
     expect(github.requests.every((r) => r.auth === null)).toBe(true);
   });
+
+  it('looks at the branch for all its guests at most every two minutes, as GitHub’s allowance with no token is small', async () => {
+    const { github, env, ask } = setup({ publicRead: true, private: false });
+    const refs = () => github.requests.filter((r) => r.path.includes('/git/ref/')).length;
+    for (let reader = 0; reader < 10; reader += 1) {
+      expect((await ask('/api/ops/ticket.list', write('', {}))).status).toBe(200);
+    }
+    expect(refs()).toBe(1);
+    env.advance(2 * 60 * 1000);
+    await ask('/api/ops/ticket.list', write('', {}));
+    expect(refs()).toBe(2);
+  });
 });
 
 describe('MCP over HTTP', () => {
@@ -351,6 +363,28 @@ describe('MCP over HTTP', () => {
     const unknown = await post({ authorization: 'Bearer ghu_nobody_1' });
     expect(unknown.status).toBe(401);
     expect(await unknown.text()).toContain('GitHub does not accept this token.');
+  });
+
+  it('says a rate limit is a rate limit, and does not tell the client to drop its token', async () => {
+    const { github, app, sam } = setup();
+    github.limit(Date.UTC(2026, 10, 24, 15, 42) / 1000);
+    const answer = await app.fetch(
+      new Request(`${SITE}/api/mcp`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          authorization: `Bearer ${sam}`,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      }),
+    );
+    expect(answer.status).toBe(429);
+    expect(answer.headers.get('www-authenticate')).toBeNull();
+    const text = await answer.text();
+    expect(text).toContain('GitHub is limiting how often this token can ask');
+    expect(text).not.toContain('does not accept');
+    github.restore();
   });
 
   it('asks GitHub who a token is once in five minutes, not on every call', async () => {

@@ -67,6 +67,14 @@ export interface GitHubStorageOptions {
   cache?: GitHubCache;
   /** How often a watcher asks GitHub whether the branch moved, in milliseconds. */
   poll?: number;
+  /**
+   * How long an answer about the branch is trusted without asking again, in milliseconds.
+   * For reading with no token: GitHub counts every call made without one, a `304` too,
+   * against one small allowance for the whole host.
+   */
+  fresh?: number;
+  /** The time now, in milliseconds; for `fresh`. */
+  now?: () => number;
 }
 
 export interface GitHubStorage extends Storage {
@@ -132,7 +140,7 @@ function conflict(message: string): never {
 }
 
 /** What GitHub's refusal means, in words, without the token or anything it sent. */
-function refusal(response: Response, what: string, repo: string): Error {
+export function gitHubRefusal(response: Response, what: string, repo: string): Error {
   const remaining = response.headers.get('x-ratelimit-remaining');
   const reset = Number(response.headers.get('x-ratelimit-reset'));
   const retry = Number(response.headers.get('retry-after'));
@@ -241,22 +249,35 @@ export function gitHubStorage(options: GitHubStorageOptions): GitHubStorage {
   };
 
   const json = async <T>(response: Response, what: string): Promise<T> => {
-    if (!response.ok) throw refusal(response, what, repo);
+    if (!response.ok) throw gitHubRefusal(response, what, repo);
     return (await response.json()) as T;
   };
 
+  const clock = options.now ?? Date.now;
+
   /** The branch's commit now, asked with the ETag of the last answer. */
-  const fetchHead = async (): Promise<string> => {
+  const fetchHead = async (trustRecent = true): Promise<string> => {
     const key = `ref:${repo}:${branch}`;
-    const known = cache.get(key) as { etag: string; sha: string } | undefined;
+    const known = cache.get(key) as { etag: string; sha: string; at?: number } | undefined;
+    if (
+      trustRecent &&
+      options.fresh !== undefined &&
+      known?.at !== undefined &&
+      clock() - known.at < options.fresh
+    ) {
+      return known.sha;
+    }
     const response = await call('GET', refRoute, 'read the branch', undefined, {
       ...(known !== undefined && { 'if-none-match': known.etag }),
     });
-    if (response.status === 304 && known !== undefined) return known.sha;
+    if (response.status === 304 && known !== undefined) {
+      cache.set(key, { ...known, at: clock() });
+      return known.sha;
+    }
     if (response.status === 404 || response.status === 409) {
       // 409: an empty repository. 404: no such branch, or no such repository for this token.
       const found = await call('GET', '', 'read the repository');
-      if (!found.ok) throw refusal(found, 'read the repository', repo);
+      if (!found.ok) throw gitHubRefusal(found, 'read the repository', repo);
       throw fail(
         'NO_BOARD',
         `${repo} has no branch ${branch}.`,
@@ -276,7 +297,7 @@ export function gitHubStorage(options: GitHubStorageOptions): GitHubStorage {
       );
     }
     const etag = response.headers.get('etag');
-    if (etag !== null) cache.set(key, { etag, sha });
+    if (etag !== null) cache.set(key, { etag, sha, at: clock() });
     return sha;
   };
 
@@ -460,9 +481,18 @@ export function gitHubStorage(options: GitHubStorageOptions): GitHubStorage {
         force: false,
       },
     );
-    // GitHub refuses a move that is not a fast-forward with 422: someone committed first.
-    if (moved.status === 422 || moved.status === 409) return false;
-    if (!moved.ok) throw refusal(moved, 'move the branch', repo);
+    if (moved.status === 422 || moved.status === 409) {
+      // GitHub refuses a move that is not a fast-forward with 422: someone committed first.
+      // It answers the same to a branch that protection or a ruleset keeps from this token,
+      // and then the branch has not moved, so trying again could never work.
+      if ((await fetchHead(false)) !== snap.commit) return false;
+      throw fail(
+        'NO_ACCESS',
+        `GitHub would not move ${branch} in ${repo}: the branch is protected, or a rule keeps this token from pushing to it.`,
+        'Let this account push to the branch, or keep the board on a branch of its own (CLARA_BRANCH).',
+      );
+    }
+    if (!moved.ok) throw gitHubRefusal(moved, 'move the branch', repo);
     return commit.sha;
   };
 

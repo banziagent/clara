@@ -35,6 +35,8 @@ interface Repo {
   private: boolean;
   defaultBranch: string;
   refs: Map<string, string>;
+  /** Branches nobody may push to through the API, as branch protection or a ruleset does. */
+  protected: Set<string>;
 }
 
 export interface FakeGitHub {
@@ -61,8 +63,13 @@ export interface FakeGitHub {
   log(name: string, branch?: string): { sha: string; message: string; author: string }[];
   /** Every request so far, as `METHOD path`, with whether it was answered from an ETag. */
   readonly requests: { method: string; path: string; status: number; auth: string | null }[];
-  /** How many requests the quota counted, as GitHub counts them: 304s are free. */
+  /**
+   * How many requests the quota counted, as GitHub counts them: a 304 is free only to a
+   * request that sent a token.
+   */
   counted(): number;
+  /** Protects a branch, so moving it answers 422 as GitHub does. */
+  protect(name: string, branch?: string): void;
   /** Makes every later request answer 403 with the rate limit spent, until `restore`. */
   limit(reset: number): void;
   restore(): void;
@@ -264,6 +271,9 @@ export function fakeGitHub(): FakeGitHub {
         });
       }
       if (method === 'PATCH') {
+        if (repo.protected.has(branch)) {
+          return json({ message: `Protected branch update failed for refs/heads/${branch}.` }, 422);
+        }
         const next = body?.sha as string;
         if (objects.get(next)?.type !== 'commit')
           return json({ message: 'Object does not exist' }, 422);
@@ -386,7 +396,12 @@ export function fakeGitHub(): FakeGitHub {
     },
     repo(name, files = {}, options = {}) {
       const branch = options.branch ?? 'main';
-      repos.set(name, { private: options.private ?? true, defaultBranch: branch, refs: new Map() });
+      repos.set(name, {
+        private: options.private ?? true,
+        defaultBranch: branch,
+        refs: new Map(),
+        protected: new Set(),
+      });
       commitFiles(name, { 'README.md': `# ${name}\n`, ...files }, 'first commit', branch);
     },
     user(user) {
@@ -423,8 +438,13 @@ export function fakeGitHub(): FakeGitHub {
     },
     counted() {
       return requests.filter(
-        (request) => request.status !== 304 && !request.path.startsWith('/login/'),
+        (request) =>
+          (request.status !== 304 || request.auth === null) && !request.path.startsWith('/login/'),
       ).length;
+    },
+    protect(name, branch) {
+      const repo = repos.get(name) as Repo;
+      repo.protected.add(branch ?? repo.defaultBranch);
     },
     limit(reset) {
       limited = reset;

@@ -41,7 +41,7 @@ export default { fetch: hostedHandler(process.env, { web: './dist/web' }) };
 | `GITHUB_CLIENT_ID` | yes | the OAuth app's client id |
 | `GITHUB_CLIENT_SECRET` | yes | the OAuth app's client secret |
 | `CLARA_SECRET` | yes | at least 32 random characters, which seal the session cookie: `openssl rand -base64 32`. Changing it signs everyone out. |
-| `CLARA_PUBLIC_READ` | no | `true` lets anyone read the board without signing in, through the server's anonymous calls to GitHub, so only for a public repository. Nobody can change it without signing in. |
+| `CLARA_PUBLIC_READ` | no | `true` lets anyone read the board without signing in, through the server's anonymous calls to GitHub, so only for a public repository. Nobody can change it without signing in. See [Reading without signing in](#reading-without-signing-in). |
 | `CLARA_URL` | no | the deployment's address, such as `https://board.example.com`, when the host's own address is not what people open |
 
 When one is missing or wrong, every request answers `500` with a page naming it (never its
@@ -121,6 +121,18 @@ which does not count against a signed-in person's rate limit), and sends the pag
 Vercel ends a function's response after `maxDuration` (60 seconds in `vercel.json`). So each
 stream ends itself after 50 seconds with an `again` event, and the page opens another at once,
 starting from the whole board. Nobody sees it.
+
+## Reading without signing in
+
+With `CLARA_PUBLIC_READ`, a guest's reads are calls to GitHub with no token. GitHub allows 60
+of those an hour for each address the calls come from, and on Vercel that address is shared by
+every guest, and by other sites on the same servers. A `304` counts too, when no token is sent.
+
+So guests share one look at the branch, taken at most every two minutes, and see changes up
+to two minutes late. What changed is read once and kept by its hash for everyone. A quiet
+board read by a few people fits in the allowance; a busy one, or many readers at once, will
+meet GitHub's limit, and guests are then told when it lifts. People who sign in read with their
+own token and their own, much larger, allowance.
 
 ## Working both ways
 
