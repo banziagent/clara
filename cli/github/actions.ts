@@ -3,8 +3,10 @@
  * environment: https://docs.github.com/actions/reference/workflows-and-actions/variables
  *
  * The Action's token arrives as `GITHUB_TOKEN`, from the action's `token` input. It goes to
- * GitHub's API, and to git and gh for the Action's own pushes and pull requests, each time in
- * that call's environment only. It is never printed, and never in an address.
+ * GitHub's API, and to git and gh for the Action's own pulls, pushes and pull requests, each
+ * time in that call's environment only: the Action takes it out of its own environment once read,
+ * so nothing else Clara starts, a commit's hooks among them, inherits it. It is never printed,
+ * and never in an address.
  */
 import { appendFileSync, readFileSync } from 'node:fs';
 import { fail } from '../../library/errors.js';
@@ -17,8 +19,9 @@ export const ACTIONS_BOT = {
 } as const;
 
 /**
- * Variables that hand out credentials to whatever reads them. The work mode takes them out of
- * the environment before any agent starts, so an agent, and anything it runs, has none of them.
+ * Variables that hand out credentials to whatever reads them. The Action takes them out of its
+ * environment as it starts, and the work mode out of each agent's too, so an agent, and anything
+ * it runs, has none of them.
  */
 export const CREDENTIAL_VARIABLES = [
   'GITHUB_TOKEN',

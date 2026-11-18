@@ -5,7 +5,7 @@
  */
 import { closest, fail } from '../../library/errors.js';
 import type { Context } from '../run.js';
-import { type ActionsRun, actionsRun } from './actions.js';
+import { type ActionsRun, actionsRun, CREDENTIAL_VARIABLES } from './actions.js';
 
 type Mode = (context: Context, run: ActionsRun, input: Record<string, unknown>) => Promise<number>;
 
@@ -35,5 +35,19 @@ export async function githubAction(
     );
   }
   const run = actionsRun(context.io.env);
+  forgetCredentials(context.io.env);
   return (await load())(context, run, input);
+}
+
+/**
+ * Takes the token and the runner's other credentials out of this process's environment once
+ * `run` holds the token. Everything Clara starts, git and the hooks git runs among them, would
+ * inherit them otherwise; now only the calls that reach GitHub get the token, each in its own
+ * environment.
+ */
+function forgetCredentials(env: Record<string, string | undefined>): void {
+  for (const name of CREDENTIAL_VARIABLES) {
+    delete env[name];
+    delete process.env[name];
+  }
 }

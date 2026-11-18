@@ -67,12 +67,13 @@ export async function syncAndPush(
   refused: 'drop' | 'keep',
 ): Promise<{ outcome: SyncOutcome; attempts: number }> {
   const root = context.place.root;
-  const env = { ...gitCredentials(run), ...botIdentity() };
+  const identity = botIdentity();
+  const credentials = gitCredentials(run);
   let attempts = 0;
   for (;;) {
     attempts += 1;
     try {
-      return { outcome: await runSync(context, { push: true }, env), attempts };
+      return { outcome: await runSync(context, { push: true }, identity, credentials), attempts };
     } catch (error) {
       const committed = pushRefused(error);
       if (committed === undefined || attempts >= ATTEMPTS) throw error;

@@ -180,6 +180,33 @@ describe('clara github action sync', { timeout: 60_000 }, () => {
     expect(readFileSync(join(checkout, '.git', 'config'), 'utf8')).not.toMatch(/extraheader|ghs_/u);
   });
 
+  it('gives the token to the pull and the push only, never to a commit and its hooks', async () => {
+    const g = await setup();
+    g.merge('app-1-sign-in', 'APP-1: the sign-in form', 'Fixes APP-1');
+    const checkout = g.clone();
+    const seen = join(tempDir('clara-gh-sync-hook-'), 'env.txt');
+    const hook = join(checkout, '.git', 'hooks', 'pre-commit');
+    writeFileSync(hook, `#!/bin/sh\nenv > "${seen}"\n`);
+    chmodSync(hook, 0o755);
+    // On a runner the step's environment is the process's, which every child inherits.
+    const before = process.env.GITHUB_TOKEN;
+    process.env.GITHUB_TOKEN = TOKEN;
+    let result: Awaited<ReturnType<Setup['action']>>;
+    try {
+      result = await g.action(checkout);
+    } finally {
+      if (before === undefined) delete process.env.GITHUB_TOKEN;
+      else process.env.GITHUB_TOKEN = before;
+    }
+    expect(result.code, result.err).toBe(0);
+    const env = readFileSync(seen, 'utf8');
+    expect(env).toContain(`GIT_AUTHOR_NAME=${ACTIONS_BOT.name}`);
+    expect(env).not.toContain('GIT_CONFIG_VALUE_0');
+    expect(env).not.toContain(TOKEN);
+    expect(env).not.toContain(Buffer.from(`x-access-token:${TOKEN}`).toString('base64'));
+    expect(remoteLog(g.remote, '%an')[0]).toBe(ACTIONS_BOT.name);
+  });
+
   it('does nothing for the board commit it made, or for a branch but the base', async () => {
     const g = await setup();
     g.merge('app-1-sign-in', 'APP-1: the sign-in form', 'Fixes APP-1');

@@ -135,15 +135,18 @@ export interface SyncInput {
 
 /**
  * Pulls, applies the merge rules, commits the board and pushes, as asked. `env` is added to
- * the pull's, the commit's and the push's environment, as the GitHub Action's identity and
- * credentials are. A push git refuses throws GIT_ERROR whose details name the commit sync
- * made, so a caller can take it back and sync again.
+ * the pull's, the commit's and the push's environment, as the GitHub Action's identity is;
+ * `credentials` only to the pull's and the push's, the two that reach the remote, so no hook
+ * that runs on a commit sees a token. A push git refuses throws GIT_ERROR whose details name
+ * the commit sync made, so a caller can take it back and sync again.
  */
 export async function runSync(
   context: Context,
   input: SyncInput,
   env: Record<string, string> = {},
+  credentials: Record<string, string> = {},
 ): Promise<SyncOutcome> {
+  const remote = { ...env, ...credentials };
   const p = context.printer.paint;
   const dryRun = input.dry_run === true;
   const root = context.place.root;
@@ -164,7 +167,7 @@ export async function runSync(
       // activity log line by line. With work of the person's outside the board, nothing is
       // stashed, and git refuses the pull itself if that work is in its way.
       const carry = workOutside(root, board) ? [] : ['--autostash'];
-      const ran = git(root, ['pull', '--ff-only', ...carry, '--quiet'], NETWORK_MS, env);
+      const ran = git(root, ['pull', '--ff-only', ...carry, '--quiet'], NETWORK_MS, remote);
       if (!ran.ok) {
         throw fail(
           'GIT_ERROR',
@@ -218,7 +221,7 @@ export async function runSync(
         'Push it once yourself with `git push -u origin <branch>`, then `clara sync --push` pushes there.',
       );
     }
-    const ran = git(root, ['push', '--quiet'], NETWORK_MS, env);
+    const ran = git(root, ['push', '--quiet'], NETWORK_MS, remote);
     if (!ran.ok) {
       throw fail(
         'GIT_ERROR',
