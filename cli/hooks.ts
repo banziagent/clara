@@ -6,8 +6,12 @@
  * commits it.
  *
  * A hook does nothing while sync itself commits or pulls (`CLARA_SYNCING`), inside an agent's
- * run (`CLARA_RUN`: the conductor answers for what a run does to the board), where there is no
- * board, or where no `clara` can be found. Its exit never matters to git, and it says one line
+ * run (`CLARA_RUN`: the conductor answers for what a run does to the board), while git replays
+ * commits (a rebase, a cherry-pick or revert of several, `git am`: a change to `.clara` then
+ * could stop the next step, and the commits replayed are not yet where they will stay), where
+ * there is no board, or where no `clara` can be found. It runs the project's own Clara from
+ * `node_modules` only when git tracks nothing there: a `clara` that came in a commit is
+ * someone's script, and a pull would run it. Its exit never matters to git, and it says one line
  * when sync fails, so a broken board is not hidden. Clara writes only hooks that are its own,
  * marked so, and removes only those; a hook another tool wrote is never touched.
  */
@@ -49,8 +53,16 @@ export function hookScript(name: HookName): string {
     '[ -n "$CLARA_SYNCING" ] && exit 0',
     '[ -n "$CLARA_RUN" ] && exit 0',
     '[ -d .clara ] || exit 0',
-    // The project's own Clara first, as its lockfile pins it, then one on the PATH.
-    'if [ -x node_modules/.bin/clara ]; then clara=node_modules/.bin/clara',
+    'git_dir=$(git rev-parse --git-dir 2>/dev/null) || exit 0',
+    // A rebase or `git am` keeps rebase-*, a cherry-pick or revert of several keeps sequencer;
+    // one cherry-pick replays nothing after it, so the board follows it.
+    'for step in rebase-merge rebase-apply sequencer; do',
+    '  [ -e "$git_dir/$step" ] && exit 0',
+    'done',
+    // The project's own Clara first, as its lockfile pins it, unless it came in a commit; then
+    // one on the PATH.
+    'if [ -x node_modules/.bin/clara ] && [ -z "$(git ls-files -- node_modules | head -n 1)" ]; then',
+    '  clara=node_modules/.bin/clara',
     'elif command -v clara >/dev/null 2>&1; then clara=clara',
     'else exit 0',
     'fi',

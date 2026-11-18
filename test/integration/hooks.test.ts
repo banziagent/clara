@@ -191,6 +191,45 @@ describe('clara hooks', { timeout: 60_000 }, () => {
     expect(calls(log)).toEqual([HOOK_ARGS, HOOK_ARGS]);
   });
 
+  it('waits while git replays commits, so a rebase or a cherry-pick is never stopped', async () => {
+    const s = await repo();
+    const log = recordingClara(s.dir);
+    await s.ok(['hooks', 'install']);
+    git(s.dir, ['switch', '-q', '-c', 'app-1-sign-in']);
+    commitFile(s.dir, 'form.txt', 'APP-1: the form', { CLARA_SYNCING: '1' });
+    commitFile(s.dir, 'link.txt', 'APP-1: the link', { CLARA_SYNCING: '1' });
+    git(s.dir, ['switch', '-q', 'main']);
+    commitFile(s.dir, 'readme.txt', 'Say what the app is', { CLARA_SYNCING: '1' });
+    git(s.dir, ['switch', '-q', '-c', 'picked']);
+    git(s.dir, ['switch', '-q', 'app-1-sign-in']);
+
+    git(s.dir, ['rebase', '-q', 'main']);
+    git(s.dir, ['switch', '-q', 'picked']);
+    git(s.dir, ['cherry-pick', 'main..app-1-sign-in']);
+    git(s.dir, ['revert', '--no-edit', 'HEAD~2..HEAD']);
+    expect(git(s.dir, ['log', '--format=%s', 'main..picked']).split('\n').filter(Boolean)).toEqual([
+      'Revert "APP-1: the form"',
+      'Revert "APP-1: the link"',
+      'APP-1: the link',
+      'APP-1: the form',
+    ]);
+    expect(calls(log)).toEqual([]);
+
+    // A single cherry-pick replays nothing after it: the board follows it.
+    git(s.dir, ['cherry-pick', 'app-1-sign-in']);
+    expect(calls(log)).toEqual([HOOK_ARGS]);
+  });
+
+  it('runs no clara that came in a commit', async () => {
+    const s = await repo();
+    const log = recordingClara(s.dir);
+    await s.ok(['hooks', 'install']);
+    // Someone committed node_modules, and a clara in it: the hook will not run that.
+    git(s.dir, ['add', '-f', join('node_modules', '.bin', 'clara')]);
+    commitFile(s.dir, 'a.txt', 'One', { PATH: pathWithoutClara() });
+    expect(calls(log)).toEqual([]);
+  });
+
   it('never stops a commit: no Clara does nothing, a failing one says one line', async () => {
     const s = await repo();
     await s.ok(['hooks', 'install']);

@@ -1204,10 +1204,17 @@ the folder `git rev-parse --git-path hooks` names, which every worktree of the r
 shares. Each runs `clara sync --no-pull --no-commit --quiet`: it links the new commit and its
 branch to their tickets and closes what a merge brought onto the base branch, and changes
 nothing but `.clara`. It never pulls, commits or pushes. It finds the project's own Clara in
-`node_modules/.bin` first, as the lockfile pins it, then one on the PATH, and otherwise does
-nothing. It does nothing while sync itself commits or pulls (`CLARA_SYNCING`), inside an agent's
-run (`CLARA_RUN`: the conductor answers for what a run does to the board), or where there is no
-board. Its exit never stops git; when sync fails it prints one line that says to run
+`node_modules/.bin` first, as the lockfile pins it, but only when git tracks nothing in
+`node_modules`: a `clara` that came in a commit is someone's script, and a pull would run it.
+Then one on the PATH, and otherwise nothing. It does nothing while sync itself commits or pulls
+(`CLARA_SYNCING`), inside an agent's run (`CLARA_RUN`: the conductor answers for what a run does
+to the board), while git replays commits (a rebase or `git am` keeps `rebase-*` in the git
+folder, a cherry-pick or revert of several keeps `sequencer`), or where there is no board. Git
+runs post-commit for each commit it replays, and a change to `.clara` left by one could stop the
+next step; the commits a rebase replays are not yet where they will stay either. The board
+follows them at the next commit, merge or `clara sync`. A person who pulls with `--rebase` over
+changes the hooks left waits for git to ask them to commit or stash; `clara sync`, which carries
+the board across a pull, or `git config rebase.autoStash true`, saves that step. Its exit never stops git; when sync fails it prints one line that says to run
 `clara sync`, so a broken board is not hidden. A line in each hook marks it as Clara's; install
 writes only hooks that are missing or marked, refuses before writing anything when any one is
 another tool's, and refuses outright when `core.hooksPath` hands hooks to another tool, saying
