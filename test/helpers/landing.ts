@@ -26,6 +26,8 @@ export interface RepoOptions {
   /** Give the repository a remote named origin: a bare repository next to it. */
   remote?: boolean;
   branch?: string;
+  /** The ticket's title, which strangers and agents may write. */
+  title?: string;
 }
 
 export async function landingRepo(options: RepoOptions = {}) {
@@ -61,7 +63,7 @@ export async function landingRepo(options: RepoOptions = {}) {
   s.git('switch', '-q', 'main');
 
   await execute(ticketCreate, session, BY, {
-    title: 'Sign in with a link',
+    title: options.title ?? 'Sign in with a link',
     description: 'Send a link that signs the person in. Ask @octocat, who fixes #12 elsewhere.',
     criteria: ['Links expire after 15 minutes', 'A used link cannot be used again'],
   });

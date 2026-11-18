@@ -318,7 +318,8 @@ export async function openTicketPullRequest(
       '--head',
       request.branch,
       '--title',
-      `${review.ticket.id}: ${review.ticket.title}${closes}`,
+      // The title becomes the squash commit's subject, which sync reads for closing words.
+      `${review.ticket.id}: ${defuse(review.ticket.title)}${closes}`,
       '--body-file',
       '-',
     ],
@@ -368,7 +369,7 @@ async function mergeLocally(
   const commit = mergeBranch(
     options.root,
     plan.branch,
-    `Merge ${review.ticket.id}: ${review.ticket.title}`,
+    `Merge ${review.ticket.id}: ${defuse(review.ticket.title)}`,
     plan.commit,
   );
   await execute(ticketComment, options.session, options.by, {
@@ -445,9 +446,11 @@ function pullRequestUrl(text: string): string | undefined {
 const ZERO_WIDTH_SPACE = '​';
 
 /**
- * Ticket text written by agents and strangers, made unable to act on GitHub: an `@name`
- * would notify that person, and `fixes #12` would close issue 12 when the pull request
- * merges. A zero-width space after the `@` and after the keyword keeps the words readable.
+ * Ticket text written by agents and strangers, made unable to act on GitHub or on the board:
+ * an `@name` would notify that person, `fixes #12` would close issue 12 when the pull request
+ * merges, and `fixes APP-3` in a title or a description that becomes a merge's message would
+ * close ticket APP-3 when sync reads it (D-129). A zero-width space after the `@` and after
+ * the keyword keeps the words readable.
  */
 export function defuse(text: string): string {
   return (
@@ -455,7 +458,9 @@ export function defuse(text: string): string {
       // Not an email address: GitHub mentions only an `@` that follows no word.
       .replace(/(?<![\w.+-])@(?=[A-Za-z0-9])/g, `@${ZERO_WIDTH_SPACE}`)
       .replace(
-        /\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?)(?=:?[ \t]+(?:[\w.-]+\/[\w.-]+)?#\d|:?[ \t]+https?:\/\/)/gi,
+        // As GitHub reads an issue on the same line, and as sync reads a ticket id: after
+        // anything but a letter or digit, across any space (CLOSING_WORD in rules/sync.ts).
+        /(?<![A-Za-z0-9])(close[sd]?|fix(?:e[sd])?|resolve[sd]?)(?=:?[ \t]+(?:(?:[\w.-]+\/[\w.-]+)?#\d|https?:\/\/)|:?\s+[A-Z][A-Z0-9]{1,7}-[1-9])/gi,
         `$1${ZERO_WIDTH_SPACE}`,
       )
   );

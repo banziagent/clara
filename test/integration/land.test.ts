@@ -12,6 +12,7 @@ import { land, planLanding } from '../../library/conductor/land.js';
 import { worktreeFolder } from '../../library/conductor/worktree.js';
 import { type ClaraError, isClaraError } from '../../library/errors.js';
 import { loadLog } from '../../library/log/log.js';
+import { idsClosed } from '../../library/rules/sync.js';
 import { AGENT, BY, landingRepo, RUN_BRANCH } from '../helpers/landing.js';
 
 function git(cwd: string, ...args: string[]): string {
@@ -92,6 +93,26 @@ describe('on_approve pr', { timeout: 60_000 }, () => {
       why: 'It has a pull request already: https://github.com/acme/app/pull/7',
       expected: true,
     });
+  });
+
+  it("closes no other ticket with the ticket's title, whether it lands as a pull request or a merge", async () => {
+    const title = 'Sign in, which fixes APP-2 too';
+    const pr = await landingRepo({ title });
+    const plan = await planLanding(pr.optionsFor());
+    await pr.approve();
+    await land(pr.optionsFor(), plan);
+    const titled = pr.calls()[1]?.args[(pr.calls()[1]?.args.indexOf('--title') as number) + 1];
+    // GitHub makes the title a squash merge's subject, which sync reads (D-129).
+    expect(titled).toBe('APP-1: Sign in, which fixes\u200b APP-2 too');
+    expect(idsClosed(titled as string, 'APP')).toEqual([]);
+
+    const merged = await landingRepo({ title, onApprove: 'merge' });
+    const planned = await planLanding(merged.optionsFor());
+    await merged.approve();
+    await land(merged.optionsFor(), planned);
+    const subject = git(merged.root, 'log', '-1', '--format=%s');
+    expect(subject.replaceAll('\u200b', '')).toBe(`Merge APP-1: ${title}`);
+    expect(idsClosed(subject, 'APP')).toEqual([]);
   });
 
   it('takes the pull request gh says is already open for the branch', async () => {

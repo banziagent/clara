@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { defuse, pullRequestBody } from '../../../library/conductor/land.js';
 import type { TicketReview } from '../../../library/ops/context.js';
+import { idsClosed } from '../../../library/rules/sync.js';
 
 const ZWSP = '​';
 
@@ -45,6 +46,24 @@ describe('defuse', () => {
     expect(defuse('It fixes the bug in #12 and the prefix #3.')).toBe(
       'It fixes the bug in #12 and the prefix #3.',
     );
+  });
+
+  it("stops every keyword sync would read as closing another of the board's tickets", () => {
+    const closing = [
+      'Follow-up that fixes APP-3 edge case',
+      'closes: APP-3',
+      'Resolved APP-3',
+      'it_fixes APP-3',
+      'fixes\nAPP-3',
+      'see (fixed  APP-3)',
+    ];
+    for (const text of closing) {
+      const safe = defuse(text);
+      expect(idsClosed(safe, 'APP'), text).toEqual([]);
+      expect(safe.replaceAll(ZWSP, ''), text).toBe(text);
+    }
+    expect(idsClosed(closing[0] as string, 'APP')).toEqual(['APP-3']);
+    expect(defuse('Fix the APP-3 crash, after APP-2')).toBe('Fix the APP-3 crash, after APP-2');
   });
 });
 
