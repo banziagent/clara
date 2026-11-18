@@ -3,12 +3,13 @@
  * file in the repository. The active sprint's progress, a named sprint's, or, with no sprint
  * running, how many tickets are open.
  */
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fail, isClaraError } from '../library/errors.js';
 import { type Badge, badgeSvg, openBadge, sprintBadge } from '../library/export/badge.js';
 import type { Sprint, Ticket } from '../library/model/types.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
+import { insideRoot, writePlain } from './inside.js';
 import type { Context } from './run.js';
 
 type Custom = (context: Context, input: Record<string, unknown>) => Promise<number>;
@@ -35,8 +36,11 @@ export async function makeBadge(context: Context, id: string | undefined): Promi
   }
 }
 
-/** Where `--out` points, which must be inside the repository: Clara writes nowhere else. */
-function outPath(context: Context, out: string): string {
+/**
+ * Where `--out` points, which must be inside the repository, links followed: Clara writes
+ * nowhere else.
+ */
+async function outPath(context: Context, out: string): Promise<string> {
   const path = resolve(context.io.cwd, out);
   const inside = relative(context.place.root, path);
   if (inside === '') {
@@ -46,7 +50,11 @@ function outPath(context: Context, out: string): string {
       'Name a file, such as docs/badge.svg.',
     );
   }
-  if (inside.startsWith('..') || isAbsolute(inside)) {
+  if (
+    inside.startsWith('..') ||
+    isAbsolute(inside) ||
+    !(await insideRoot(path, context.place.root))
+  ) {
     throw fail(
       'INVALID_PATH',
       `${out} is outside the repository at ${context.place.root}.`,
@@ -60,12 +68,12 @@ function outPath(context: Context, out: string): string {
 }
 
 export const badge: Custom = async (context, input) => {
-  const out = typeof input.out === 'string' ? outPath(context, input.out) : undefined;
+  const out = typeof input.out === 'string' ? await outPath(context, input.out) : undefined;
   const made = await makeBadge(context, input.sprint as string | undefined);
   const svg = badgeSvg(made);
   if (out !== undefined) {
     await mkdir(dirname(out), { recursive: true });
-    await writeFile(out, svg, 'utf8');
+    await writePlain(out, svg, input.out as string);
   }
   if (context.globals.json) {
     context.json({ ...made, svg, ...(out !== undefined && { file: out }) });

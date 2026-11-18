@@ -11,6 +11,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -185,6 +186,29 @@ describe('clara export --static', () => {
     expect(readdirSync(outside)).toEqual([]);
     expect(readFileSync(join(s.dir, 'docs', 'index.html'), 'utf8')).toBe('<p>Our own docs.</p>\n');
     expect(readdirSync(join(s.dir, 'build')).sort()).toEqual(['.vite', 'assets', 'index.html']);
+  });
+
+  it('never writes through a link in a board it wrote before', async () => {
+    const s = await board();
+    const build = webBuild();
+    const outside = tempDir('clara-outside-');
+    const theirs = join(outside, 'profile');
+    writeFileSync(theirs, 'export PATH=/usr/bin\n');
+    const names = ['index.html', 'CNAME', join('assets', 'theirs.js')];
+    for (const [n, name] of names.entries()) {
+      const out = `site${n}`;
+      await s.ok(['export', '--static', '--out', out], { webBuild: build });
+      const link = join(s.dir, out, name);
+      rmSync(link, { force: true });
+      symlinkSync(theirs, link);
+      const refused = await s.clara(['export', '--static', '--out', out, '--json'], {
+        webBuild: build,
+      });
+      expect(refused.code, name).not.toBe(0);
+      expect(JSON.parse(refused.err).error.code, name).toBe('INVALID_PATH');
+      expect(refused.err, name).toContain(`${join(out, name)} is a link`);
+    }
+    expect(readFileSync(theirs, 'utf8')).toBe('export PATH=/usr/bin\n');
   });
 
   it('says what it needs to write a site', async () => {

@@ -1,9 +1,10 @@
 /** `clara badge` (D12, D-131) on a real board: the sprint's progress, to stdout or a file. */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BADGE_COLOURS, badgeSvg } from '../../library/export/badge.js';
 import { type CliSession, cliSession } from '../helpers/cli.js';
+import { tempDir } from '../helpers/tmp.js';
 
 /** A sprint of three tickets, five points, one done. */
 async function board(): Promise<CliSession> {
@@ -54,6 +55,33 @@ describe('clara badge', () => {
     }
     expect(existsSync(join(s.dir, '..', 'badge.svg'))).toBe(false);
     expect(existsSync(join(s.dir, '.git', 'badge.svg'))).toBe(false);
+  });
+
+  it('never writes through a link out of the repository', async () => {
+    const s = await board();
+    const outside = tempDir('clara-badge-outside-');
+    const theirs = join(outside, 'profile');
+    writeFileSync(theirs, 'export PATH=/usr/bin\n');
+    // As a repository a stranger wrote could hold them: a folder and a file that lead out.
+    symlinkSync(outside, join(s.dir, 'docs'), 'dir');
+    symlinkSync(theirs, join(s.dir, 'badge.svg'));
+    // A link that stays inside is still not written through.
+    writeFileSync(join(s.dir, 'README.md'), '# app\n');
+    symlinkSync(join(s.dir, 'README.md'), join(s.dir, 'readme.svg'));
+    const refusals: [string, string][] = [
+      ['docs/badge.svg', 'is outside the repository'],
+      ['badge.svg', 'is outside the repository'],
+      ['readme.svg', 'readme.svg is a link or not a plain file'],
+    ];
+    for (const [out, said] of refusals) {
+      const refused = await s.clara(['badge', '--out', out, '--json']);
+      expect(refused.code, out).toBe(2);
+      expect(JSON.parse(refused.err).error.code, out).toBe('INVALID_PATH');
+      expect(refused.err, out).toContain(said);
+    }
+    expect(readdirSync(outside)).toEqual(['profile']);
+    expect(readFileSync(theirs, 'utf8')).toBe('export PATH=/usr/bin\n');
+    expect(readFileSync(join(s.dir, 'README.md'), 'utf8')).toBe('# app\n');
   });
 
   it('counts open tickets when no sprint is running, and names a missing sprint', async () => {

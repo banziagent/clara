@@ -4,8 +4,8 @@
  * the board written into its page. Every reading the page shows is taken now, through the same
  * operations the server runs, so the site shows what `clara serve` would have shown.
  */
-import { cp, mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { cp, mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { join, relative, resolve, sep } from 'node:path';
 import { fail } from '../library/errors.js';
 import { type Ask, SNAPSHOT_ELEMENT, takeSnapshot } from '../library/export/snapshot.js';
 import { staticPage } from '../library/export/static.js';
@@ -16,26 +16,11 @@ import { execute, type Session } from '../library/ops/engine.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { VERSION } from '../library/version.js';
 import { findWebBuild } from '../server/assets.js';
+import { followed, insideRoot, refuseLinks, within, writePlain } from './inside.js';
 import { plural } from './print.js';
 import type { Context } from './run.js';
 
 type Custom = (context: Context, input: Record<string, unknown>) => Promise<number>;
-
-/** Whether `path` is `folder` or inside it. */
-function within(path: string, folder: string): boolean {
-  const inside = relative(folder, path);
-  return inside === '' || (!inside.startsWith('..') && !isAbsolute(inside));
-}
-
-/** The path with every link in the part of it that exists followed. */
-async function followed(path: string): Promise<string> {
-  try {
-    return await realpath(path);
-  } catch {
-    const parent = dirname(path);
-    return parent === path ? path : join(await followed(parent), relative(parent, path));
-  }
-}
 
 /**
  * Where `--out` points: a folder inside the repository, because Clara writes nowhere else, and
@@ -46,7 +31,7 @@ async function outFolder(context: Context, out: string, build: string): Promise<
   const root = context.place.root;
   const path = resolve(context.io.cwd, out);
   const real = await followed(path);
-  if (!within(path, root) || !within(real, await followed(root))) {
+  if (!(await insideRoot(path, root))) {
     throw fail(
       'INVALID_PATH',
       `${out} is outside the repository at ${root}.`,
@@ -165,6 +150,8 @@ export async function writeStaticBoard(context: Context, out: string): Promise<S
   const html = await readFile(join(build, 'index.html'), 'utf8');
   const config = (snapshot.board as { config: Config }).config;
   const page = staticPage(html, snapshot, `${config.name} · Clara`);
+  // A link in the folder, kept or not, could carry a write out of the repository.
+  await refuseLinks(folder, out);
   await makeRoom(folder, out);
   await mkdir(folder, { recursive: true });
   await cp(build, folder, {
@@ -172,7 +159,7 @@ export async function writeStaticBoard(context: Context, out: string): Promise<S
     // The build's own records stay with the build, as `clara serve` leaves them unserved.
     filter: (source) => relative(build, source).split(sep)[0] !== '.vite',
   });
-  await writeFile(join(folder, 'index.html'), page, 'utf8');
+  await writePlain(join(folder, 'index.html'), page, join(out, 'index.html'));
 
   const tickets = Object.keys(snapshot.answers).filter((key) => key.startsWith('ticket.get '));
   return {

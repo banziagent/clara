@@ -5,12 +5,12 @@
  * deploy, and only when it says `deploy` is true: Pages is on for the repository, publishing
  * from GitHub Actions, and the run is not for a pull request.
  */
-import { writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { isClaraError } from '../../library/errors.js';
 import { badgeSvg } from '../../library/export/badge.js';
 import { makeBadge } from '../badge.js';
 import { writeStaticBoard } from '../export.js';
+import { writePlain } from '../inside.js';
 import { plural } from '../print.js';
 import type { Context } from '../run.js';
 import { type ActionsRun, addSummary, annotation, setOutput } from './actions.js';
@@ -72,7 +72,7 @@ export async function publish(
   const out = typeof input.out === 'string' && input.out.trim() !== '' ? input.out : SITE_FOLDER;
   const site = await writeStaticBoard(context, out);
   const badge = await makeBadge(context, undefined);
-  await writeFile(join(site.folder, 'badge.svg'), badgeSvg(badge), 'utf8');
+  await writePlain(join(site.folder, 'badge.svg'), badgeSvg(badge), join(out, 'badge.svg'));
   const ready = await pagesReady(run);
 
   const folder = relative(context.place.root, site.folder).split('\\').join('/');
