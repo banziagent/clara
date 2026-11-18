@@ -13,6 +13,7 @@ ERROR_CODES
 EVENT_KINDS
 FINDING_CODES
 FORMAT_VERSION
+GITHUB_API
 HANDOFF_TITLE
 IDEA_PATH
 MAX_QUERY_DEPTH
@@ -86,6 +87,8 @@ fixedEnv
 formatActor
 formatQuery
 getSection
+gitHubCache
+gitHubStorage
 highestAllocated
 ideaGet
 ideaUpdate
@@ -94,9 +97,11 @@ insightsForecast
 insightsScorecard
 isAgentActor
 isAgentName
+isBranchName
 isClaraError
 isEmptyPatch
 isPersonName
+isRepoName
 isSafePath
 isSprintId
 isTicketId

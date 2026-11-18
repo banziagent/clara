@@ -133,6 +133,10 @@ describe('the other rules', () => {
     expect(status('NO_ASK')).toBe(404);
     expect(status('NO_PLAN')).toBe(404);
     expect(status('PERSON_ONLY')).toBe(403);
+    // The hosted board: who is signed in, what they may reach, and GitHub's quota.
+    expect(status('NOT_SIGNED_IN')).toBe(401);
+    expect(status('NO_ACCESS')).toBe(403);
+    expect(status('RATE_LIMITED')).toBe(429);
     expect(status('APPROVE_SELF')).toBe(409);
     expect(status('STALE_EDIT')).toBe(409);
     expect(status('CONFLICT')).toBe(409);

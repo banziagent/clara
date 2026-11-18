@@ -1940,6 +1940,9 @@ Every error has one of these codes, a message that says what happened, and a hin
 | `CONFLICT` | `error` | 1 | The board changed while the operation was running. |
 | `LOCKED` | `error` | 1 | Another Clara process is writing to the board. |
 | `STORAGE_ERROR` | `error` | 1 | The storage layer failed. |
+| `NOT_SIGNED_IN` | `error` | 1 | Nobody is signed in, or the sign-in has expired. |
+| `NO_ACCESS` | `error` | 1 | The signed-in account cannot reach the board. |
+| `RATE_LIMITED` | `error` | 1 | GitHub asked Clara to wait before asking again. |
 | `GIT_ERROR` | `error` | 1 | A git command failed. |
 | `GITHUB_ERROR` | `error` | 1 | GitHub's API refused the request or did not answer. |
 | `WEBHOOK_ERROR` | `error` | 1 | The webhook refused the message or did not answer. |

@@ -309,6 +309,18 @@ export {
 } from './ops/workflow.js';
 // The query language (docs/QUERY.md).
 export * from './query/index.js';
+export type {
+  GitHubCache,
+  GitHubStorage,
+  GitHubStorageOptions,
+} from './storage/github.js';
+export {
+  GITHUB_API,
+  gitHubCache,
+  gitHubStorage,
+  isBranchName,
+  isRepoName,
+} from './storage/github.js';
 // Storage: where a board's files live.
 export type { MemoryStorage } from './storage/memory.js';
 export { memoryLocalStore, memoryStorage } from './storage/memory.js';

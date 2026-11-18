@@ -171,6 +171,11 @@ export function statusOf(error: ClaraError): number {
     case 'NO_ASK':
     case 'NO_PLAN':
       return 404;
+    case 'NOT_SIGNED_IN':
+      return 401;
+    case 'RATE_LIMITED':
+      return 429;
+    case 'NO_ACCESS':
     case 'PERSON_ONLY':
     case 'AGENT_ONLY':
     case 'NOT_TRUSTED':
