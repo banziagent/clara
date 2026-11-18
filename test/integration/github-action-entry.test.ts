@@ -18,12 +18,16 @@ const action = parse(readFileSync(join(root, 'action', 'action.yml'), 'utf8')) a
 };
 const script = action.runs.steps.find((step) => step.id === 'clara')?.run as string;
 
-/** Writes a stand-in for `name` that logs its arguments, one call per line, as JSON. */
+/**
+ * Writes a stand-in for `name` that logs its arguments, one call per line, as JSON, and the
+ * GITHUB_TOKEN it was started with, or null, to `log` with `.tokens` after it.
+ */
 function standIn(bin: string, name: string, log: string): void {
   const path = join(bin, name);
+  const tokens = `${log}.tokens`;
   writeFileSync(
     path,
-    `#!${process.execPath}\nrequire('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify([${JSON.stringify(name)}, ...process.argv.slice(2)]) + '\\n');\n`,
+    `#!${process.execPath}\nconst fs = require('node:fs');\nfs.appendFileSync(${JSON.stringify(log)}, JSON.stringify([${JSON.stringify(name)}, ...process.argv.slice(2)]) + '\\n');\nfs.appendFileSync(${JSON.stringify(tokens)}, JSON.stringify(process.env.GITHUB_TOKEN ?? null) + '\\n');\n`,
   );
   chmodSync(path, 0o755);
 }
@@ -32,6 +36,8 @@ interface Ran {
   code: number | null;
   out: string;
   calls: string[][];
+  /** The GITHUB_TOKEN each stand-in was started with, or null. */
+  tokens: (string | null)[];
   workspace: string;
 }
 
@@ -70,6 +76,10 @@ function runAction(inputs: Record<string, string>): Ran {
       SINCE: values.since,
       OUT: values.out,
       MAX: values.max,
+      LAND: values.land,
+      // What the runner gives for the token input's default, github.token.
+      GITHUB_TOKEN: values.token?.startsWith('$') ? 'the-token' : values.token,
+      RUNNER_TEMP: '/runner/temp',
     },
   });
   const calls = existsSync(log)
@@ -78,7 +88,13 @@ function runAction(inputs: Record<string, string>): Ran {
         .filter((line) => line !== '')
         .map((line) => JSON.parse(line) as string[])
     : [];
-  return { code: result.status, out: `${result.stdout}${result.stderr}`, calls, workspace };
+  const tokens = existsSync(`${log}.tokens`)
+    ? readFileSync(`${log}.tokens`, 'utf8')
+        .split('\n')
+        .filter((line) => line !== '')
+        .map((line) => JSON.parse(line) as string | null)
+    : [];
+  return { code: result.status, out: `${result.stdout}${result.stderr}`, calls, tokens, workspace };
 }
 
 describe.skipIf(process.platform === 'win32')("the composite action's script", () => {
@@ -110,14 +126,36 @@ describe.skipIf(process.platform === 'win32')("the composite action's script", (
       '--out',
       '_site',
     ]);
-    expect(runAction({ mode: 'work' }).calls[0]?.slice(3)).toEqual(['github', 'action', 'work']);
-    expect(runAction({ mode: 'work', max: '3' }).calls[0]?.slice(3)).toEqual([
+  });
+
+  it('runs the agents with no token, and lands their work with it', () => {
+    const work = runAction({ mode: 'work', max: '3' });
+    expect(work.calls[0]?.slice(3)).toEqual([
       'github',
       'action',
       'work',
+      '--out',
+      '/runner/temp/clara-work',
       '--max',
       '3',
     ]);
+    expect(work.tokens).toEqual([null]);
+    expect(runAction({ mode: 'work' }).calls[0]?.slice(5)).toEqual([
+      'work',
+      '--out',
+      '/runner/temp/clara-work',
+    ]);
+    const land = runAction({ mode: 'work', land: '/runner/temp/clara-work', max: '3' });
+    expect(land.calls[0]?.slice(3)).toEqual([
+      'github',
+      'action',
+      'work',
+      '--land',
+      '/runner/temp/clara-work',
+    ]);
+    expect(land.tokens).toEqual(['the-token']);
+    // Every other mode has the token.
+    expect(runAction({ mode: 'sync' }).tokens).toEqual(['the-token']);
   });
 
   it('builds and runs the checkout itself for workspace', () => {

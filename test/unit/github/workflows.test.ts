@@ -18,6 +18,9 @@ import { PACKAGE_NAME, VERSION } from '../../../library/version.js';
 
 const root = resolve(import.meta.dirname, '../../..');
 
+/** A workflow expression, as written in YAML: `expression('github.token')`. */
+const expression = (inside: string): string => `$\{{ ${inside} }}`;
+
 interface Step {
   uses?: string;
   run?: string;
@@ -27,6 +30,7 @@ interface Step {
 }
 interface Job {
   'timeout-minutes'?: number;
+  needs?: string;
   permissions?: Record<string, string>;
   steps?: Step[];
   if?: string;
@@ -81,12 +85,15 @@ describe('the workflows clara github setup writes', () => {
         const runs = Object.values(workflow.jobs)
           .flatMap((job) => job.steps ?? [])
           .flatMap((step) => (step.run?.includes('npx') ? [step.run] : []));
-        expect(runs).toHaveLength(1);
-        expect(runs[0]).toMatch(
-          new RegExp(
-            `^npx --yes ${PACKAGE_NAME}@${VERSION.replaceAll('.', '\\.')} github action ${name}\\b`,
-          ),
-        );
+        // One run of Clara, but for work, whose agents and push are two jobs (D-137).
+        expect(runs).toHaveLength(name === 'work' ? 2 : 1);
+        for (const each of runs) {
+          expect(each).toMatch(
+            new RegExp(
+              `^npx --yes ${PACKAGE_NAME}@${VERSION.replaceAll('.', '\\.')} github action ${name}\\b`,
+            ),
+          );
+        }
       });
 
       it('pins every action to a commit', () => {
@@ -166,7 +173,40 @@ describe('the workflows clara github setup writes', () => {
     const work = templates.find(({ name }) => name === 'work')?.workflow as Workflow;
     const [look, ...rest] = work.jobs.work?.steps ?? [];
     expect(look?.run).toContain('::notice::Nothing was worked');
-    for (const step of rest) expect(step.if).toBe("steps.keys.outputs.found == 'true'");
+    for (const step of rest)
+      expect(step.if).toMatch(/^steps\.keys\.outputs\.found == 'true'( &&|$)/);
+  });
+
+  it('run the agents where no token can write, and push from a job that runs none (D-137)', () => {
+    const work = templates.find(({ name }) => name === 'work')?.workflow as Workflow;
+    const agents = work.jobs.work as Job;
+    const land = work.jobs.land as Job & { needs?: string };
+    expect(agents.permissions).toEqual({ contents: 'read' });
+    const agentSteps = agents.steps ?? [];
+    for (const step of agentSteps) {
+      expect(Object.keys(step.env ?? {})).not.toContain('GITHUB_TOKEN');
+      expect(Object.keys(step.env ?? {})).not.toContain('GH_TOKEN');
+      expect(JSON.stringify(step.with ?? {})).not.toContain('token');
+    }
+    const run = agentSteps.find((step) => step.run?.includes('github action work'));
+    expect(run?.run).toContain('--out "$RUNNER_TEMP/clara-work"');
+    const upload = agentSteps.find((step) => step.uses?.startsWith('actions/upload-artifact@'));
+    expect(upload?.with?.path).toBe(`${expression('runner.temp')}/clara-work`);
+
+    expect(land.needs).toBe('work');
+    expect(land.if).toBe("needs.work.outputs.land == 'true'");
+    expect(land.permissions).toEqual({ contents: 'write', 'pull-requests': 'write' });
+    const landSteps = land.steps ?? [];
+    // No agent is installed or keyed here, and no secret reaches it.
+    expect(JSON.stringify(landSteps)).not.toMatch(/secrets\.|npm install|claude-code|codex/);
+    const download = landSteps.find((step) => step.uses?.startsWith('actions/download-artifact@'));
+    expect(download?.with).toEqual({
+      name: 'clara-work',
+      path: `${expression('runner.temp')}/clara-work`,
+    });
+    const push = landSteps.find((step) => step.run?.includes('github action work'));
+    expect(push?.run).toMatch(/ --land "\$RUNNER_TEMP\/clara-work"$/);
+    expect(push?.env).toEqual({ GITHUB_TOKEN: expression('github.token') });
   });
 
   it('publish after a sync only when the sync passed, on a push or by hand', () => {

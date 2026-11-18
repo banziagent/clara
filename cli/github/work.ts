@@ -1,31 +1,35 @@
 /**
- * The Action's `work` mode (D8, D12, D-133): the Actions runtime. On a schedule, by hand or on
- * a push to the base branch, it runs `clara work --once` for the tickets of agents whose
- * profile says `runtime: actions`. Each ticket handed in has its branch pushed and a pull
- * request opened whose title says `(closes APP-12)`, so merging it marks the ticket done by
- * the merge rules; then the board's changes are committed and pushed.
+ * The Action's `work` mode (D8, D12, D-133, D-137): the Actions runtime, in two jobs.
  *
- * What it trusts, and what it keeps from the agents:
+ * The first, `work --out <folder>`, runs `clara work --once` for the tickets of agents whose
+ * profile says `runtime: actions`, on a schedule, by hand or on a push to the base branch. It
+ * holds no token that can write: an agent shares its machine, and a process there can read
+ * every other one's environment. It commits the board's changes on the commit it began from and
+ * leaves that commit and each handed-in ticket's branch in the folder (`handoff.ts`), which the
+ * workflow passes to the second job.
+ *
+ * The second, `work --land <folder>` (`land.ts`), runs no agent. It checks what the first left
+ * as a stranger's, pushes each branch, opens a pull request whose title says `(closes APP-12)`,
+ * so merging it marks the ticket done, and pushes the board.
+ *
+ * What the first trusts, and what it keeps from the agents:
  *
  * - It trusts the board's commands without asking, as no person is there to ask. The workflow
  *   runs only what the base branch holds, which only those who may push to it can change, and
  *   it never runs for a pull request, so no one else's commands run.
- * - The GitHub token never reaches an agent. The checkout must not keep it in git's
- *   configuration, and it is taken out of the environment the agents and the checks start
- *   with (CREDENTIAL_VARIABLES). Clara gives it to git and gh only for its own push and pull
- *   request, in that call's environment alone.
+ * - It refuses a token, and a checkout that kept one in git's configuration. The variables that
+ *   hand out the runner's own credentials are taken out of the agents' environment.
  * - The agent's own key comes from a repository secret the workflow passes on. Without it the
  *   agent is unavailable, its tickets are skipped with a notice, and the run is green.
  */
 
+import { resolve } from 'node:path';
 import { EXPERIMENTAL } from '../../library/conductor/adapter.js';
 import { builtInAdapters } from '../../library/conductor/adapters/index.js';
-import { openTicketPullRequest } from '../../library/conductor/land.js';
-import { redact } from '../../library/conductor/redact.js';
 import { runStore } from '../../library/conductor/runs.js';
 import { trustStore } from '../../library/conductor/trust.js';
 import { planWork, work } from '../../library/conductor/work.js';
-import { fail, isClaraError } from '../../library/errors.js';
+import { fail } from '../../library/errors.js';
 import { runGit } from '../../library/git/exec.js';
 import { boardName } from '../../library/model/ids.js';
 import { ENDED } from '../../library/model/outcomes.js';
@@ -35,26 +39,28 @@ import { ticketReview } from '../../library/ops/context.js';
 import { execute } from '../../library/ops/engine.js';
 import { loadBoard } from '../../library/ops/load.js';
 import { boardCommands } from '../gates.js';
+import { followed, within } from '../inside.js';
 import { plural } from '../print.js';
 import type { Context } from '../run.js';
+import { runSync } from '../sync.js';
 import { noticeLines } from '../work.js';
 import {
   type ActionsRun,
   addSummary,
   annotation,
+  botIdentity,
   CREDENTIAL_VARIABLES,
-  gitCredentials,
   refBranch,
   setOutput,
 } from './actions.js';
+import { type Handoff, writeHandoff } from './handoff.js';
 import { markdownCode, markdownText } from './markdown.js';
-import { syncAndPush } from './sync.js';
 
 /**
  * The events work runs for. Never `pull_request` or `pull_request_target`: a pull request's
  * board is someone else's until it is merged, and agents run only what the base branch holds.
  */
-const EVENTS = new Set(['schedule', 'workflow_dispatch', 'push']);
+export const EVENTS = new Set(['schedule', 'workflow_dispatch', 'push']);
 
 /** The environment without anything that hands out a credential. */
 export function withoutCredentials(
@@ -66,20 +72,9 @@ export function withoutCredentials(
 }
 
 /** Whether the checkout keeps a token in git's configuration, as actions/checkout does by default. */
-function keptCredentials(root: string): boolean {
+export function keptCredentials(root: string): boolean {
   const ran = runGit(root, ['config', '--includes', '--get-regexp', '^http\\..*\\.extraheader$']);
   return ran.ok && ran.stdout.trim() !== '';
-}
-
-interface Opened {
-  id: string;
-  url: string;
-  existed: boolean;
-}
-
-interface NotOpened {
-  id: string;
-  message: string;
 }
 
 function maxOf(input: Record<string, unknown>): number | undefined {
@@ -91,19 +86,47 @@ function maxOf(input: Record<string, unknown>): number | undefined {
   return max;
 }
 
+/**
+ * The folder the work is left in for the land job. It is outside the repository, where no agent
+ * works and no commit can take it, such as `$RUNNER_TEMP/clara-work`.
+ */
+async function outFolder(context: Context, input: Record<string, unknown>): Promise<string> {
+  if (typeof input.out !== 'string' || input.out === '') {
+    throw fail(
+      'INVALID_INPUT',
+      'work needs --out, the folder to leave the work in for the land job.',
+      'Write --out "$RUNNER_TEMP/clara-work", as the workflow `clara github setup` writes does.',
+    );
+  }
+  const out = resolve(context.io.cwd, input.out);
+  const root = context.place.root;
+  // Inside as written, or once its links are followed.
+  if (within(out, root) || within(await followed(out), await followed(root))) {
+    throw fail(
+      'INVALID_PATH',
+      `${input.out} is inside the repository, where the agents work.`,
+      'Write --out "$RUNNER_TEMP/clara-work".',
+    );
+  }
+  return out;
+}
+
 export async function workMode(
   context: Context,
   run: ActionsRun,
   input: Record<string, unknown>,
 ): Promise<number> {
+  if (input.land !== undefined) return (await import('./land.js')).landMode(context, run, input);
   const root = context.place.root;
   const json = context.globals.json;
   const max = maxOf(input);
+  const out = await outFolder(context, input);
   const say = (lines: string[]) => {
     if (!json && lines.length > 0) context.out(lines);
   };
-  const skip = (why: string, shown: string = why): number => {
-    for (const name of ['handed_in', 'opened', 'committed']) setOutput(run, name, '');
+  const skip = (why: string): number => {
+    setOutput(run, 'handed_in', '');
+    setOutput(run, 'land', 'false');
     addSummary(run, ['### Clara work', '', markdownText(why)].join('\n'));
     if (json) {
       context.json({
@@ -111,12 +134,12 @@ export async function workMode(
         why,
         runs: [],
         skipped: [],
-        pull_requests: [],
-        not_opened: [],
-        committed: null,
+        handed_in: [],
+        board: null,
+        out: null,
       });
     } else {
-      context.out([shown]);
+      context.out([why]);
     }
     return 0;
   };
@@ -141,11 +164,14 @@ export async function workMode(
       'Check out with `persist-credentials: false`, as the workflow `clara github setup` writes does. Clara gives git the token for its own pushes only.',
     );
   }
-  if (run.token === undefined) {
-    const why =
-      'Nothing was worked: the run has no token to push the work and open its pull requests with.';
-    return skip(why, annotation('notice', `${why} Pass one in the action's \`token\` input.`));
+  if (run.tokens.length > 0) {
+    throw fail(
+      'INVALID_INPUT',
+      `The job that runs the agents was given a token in ${run.tokens.join(' and ')}, which any agent could read.`,
+      'Give GITHUB_TOKEN to the land job alone, as the workflow `clara github setup` writes does, and give this job `contents: read`.',
+    );
   }
+  const start = runGit(root, ['rev-parse', 'HEAD']).stdout.trim();
 
   const adapters = context.io.agents?.() ?? builtInAdapters();
   const clock = session.env.clock;
@@ -222,18 +248,13 @@ export async function workMode(
   });
   ended = true;
 
-  // Each ticket handed in gets its pull request, unless a reviewer sent it back or it has one.
+  // Each ticket handed in goes to the land job, unless a reviewer sent it back or it has its
+  // pull request already.
   const worked = result.runs.filter((each) => each.purpose !== 'review');
   const handedIn = [
     ...new Set(worked.filter((each) => each.outcome === 'review').map((each) => each.ticket)),
   ];
-  const opened: Opened[] = [];
-  const notOpened: NotOpened[] = [];
-  const ghEnv: Record<string, string | undefined> = {
-    ...env,
-    GH_TOKEN: run.token,
-    GH_HOST: new URL(run.server).host,
-  };
+  const tickets: Handoff['tickets'] = [];
   for (const id of handedIn) {
     const review = (await execute(ticketReview, session, by, { id })).value;
     const { ticket } = review;
@@ -245,37 +266,18 @@ export async function workMode(
     }
     if (!(ticket.status === 'in_review' || ticket.status === 'done')) continue;
     if (commit === undefined || branch === undefined) continue;
-    try {
-      const pr = await openTicketPullRequest({
-        root,
-        session,
-        env: ghEnv,
-        by,
-        ...(context.io.gh !== undefined && { gh: context.io.gh() }),
-        id,
-        branch,
-        commit,
-        base,
-        again: 'The next run opens it, or open it by hand from the branch.',
-        pushEnv: gitCredentials(run),
-        closes: true,
-      });
-      opened.push({ id, ...pr });
-      say([`${id}: ${pr.existed ? 'its pull request was open already' : 'opened'} ${pr.url}`]);
-    } catch (error) {
-      if (!isClaraError(error)) throw error;
-      const message = redact(error.message, ghEnv);
-      notOpened.push({ id, message });
-      say([annotation('error', `${id}'s pull request was not opened: ${message}`)]);
-    }
+    tickets.push({ id, branch, commit });
   }
 
-  const { outcome } = await syncAndPush(context, run, (line) => say([line]), 'keep');
+  // The board's changes are committed here, on the commit the work began from, and pushed by
+  // the land job, which holds the token this one never has.
+  const { committed } = await runSync(context, { pull: false, push: false }, botIdentity());
+  const land = committed !== null || tickets.length > 0;
+  if (land) await writeHandoff(root, out, { format: 1, base: start, board: committed, tickets });
 
-  setOutput(run, 'handed_in', handedIn.join(' '));
-  setOutput(run, 'opened', opened.map((each) => each.url).join(' '));
-  setOutput(run, 'committed', outcome.committed ?? '');
-  addSummary(run, summary(worked, result.skipped, opened, notOpened, outcome.committed, base));
+  setOutput(run, 'handed_in', tickets.map((each) => each.id).join(' '));
+  setOutput(run, 'land', String(land));
+  addSummary(run, summary(worked, result.skipped, tickets, committed));
 
   if (json) {
     context.json({
@@ -291,59 +293,52 @@ export async function workMode(
         cost_usd: each.usage.cost_usd,
       })),
       skipped: result.skipped,
-      pull_requests: opened,
-      not_opened: notOpened,
-      committed: outcome.committed,
+      handed_in: tickets,
+      board: committed,
+      out: land ? out : null,
     });
   } else {
     const lines = [
-      `${plural(worked.length, 'run')}, ${plural(handedIn.length, 'ticket')} handed in, ${plural(opened.length, 'pull request')} opened.`,
+      `${plural(worked.length, 'run')}, ${plural(tickets.length, 'ticket')} handed in.`,
     ];
-    if (outcome.committed !== null) {
-      lines.push(
-        `Committed the board as ${outcome.committed.slice(0, 7)} and pushed it to ${base}.`,
-      );
+    if (land) {
+      const what = [
+        ...(committed === null ? [] : [`the board as ${committed.slice(0, 7)}`]),
+        ...(tickets.length === 0 ? [] : [plural(tickets.length, 'branch', 'branches')]),
+      ];
+      lines.push(`Left ${what.join(' and ')} in ${out}, for the land job to push.`);
+    } else {
+      lines.push('Nothing to land: no ticket was handed in, and the board is as it was.');
     }
     context.out(lines);
   }
-  // A run that failed is the board's to show; a pull request that could not be opened is work
-  // handed in and stranded, which someone has to see.
-  return notOpened.length === 0 ? 0 : 1;
+  return 0;
 }
 
 function summary(
   runs: RunRecord[],
   skipped: { ticket: string; code: string; message: string }[],
-  opened: Opened[],
-  notOpened: NotOpened[],
+  tickets: Handoff['tickets'],
   committed: string | null,
-  base: string,
 ): string {
   const lines = ['### Clara work', ''];
   if (runs.length === 0) lines.push('No agent was started.');
   for (const each of runs) {
-    const pr = opened.find((entry) => entry.id === each.ticket);
     const outcome = ENDED[each.outcome ?? 'crashed'];
-    const said = pr === undefined ? '' : `: ${pr.url}`;
     const why =
       each.outcome === 'review' || each.reason === null ? '' : `: ${markdownText(each.reason)}`;
     lines.push(
-      `- ${markdownCode(each.ticket)} ${markdownText(outcome)} by ${markdownCode(`agent:${each.agent}`)}${said}${why}`,
-    );
-  }
-  for (const each of notOpened) {
-    lines.push(
-      `- ${markdownCode(each.id)}'s pull request was not opened: ${markdownText(each.message)}`,
+      `- ${markdownCode(each.ticket)} ${markdownText(outcome)} by ${markdownCode(`agent:${each.agent}`)}${why}`,
     );
   }
   for (const each of skipped) {
     if (each.code === 'OTHER_RUNTIME') continue;
     lines.push(`- ${markdownCode(each.ticket)} was not worked: ${markdownText(each.message)}`);
   }
-  if (committed !== null) {
+  if (committed !== null || tickets.length > 0) {
     lines.push(
       '',
-      `Committed the board as ${markdownCode(committed.slice(0, 7))} and pushed it to ${markdownCode(base)}.`,
+      `The land job pushes ${tickets.length === 0 ? 'the board' : `the board and ${plural(tickets.length, 'branch', 'branches')}`}, and opens the pull requests.`,
     );
   }
   return lines.join('\n');

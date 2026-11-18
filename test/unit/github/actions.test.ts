@@ -39,6 +39,7 @@ describe('actionsRun', () => {
       ref: 'refs/pull/7/merge',
       actor: 'ada',
       token: RUN.GITHUB_TOKEN,
+      tokens: ['GITHUB_TOKEN'],
       summary: undefined,
       output: undefined,
     });

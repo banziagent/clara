@@ -23,6 +23,14 @@ export const ACTIONS_BOT = {
  * environment as it starts, and the work mode out of each agent's too, so an agent, and anything
  * it runs, has none of them.
  */
+/** The variables git, gh and the Action read a token to GitHub from. */
+const TOKEN_VARIABLES = [
+  'GITHUB_TOKEN',
+  'GH_TOKEN',
+  'GH_ENTERPRISE_TOKEN',
+  'GITHUB_ENTERPRISE_TOKEN',
+];
+
 export const CREDENTIAL_VARIABLES = [
   'GITHUB_TOKEN',
   'GH_TOKEN',
@@ -53,6 +61,8 @@ export interface ActionsRun {
   actor: string | undefined;
   /** The Action's token, from its `token` input. */
   token: string | undefined;
+  /** Which of the variables that give git or gh a token to GitHub were set. */
+  tokens: string[];
   /** The file a step's summary is added to. */
   summary: string | undefined;
   /** The file a step's outputs are added to. */
@@ -91,6 +101,7 @@ export function actionsRun(env: Record<string, string | undefined>): ActionsRun 
     ref: set(env.GITHUB_REF),
     actor: set(env.GITHUB_TRIGGERING_ACTOR) ?? set(env.GITHUB_ACTOR),
     token: set(env.GITHUB_TOKEN),
+    tokens: TOKEN_VARIABLES.filter((name) => set(env[name]) !== undefined),
     summary: set(env.GITHUB_STEP_SUMMARY),
     output: set(env.GITHUB_OUTPUT),
   };

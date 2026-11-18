@@ -1,20 +1,23 @@
 # Written by `clara github setup` from Clara __CLARA_VERSION__.
 #
 # Every hour, and when started by hand, Clara works the tickets of agents whose profile says
-# `runtime: actions`, as `clara work --once` does on a machine. Each ticket handed in has its
-# branch pushed and a pull request opened whose title says `(closes APP-12)`, so merging it marks
-# the ticket done. The board is committed and pushed after. It runs only what the base branch
+# `runtime: actions`, as `clara work --once` does on a machine. It runs only what the base branch
 # holds, never a pull request's code.
 #
 # Each agent uses its vendor's key from a repository secret, the way the vendor documents for CI:
 # ANTHROPIC_API_KEY for Claude Code, OPENAI_API_KEY for Codex, GEMINI_API_KEY for Gemini CLI.
 # Without any of them, the run says so and passes. Agent runs are billed by their vendor.
 #
-# The agents never see the workflow's token: the checkout does not keep it, and Clara takes it
-# out of their environment, using it only for its own push and pull requests. For Clara to open
-# pull requests, the repository's Settings > Actions > General must allow GitHub Actions to create
-# them. A pull request opened with the workflow's token starts no other workflow; to have CI run
-# on it, pass a GitHub App's token as GITHUB_TOKEN instead.
+# It runs in two jobs, so no agent can reach a token that writes to the repository. The first
+# runs the agents with only `contents: read` and no token in its environment, and leaves what
+# they did, the board's changes and each ticket's branch, as an artifact kept for a day. The
+# second runs no agent: it checks that artifact as a stranger's, since an agent could have
+# written it, pushes each branch, opens a pull request whose title says `(closes APP-12)`, so
+# merging it marks the ticket done, and pushes the board.
+#
+# For Clara to open pull requests, the repository's Settings > Actions > General must allow
+# GitHub Actions to create them. A pull request opened with the workflow's token starts no other
+# workflow; to have CI run on it, pass a GitHub App's token as GITHUB_TOKEN in the land job.
 
 name: Clara work
 
@@ -41,8 +44,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+    outputs:
+      land: ${{ steps.work.outputs.land }}
     steps:
       - name: Look for an agent's key
         id: keys
@@ -82,11 +86,46 @@ jobs:
           if [ "$GEMINI" = true ]; then set -- "$@" @google/gemini-cli; fi
           npm install --global --no-fund --no-audit "$@"
       - name: Run Clara's work mode
+        id: work
         if: steps.keys.outputs.found == 'true'
+        # No GITHUB_TOKEN: any agent could read it here. The land job pushes.
         env:
-          GITHUB_TOKEN: ${{ github.token }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           MAX: ${{ inputs.max || 1 }}
-        run: npx --yes __CLARA_PACKAGE__@__CLARA_VERSION__ github action work --max "$MAX"
+        run: npx --yes __CLARA_PACKAGE__@__CLARA_VERSION__ github action work --max "$MAX" --out "$RUNNER_TEMP/clara-work"
+      - name: Keep the work for the land job
+        if: steps.keys.outputs.found == 'true' && steps.work.outputs.land == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: clara-work
+          path: ${{ runner.temp }}/clara-work
+          if-no-files-found: error
+          retention-days: 1
+
+  land:
+    name: Push the work and open its pull requests
+    needs: work
+    if: needs.work.outputs.land == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: clara-work
+          path: ${{ runner.temp }}/clara-work
+      - name: Push the work
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npx --yes __CLARA_PACKAGE__@__CLARA_VERSION__ github action work --land "$RUNNER_TEMP/clara-work"

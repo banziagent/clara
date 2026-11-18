@@ -49,7 +49,7 @@ accounts of its own, so there is no service to attack.
 | [Supply chain](#supply-chain) | Built. Publishing is a person's step. | `package.json`, `package-lock.json`, `.github/workflows/` | `test/security/supply-chain.test.ts`, `scripts/pack-smoke.mjs` |
 | [Privacy](#privacy) | Built | the whole package | `test/security/privacy.test.ts` |
 | [Local server](#local-server) | Built | `server/http.ts`, `server/app.ts`, `server/index.ts`, `cli/serve.ts` | `test/security/server.test.ts`, `test/unit/server/http.test.ts`, `test/integration/server.test.ts`, `test/integration/cli-serve.test.ts` |
-| [Tokens](#tokens) | Not built (M7, M8) | | |
+| [Tokens](#tokens) | GitHub's built (M7); the hosted app's not built (M8) | `cli/github/actions.ts`, `cli/github/action.ts`, `cli/github/work.ts`, `cli/github/land.ts`, `cli/github/handoff.ts`, `templates/workflows/`, `action/action.yml` | `test/integration/github-work.test.ts`, `test/integration/github-sync.test.ts`, `test/integration/github-action-entry.test.ts`, `test/unit/github/workflows.test.ts` |
 
 "Built" means the behaviour exists, has a test under `test/security/` (or the one named), and
 runs in `npm run ci` on every change.
@@ -672,5 +672,32 @@ runs the command on a real port, from the printed link to Ctrl-C.
 
 ## Tokens
 
-Not built (M7 for GitHub, M8 for the hosted app). Tokens will never be logged, never put in a
-URL, and never stored on a server.
+**GitHub's, in the Action (M7).** The Action's token reaches Clara as `GITHUB_TOKEN`, and Clara
+takes it and the runner's other credentials out of its own environment at once, so nothing it
+starts, git and the hooks git runs among them, inherits them. It gives the token to git and gh
+only for the calls that reach GitHub, each in that call's environment: git as an
+`http.extraheader`, gh as `GH_TOKEN`. It is never logged, never put in a URL, and taken out of
+any error before it is shown.
+
+`work` runs agents, which a ticket's text can talk into anything, and a process on the runner
+can read every other one's environment. So it runs in two jobs (D-137):
+
+- The agents' job has `contents: read` and no token in any step that runs Clara. Clara refuses
+  to run it with a token in `GITHUB_TOKEN`, `GH_TOKEN` or their Enterprise forms, or with a
+  checkout that kept one in git's configuration. It leaves the board's commit and each branch
+  handed in as a git bundle and a manifest, uploaded as an artifact kept for a day.
+- The land job runs no agent and installs none, and holds `contents: write` and
+  `pull-requests: write`. It reads the artifact as a stranger's: the manifest must parse and
+  name nothing twice; the work must have begun at the commit it checked out; git checks every
+  object it takes from the bundle; the board's commit must be one commit on that one, changing
+  only plain files among the board's records (tickets, archive, sprints, releases, activity,
+  views, playbooks, docs, the idea), never `config.json`, an agent's profile, `.gitignore`,
+  `.gitattributes` or anything outside `.clara`; each branch must be the one Clara names for its
+  ticket, with a commit after the base. Nothing is pushed until all of it passes.
+
+What the agents' job can still do: write records a person reads in the board's history, and
+push branches whose pull requests a person reviews, which is what it is for. Its artifact token
+lasts for the job.
+
+**The hosted app's (M8).** Not built. Tokens will never be logged, never put in a URL, and never
+stored on a server.

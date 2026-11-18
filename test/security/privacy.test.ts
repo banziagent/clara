@@ -291,11 +291,17 @@ describe('what the source can reach (D15)', () => {
       join('cli', 'sync.ts'),
       join('library', 'git', 'history.ts'),
     ];
+    // The work mode's two jobs (D-137): the agents' job bundles its work, and the land job,
+    // which runs no agent, takes it from the bundle and pushes.
+    const handoff = join('cli', 'github', 'handoff.ts');
+    const land = join('cli', 'github', 'land.ts');
     expect(runners.sort()).toEqual(
       [
         join('library', 'git', 'branch.ts'),
         join('library', 'git', 'worktree.ts'),
         ...syncing,
+        handoff,
+        land,
       ].sort(),
     );
     // Linking and merge means done (D12): reading the history, committing the board, and the
@@ -325,6 +331,27 @@ describe('what the source can reach (D15)', () => {
       for (const command of called.filter((each) => each !== 'pull' && each !== 'push')) {
         expect(SYNC_LOCAL, `${path}: ${command}`).toContain(command);
       }
+    }
+    // The handoff names commits and bundles them into a file, and reaches no remote.
+    expect(new Set(syncCalled(text(handoff)))).toEqual(new Set(['update-ref', 'bundle']));
+    expect(text(handoff).match(/\brunGit\(/g)?.length).toBe(syncCalled(text(handoff)).length);
+    // The land job names every command in place. It reaches the remote by one fetch of the base
+    // branch and two pushes, the board to the base branch or to a branch of its own; its other
+    // fetch reads the bundle, a file. Each branch is pushed by pushBranch, through landing.
+    const landing = text(land);
+    const landCalled = syncCalled(landing);
+    expect(landing.match(/\brunGit\(/g)?.length).toBe(landCalled.length);
+    expect(landCalled.filter((command) => command === 'push')).toHaveLength(2);
+    expect(landCalled.filter((command) => command === 'fetch')).toHaveLength(2);
+    expect(landing).toMatch(
+      /'fetch',\s*'--quiet',\s*'--no-tags',\s*'--no-write-fetch-head',\s*bundle,/,
+    );
+    expect(landing.match(/\bREMOTE\b/g)?.length).toBe(4);
+    for (const command of landCalled) {
+      expect(
+        new Set([...SYNC_LOCAL, 'restore', 'check-ref-format', 'rebase', 'fetch', 'push']),
+        `${land}: ${command}`,
+      ).toContain(command);
     }
     expect(text(join('cli', 'sync.ts'))).toMatch(
       /function git\(\s*root: string,\s*args: readonly string\[\],[\s\S]*?return runGit\(root, args,/,

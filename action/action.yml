@@ -8,6 +8,12 @@
 #       mode: sync
 #
 # The workflows `clara github setup` writes run the same command from npm instead.
+#
+# `work` runs in two jobs, as the workflow `clara github setup work` writes does (D-137). In the
+# first, with `contents: read`, the action runs the agents with no token and leaves their work
+# in `${{ runner.temp }}/clara-work`; upload that folder with actions/upload-artifact when the
+# `land` output is `true`. In the second, which runs no agent, download it and pass its path as
+# `land`: the action checks it, pushes it and opens the pull requests.
 
 name: Clara
 description: Validate pull requests, sync the board, work agents' tickets, publish the board or post a digest.
@@ -47,6 +53,12 @@ inputs:
     description: 'work: at most this many runs at once. Empty takes conductor.max_parallel.'
     required: false
     default: ''
+  land:
+    description: >-
+      work: the folder holding what the agents' job left, to push it and open its pull requests.
+      Empty runs the agents, with no token.
+    required: false
+    default: ''
   node-version:
     description: The Node.js version to run Clara on.
     required: false
@@ -60,7 +72,7 @@ outputs:
     description: "validate: how many errors the doctor found."
     value: ${{ steps.clara.outputs.errors }}
   committed:
-    description: 'sync and work: the commit the board was saved in, if any.'
+    description: 'sync and work with land: the commit the board was pushed in, if any.'
     value: ${{ steps.clara.outputs.committed }}
   closed:
     description: 'sync: the tickets marked done.'
@@ -69,8 +81,11 @@ outputs:
     description: 'work: the tickets handed in.'
     value: ${{ steps.clara.outputs.handed_in }}
   opened:
-    description: "work: the pull requests opened."
+    description: "work with land: the pull requests opened."
     value: ${{ steps.clara.outputs.opened }}
+  land:
+    description: "work: true when the agents left work in runner.temp/clara-work for the land job."
+    value: ${{ steps.clara.outputs.land }}
   deploy:
     description: 'publish: true when GitHub Pages takes the site.'
     value: ${{ steps.clara.outputs.deploy }}
@@ -99,6 +114,7 @@ runs:
         SINCE: ${{ inputs.since }}
         OUT: ${{ inputs.out }}
         MAX: ${{ inputs.max }}
+        LAND: ${{ inputs.land }}
       run: |
         case "$MODE" in
           validate|sync|work|publish|digest) ;;
@@ -108,7 +124,16 @@ runs:
         case "$MODE" in
           digest) set -- "$@" --digest "$DIGEST" --since "$SINCE" ;;
           publish) set -- "$@" --out "$OUT" ;;
-          work) if [ -n "$MAX" ]; then set -- "$@" --max "$MAX"; fi ;;
+          work)
+            if [ -n "$LAND" ]; then
+              set -- "$@" --land "$LAND"
+            else
+              # The agents run in this step: no token stays where they could read it.
+              unset GITHUB_TOKEN
+              set -- "$@" --out "$RUNNER_TEMP/clara-work"
+              if [ -n "$MAX" ]; then set -- "$@" --max "$MAX"; fi
+            fi
+            ;;
         esac
         if [ "$VERSION" = workspace ]; then
           npm ci --ignore-scripts --no-fund --no-audit

@@ -1106,14 +1106,20 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Git',
     summary: "Run a mode of Clara's GitHub Action, as its workflow does",
     description:
-      "What Clara's GitHub Action runs in a workflow, and nowhere else: it refuses to run outside GitHub Actions. `validate`, on a pull request, runs the doctor and finds the tickets merging it marks done, from the closing keywords in its title and its commits; it keeps one comment on the pull request up to date with both, marks each problem on its file, and fails only when the doctor finds an error. `sync`, on a push to the base branch, applies the merge rules as `clara sync` does, commits the board as the Actions bot and pushes it, syncing again if someone pushed first; it does nothing for its own commit, so it never starts itself again. `publish` builds the board as a static website with its badge, for the workflow's next steps to deploy to GitHub Pages when Pages is on. `digest` posts the standup or the sprint's summary to the webhook in the CLARA_WEBHOOK_URL secret, and posts nothing without one. `work`, on a schedule or by hand, works the tickets of agents whose profile says `runtime: actions` as `clara work --once` does, trusting the commands the base branch holds; it pushes each branch handed in and opens a pull request whose title says `(closes APP-12)`, then commits the board and pushes it. The agents never see the token: the checkout must not keep it, and it is taken out of their environment. It never runs for a pull request. Ticket titles and the doctor's words are escaped wherever they go, so the board can neither notify anyone nor add markup. The token is sent to GitHub in a header or to git in its environment, never anywhere else.",
+      "What Clara's GitHub Action runs in a workflow, and nowhere else: it refuses to run outside GitHub Actions. `validate`, on a pull request, runs the doctor and finds the tickets merging it marks done, from the closing keywords in its title and its commits; it keeps one comment on the pull request up to date with both, marks each problem on its file, and fails only when the doctor finds an error. `sync`, on a push to the base branch, applies the merge rules as `clara sync` does, commits the board as the Actions bot and pushes it, syncing again if someone pushed first; it does nothing for its own commit, so it never starts itself again. `publish` builds the board as a static website with its badge, for the workflow's next steps to deploy to GitHub Pages when Pages is on. `digest` posts the standup or the sprint's summary to the webhook in the CLARA_WEBHOOK_URL secret, and posts nothing without one. `work`, on a schedule or by hand, runs in two jobs. The first, `work --out <folder>`, works the tickets of agents whose profile says `runtime: actions` as `clara work --once` does, trusting the commands the base branch holds, and holds no token: it refuses one, and a checkout that kept one, as any agent could read it. It commits the board on the commit it began from and leaves that commit and each branch handed in in the folder. The second, `work --land <folder>`, runs no agent: it checks that the board's commit changes only the board's records and that each branch is the one Clara names for its ticket, pushes each branch and opens a pull request whose title says `(closes APP-12)`, then pushes the board, putting it on top of anyone who pushed first, or on a branch of its own for a person to merge when both changed the same ticket. Neither runs for a pull request. Ticket titles and the doctor's words are escaped wherever they go, so the board can neither notify anyone nor add markup. The token is sent to GitHub in a header or to git in its environment, never anywhere else.",
     args: [{ key: 'mode' }],
     flags: [
       {
         key: 'out',
         kind: 'text',
         description:
-          'publish: the folder to build the site into, inside the repository. Default _site.',
+          'publish: the folder to build the site into, inside the repository. Default _site. work: the folder to leave the work in for the land job, outside the repository.',
+      },
+      {
+        key: 'land',
+        kind: 'text',
+        description:
+          'work: push the work the first job left in this folder, and open its pull requests.',
       },
       {
         key: 'digest',

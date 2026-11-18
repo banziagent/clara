@@ -55,16 +55,15 @@ function pushRefused(error: unknown): string | undefined {
 
 /**
  * Pulls, applies the merge rules, commits the board as the Actions bot and pushes it, trying
- * again when someone pushed first. The commit refused is Clara's alone and the checkout is the
- * run's, so it is taken back: `drop` throws its changes away, as sync makes them again from
- * the repository; `keep` leaves them in the checkout, for changes nothing could make again,
- * such as what the work mode's runs did to the board. The next attempt pulls their work first.
+ * again when someone pushed first. The commit refused is Clara's alone, the checkout is the
+ * run's, and sync makes the same changes again from the repository, so the commit is thrown
+ * away and the next attempt pulls their work first. The work mode's changes could not be made
+ * again, so it pushes its own way (`land.ts`).
  */
-export async function syncAndPush(
+async function syncAndPush(
   context: Context,
   run: ActionsRun,
   say: (line: string) => void,
-  refused: 'drop' | 'keep',
 ): Promise<{ outcome: SyncOutcome; attempts: number }> {
   const root = context.place.root;
   const identity = botIdentity();
@@ -78,12 +77,7 @@ export async function syncAndPush(
       const committed = pushRefused(error);
       if (committed === undefined || attempts >= ATTEMPTS) throw error;
       if (head(root)?.sha !== committed) throw error;
-      const back = runGit(root, [
-        'reset',
-        refused === 'drop' ? '--hard' : '--soft',
-        '--quiet',
-        'HEAD~1',
-      ]);
+      const back = runGit(root, ['reset', '--hard', '--quiet', 'HEAD~1']);
       if (!back.ok) throw error;
       say(
         `The push was refused, as someone pushed first; syncing again (${attempts + 1} of ${ATTEMPTS}).`,
@@ -136,7 +130,7 @@ export async function syncMode(context: Context, run: ActionsRun): Promise<numbe
     );
   }
 
-  const { outcome, attempts } = await syncAndPush(context, run, say, 'drop');
+  const { outcome, attempts } = await syncAndPush(context, run, say);
 
   const closed = outcome.synced.tickets.flatMap((ticket) =>
     ticket.closed === undefined ? [] : [{ id: ticket.id, by: ticket.closed.by }],
