@@ -206,7 +206,7 @@ describe('clara export --static', () => {
       });
       expect(refused.code, name).not.toBe(0);
       expect(JSON.parse(refused.err).error.code, name).toBe('INVALID_PATH');
-      expect(refused.err, name).toContain(`${join(out, name)} is a link`);
+      expect(refused.err, name).toContain(`${out}/${name} is a link`);
     }
     expect(readFileSync(theirs, 'utf8')).toBe('export PATH=/usr/bin\n');
   });

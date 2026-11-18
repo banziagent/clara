@@ -152,11 +152,12 @@ test('a filter on the exported board shows what it shows on the served board', a
 }) => {
   const filter = `?q=${encodeURIComponent('label:webhooks -is:blocked')}`;
   await board.open(page, `board${filter}`);
+  const all = (JSON.parse(board.clara(['list', '--json'])) as { tickets: unknown[] }).tickets
+    .length;
+  // The page may draw every card before the filter from its address applies; wait for it.
+  await expect.poll(async () => (await faces(page)).length).toBeLessThan(all);
   const served = await faces(page);
   expect(served.length).toBeGreaterThan(1);
-  expect(served.length).toBeLessThan(
-    (JSON.parse(board.clara(['list', '--json'])) as { tickets: unknown[] }).tickets.length,
-  );
 
   const site = await exported(board);
   try {

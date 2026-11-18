@@ -16,7 +16,7 @@ import { execute, type Session } from '../library/ops/engine.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { VERSION } from '../library/version.js';
 import { findWebBuild } from '../server/assets.js';
-import { followed, insideRoot, refuseLinks, within, writePlain } from './inside.js';
+import { followed, insideRoot, refuseLinks, slashed, within, writePlain } from './inside.js';
 import { plural } from './print.js';
 import type { Context } from './run.js';
 
@@ -189,7 +189,7 @@ export const exportBoard: Custom = async (context, input) => {
   }
   const written = await writeStaticBoard(context, input.out);
   const { folder, at, commit, head, tickets } = written;
-  const where = relative(context.io.cwd, folder) || '.';
+  const where = slashed(relative(context.io.cwd, folder) || '.');
   if (context.globals.json) {
     context.json({ folder, at, commit: commit ?? null, tickets, events: written.events });
     return 0;

@@ -9,7 +9,7 @@ import { fail, isClaraError } from '../library/errors.js';
 import { type Badge, badgeSvg, openBadge, sprintBadge } from '../library/export/badge.js';
 import type { Sprint, Ticket } from '../library/model/types.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
-import { insideRoot, writePlain } from './inside.js';
+import { insideRoot, slashed, writePlain } from './inside.js';
 import type { Context } from './run.js';
 
 type Custom = (context: Context, input: Record<string, unknown>) => Promise<number>;
@@ -85,7 +85,9 @@ export const badge: Custom = async (context, input) => {
     return 0;
   }
   if (!context.globals.quiet) {
-    context.out([`Wrote ${relative(context.io.cwd, out) || out}: ${made.label}, ${made.value}.`]);
+    context.out([
+      `Wrote ${slashed(relative(context.io.cwd, out) || out)}: ${made.label}, ${made.value}.`,
+    ]);
   }
   return 0;
 };

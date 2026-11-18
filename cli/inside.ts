@@ -7,7 +7,7 @@
  */
 import { constants, type Dirent } from 'node:fs';
 import { type FileHandle, lstat, open, readdir, realpath } from 'node:fs/promises';
-import { dirname, isAbsolute, join, relative } from 'node:path';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fail } from '../library/errors.js';
 
 /** Whether `path` is `folder` or inside it, as written. */
@@ -35,6 +35,11 @@ export async function insideRoot(path: string, root: string): Promise<boolean> {
  * Refuses a folder that holds a link anywhere in it. What Clara writes there, a website or a
  * badge, never holds one, so a link is someone else's and could lead out of the repository.
  */
+/** A path as Clara shows it, with `/` between folders on every system, as git does. */
+export function slashed(path: string): string {
+  return path.split(sep).join('/');
+}
+
 export async function refuseLinks(folder: string, shown: string): Promise<void> {
   const pending = [folder];
   for (let folders = 0; pending.length > 0; folders += 1) {
@@ -53,7 +58,7 @@ export async function refuseLinks(folder: string, shown: string): Promise<void> 
       if (entry.isSymbolicLink()) {
         throw fail(
           'INVALID_PATH',
-          `${join(shown, relative(folder, path))} is a link, which could lead out of the repository.`,
+          `${slashed(join(shown, relative(folder, path)))} is a link, which could lead out of the repository.`,
           'Clara writes only plain files and folders. Remove the link, or choose a new folder.',
         );
       }
@@ -62,7 +67,7 @@ export async function refuseLinks(folder: string, shown: string): Promise<void> 
     if (folders > 10_000) {
       throw fail(
         'INVALID_PATH',
-        `${shown} holds too many folders to check.`,
+        `${slashed(shown)} holds too many folders to check.`,
         'Choose a new folder.',
       );
     }
@@ -78,7 +83,7 @@ export async function writePlain(path: string, text: string, shown: string): Pro
   const refused = () =>
     fail(
       'INVALID_PATH',
-      `${shown} is a link or not a plain file.`,
+      `${slashed(shown)} is a link or not a plain file.`,
       'Clara writes only plain files, never through a link. Move it away, or name another file.',
     );
   try {
