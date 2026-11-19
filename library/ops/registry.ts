@@ -8,6 +8,7 @@ import { boardGet } from './board.js';
 import { ideaGet, ideaUpdate, ticketChanges, ticketContext, ticketReview } from './context.js';
 import type { Door, Operation } from './define.js';
 import { doctorCheck, doctorFix } from './doctor.js';
+import { boardImport } from './import.js';
 import { boardAt, insightsFlow, insightsForecast, insightsScorecard } from './insights.js';
 import {
   knowledgeAccept,
@@ -30,6 +31,7 @@ import {
   viewList,
   viewSave,
 } from './project.js';
+import { routineList, routineRun } from './routines.js';
 import { runGet, runList } from './run-reads.js';
 import { runFinish, runStart } from './runs.js';
 import {
@@ -130,6 +132,9 @@ export const OPERATIONS: readonly AnyOperation[] = [
   releaseCreate,
   releaseShip,
   releaseList,
+  routineList,
+  routineRun,
+  boardImport,
   insightsFlow,
   insightsForecast,
   insightsScorecard,

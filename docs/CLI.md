@@ -13,11 +13,11 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 
 ## Commands
 
-- **Setup:** [`init`](#clara-init), [`doctor`](#clara-doctor), [`migrate`](#clara-migrate), [`config`](#clara-config), [`completion`](#clara-completion), [`demo`](#clara-demo), [`trust`](#clara-trust)
+- **Setup:** [`init`](#clara-init), [`doctor`](#clara-doctor), [`migrate`](#clara-migrate), [`config`](#clara-config), [`completion`](#clara-completion), [`import`](#clara-import), [`demo`](#clara-demo), [`trust`](#clara-trust)
 - **Tickets:** [`add`](#clara-add), [`show`](#clara-show), [`context`](#clara-context), [`list`](#clara-list), [`edit`](#clara-edit), [`move`](#clara-move), [`assign`](#clara-assign), [`claim`](#clara-claim), [`release`](#clara-release), [`block`](#clara-block), [`answer`](#clara-answer), [`comment`](#clara-comment), [`checkpoint`](#clara-checkpoint), [`complete`](#clara-complete), [`link`](#clara-link), [`unlink`](#clara-unlink), [`rank`](#clara-rank), [`archive`](#clara-archive), [`restore`](#clara-restore), [`undo`](#clara-undo), [`open`](#clara-open)
 - **Review:** [`verify`](#clara-verify), [`review`](#clara-review), [`approve`](#clara-approve), [`request-changes`](#clara-request-changes), [`reject`](#clara-reject)
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`workspace`](#clara-workspace), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
-- **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject)
+- **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject), [`routine list`](#clara-routine-list), [`routine run`](#clara-routine-run)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
 - **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
@@ -165,6 +165,28 @@ clara completion bash >> ~/.bashrc
 echo 'source <(clara completion zsh)' >> ~/.zshrc
 clara completion fish > ~/.config/fish/completions/clara.fish
 ```
+
+### clara import
+
+Make tickets from another tool's export: GitHub, Jira, Linear, Trello and more.
+
+```
+clara import <source> <path> [flags]
+```
+
+Reads an export of GitHub Issues (`gh issue list --json ...`), Backlog.md (its backlog folder), Vibe Kanban, Beads (`.beads/issues.jsonl`), Jira or Linear (CSV) or Trello (the board's JSON) and shows the tickets it would make, the items it would skip and why, and every value it changed to make an item fit. Nothing is written until --apply. Each ticket keeps its status, done and in progress included, and its parent and dependencies become ticket ids. Each carries the source and its id in `origin`, so importing a newer export later makes only what is new. Symbolic links are not followed.
+
+| Flag | What it does |
+| --- | --- |
+| `--apply` | Make the tickets; without it the import only shows what it would do. |
+
+```sh
+clara import jira issues.csv
+clara import backlog-md backlog --apply
+gh issue list --state all --json number,title,body,state,labels,assignees > issues.json && clara import github issues.json
+```
+
+Runs `board.import`.
 
 ### clara demo
 
@@ -1208,6 +1230,43 @@ clara docs reject playbook run-migrations --reason "The README already says this
 
 Runs `knowledge.reject`.
 
+### clara routine list
+
+List the routines.
+
+```
+clara routine list
+```
+
+The board's routines, each with the occurrence due now, the ticket made for it (or none yet) and when the next one is due. Days are UTC dates.
+
+```sh
+clara routine list
+```
+
+Runs `routine.list`.
+
+### clara routine run
+
+Make the tickets routines are due.
+
+```
+clara routine run [name] [flags]
+```
+
+Makes a ticket for each routine whose current occurrence has none, live or archived, and leaves the others alone, so it is safe to run as often as you like. Give `name` for one routine. The ticket is in todo, made by whoever runs it, with the routine in its `origin`.
+
+| Flag | What it does |
+| --- | --- |
+| `--dry-run` | Say what would change, and change nothing. |
+
+```sh
+clara routine run
+clara routine run deps-audit --dry-run
+```
+
+Runs `routine.run`.
+
 ## Sprints and releases
 
 ### clara sprint create
@@ -1534,7 +1593,7 @@ Let agents work every ready ticket, several at once, in dependency order.
 clara work [flags]
 ```
 
-Starts an agent on every ticket that is ready for one, as `clara start` does for one ticket: first the tickets agents hold that can carry on, such as one whose question was answered, then the ready ones, unassigned or assigned to an agent, in the order `clara next` gives. It runs up to conductor.max_parallel at once, or --max, and each agent no more than its profile's max_parallel; as each run ends it starts the tickets that run unblocked. A ticket no agent takes is skipped once, with the reason, and tried again only when it changes; so is a ticket whose run just ended. Under `on_approve: merge`, a ticket waits while work it depends on is approved but not merged into the base branch yet, so its agent starts from that work. When the agents on this machine have spent conductor.daily_budget_usd in the last 24 hours, new runs wait, and a run never gets more than what the ceiling leaves. Without --watch it ends once nothing is ready and nothing runs; --once works only what is ready when it starts. --dry-run prints the plan as waves of tickets that can run together and starts nothing. Each run that hands its work in is followed by the board's reviewer, as with `clara start`, and work the reviewer sends back carries on in the same loop, until it has sent it back conductor.max_attempts times and leaves it to a person. Ctrl-C stops every run, interrupting each agent first. Exits 0 when every run handed its work in, whatever a reviewer said, and 1 when one ended another way or work was left for the daily ceiling.
+Starts an agent on every ticket that is ready for one, as `clara start` does for one ticket: first the tickets agents hold that can carry on, such as one whose question was answered, then the ready ones, unassigned or assigned to an agent, in the order `clara next` gives. It runs up to conductor.max_parallel at once, or --max, and each agent no more than its profile's max_parallel; as each run ends it starts the tickets that run unblocked. A ticket no agent takes is skipped once, with the reason, and tried again only when it changes; so is a ticket whose run just ended. Under `on_approve: merge`, a ticket waits while work it depends on is approved but not merged into the base branch yet, so its agent starts from that work. When the agents on this machine have spent conductor.daily_budget_usd in the last 24 hours, new runs wait, and a run never gets more than what the ceiling leaves. Without --watch it ends once nothing is ready and nothing runs; --once works only what is ready when it starts. --dry-run prints the plan as waves of tickets that can run together and starts nothing. Each run that hands its work in is followed by the board's reviewer, as with `clara start`, and work the reviewer sends back carries on in the same loop, until it has sent it back conductor.max_attempts times and leaves it to a person. Before it looks for work it makes the tickets the board's routines are due, as `clara routine run` does, and with --watch again on each new day (UTC). Ctrl-C stops every run, interrupting each agent first. Exits 0 when every run handed its work in, whatever a reviewer said, and 1 when one ended another way or work was left for the daily ceiling.
 
 | Flag | What it does |
 | --- | --- |
@@ -1551,7 +1610,7 @@ clara work --max 3
 clara work --watch
 ```
 
-Runs `config.get`, `ticket.get`, `ticket.context`, `ticket.claim`, `ticket.release`, `ticket.block`, `ticket.complete`, `verify.record`, `ticket.review`, `ticket.comment`, `run.start`, `run.finish`.
+Runs `config.get`, `ticket.get`, `ticket.context`, `ticket.claim`, `ticket.release`, `ticket.block`, `ticket.complete`, `verify.record`, `ticket.review`, `ticket.comment`, `run.start`, `run.finish`, `routine.run`.
 
 ### clara runs
 

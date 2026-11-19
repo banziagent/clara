@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. A [hosted board](HOSTED.md) adds `account`: `{ "repo", "signedIn" }`. |
-| `POST /api/ops/<name>` | Runs one of the 70 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 72 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 
 Anything else under `/api/` is 404, and any other path is a file of the web app or 404.
@@ -124,6 +124,8 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`release.create`](#releasecreate) | Plan a release |  |
 | [`release.ship`](#releaseship) | Ship a release |  |
 | [`release.list`](#releaselist) | List releases | yes |
+| [`routine.list`](#routinelist) | List the routines | yes |
+| [`routine.run`](#routinerun) | Make the tickets routines are due |  |
 | [`insights.flow`](#insightsflow) | Measure how work flows | yes |
 | [`insights.forecast`](#insightsforecast) | Forecast when work will be done | yes |
 | [`insights.scorecard`](#insightsscorecard) | Score each agent and model | yes |
@@ -671,6 +673,25 @@ It takes an empty object, `{}`.
 `POST /api/ops/release.list`. Reads only.
 
 It takes an empty object, `{}`.
+
+### routine.list
+
+**List the routines.** The board's routines, each with the occurrence due now, the ticket made for it (or none yet) and when the next one is due. Days are UTC dates.
+
+`POST /api/ops/routine.list`. Reads only.
+
+It takes an empty object, `{}`.
+
+### routine.run
+
+**Make the tickets routines are due.** Makes a ticket for each routine whose current occurrence has none, live or archived, and leaves the others alone, so it is safe to run as often as you like. Give `name` for one routine. The ticket is in todo, made by whoever runs it, with the routine in its `origin`.
+
+`POST /api/ops/routine.run`. Changes the board. Only a person may call it, as the local server does.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `name` | string |  | The name. |
+| `dry_run` | true or false |  | Say what would change, and change nothing. |
 
 ### insights.flow
 

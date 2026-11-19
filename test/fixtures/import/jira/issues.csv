@@ -1,0 +1,15 @@
+Summary,Issue key,Issue id,Issue Type,Status,Status Category,Project key,Priority,Resolution,Assignee,Reporter,Created,Updated,Due date,Labels,Labels,Description,Parent,Parent summary,Custom field (Story point estimate),Custom field (Epic Link)
+Checkout launch,SHOP-1,10001,Epic,In Progress,In Progress,SHOP,High,,Bharat Kumar,Sherwin Jathanna,01/Nov/26 9:15 AM,02/Nov/26 10:00 AM,,launch,Q4 2026,"h2. Goal
+Ship the new checkout.
+
+{code:java}
+cart.checkout();
+{code}",,,,
+"Pay with a saved card, without typing it again",SHOP-2,10002,Story,Selected for Development,To Do,SHOP,Highest,,sherwin,Sherwin Jathanna,02/Nov/26 9:15 AM,02/Nov/26 9:15 AM,15/Dec/26 12:00 AM,payments,needs:design!,"As a returning buyer I want to pick a saved card.
+She said ""it's the top ask"", so it comes first.",10001,Checkout launch,5,
+Receipt email has the wrong total,SHOP-3,10003,Bug,Awaiting Deploy,Done,SHOP,Medium,Done,,Sherwin Jathanna,03/Nov/26 9:15 AM,04/Nov/26 9:15 AM,,,,The total leaves out the tax.,,,2000,
+Support cheques,SHOP-4,10004,Sub-task,Won't Do,Done,SHOP,Low,Won't Do,,Sherwin Jathanna,03/Nov/26 9:15 AM,04/Nov/26 9:15 AM,someday,,,,10002,"Pay with a saved card, without typing it again",,
+A row with its key missing,,10005,Task,To Do,To Do,SHOP,Medium,,,Sherwin Jathanna,03/Nov/26 9:15 AM,03/Nov/26 9:15 AM,,,,,,,,
+,SHOP-6,10006,Task,To Do,To Do,SHOP,Medium,,,Sherwin Jathanna,03/Nov/26 9:15 AM,03/Nov/26 9:15 AM,,,,A task whose summary is empty.,,,,
+Pick a fraud check provider,SHOP-7,10007,Spike,Blocked,In Progress,SHOP,Lowest,,,Sherwin Jathanna,03/Nov/26 9:15 AM,03/Nov/26 9:15 AM,2026-12-20,🔥🔥,,,,,3,SHOP-1
+Clean up the old cart,SHOP-8,10008,Chore,Code Review,In Progress,SHOP,Minor,,,Sherwin Jathanna,03/Nov/26 9:15 AM,03/Nov/26 9:15 AM,,,,,10099,An issue outside this export,1.5,

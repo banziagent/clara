@@ -136,6 +136,12 @@ export function eventText(event: Event, max = 80, quote = true): string {
       return `rejected the draft ${noteKind(text('kind'))}${quoted(text('title'))}`;
     case 'plan_applied':
       return `applied a plan${planned(data)}`;
+    case 'imported': {
+      const from = text('name') === '' ? '' : ` from ${text('name')}`;
+      if (!Array.isArray(data.created)) return `imported tickets${from}`;
+      const made = data.created.length;
+      return `imported ${made} ${made === 1 ? 'ticket' : 'tickets'}${from}`;
+    }
     case 'undone': {
       const tickets = Array.isArray(data.tickets)
         ? (data.tickets as unknown[]).filter((id): id is string => typeof id === 'string')

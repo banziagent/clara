@@ -393,8 +393,8 @@ Each item:
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `epic_auto_done` | true or false | `true` | An epic moves to done when all its tickets are done, and back to in_progress when one of them reopens. |
-| `flag_stale` | true or false | `true` | |
-| `sprint_digest` | true or false | `true` | |
+| `flag_stale` | true or false | `true` | `clara doctor` warns about an agent's claim with nothing logged for `stale_after_minutes`, and `doctor --fix` releases it. Off, neither happens; the `is:stale` filter still finds such tickets. |
+| `sprint_digest` | true or false | `true` | `sprint.close` writes the sprint's `## Report` section. Off, it leaves the sprint's body as it was and records only `result`. |
 
 ### `routines`
 
@@ -411,12 +411,22 @@ Each item:
 | `body` | text, at most 20000 characters | optional |
 | `assignee` | assignee | optional |
 
+A routine has one occurrence at a time: today for `daily`, the latest of that weekday for
+`weekly:<day>`, and the latest of that day of the month for `monthly:<n>`, on or before today,
+as a UTC date. `routine.run` makes the occurrence's ticket in `todo`, with `title`, the other
+keys given and `body` as its description, and sets the ticket's `origin` to
+`routine:<name>/<date>`. It makes nothing for an occurrence that already has a ticket, live or
+archived, so it is safe to run as often as anyone likes. `clara work` runs it as it starts and
+on each new day; the Action's `routines` mode runs it each morning; `clara routine run` runs it
+by hand. A run missed for weeks makes the current occurrence's ticket, not one for each
+occurrence missed.
+
 ### What reads each setting
 
-Clara checks every setting when it reads the file. In this version, operations read `people`,
-`review`, `checks`, `wip_limits`, `stale_after_minutes` and `automations.epic_auto_done`. The
-other settings (`conductor`, `routing`, `git`, `notify`, `routines`, `automations.flag_stale`
-and `automations.sprint_digest`) are checked and kept, and nothing reads them yet.
+Clara checks every setting when it reads the file. Operations read `people`, `review`,
+`checks`, `wip_limits`, `stale_after_minutes`, `routines` and `automations`; `clara work` and
+the Action read `conductor`, `routing` and `router`. `git.auto_commit` is checked and kept, and
+nothing reads it yet: `clara sync` and the git hooks commit the board.
 
 ### Keys Clara does not know
 
@@ -558,6 +568,7 @@ In the order Clara writes them:
 | `updated` | timestamp | `created` | When the file last changed. Clara always writes it. |
 | `started` | timestamp | none | When the ticket first moved to `in_progress`. |
 | `completed` | timestamp | none | When the ticket moved to `done`. |
+| `origin` | a source and an id, such as `jira:ABC-12` or `routine:deps-audit/2026-11-23`, at most 300 characters | none | Where the ticket came from when Clara made it from something else: a routine's occurrence or an imported item. Clara reads it so it never makes the same one twice. |
 
 Clara keeps some fields in step with the status. `started` is set the first time a ticket
 enters `in_progress` and is never cleared. `completed` is set when the ticket enters `done` and
@@ -717,7 +728,8 @@ Two of three tickets shipped. GEN-40 went back to the backlog: blocked on the ma
 Epics and archived tickets do not count as part of a sprint. The dates Clara sets are UTC
 dates.
 
-`sprint.close` writes a `## Report` section in the body. The tickets that are not done leave the
+`sprint.close` writes a `## Report` section in the body, unless `automations.sprint_digest` is
+off. The tickets that are not done leave the
 sprint, or move to the planned sprint given as `into`.
 
 ## Releases
@@ -994,6 +1006,7 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `knowledge_proposed` | `knowledge.propose` | no | `kind` (`playbook` or `decision`), `name`, `title` |
 | `knowledge_accepted` | `knowledge.accept` | no | `kind`, `name`, `title` |
 | `knowledge_rejected` | `knowledge.reject` | no | `kind`, `name`, `title`; `reason` when given |
+| `imported` | `board.import` with `apply`, last of the events it writes | no | `source`: where the export came from, such as `jira`, `name`: that source's name for people, `created`: the ids of the tickets it made, in the export's order, `existing`: how many items were on the board from an earlier import, `skipped`: how many it could not read |
 | `plan_applied` | `plan.apply`, last of the events it writes | no | `plan`: the plan's id, `created`, `changed` and `archived`: ticket ids, `sprints`: the sprint ids it created, `tickets`: each new epic's and story's ref and the ticket it became |
 | `renumbered` | `doctor.fix` | the new id | see below |
 | `repaired` | `doctor.fix` | for `replay` and `conflict` | see below |
@@ -1004,7 +1017,7 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `synced` | `sync.apply`, as Clara (`system`) | yes | what git said about the ticket that no earlier `synced` event recorded, each key when it has any: `commits`, the commits whose message names the ticket, newest first, at most 200, each `{sha, subject, at, author}` (the first line of its message, cut at 200 characters, and its author's name as git has it); `branches`, the names of the branches whose name holds its id, without a remote's name; `landed`, the commits on the base branch whose message closes it (D-129) |
 
 These kinds are in the list of known kinds, `EVENT_KINDS`, and no operation in this version
-writes them: `reviewed`, `agent_saved` and `imported`.
+writes them: `reviewed` and `agent_saved`.
 
 #### `synced`
 

@@ -196,6 +196,12 @@ export function eventText(event: Event): string {
       return `rejected the draft ${noteKind(text('kind'))}${quoted(text('title'))}`;
     case 'plan_applied':
       return `applied a plan${planned(data)}`;
+    case 'imported': {
+      const from = text('name') === '' ? '' : ` from ${text('name')}`;
+      if (!Array.isArray(data.created)) return `imported tickets${from}`;
+      const made = data.created.length;
+      return `imported ${made} ${made === 1 ? 'ticket' : 'tickets'}${from}`;
+    }
     default:
       return event.kind.replaceAll('_', ' ');
   }

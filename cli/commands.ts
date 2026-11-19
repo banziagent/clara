@@ -139,6 +139,27 @@ export const COMMANDS: readonly CommandSpec[] = [
     ],
   },
   {
+    name: 'import',
+    group: 'Setup',
+    summary: "Make tickets from another tool's export: GitHub, Jira, Linear, Trello and more",
+    description:
+      "Reads an export of GitHub Issues (`gh issue list --json ...`), Backlog.md (its backlog folder), Vibe Kanban, Beads (`.beads/issues.jsonl`), Jira or Linear (CSV) or Trello (the board's JSON) and shows the tickets it would make, the items it would skip and why, and every value it changed to make an item fit. Nothing is written until --apply. Each ticket keeps its status, done and in progress included, and its parent and dependencies become ticket ids. Each carries the source and its id in `origin`, so importing a newer export later makes only what is new. Symbolic links are not followed.",
+    uses: ['board.import'],
+    args: [{ key: 'source' }, { key: 'path' }],
+    flags: [
+      {
+        key: 'apply',
+        kind: 'switch',
+        description: 'Make the tickets; without it the import only shows what it would do.',
+      },
+    ],
+    examples: [
+      'clara import jira issues.csv',
+      'clara import backlog-md backlog --apply',
+      'gh issue list --state all --json number,title,body,state,labels,assignees > issues.json && clara import github issues.json',
+    ],
+  },
+  {
     name: 'demo',
     group: 'Setup',
     summary: 'Watch scripted agents work a made-up project, labelled a simulation',
@@ -668,6 +689,19 @@ export const COMMANDS: readonly CommandSpec[] = [
     args: [{ key: 'kind' }, { key: 'name' }],
     examples: ['clara docs reject playbook run-migrations --reason "The README already says this"'],
   },
+  {
+    name: 'routine list',
+    group: 'Planning',
+    op: 'routine.list',
+    examples: ['clara routine list'],
+  },
+  {
+    name: 'routine run',
+    group: 'Planning',
+    op: 'routine.run',
+    args: [{ key: 'name', optional: true }],
+    examples: ['clara routine run', 'clara routine run deps-audit --dry-run'],
+  },
 
   // Sprints and releases -------------------------------------------------------------------
   {
@@ -856,7 +890,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Agents',
     summary: 'Let agents work every ready ticket, several at once, in dependency order',
     description:
-      "Starts an agent on every ticket that is ready for one, as `clara start` does for one ticket: first the tickets agents hold that can carry on, such as one whose question was answered, then the ready ones, unassigned or assigned to an agent, in the order `clara next` gives. It runs up to conductor.max_parallel at once, or --max, and each agent no more than its profile's max_parallel; as each run ends it starts the tickets that run unblocked. A ticket no agent takes is skipped once, with the reason, and tried again only when it changes; so is a ticket whose run just ended. Under `on_approve: merge`, a ticket waits while work it depends on is approved but not merged into the base branch yet, so its agent starts from that work. When the agents on this machine have spent conductor.daily_budget_usd in the last 24 hours, new runs wait, and a run never gets more than what the ceiling leaves. Without --watch it ends once nothing is ready and nothing runs; --once works only what is ready when it starts. --dry-run prints the plan as waves of tickets that can run together and starts nothing. Each run that hands its work in is followed by the board's reviewer, as with `clara start`, and work the reviewer sends back carries on in the same loop, until it has sent it back conductor.max_attempts times and leaves it to a person. Ctrl-C stops every run, interrupting each agent first. Exits 0 when every run handed its work in, whatever a reviewer said, and 1 when one ended another way or work was left for the daily ceiling.",
+      "Starts an agent on every ticket that is ready for one, as `clara start` does for one ticket: first the tickets agents hold that can carry on, such as one whose question was answered, then the ready ones, unassigned or assigned to an agent, in the order `clara next` gives. It runs up to conductor.max_parallel at once, or --max, and each agent no more than its profile's max_parallel; as each run ends it starts the tickets that run unblocked. A ticket no agent takes is skipped once, with the reason, and tried again only when it changes; so is a ticket whose run just ended. Under `on_approve: merge`, a ticket waits while work it depends on is approved but not merged into the base branch yet, so its agent starts from that work. When the agents on this machine have spent conductor.daily_budget_usd in the last 24 hours, new runs wait, and a run never gets more than what the ceiling leaves. Without --watch it ends once nothing is ready and nothing runs; --once works only what is ready when it starts. --dry-run prints the plan as waves of tickets that can run together and starts nothing. Each run that hands its work in is followed by the board's reviewer, as with `clara start`, and work the reviewer sends back carries on in the same loop, until it has sent it back conductor.max_attempts times and leaves it to a person. Before it looks for work it makes the tickets the board's routines are due, as `clara routine run` does, and with --watch again on each new day (UTC). Ctrl-C stops every run, interrupting each agent first. Exits 0 when every run handed its work in, whatever a reviewer said, and 1 when one ended another way or work was left for the daily ceiling.",
     uses: [
       'config.get',
       'ticket.get',
@@ -870,6 +904,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       'ticket.comment',
       'run.start',
       'run.finish',
+      'routine.run',
     ],
     flags: [
       {
