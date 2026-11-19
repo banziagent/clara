@@ -2,7 +2,7 @@
  * The run store: records, events and raw logs in `.clara/.local/runs/`, masked before they
  * are stored (D15), and the runs a crash left behind, closed the next time runs start.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { processAlive } from '../../../library/conductor/process.js';
 import { dailySpend, MAX_LINE, reconcileRuns, runStore } from '../../../library/conductor/runs.js';
@@ -404,10 +404,18 @@ describe('processAlive', () => {
     expect(processAlive(1.5)).toBe(false);
   });
 
-  it('is false for a process that ended', () => {
-    const ended = spawnSync(process.execPath, ['-e', '0']);
-    expect(ended.pid).toBeGreaterThan(0);
-    expect(processAlive(ended.pid as number)).toBe(false);
+  // Waited for without blocking, and given room: under a full coverage run the machine is busy
+  // enough that starting a process can take seconds, and a synchronous wait held the worker past
+  // the default timeout. `--version` exits before Node loads anything else.
+  it('is false for a process that ended', { timeout: 60_000 }, async () => {
+    const child = spawn(process.execPath, ['--version'], { stdio: 'ignore' });
+    const pid = child.pid;
+    await new Promise<void>((done, failed) => {
+      child.once('error', failed);
+      child.once('exit', () => done());
+    });
+    expect(pid).toBeGreaterThan(0);
+    expect(processAlive(pid as number)).toBe(false);
   });
 });
 
