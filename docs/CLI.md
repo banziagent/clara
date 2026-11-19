@@ -20,7 +20,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject), [`routine list`](#clara-routine-list), [`routine run`](#clara-routine-run)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
-- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
+- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`top`](#clara-top), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
 - **Git:** [`sync`](#clara-sync), [`hooks install`](#clara-hooks-install), [`hooks remove`](#clara-hooks-remove), [`badge`](#clara-badge), [`export`](#clara-export), [`github setup`](#clara-github-setup), [`github action`](#clara-github-action)
 - **Numbers:** [`stats`](#clara-stats), [`forecast`](#clara-forecast), [`scorecard`](#clara-scorecard)
 
@@ -780,16 +780,18 @@ Show the board in columns.
 clara board [query...] [flags]
 ```
 
-Prints one column per status with its tickets in rank order, and only the first ten of backlog and done. A query narrows it, the same as for `clara list`. With --at, the board as it stood at a past moment, replayed from the log: each ticket with its status, title, assignee and points then, in number order.
+Prints one column per status with its tickets in rank order, and only the first ten of backlog and done. A query narrows it, the same as for `clara list`. With --watch, the board stays open and is drawn again whenever it changes, from a command, an agent or a `git pull`: on a terminal it fills the window, says what it left out when the board is taller, and q or Ctrl-C ends it; in a pipe, each change prints the whole board again, or with --json one line of JSON. With --at, the board as it stood at a past moment, replayed from the log: each ticket with its status, title, assignee and points then, in number order.
 
 | Flag | What it does |
 | --- | --- |
+| `--watch` | Keep the board open, and draw it again whenever it changes. |
 | `--at <text>` | Show the board at a past moment: a date, meaning the end of that day in UTC, or a time such as 2026-11-12T15:00:00Z. |
 
 ```sh
 clara board
 clara board sprint:active
 clara board label:auth
+clara board --watch
 clara board --at 2026-11-12
 ```
 
@@ -1630,6 +1632,23 @@ Lists the runs started on this machine, newest first: the ticket, how the run en
 clara runs
 clara runs 12
 clara runs --json
+```
+
+Runs `run.list`.
+
+### clara top
+
+Watch the agent runs on this machine as they go.
+
+```
+clara top
+```
+
+Shows the runs going on this machine, each with its ticket, agent, how long it has run, what it spent, its turns and what its agent did last; the tickets `clara work` would start next; the questions runs wait on you for; and the runs that ended in the last 24 hours, with how each ended. It reads them again every second and whenever the board changes. On a terminal it fills the window and q or Ctrl-C ends it; in a pipe, each change prints the whole view again, or with --json one line of JSON. Runs are kept in .clara/.local, so it sees the runs started in this checkout.
+
+```sh
+clara top
+clara top --json
 ```
 
 Runs `run.list`.

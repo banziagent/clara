@@ -454,10 +454,15 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Flow',
     summary: 'Show the board in columns',
     description:
-      'Prints one column per status with its tickets in rank order, and only the first ten of backlog and done. A query narrows it, the same as for `clara list`. With --at, the board as it stood at a past moment, replayed from the log: each ticket with its status, title, assignee and points then, in number order.',
+      'Prints one column per status with its tickets in rank order, and only the first ten of backlog and done. A query narrows it, the same as for `clara list`. With --watch, the board stays open and is drawn again whenever it changes, from a command, an agent or a `git pull`: on a terminal it fills the window, says what it left out when the board is taller, and q or Ctrl-C ends it; in a pipe, each change prints the whole board again, or with --json one line of JSON. With --at, the board as it stood at a past moment, replayed from the log: each ticket with its status, title, assignee and points then, in number order.',
     uses: ['ticket.list', 'board.at'],
     args: [{ key: 'query', rest: true, optional: true }],
     flags: [
+      {
+        key: 'watch',
+        kind: 'switch',
+        description: 'Keep the board open, and draw it again whenever it changes.',
+      },
       {
         key: 'at',
         kind: 'text',
@@ -469,6 +474,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       'clara board',
       'clara board sprint:active',
       'clara board label:auth',
+      'clara board --watch',
       'clara board --at 2026-11-12',
     ],
   },
@@ -953,6 +959,15 @@ export const COMMANDS: readonly CommandSpec[] = [
       },
     ],
     examples: ['clara runs', 'clara runs 12', 'clara runs --json'],
+  },
+  {
+    name: 'top',
+    group: 'Agents',
+    summary: 'Watch the agent runs on this machine as they go',
+    description:
+      'Shows the runs going on this machine, each with its ticket, agent, how long it has run, what it spent, its turns and what its agent did last; the tickets `clara work` would start next; the questions runs wait on you for; and the runs that ended in the last 24 hours, with how each ended. It reads them again every second and whenever the board changes. On a terminal it fills the window and q or Ctrl-C ends it; in a pipe, each change prints the whole view again, or with --json one line of JSON. Runs are kept in .clara/.local, so it sees the runs started in this checkout.',
+    uses: ['run.list'],
+    examples: ['clara top', 'clara top --json'],
   },
   {
     name: 'logs',
