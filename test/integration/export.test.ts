@@ -194,7 +194,8 @@ describe('clara export --static', () => {
     const outside = tempDir('clara-outside-');
     const theirs = join(outside, 'profile');
     writeFileSync(theirs, 'export PATH=/usr/bin\n');
-    const names = ['index.html', 'CNAME', join('assets', 'theirs.js')];
+    // Written with `/`, as Clara names a path in a message on every system.
+    const names = ['index.html', 'CNAME', 'assets/theirs.js'];
     for (const [n, name] of names.entries()) {
       const out = `site${n}`;
       await s.ok(['export', '--static', '--out', out], { webBuild: build });
