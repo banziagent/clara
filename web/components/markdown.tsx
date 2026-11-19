@@ -3,11 +3,15 @@
  * fetched the first time any text is shown; until it arrives the text shows as written, so
  * nothing waits on a spinner.
  *
+ * An attachment's image is fetched from the board's server once the text is drawn; with no
+ * server to ask, its alt text shows instead.
+ *
  * Task boxes tick in place when `onToggle` is given. A box being saved cannot be clicked
  * again, and goes back as it was if the board says no.
  */
 import { signal } from '@preact/signals';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { ClaraContext } from '../state/context.js';
 
 type Renderer = typeof import('../lib/markdown.js');
 
@@ -49,6 +53,10 @@ export function Markdown({ text, class: className, onToggle }: MarkdownProps) {
   const live = onToggle !== undefined;
   const rendered = useMemo(() => module?.renderSafe(text, { tasks: live }), [module, text, live]);
   const holder = useRef<HTMLDivElement>(null);
+  const load = useContext(ClaraContext)?.store.attachment;
+  useLayoutEffect(() => {
+    if (holder.current !== null) module?.showAttachments(holder.current, load);
+  }, [rendered?.html, module, load]);
   // Boxes whose tick is being saved: clicking one again does nothing until the board answers.
   const saving = useRef(new Set<number>());
   // The box ticked from the keyboard. A saved tick redraws the text; the focus goes back to the

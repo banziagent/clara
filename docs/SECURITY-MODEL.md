@@ -39,9 +39,9 @@ accounts of its own, so there is no service to attack.
 
 | Item | State | Enforced in | Tested in |
 |---|---|---|---|
-| [Paths](#paths) | Built. Attachments come with M10. | `library/storage/paths.ts`, `library/model/ids.ts`, `library/storage/fs.ts` | `test/security/paths.test.ts` |
+| [Paths](#paths) | Built, attachments included. | `library/storage/paths.ts`, `library/model/ids.ts`, `library/storage/fs.ts`, `library/model/attachments.ts`, `library/ops/attachments.ts` | `test/security/paths.test.ts`, `test/unit/model/attachments.test.ts`, `test/unit/ops/attachments.test.ts` |
 | [Commands](#commands) | Built. The hosted board runs none. | `library/conductor/trust.ts`, `cli/gates.ts` | `test/security/commands.test.ts` |
-| [Content](#content) | Built | `cli/colour.ts`, `web/lib/markdown-html.ts`, `web/lib/markdown.ts`, `server/http.ts` | `test/security/terminal.test.ts`, `test/unit/web/markdown.test.ts`, `test/e2e/markdown.spec.ts` |
+| [Content](#content) | Built | `cli/colour.ts`, `web/lib/markdown-html.ts`, `web/lib/markdown.ts`, `server/http.ts`, `server/app.ts` | `test/security/terminal.test.ts`, `test/unit/web/markdown.test.ts`, `test/e2e/markdown.spec.ts`, `test/integration/server-attachments.test.ts`, `test/e2e/attach.spec.ts` |
 | [Secrets in what checks print](#secrets) | Built | `library/conductor/redact.ts` | `test/security/secrets.test.ts` |
 | [Agent settings](#agent-settings) | Built | `cli/setup.ts`, `cli/config-edit.ts`, `mcp/channels.ts` | `test/integration/cli-setup.test.ts`, `test/security/launcher.test.ts` |
 | [Agents](#agents) | Built: the review gate, trust, fencing, MCP identity, what an agent may edit, and a dispatched run's worktree, permissions and limits. The daily ceiling across runs and stopping a run from another terminal. The approval bridge, where only a person answers. | `library/rules/`, `library/ops/`, `library/context/`, `mcp/server.ts`, `cli/gates.ts`, `library/conductor/` | `test/property/ops.property.test.ts`, `test/unit/context/render.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts`, `test/unit/conductor/claude.test.ts`, `test/integration/dispatch.test.ts`, `test/integration/cli-start.test.ts`, `test/integration/work.test.ts`, `test/integration/cli-work.test.ts`, `test/integration/cli-runs.test.ts`, `test/unit/ops/asks.test.ts`, `test/unit/mcp/permission.test.ts`, `test/integration/review-agent.test.ts`, `test/integration/worktree.test.ts` |
@@ -71,7 +71,24 @@ outside `.clara/`.
 every command that takes one, and repositories whose `.clara` or whose files inside it are
 links.
 
-**Not built.** Attachment names (D14, M10).
+**Attachments** (D14) are files a stranger's bytes become, so they are held tighter still:
+
+- An attachment lives at `attachments/<ticket id>/<name>` and nowhere else. The ticket id is
+  checked as above, and must be a ticket's that is on the board. The name is never the one it
+  came with: it is a lower-case slug of it, cut to 60 characters, with the extension of the
+  type the bytes are, so `../../.ssh/id_rsa.png` becomes `id-rsa.png`. A name Windows keeps
+  for a device (`con`, `nul`, `com1`) is prefixed with `image-`. A name already taken gets
+  `-2`, `-3` and so on, so nothing is ever overwritten.
+- The type is read from the first bytes, never from the name or a type a client claims, and
+  only PNG, JPEG, GIF and WebP are kept. SVG is refused, since it can carry script, and so is
+  everything else. An attachment is at most 3 MiB.
+- Reading one checks the id and the name against the same patterns before any path is built,
+  and checks the bytes again after: a file put there by hand that is not one of those images
+  is not served.
+
+**Tested by** `test/unit/model/attachments.test.ts` and `test/unit/ops/attachments.test.ts`:
+traversal in the id and in the name, device names, de-duplication, the limit, SVG and HTML
+dressed as images, through the memory and disk adapters.
 
 ## Agent settings
 
@@ -202,7 +219,11 @@ another host, or send the person somewhere other than the web.
 - **Links go to the web or mail only.** A link opens only an `http`, `https` or `mailto`
   address, in a new tab, with no opener and no referrer. Any other link, `javascript:`,
   `data:` and `vbscript:` among them, however it is spelled, is shown as its words.
-- **Nothing loads from elsewhere.** An image is shown as a link to it.
+- **Nothing loads from elsewhere.** An image is shown as a link to it. The one image drawn is
+  an attachment of this board, `attachments/<ticket id>/<name>` held to the attachment
+  pattern, and it is drawn with no address. The page fetches its bytes from the board's own
+  server, with the key, and gives the image a `blob:` address of them. `src` is not an allowed
+  attribute, so no text can give an image an address of its own.
 - **What runs bring is text.** A run's log, the summary an agent hands in, a branch's diff
   and the command an agent asks leave to run are written by agents or by whoever wrote the
   code they read. The page shows each as text, never as Markdown or HTML, and a log line or
@@ -599,6 +620,14 @@ board, in this order:
 - **A megabyte at most.** A body that says it is over 1 MiB is refused with 413 before any of
   it is read. Any other is counted as it arrives, since the length it states is not believed,
   and cut off with 413 at the first byte over, whether or not it arrives in chunks.
+  `attachment.add` alone may send just over 4 MiB, the most a 3 MiB image is in base64. It is
+  an operation like any other, so it passes every check here; a body was chosen over a
+  multipart upload so that it does not need a door of its own (D14).
+- **Attachments as they are.** `GET /api/attachments/<id>/<name>` needs the key like every
+  read. It answers with the `Content-Type` read from the bytes, never one from the name,
+  `nosniff`, and `Content-Disposition: inline` with the checked name. The content security
+  policy lets images come from `blob:` addresses, the page's own, for these and nothing else
+  new.
 - **The key.** Other programs and other users on this machine can reach 127.0.0.1 as well,
   and they can send any `Host` and `Origin` they like. So each start makes a new 256-bit key.
   The link `clara serve` prints carries it after `#` (`http://127.0.0.1:25272/#key=…`), and a

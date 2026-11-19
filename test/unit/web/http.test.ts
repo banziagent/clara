@@ -329,3 +329,47 @@ describe('httpClient.follow', () => {
     expect(clock.queue.length).toBe(0);
   });
 });
+
+describe('httpClient.attachment', () => {
+  it('fetches an attachment once with the key in its header, and gives a blob: address', async () => {
+    const seen: { url: string; init: RequestInit }[] = [];
+    const client = httpClient({
+      base: 'http://127.0.0.1:7777/',
+      key: 'k'.repeat(43),
+      fetch: async (url, init) => {
+        seen.push({ url: String(url), init: init ?? {} });
+        return new Response(new Uint8Array([0x89, 0x50]), {
+          headers: { 'Content-Type': 'image/png' },
+        });
+      },
+    });
+    const first = await client.attachment?.('attachments/GEN-12/shot.png');
+    const again = await client.attachment?.('attachments/GEN-12/shot.png');
+    expect(first).toMatch(/^blob:/);
+    expect(again).toBe(first);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.url).toBe('http://127.0.0.1:7777/api/attachments/GEN-12/shot.png');
+    expect(new Headers(seen[0]?.init.headers).get(KEY_HEADER)).toBe('k'.repeat(43));
+    expect(seen[0]?.url).not.toContain('k'.repeat(43));
+    URL.revokeObjectURL(first as string);
+  });
+
+  it('turns a refusal into an error, and asks again the next time', async () => {
+    let calls = 0;
+    const client = httpClient({
+      base: '/',
+      key: undefined,
+      fetch: async () => {
+        calls += 1;
+        return json(404, {
+          ok: false,
+          error: { code: 'NOT_FOUND', message: 'There is no attachment.', hint: 'Attach it.' },
+        });
+      },
+    });
+    const error = await client.attachment?.('attachments/GEN-1/a.png').catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: 'NOT_FOUND', status: 404 });
+    await client.attachment?.('attachments/GEN-1/a.png').catch(() => undefined);
+    expect(calls).toBe(2);
+  });
+});

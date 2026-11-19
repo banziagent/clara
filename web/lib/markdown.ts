@@ -5,6 +5,7 @@
  * marked nor DOMPurify (C2).
  */
 import DOMPurify from 'dompurify';
+import { attachmentRef } from '../../library/model/attachments.js';
 import { type Rendered, type RenderOptions, renderTicketText } from './markdown-html.js';
 
 export { setTask } from './markdown-html.js';
@@ -21,6 +22,8 @@ const ALLOWED_TAGS = [
   'h5',
   'h6',
   'hr',
+  // Only ever an attachment, drawn without an address; `showAttachments` gives it one.
+  'img',
   'input',
   'li',
   'ol',
@@ -38,9 +41,11 @@ const ALLOWED_TAGS = [
 
 const ALLOWED_ATTR = [
   'align',
+  'alt',
   'aria-label',
   'checked',
   'class',
+  'data-attachment',
   'data-task',
   'disabled',
   'href',
@@ -69,4 +74,30 @@ export function renderSafe(source: string, options: RenderOptions = {}): Rendere
     ALLOW_DATA_ATTR: false,
   });
   return { html: clean, tasks };
+}
+
+/** What gives an attachment's image an address the page may load: a `blob:` one. */
+export type LoadAttachment = (path: string) => Promise<string>;
+
+/**
+ * Gives each attachment image under `holder` the address `load` finds for it. `src` is never in
+ * the allowed attributes, so text cannot set one; the only address an image gets is the one
+ * set here, from Clara's own server. An image that cannot be loaded keeps showing its alt text.
+ */
+export function showAttachments(holder: ParentNode, load: LoadAttachment | undefined): void {
+  if (load === undefined) return;
+  for (const image of holder.querySelectorAll<HTMLImageElement>('img[data-attachment]')) {
+    const path = image.dataset.attachment;
+    // Held to the attachment pattern again here, so only that one route is ever asked.
+    if (path === undefined || attachmentRef(path) === undefined) continue;
+    if (image.getAttribute('src') !== null) continue;
+    load(path).then(
+      (url) => {
+        if (image.isConnected) image.src = url;
+      },
+      () => {
+        // The alt text stays in its place, which says what the image was.
+      },
+    );
+  }
 }

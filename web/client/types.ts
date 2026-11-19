@@ -144,4 +144,9 @@ export interface ClaraClient {
   follow(follower: Follower): Following;
   /** Every project of the workspace; only a served board in a workspace has it. */
   home?(): Promise<Home>;
+  /**
+   * An address the page can show an attachment from (`attachments/GEN-12/shot.png`), fetched
+   * with the key; only a served board has its attachments.
+   */
+  attachment?(path: string): Promise<string>;
 }

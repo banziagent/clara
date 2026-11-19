@@ -25,6 +25,7 @@ import { useReading } from '../reading.js';
 import { CodeLinks, hasCode } from './code.js';
 import { Fields } from './fields.js';
 import { Links } from './links.js';
+import { allowDrop, attachImages } from './paste.js';
 import { CommentBox, TIMELINE_LIMIT, Timeline } from './timeline.js';
 
 /** A ticket's fields, from its card on the board or, archived, from the ticket itself. */
@@ -220,6 +221,10 @@ function Description({
     if (!editing && next === 'opener') opener.current?.focus();
   }, [editing]);
 
+  const keep = (value: string) => {
+    setText(value);
+    drafts.set(draftKey, value);
+  };
   const open = () => {
     if (body === undefined) return;
     drafts.set(draftKey, body);
@@ -298,11 +303,10 @@ function Description({
             rows={14}
             value={text}
             spellcheck
-            onInput={(event) => {
-              const value = event.currentTarget.value;
-              setText(value);
-              drafts.set(draftKey, value);
-            }}
+            onInput={(event) => keep(event.currentTarget.value)}
+            onPaste={(event) => attachImages(event, clara, front.id, keep)}
+            onDrop={(event) => attachImages(event, clara, front.id, keep)}
+            onDragOver={allowDrop}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
                 event.preventDefault();
@@ -321,7 +325,9 @@ function Description({
             </p>
           ) : null}
           <div class="editor-actions">
-            <span class="comment-hint">Markdown. Task boxes are written - [ ].</span>
+            <span class="comment-hint">
+              Markdown. Task boxes are written - [ ]; paste an image to attach it.
+            </span>
             <Button size="sm" kind="quiet" onClick={close}>
               Cancel
             </Button>

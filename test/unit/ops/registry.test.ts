@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import * as activity from '../../../library/ops/activity.js';
 import * as asks from '../../../library/ops/asks.js';
+import * as attachments from '../../../library/ops/attachments.js';
 import * as board from '../../../library/ops/board.js';
 import * as context from '../../../library/ops/context.js';
 import { DOORS } from '../../../library/ops/define.js';
@@ -27,6 +28,7 @@ describe('the operations registry', () => {
     const modules = [
       activity,
       asks,
+      attachments,
       board,
       context,
       doctor,

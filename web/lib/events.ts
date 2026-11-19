@@ -40,6 +40,8 @@ export function eventText(event: Event, max = 80, quote = true): string {
       return syncedText(data);
     case 'commented':
       return `commented${quoted(text('text'))}`;
+    case 'attached':
+      return `attached ${text('name') || 'an image'}`;
     case 'blocked':
       return `asked${quoted(text('question') || text('reason'))}`;
     case 'answered':
@@ -231,6 +233,7 @@ export function eventSentence(event: Event): string {
   if (event.kind === 'blocked') return `${who} asked a question on ${event.ticket}`;
   if (event.kind === 'answered') return `${who} answered the question on ${event.ticket}`;
   if (event.kind === 'commented') return `${who} commented on ${event.ticket}`;
+  if (event.kind === 'attached') return `${who} ${eventText(event)} to ${event.ticket}`;
   if (event.kind === 'changes_requested') return `${who} asked for changes on ${event.ticket}`;
   if (event.kind === 'verified') return `${event.ticket} ${eventText(event)} (${who})`;
   if (event.kind === 'run_finished' || event.kind === 'synced') {
@@ -287,6 +290,8 @@ export function eventParts(event: Event, max = 80): { before: string; after: str
     }
     case 'renumbered':
       return { before: 'renumbered', after: rest('renumbered') };
+    case 'attached':
+      return { before: `${text} to`, after: '' };
     case 'synced': {
       // A branch's name may hold the word "it", so the ticket goes where this sentence says.
       const at = text.endsWith(' it') ? text.length - ' it'.length : text.indexOf(' it ');

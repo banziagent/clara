@@ -2696,6 +2696,16 @@ code {
   color: var(--clara-text-3);
 }
 
+/* An attachment fits the column; until it loads, or with no server, its alt text shows. */
+.prose img.attachment {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  color: var(--clara-text-2);
+}
+
 /* ---- The ticket panel ------------------------------------------------------------------ */
 
 /* On the right, over the view it was opened from, so the board stays in sight

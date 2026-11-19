@@ -5,7 +5,11 @@
  * - Raw HTML in the text is shown as text, never as markup.
  * - A link goes only to an `http`, `https` or `mailto` address, opens in a new tab, and
  *   carries no opener or referrer; any other link is shown as its words.
- * - An image is shown as a link to it, so nothing on the page loads from another host.
+ * - An image is shown as a link to it, so nothing on the page loads from another host. The
+ *   one exception is an attachment of this board (`attachments/GEN-12/shot.png`, D14): it is
+ *   drawn as an `<img>` with no address at all, and the page fills one in from Clara's own
+ *   server (`markdown.ts`). The name is held to the attachment pattern first, so nothing else
+ *   can reach that server through it.
  * - Headings start at `<h3>`, under the panel's own title, so the page's outline holds.
  * - Each task box (`- [ ]`) is numbered in the order the text has them, with its source
  *   position found, so ticking one on the page ticks that one in the text.
@@ -14,6 +18,7 @@
  * is ever wrong. This half has no DOM, so it is tested in Node.
  */
 import { Marked, type Token, type Tokens } from 'marked';
+import { attachmentRef } from '../../library/model/attachments.js';
 
 /** HTML for some ticket text, and where each of its task boxes is in that text. */
 export interface Rendered {
@@ -76,6 +81,11 @@ const md = new Marked({
     },
     image({ href, text }: Tokens.Image) {
       const words = escapeHtml(text.trim() === '' ? 'Image' : text);
+      const ref = attachmentRef(href.trim());
+      if (ref !== undefined) {
+        const path = `attachments/${ref.id}/${ref.name}`;
+        return `<img class="attachment" alt="${words}" data-attachment="${path}">`;
+      }
       const safe = safeHref(href);
       if (safe === undefined) return words;
       return `<a href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer">${words}</a>`;

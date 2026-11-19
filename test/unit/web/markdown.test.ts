@@ -39,6 +39,25 @@ describe('renderTicketText', () => {
     expect(out).not.toContain('file:');
   });
 
+  it("draws this board's attachments as images with no address, and nothing else", () => {
+    const out = html('![the shot](attachments/GEN-12/shot.png)');
+    expect(out).toContain(
+      '<img class="attachment" alt="the shot" data-attachment="attachments/GEN-12/shot.png">',
+    );
+    expect(out).not.toContain('src=');
+    for (const text of [
+      '![x](attachments/GEN-12/../config.json)',
+      '![x](attachments/GEN-12/shot.svg)',
+      '![x](/attachments/GEN-12/shot.png)',
+      '![x](https://example.com/attachments/GEN-12/shot.png)',
+      '![x](attachments/gen-12/shot.png)',
+      '<img data-attachment="attachments/GEN-12/shot.png" src="https://example.com/t.png">',
+    ]) {
+      expect(html(text), text).not.toContain('<img');
+    }
+    expect(html('![<b onclick="x()">](attachments/GEN-1/a.png)')).not.toMatch(/<b|onclick="/);
+  });
+
   it('starts headings at h3, keeping their order', () => {
     expect(html('## Why\n\n### Detail')).toBe('<h3>Why</h3>\n<h4>Detail</h4>\n');
     expect(html('# One\n\n###### Six')).toContain('<h6>Six</h6>');

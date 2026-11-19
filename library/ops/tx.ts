@@ -131,6 +131,8 @@ export class Transaction {
   private readonly viewChanges = new Map<string, View | null>();
   private configChange: Config | undefined;
   private readonly raw = new Map<string, PlannedFile>();
+  /** New binary files, such as attachments, by path. They are only ever created, never changed. */
+  private readonly binary = new Map<string, Uint8Array>();
   /**
    * The board's tickets with the ticket files written raw applied, as an undo puts them
    * back, so that what runs after (derived changes, the plan) sees the board as it will be.
@@ -424,6 +426,16 @@ export class Transaction {
     this.live = undefined;
   }
 
+  /**
+   * Creates a binary file, such as an attachment. The write is conditional on the file not
+   * being there, so two writers that chose the same name cannot overwrite each other. Binary
+   * files stay out of `Plan.files`: undo works on text, and an operation that writes one says
+   * it cannot be undone.
+   */
+  writeBytes(path: string, content: Uint8Array): void {
+    this.binary.set(path, content);
+  }
+
   // ---------------------------------------------------------------------------------------
   // Events, warnings, history
   // ---------------------------------------------------------------------------------------
@@ -554,7 +566,8 @@ export class Transaction {
       this.agentChanges.size > 0 ||
       this.viewChanges.size > 0 ||
       this.configChange !== undefined ||
-      this.raw.size > 0
+      this.raw.size > 0 ||
+      this.binary.size > 0
     );
   }
 
@@ -680,6 +693,9 @@ export class Transaction {
           : { type: 'delete', path: file.path, ifTag: file.expected }
         : { type: 'write', path: file.path, content: file.after, ifTag: file.expected },
     );
+    for (const [path, content] of [...this.binary].sort(([a], [b]) => (a < b ? -1 : 1))) {
+      changes.push({ type: 'write', path, content, ifTag: null });
+    }
     if (this.events.length > 0 && rewrite === undefined) {
       changes.push({ type: 'append', path: logPath, content: logText });
     }
