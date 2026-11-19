@@ -13,6 +13,7 @@ import {
   type ClaraClient,
   type Follower,
   type Following,
+  type Home,
   type Patch,
   type Session,
 } from './types.js';
@@ -89,6 +90,11 @@ export function httpClient(options: HttpOptions): ClaraClient {
     async session() {
       const body = await request('api/session', { headers: headers(), cache: 'no-store' });
       return body.value as Session;
+    },
+
+    async home() {
+      const body = await request('api/home', { headers: headers(), cache: 'no-store' });
+      return body.value as Home;
     },
 
     async call<T>(name: string, input: Record<string, unknown> = {}): Promise<Answer<T>> {

@@ -588,3 +588,58 @@ export async function seriousViolations(page: Page): Promise<string[]> {
         `${violation.id}: ${violation.help} (${violation.nodes.map((node) => node.target.join(' ')).join(', ')})`,
     );
 }
+
+/** Two repositories whose boards are one workspace's projects, served from the first. */
+export interface Workspace {
+  /** The link `clara serve` printed in the web repository. */
+  link: string;
+  /** Stops the server and removes the folders. */
+  remove(): Promise<void>;
+}
+
+/**
+ * Makes a workspace as a team would (D-141): `boards/`, a git repository of its own, and two
+ * code repositories, `web` and `api`, each joined to it with `clara init --workspace`. WEB-1 is
+ * in progress, and API-1 blocked on a question for the person serving the board. Serves the web
+ * repository's board, the WEB project.
+ */
+export async function startWorkspace(): Promise<Workspace> {
+  const root = mkdtempSync(join(tmpdir(), 'clara-e2e-workspace-'));
+  writeFileSync(join(root, 'gitconfig'), '[user]\n\tname = Ada\n\temail = ada@example.com\n');
+  const boards = join(root, 'boards');
+  const repo = (name: string): Folder => {
+    const board = join(root, name);
+    mkdirSync(board);
+    return { root, board, home: join(root, 'home') };
+  };
+  const web = repo('web');
+  const api = repo('api');
+  mkdirSync(boards);
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: boards, env: environment(web, ME) });
+  for (const [folder, key] of [
+    [web, 'WEB'],
+    [api, 'API'],
+  ] as const) {
+    git(folder, ['init', '-q', '-b', 'main']);
+    clara(folder, ME, ['init', '--yes', '--workspace', '../boards', '--key', key]);
+  }
+  clara(web, ME, ['add', 'Send sign-in links by email']);
+  clara(web, ME, ['move', 'WEB-1', 'in_progress']);
+  clara(api, ME, ['add', 'Rate-limit the token endpoint']);
+  clara(api, ME, ['claim', 'API-1']);
+  clara(api, ME, [
+    'block',
+    'API-1',
+    'The limit is not decided',
+    '--question',
+    'How many a minute?',
+  ]);
+  const { child, link } = await serve(web);
+  return {
+    link,
+    async remove() {
+      await stop(child);
+      rmSync(root, { recursive: true, force: true });
+    },
+  };
+}

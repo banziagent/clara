@@ -19,6 +19,7 @@ export const VIEWS = [
   'insights',
   'settings',
   'needs',
+  'home',
 ] as const;
 export type ViewName = (typeof VIEWS)[number];
 

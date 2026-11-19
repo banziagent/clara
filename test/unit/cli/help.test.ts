@@ -219,7 +219,7 @@ describe('commandHelp', () => {
 
   it('shows the short form of a flag of a command that combines operations', () => {
     const flags = section(commandHelp(off, spec('init')), 'Flags');
-    expect(flags).toContain('  -y, --yes          Take every default without asking.');
+    expect(flags).toContain('  -y, --yes               Take every default without asking.');
   });
 
   it('never cuts a name or a description, however long', () => {

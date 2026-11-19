@@ -24,6 +24,7 @@ import {
   type Connection,
   type Event,
   type Following,
+  type Home,
   type Runs,
 } from '../client/types.js';
 import { eventSentence } from '../lib/events.js';
@@ -167,6 +168,8 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
   const simulation: Signal<string | undefined> = signal(undefined);
   /** On the hosted board, who is signed in: what the page offers, to sign in or out (D-138). */
   const account: Signal<Account | undefined> = signal(undefined);
+  /** The workspace the board is a project of, when it is one (D13, 2). */
+  const workspace: Signal<string | undefined> = signal(undefined);
   const events: Signal<readonly Event[]> = signal([]);
   const toasts: Signal<readonly Toast[]> = signal([]);
   const announcement: Signal<string> = signal('');
@@ -424,6 +427,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
         serverVersion.value = session.version;
         simulation.value = session.simulation;
         account.value = session.account;
+        workspace.value = session.workspace;
       },
       (error: unknown) => {
         const refusal = asRefusal(error);
@@ -562,6 +566,12 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     serverVersion,
     simulation,
     account,
+    workspace,
+    /** Every project of the workspace, read afresh; refused when the board is in none. */
+    home: (): Promise<Home> =>
+      client.home === undefined
+        ? Promise.reject(new Error('This board is in no workspace.'))
+        : client.home(),
     events,
     toasts,
     announcement,

@@ -44,6 +44,13 @@ export const BoardIcon: Icon = (p) => (
   </Svg>
 );
 
+export const HomeIcon: Icon = (p) => (
+  <Svg {...p}>
+    <path d="M2.5 7.25 8 2.75l5.5 4.5" />
+    <path d="M4 6.25v6.25a1 1 0 0 0 1 1h2v-3.5h2v3.5h2a1 1 0 0 0 1-1V6.25" />
+  </Svg>
+);
+
 export const BacklogIcon: Icon = (p) => (
   <Svg {...p}>
     <path d="M5.5 4h8M5.5 8h8M5.5 12h8" />

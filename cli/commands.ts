@@ -70,13 +70,23 @@ export const COMMANDS: readonly CommandSpec[] = [
       { key: 'key', kind: 'text', description: 'Ticket prefix, 2 to 8 letters: GEN makes GEN-1.' },
       { key: 'name', kind: 'text', description: 'The project name. Default: the folder name.' },
       {
+        key: 'workspace',
+        kind: 'text',
+        description:
+          'Keep the board in this workspace folder, with other projects, and point the repository at it with `.clara.json`. Made when it does not exist; with `--key` naming a project the workspace has, the repository joins it.',
+      },
+      {
         key: 'yes',
         kind: 'switch',
         short: 'y',
         description: 'Take every default without asking.',
       },
     ],
-    examples: ['clara init', 'clara init --key WEB --name "Web app" --yes'],
+    examples: [
+      'clara init',
+      'clara init --key WEB --name "Web app" --yes',
+      'clara init --workspace ../boards --key WEB',
+    ],
   },
   {
     name: 'doctor',
@@ -442,6 +452,15 @@ export const COMMANDS: readonly CommandSpec[] = [
     ],
   },
   { name: 'inbox', group: 'Flow', op: 'activity.inbox', examples: ['clara inbox'] },
+  {
+    name: 'workspace',
+    group: 'Flow',
+    summary: 'Every project in the workspace: in progress, blocked, needs you',
+    description:
+      'In workspace mode, lists each project of the workspace with its tickets in progress, the blocked ones, and what needs you there: questions to answer, work to review and mentions. Run it in a repository whose `.clara.json` points at a workspace, or in the workspace folder.',
+    uses: ['board.get', 'activity.inbox'],
+    examples: ['clara workspace', 'clara workspace --json'],
+  },
   {
     name: 'standup',
     group: 'Flow',

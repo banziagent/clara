@@ -32,6 +32,9 @@ function isDir(path) {
 }
 
 /** @param {string} path */
+/** A repository's link to its project in a workspace (D-141). */
+const LINK = '.clara.json';
+
 function isFile(path) {
   try {
     return statSync(path).isFile();
@@ -75,8 +78,10 @@ export function hasBoard(cwd) {
     const git = join(dir, '.git');
     if (isFile(git)) {
       const main = mainCheckoutOf(dir);
-      if (main !== undefined) return isDir(join(main, '.clara'));
+      if (main !== undefined) return isDir(join(main, '.clara')) || isFile(join(main, LINK));
     }
+    // A link to a workspace's project is a board, as `findBoard` takes it before `.clara`.
+    if (isFile(join(dir, LINK))) return true;
     const board = join(dir, '.clara');
     if (isDir(board) && existsSync(join(board, 'config.json'))) return true;
     if (existsSync(git)) return isDir(board);

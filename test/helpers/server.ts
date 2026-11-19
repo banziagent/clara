@@ -49,6 +49,7 @@ export function testServer(
     assets?: Assets;
     simulation?: string;
     approve?: AppOptions['approve'];
+    home?: AppOptions['home'];
   } = {},
 ): TestServer {
   const bugs: unknown[] = [];
@@ -62,6 +63,7 @@ export function testServer(
     ...(options.assets === undefined ? {} : { assets: options.assets }),
     ...(options.simulation === undefined ? {} : { simulation: options.simulation }),
     ...(options.approve === undefined ? {} : { approve: options.approve }),
+    ...(options.home === undefined ? {} : { home: options.home }),
   });
   const request: TestServer['request'] = async (path, init = {}) => {
     const method = init.method ?? 'GET';

@@ -36,6 +36,8 @@ export interface StartOptions {
   simulation?: string;
   /** Approves in place of the plain operation, landing the work (AppOptions.approve). */
   approve?: AppOptions['approve'];
+  /** In workspace mode, every project of the workspace (AppOptions.home). */
+  home?: AppOptions['home'];
   onBug?(error: unknown): void;
 }
 
@@ -64,6 +66,7 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     ...(options.assets === undefined ? {} : { assets: options.assets }),
     ...(options.simulation === undefined ? {} : { simulation: options.simulation }),
     ...(options.approve === undefined ? {} : { approve: options.approve }),
+    ...(options.home === undefined ? {} : { home: options.home }),
     ...(options.onBug === undefined ? {} : { onBug: options.onBug }),
   });
   const server = createAdaptorServer({ fetch: app.fetch });

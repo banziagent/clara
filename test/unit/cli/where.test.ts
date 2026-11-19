@@ -1,8 +1,9 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { findBoard, mainCheckoutOf } from '../../../cli/where.js';
+import { describe, expect, it, vi } from 'vitest';
+import { boardCheckout, findBoard, mainCheckoutOf, noBoard } from '../../../cli/where.js';
+import { ensureWorkspace, LINK_FILE } from '../../../library/node/workspace.js';
 import { tempDir } from '../../helpers/tmp.js';
 
 /**
@@ -181,6 +182,138 @@ describe('findBoard', () => {
       exists: false,
       worktree: wt,
     });
+  });
+});
+
+describe('findBoard in workspace mode (D13, 2)', () => {
+  /** A repository linked to project WEB of a workspace beside it, which has that project. */
+  function linked(top: string): { repo: string; ws: string; dir: string } {
+    const repo = folder(top, 'web');
+    mkdirSync(join(repo, '.git'));
+    const ws = join(top, 'boards');
+    ensureWorkspace(ws, 'boards');
+    const dir = folder(ws, 'WEB');
+    writeFileSync(join(dir, 'config.json'), '{}\n');
+    writeFileSync(
+      join(repo, LINK_FILE),
+      JSON.stringify({ workspace: '../boards', project: 'WEB' }),
+    );
+    return { repo, ws, dir };
+  }
+
+  it('follows the link to the project in the workspace, from anywhere in the repository', () => {
+    const { repo, ws, dir } = linked(base());
+    const place = findBoard(folder(repo, 'src', 'deep'));
+    expect(place).toMatchObject({ dir, root: repo, exists: true });
+    expect(place.workspace).toMatchObject({
+      project: 'WEB',
+      workspace: { dir: ws, name: 'boards' },
+    });
+    expect(place.problem).toBeUndefined();
+  });
+
+  it('takes the link over a .clara in the same folder', () => {
+    const { repo, dir } = linked(base());
+    board(repo);
+    expect(findBoard(repo).dir).toBe(dir);
+  });
+
+  it('says the project is not made yet, naming the command that makes it', () => {
+    const { repo, dir } = linked(base());
+    rmSync(dir, { recursive: true });
+    const place = findBoard(repo);
+    expect(place).toMatchObject({ dir, exists: false });
+    expect(noBoard(place).message).toBe('The workspace boards has no project WEB yet.');
+    expect(noBoard(place).hint).toContain('--key WEB');
+  });
+
+  it('keeps a broken link as the problem, for a command that needs the board to say', () => {
+    const repo = folder(base(), 'web');
+    mkdirSync(join(repo, '.git'));
+    writeFileSync(
+      join(repo, LINK_FILE),
+      JSON.stringify({ workspace: '../nowhere', project: 'WEB' }),
+    );
+    const place = findBoard(repo);
+    expect(place).toMatchObject({ root: repo, exists: false });
+    expect(place.problem?.code).toBe('NO_BOARD');
+    expect(noBoard(place)).toBe(place.problem);
+  });
+
+  it.skipIf(!hasGit)('follows the main checkout link from a linked worktree', () => {
+    const top = base();
+    const repo = folder(top, 'web');
+    git(repo, 'init', '-q');
+    git(repo, 'commit', '-q', '--allow-empty', '-m', 'first');
+    ensureWorkspace(join(top, 'boards'), 'boards');
+    const dir = folder(top, 'boards', 'WEB');
+    writeFileSync(join(dir, 'config.json'), '{}\n');
+    writeFileSync(
+      join(repo, LINK_FILE),
+      JSON.stringify({ workspace: '../boards', project: 'WEB' }),
+    );
+    const wt = join(top, 'wt');
+    git(repo, 'worktree', 'add', '-q', '--detach', wt);
+    expect(findBoard(wt)).toMatchObject({ dir, root: repo, exists: true, worktree: wt });
+  });
+});
+
+describe('boardCheckout', () => {
+  it('is the repository and .clara for a board in the repository', () => {
+    const top = base();
+    mkdirSync(join(top, '.git'));
+    board(top);
+    expect(boardCheckout(findBoard(top))).toEqual({ root: top, board: '.clara' });
+  });
+
+  it('is the git repository the workspace is in, with the project folder inside it', () => {
+    const top = base();
+    const repo = folder(top, 'web');
+    mkdirSync(join(repo, '.git'));
+    const shared = folder(top, 'shared');
+    mkdirSync(join(shared, '.git'));
+    ensureWorkspace(join(shared, 'boards'), 'boards');
+    folder(shared, 'boards', 'WEB');
+    writeFileSync(
+      join(repo, LINK_FILE),
+      JSON.stringify({ workspace: '../shared/boards', project: 'WEB' }),
+    );
+    expect(boardCheckout(findBoard(repo))).toEqual({ root: shared, board: 'boards/WEB' });
+  });
+
+  it('does not take the home folder’s repository, such as dotfiles, for a workspace under it', () => {
+    const home = base();
+    mkdirSync(join(home, '.git'));
+    const repo = folder(home, 'code', 'web');
+    mkdirSync(join(repo, '.git'));
+    ensureWorkspace(join(home, 'code', 'boards'), 'boards');
+    writeFileSync(
+      join(repo, LINK_FILE),
+      JSON.stringify({ workspace: '../boards', project: 'WEB' }),
+    );
+    vi.stubEnv('HOME', home);
+    vi.stubEnv('USERPROFILE', home);
+    try {
+      expect(boardCheckout(findBoard(repo))).toBeUndefined();
+      // A workspace that is the home folder itself is committed there, as asked.
+      writeFileSync(join(home, 'workspace.json'), '{ "v": 1, "name": "home" }');
+      writeFileSync(join(repo, LINK_FILE), JSON.stringify({ workspace: '../..', project: 'WEB' }));
+      expect(boardCheckout(findBoard(repo))).toEqual({ root: home, board: 'WEB' });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('is nothing for a workspace in no git repository', () => {
+    const top = base();
+    const repo = folder(top, 'web');
+    mkdirSync(join(repo, '.git'));
+    ensureWorkspace(join(top, 'boards'), 'boards');
+    writeFileSync(
+      join(repo, LINK_FILE),
+      JSON.stringify({ workspace: '../boards', project: 'WEB' }),
+    );
+    expect(boardCheckout(findBoard(repo))).toBeUndefined();
   });
 });
 

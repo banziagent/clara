@@ -256,6 +256,11 @@ is written by release-please from the commit history.
   token does every read and write and lives only in a sealed cookie; an optional read-only
   public board; MCP over HTTP at `/api/mcp` with a fine-grained token; a Vercel deploy from
   `vercel.json` and `api/index.mjs` (D-139).
+- Workspaces (D13, D-141): the boards of many repositories in one folder, which can be a git
+  repository of its own. `clara init --workspace <folder>` makes a project there, or joins
+  one, and links the repository to it with a committed `.clara.json`. `clara workspace` and
+  the web app's Home view (`h`) show every project: what is in progress, what is blocked and
+  what needs you. `clara sync` and `clara export` commit in the workspace's repository.
 
 ### Changed
 

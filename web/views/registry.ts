@@ -15,4 +15,6 @@ export interface ViewEntry {
   filter: boolean;
   /** Listed in the sidebar; "needs you" is reached from the header's counter instead. */
   listed: boolean;
+  /** Offered only when the board is one project of a workspace. */
+  workspace?: boolean;
 }

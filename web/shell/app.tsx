@@ -5,7 +5,7 @@
  */
 import { useSignalEffect } from '@preact/signals';
 import type { ComponentType } from 'preact';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useMemo } from 'preact/hooks';
 import { Announcer, Toasts } from '../components/toasts.js';
 import { applyTheme } from '../lib/theme.js';
 import { type Clara, ClaraContext, canChange, useClara } from '../state/context.js';
@@ -35,9 +35,15 @@ function focusMain() {
   main?.focus();
 }
 
-function Shell({ views, panel: Panel }: Pick<AppProps, 'views' | 'panel'>) {
+function Shell({ views: all, panel: Panel }: Pick<AppProps, 'views' | 'panel'>) {
   const clara = useClara();
   const { store, router } = clara;
+  // The workspace's home is offered only on a board that is one project of a workspace.
+  const inWorkspace = store.workspace.value !== undefined;
+  const views = useMemo(
+    () => all.filter((view) => view.workspace !== true || inWorkspace),
+    [all, inWorkspace],
+  );
 
   useEffect(() => {
     const names = views.map((view) => view.name);
@@ -60,7 +66,7 @@ function Shell({ views, panel: Panel }: Pick<AppProps, 'views' | 'panel'>) {
   return (
     <div class="shell">
       <button type="button" class="skip-link" onClick={focusMain}>
-        Skip to the {view?.title.toLowerCase() ?? 'page'}
+        Skip to {view === undefined ? 'the page' : `the ${view.title} view`}
       </button>
       <Sidebar views={views} />
       <div class="shell-main">

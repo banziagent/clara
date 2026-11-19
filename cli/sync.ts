@@ -5,13 +5,13 @@
  * is pushed without `--push`. Git's hooks run as usual, with `CLARA_SYNCING` set, so Clara's own
  * hooks know the commit and the pull are sync's and do not start another.
  */
-import { relative } from 'node:path';
 import { fail } from '../library/errors.js';
 import { type GitRan, gitSaid, runGit } from '../library/git/exec.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import type { LinkedCommit } from '../library/rules/sync.js';
 import { plural } from './print.js';
 import type { Context } from './run.js';
+import { boardCheckout } from './where.js';
 
 type Custom = (context: Context, input: Record<string, unknown>) => Promise<number>;
 
@@ -149,12 +149,26 @@ export async function runSync(
   const remote = { ...env, ...credentials };
   const p = context.printer.paint;
   const dryRun = input.dry_run === true;
-  const root = context.place.root;
-  // In a linked worktree the board is the main checkout's, and so is its branch: sync leaves
-  // pulling, committing and pushing there to whoever works in it.
-  const own = context.place.worktree === undefined;
+  // The board is committed where its files are: in this repository, or in the repository the
+  // workspace is in (D13, 2). A workspace in no repository is plain files, with nothing to pull,
+  // commit or push.
+  const checkout = boardCheckout(context.place);
+  const root = checkout?.root ?? context.place.root;
+  // In a linked worktree a `.clara` board is the main checkout's, and so is its branch: sync
+  // leaves pulling, committing and pushing there to whoever works in it. A workspace's
+  // repository is no checkout's, so it is synced from any of them.
+  const own =
+    checkout !== undefined &&
+    (context.place.worktree === undefined || context.place.workspace !== undefined);
   const notes: string[] = [];
-  const board = relative(root, context.place.dir) || '.clara';
+  const board = checkout?.board ?? '.clara';
+  if (checkout === undefined && !dryRun) {
+    notes.push(
+      p.dim(
+        `The workspace at ${context.place.workspace?.workspace.dir} is in no git repository: its boards are files, with nothing to pull, commit or push.`,
+      ),
+    );
+  }
 
   let pulled: string | null = null;
   if (!dryRun && own && input.pull !== false) {
@@ -239,9 +253,10 @@ export const sync: Custom = async (context, input) => {
   const p = context.printer.paint;
   const human = !context.globals.json && !context.globals.quiet;
   const dryRun = input.dry_run === true;
-  const board = relative(context.place.root, context.place.dir) || '.clara';
+  const checkout = boardCheckout(context.place);
+  const board = checkout?.board ?? '.clara';
   const { synced, pulled, committed, pushed, own, notes } = await runSync(context, input);
-  const root = context.place.root;
+  const root = checkout?.root ?? context.place.root;
   const lines = [...notes];
 
   if (context.globals.json) {
@@ -255,9 +270,15 @@ export const sync: Custom = async (context, input) => {
     if (dryRun) lines.push(p.bold('Sync would record:'));
     for (const ticket of synced.tickets) lines.push(`  ${ticketLine(ticket)}`);
   }
-  if (committed !== null) lines.push(`Committed the board as ${short(committed)}.`);
+  if (committed !== null) {
+    lines.push(
+      context.place.workspace === undefined
+        ? `Committed the board as ${short(committed)}.`
+        : `Committed the board as ${short(committed)} in the workspace's repository, ${root}.`,
+    );
+  }
   if (pushed !== null) lines.push(`Pushed to ${pushed}.`);
-  if (!own && !dryRun) {
+  if (!own && !dryRun && checkout !== undefined && context.place.worktree !== undefined) {
     lines.push(
       p.dim(`The board is in the main checkout at ${root}: commit and push it from there.`),
     );

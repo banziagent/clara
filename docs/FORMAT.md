@@ -136,6 +136,56 @@ is written after the board's commit, so the log decides: a plan with a `plan_app
 that stands is applied, and one whose every `plan_applied` event was undone is in review again,
 whatever its file says. Plans never travel with the board; the tickets they make do.
 
+## Workspaces
+
+A workspace keeps the boards of many repositories in one folder (D13, 2), for a team whose
+work spans several. The folder holds `workspace.json` and one folder per project key, each in
+exactly the format of a `.clara` folder:
+
+```
+boards/
+├─ workspace.json      { "v": 1, "name": "boards" }
+├─ API/                the board of the repository linked to API
+│  ├─ config.json
+│  └─ ...
+└─ WEB/
+   └─ ...
+```
+
+A repository points at its project with `.clara.json` at its root, which is committed so every
+clone finds the same board:
+
+```json
+{ "workspace": "../boards", "project": "WEB" }
+```
+
+`workspace` is a folder relative to the repository, or absolute; Clara writes it relative,
+with `/`, so clones that sit side by side share one file. `clara init --workspace <folder>
+--key WEB` makes the workspace when the folder is new or empty (a `.git` alone is allowed),
+makes the project, and writes the link; a second clone given the same `--key` only writes the
+link. A project is joined only under a key someone named: when the key Clara would propose from
+the folder's name is taken, init asks for another, or without a terminal refuses.
+
+Clara follows a link only to a folder that has `workspace.json`, and only into the folder of a
+valid key, so a repository cannot point it anywhere else. A link that is broken, or leads to a
+folder that is no workspace, is refused by every command that needs the board, rather than
+passed over: Clara never quietly makes a second board while the team's is elsewhere. In one
+folder, `.clara.json` is taken over `.clara`, and a linked worktree uses its main checkout's
+link. `.clara.json` must be a file, not a symbolic link, and its workspace a folder on this
+machine: a path such as `\\host\share` or `//host/share` is refused before Clara looks there.
+
+The workspace can be a git repository of its own, which is how a board of many projects is
+shared. `clara sync` and `clara export` then work in that repository: sync commits only the
+project's folder there and pushes that repository's branch, while the commits it links to
+tickets are read from the code's repository, and sync does this from a linked worktree too.
+A repository at the home folder (a dotfiles repository) is not taken for the workspace's unless
+the workspace is the home folder itself. A workspace in no repository is plain files.
+`clara workspace` and the web app's Home view show every project: what is in progress, what is
+blocked and what needs you. The hosted board serves one board of one repository, so it can
+serve one project of a workspace's repository with `CLARA_PATH` naming its folder
+(`boards/WEB`). The GitHub Action works on the board of the repository it runs in, and does not
+follow a link to a workspace its checkout does not have.
+
 ## `config.json`
 
 ```json

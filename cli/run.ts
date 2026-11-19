@@ -205,6 +205,7 @@ function makeContext(io: CliIO, globals: Globals): Context {
     printer: { paint: paint(on), columns: io.columns ?? 100 },
     session(creating = false) {
       if (session !== undefined) return session;
+      if (place.problem !== undefined) throw place.problem;
       if (!place.exists && !creating) throw noBoard(place);
       kept = openCache(io.env, place.dir);
       session = {

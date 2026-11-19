@@ -103,6 +103,34 @@ export interface Session {
   simulation?: string;
   /** Set on the hosted board: the repository it lives in, and whether this browser signed in. */
   account?: Account;
+  /** Set when the board is one project of a workspace (D13, 2): the workspace's name. */
+  workspace?: string;
+}
+
+/** One ticket on the workspace's home. Text from the board, so shown as plain text. */
+export interface HomeItem {
+  id: string;
+  title: string;
+  assignee: string | null;
+  question?: string;
+  why?: 'blocked' | 'review' | 'mention';
+}
+
+export interface HomeProject {
+  key: string;
+  name: string;
+  /** The project of the board this page shows. */
+  current: boolean;
+  in_progress: HomeItem[];
+  blocked: HomeItem[];
+  needs_you: HomeItem[];
+  problem?: { code: string; message: string; hint: string };
+}
+
+/** Every project of the workspace, as `GET /api/home` answers it. */
+export interface Home {
+  workspace: { name: string; dir: string };
+  projects: HomeProject[];
 }
 
 export interface Account {
@@ -114,4 +142,6 @@ export interface ClaraClient {
   session(): Promise<Session>;
   call<T>(name: string, input?: Record<string, unknown>): Promise<Answer<T>>;
   follow(follower: Follower): Following;
+  /** Every project of the workspace; only a served board in a workspace has it. */
+  home?(): Promise<Home>;
 }

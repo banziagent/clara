@@ -16,7 +16,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Setup:** [`init`](#clara-init), [`doctor`](#clara-doctor), [`migrate`](#clara-migrate), [`config`](#clara-config), [`completion`](#clara-completion), [`demo`](#clara-demo), [`trust`](#clara-trust)
 - **Tickets:** [`add`](#clara-add), [`show`](#clara-show), [`context`](#clara-context), [`list`](#clara-list), [`edit`](#clara-edit), [`move`](#clara-move), [`assign`](#clara-assign), [`claim`](#clara-claim), [`release`](#clara-release), [`block`](#clara-block), [`answer`](#clara-answer), [`comment`](#clara-comment), [`checkpoint`](#clara-checkpoint), [`complete`](#clara-complete), [`link`](#clara-link), [`unlink`](#clara-unlink), [`rank`](#clara-rank), [`archive`](#clara-archive), [`restore`](#clara-restore), [`undo`](#clara-undo), [`open`](#clara-open)
 - **Review:** [`verify`](#clara-verify), [`review`](#clara-review), [`approve`](#clara-approve), [`request-changes`](#clara-request-changes), [`reject`](#clara-reject)
-- **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
+- **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`workspace`](#clara-workspace), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
 - **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
@@ -73,11 +73,13 @@ Creates `.clara/` with the board settings, finds the checks your project already
 | --- | --- |
 | `--key <text>` | Ticket prefix, 2 to 8 letters: GEN makes GEN-1. |
 | `--name <text>` | The project name. Default: the folder name. |
+| `--workspace <text>` | Keep the board in this workspace folder, with other projects, and point the repository at it with `.clara.json`. Made when it does not exist; with `--key` naming a project the workspace has, the repository joins it. |
 | `-y, --yes` | Take every default without asking. |
 
 ```sh
 clara init
 clara init --key WEB --name "Web app" --yes
+clara init --workspace ../boards --key WEB
 ```
 
 Runs `project.init`.
@@ -786,6 +788,23 @@ clara inbox
 ```
 
 Runs `activity.inbox`.
+
+### clara workspace
+
+Every project in the workspace: in progress, blocked, needs you.
+
+```
+clara workspace
+```
+
+In workspace mode, lists each project of the workspace with its tickets in progress, the blocked ones, and what needs you there: questions to answer, work to review and mentions. Run it in a repository whose `.clara.json` points at a workspace, or in the workspace folder.
+
+```sh
+clara workspace
+clara workspace --json
+```
+
+Runs `board.get`, `activity.inbox`.
 
 ### clara standup
 

@@ -3,7 +3,7 @@
 What exists, what is tested, and what is not built. This file is the source of truth for
 every claim in the README: a feature is "done" only when it has a test that runs in CI.
 
-Last updated during milestone **M8** (2026-11-24). M7 ended with its fresh-eyes review and a green local run.
+Last updated during milestone **M9** (2026-11-24). M8 ended with its fresh-eyes review, a green local run and green hosted jobs.
 
 ## Built
 
@@ -28,7 +28,7 @@ Last updated during milestone **M8** (2026-11-24). M7 ended with its fresh-eyes 
 | Doctor: `doctor.check` finds and `doctor.fix` repairs what a merge or a hand edit broke | done | `test/unit/doctor/`, `test/unit/ops/doctor.test.ts` |
 | Library public API: `clara-ipm` (runs anywhere) and `clara-ipm/node` (adds disk storage) | done | `test/unit/core/public-api.test.ts`, `test/unit/core/boundaries.test.ts`, `scripts/pack-smoke-extra.mjs` |
 | Budget: board data for 10,000 tickets, warm, under 500 ms (74 ms) | done | `scripts/budgets-library.mjs`; `docs/BENCHMARKS.md` |
-| CLI: 80 commands for setting up, tickets, flow, review, sprints, releases, saved views, agents (`agents`, `context`, `mcp`, `setup`, `start`, `work`, `runs`, `logs`, `stop`, `allow`, `deny`, `resume`), planning (`idea`, `plan`), insights (`stats`, `forecast`, `scorecard`), notes (`docs`), the board in a browser (`serve`) and the demo (`demo`); D4 without `top`, `ask` and `do` | done | `test/integration/cli-lifecycle.test.ts`, `test/unit/cli/` |
+| CLI: 81 commands for setting up, tickets, flow, review, sprints, releases, saved views, agents (`agents`, `context`, `mcp`, `setup`, `start`, `work`, `runs`, `logs`, `stop`, `allow`, `deny`, `resume`), planning (`idea`, `plan`), insights (`stats`, `forecast`, `scorecard`), notes (`docs`), the board in a browser (`serve`) and the demo (`demo`); D4 without `top`, `ask` and `do` | done | `test/integration/cli-lifecycle.test.ts`, `test/unit/cli/` |
 | CLI conventions: `--json` everywhere, `--as`, `--quiet`, colour rules, exit codes 0 to 3, ids as `12`, `gen-12` or `GEN-12`, near-miss suggestions | done | `test/unit/cli/run.test.ts`, `test/unit/cli/args.test.ts`, `test/unit/cli/colour.test.ts` |
 | Output for people and for scripts, pinned by golden files | done | `test/integration/cli-golden.test.ts`, `test/fixtures/cli/` |
 | `clara` on its own: what needs you, what is in progress, what is ready | done | `test/fixtures/cli/home.txt` |
@@ -91,6 +91,7 @@ Last updated during milestone **M8** (2026-11-24). M7 ended with its fresh-eyes 
 | The hosted board (D13, D-138): sign-in with a GitHub OAuth app, the token in a sealed `HttpOnly` cookie for eight hours and nowhere else, the board checked at sign-in, every read and write made with the person's own token and committed as them, writes only from the board's own page, `CLARA_PUBLIC_READ` for a read-only public board, the page's sign-in screen and who-is-signed-in banner, MCP at `/api/mcp` with a bearer token on every request | done, against a fake GitHub; never deployed | `test/unit/server/hosted.test.ts`, `test/unit/web/store.test.ts`; `docs/HOSTED.md` |
 | The Vercel deploy (D-139): `dist/hosted.js` as one `fetch` handler, `api/index.mjs` for every method, a `vercel.json` generated from the server's own security headers, settings that are missing named on a 500 page, the live stream ended at 50 seconds and reopened at once | done as a local production build; deploying is a person's step | `test/integration/hosted-build.test.ts`, `test/unit/server/live.test.ts`, `test/unit/web/http.test.ts`; `docs/LAUNCH-CHECKLIST.md` |
 | Direct mode (D13): the web app talking to GitHub from the browser | not built (D-140): the library in the page would be 165 KB gzipped against C2's 60 KB | `docs/DECISIONS.md` D-140 |
+| Workspaces (D13, D-141): one folder of boards for many repositories, each linked by a committed `.clara.json`; `clara init --workspace`, which makes a project or joins one; a link that leads anywhere but a workspace's key refused; `clara workspace` and the web app's Home view, every project with what is in progress, blocked and needs you; sync and export in the workspace's own repository | done | `test/unit/node/workspace.test.ts`, `test/unit/cli/where.test.ts`, `test/integration/workspace.test.ts`, `test/e2e/home.spec.ts`; `docs/EVIDENCE/M9.md` |
 | Clara's own workflows (E2): `clara.yml` validates pull requests and syncs by hand, `pages.yml` builds and deploys Clara's board, both with the Action built from the checkout; started by hand while the repository is private (D-028) | done, not yet run on GitHub | `test/unit/github/workflows.test.ts` (pins, permissions, timeouts) |
 | The static board (D12, D-132): `clara export --static --out <folder>`, the web app with a snapshot of the board written into its page; the board, backlog, sprint, graph, activity, docs and insights views, with filters, timelines and replay worked out in the page, read-only, with no network access and a policy of its own; never what `.clara/.local` holds; the commit named only when the board is committed | done | `test/unit/export/snapshot.test.ts` (the page's answers equal the operations'), `test/unit/export/static.test.ts`, `test/integration/export.test.ts`, the page kept in `test/fixtures/export/` |
 
@@ -107,7 +108,6 @@ and `clara` answers it as an unknown command or flag.
 | Area | Commands and features | Milestone |
 |---|---|---|
 | Hosted | Direct mode (D-140) | after this version |
-| Many projects | Workspaces (`init --workspace`) and the home view | M9 |
 | Reach | Notifications and routines, and their settings in the settings view, templates, importers (`import`, and `init` offering to import issues and TODOs), export to JSON, CSV and Markdown, attachments, `ask`, `do`, `scan`, `split`, `estimate`, live terminal views (`board --watch`, `top`) | M10 |
 | Launch kit | The full README, the docs site, release-please on pushes to main | M11 |
 

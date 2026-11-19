@@ -41,6 +41,39 @@ describe('the HTTP API', () => {
     expect(session).toEqual({ ok: true, value: { actor: PERSON, version: VERSION, simulation } });
   });
 
+  it("answers a workspace's home as the person asking, and names the workspace in the session", async () => {
+    const asked: string[] = [];
+    const home = { workspace: { name: 'boards', dir: '/w/boards' }, projects: [] };
+    const server = testServer(testBoard(), {
+      home: {
+        name: 'boards',
+        read: async (caller) => {
+          asked.push(caller.actor);
+          return home;
+        },
+      },
+    });
+    const session = await (await server.request('/api/session')).json();
+    expect(session).toEqual({
+      ok: true,
+      value: { actor: PERSON, version: VERSION, workspace: 'boards' },
+    });
+    const response = await server.request('/api/home');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, value: home });
+    expect(asked).toEqual([PERSON]);
+    // Like every API route, it needs the server's key.
+    expect((await server.request('/api/home', { headers: { 'x-clara-key': null } })).status).toBe(
+      401,
+    );
+  });
+
+  it('says there is no home on a board in no workspace', async () => {
+    const response = await testServer(testBoard()).request('/api/home');
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ ok: false, error: { code: 'NO_BOARD' } });
+  });
+
   it('names the events a change recorded, and undoes that change by name', async () => {
     // Regression: a page's undo button took back the person's newest change, not its own.
     const board = testBoard();

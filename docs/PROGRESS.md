@@ -104,6 +104,12 @@ HTTP with a bearer token, and a Vercel deploy whose `vercel.json` is generated f
 headers. Proven against a fake GitHub and as a local production build (`docs/EVIDENCE/M8.md`).
 Direct mode is not built: the library in the page would break C2's lazy-chunk budget (D-140).
 
+**Many projects (M9)** keeps the boards of several repositories in one workspace folder, each
+repository linked to its project by a committed `.clara.json` (D-141). `clara workspace` and
+the web app's Home view show every project's work in progress, blocked work and what needs
+you. Proven with two temporary repositories sharing one workspace board that is a git
+repository of its own (`docs/EVIDENCE/M9.md`).
+
 ## Milestones
 
 - [x] M0. Foundations (`d1d6428`, CI fix `cbffdb7`)
@@ -114,17 +120,15 @@ Direct mode is not built: the library in the page would break C2's lazy-chunk bu
 - [x] M5. The conductor (`25ff0da`..`fd33c7b`, hosted CI's fixes `ecdf64f`..`129cb1a`; hosted run green; `docs/EVIDENCE/M5.md`)
 - [x] M6. The brain (`ed24717`..`0831520`; `docs/EVIDENCE/M6.md`)
 - [x] M7. GitHub native (`aadd9ef`..the commit closing CLA-72; `docs/EVIDENCE/M7.md`)
-- [ ] M8. Hosted
-- [ ] M9. Many projects
+- [x] M8. Hosted (`c0e01db`..`6a3c90c`; `docs/EVIDENCE/M8.md`)
+- [x] M9. Many projects
 - [ ] M10. Reach
 - [ ] M11. Launch kit
 
 ## In flight
 
-M8, Hosted (D13): the GitHub storage adapter behind the same storage interface, the Vercel
-entry points, sign-in with GitHub, the hosted MCP endpoint and direct mode. Its proof: storage
-conformance and write races against a fake GitHub, the sign-in flow against a mock, MCP over
-HTTP, and a local production build. Deploying and creating the OAuth app are a person's steps.
+M10, Reach (D14): notifications and routines, templates, importers, exports, attachments,
+`ask`, `do`, `scan`, `split`, `estimate` and the live terminal views.
 
 ## Known problems
 

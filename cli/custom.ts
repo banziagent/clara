@@ -8,15 +8,23 @@
  * Each one's `uses` in `commands.ts` names the operations it runs.
  */
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { fence } from '../library/context/fence.js';
 import { closest, fail, isClaraError } from '../library/errors.js';
 import { getSection, HANDOFF_TITLE, parseCriteria } from '../library/format/body.js';
 import { ARCHIVE_DIR, TICKETS_DIR } from '../library/format/paths.js';
-import { tryParseActor } from '../library/model/ids.js';
+import { assertKey, tryParseActor } from '../library/model/ids.js';
 import type { Config, Release, Ticket, View } from '../library/model/types.js';
 import { STATUSES } from '../library/model/types.js';
+import {
+  ensureWorkspace,
+  LINK_FILE,
+  readWorkspace,
+  type Workspace,
+  writeLink,
+} from '../library/node/workspace.js';
 import { cutText } from '../library/ops/context.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { assertRealFolder } from '../library/storage/fs.js';
@@ -64,6 +72,7 @@ export function quoted(text: string): string {
 
 const home: Custom = async (context) => {
   const p = context.printer.paint;
+  if (context.place.problem !== undefined) throw context.place.problem;
   if (!context.place.exists) {
     if (context.globals.json) {
       context.json({ board: null });
@@ -174,9 +183,10 @@ const indented = (lines: string[]): string[] => lines.map((line) => `  ${line}`)
 const init: Custom = async (context, input) => {
   const p = context.printer.paint;
   const root = context.place.root;
+  if (context.place.problem !== undefined) throw context.place.problem;
   // A `.clara` that is a link, even a broken one, is refused as every other command refuses
   // it, rather than read as a board that is already there or written through.
-  assertRealFolder(context.place.dir);
+  if (context.place.workspace === undefined) assertRealFolder(context.place.dir);
   if (context.place.exists) {
     throw fail(
       'BOARD_EXISTS',
@@ -199,15 +209,58 @@ const init: Custom = async (context, input) => {
   const folder = basename(root);
   let key = typeof input.key === 'string' ? input.key : proposeKey(folder);
   let name = typeof input.name === 'string' ? input.name : folder;
+  // Workspace mode (D13, 2): the board goes in the workspace's folder for this key, and the
+  // repository gets a `.clara.json` that points there. A link already here names both.
+  let workspace: Workspace | undefined = context.place.workspace?.workspace;
+  if (context.place.workspace !== undefined) {
+    if (
+      typeof input.workspace === 'string' &&
+      resolve(context.io.cwd, input.workspace) !== workspace?.dir
+    ) {
+      throw fail(
+        'BOARD_EXISTS',
+        `This repository's ${LINK_FILE} already points at the workspace ${workspace?.dir}.`,
+        `Edit or remove ${LINK_FILE} to use another.`,
+      );
+    }
+    key = context.place.workspace.project;
+  } else if (typeof input.workspace === 'string') {
+    if (existsSync(join(root, '.clara'))) {
+      throw fail(
+        'BOARD_EXISTS',
+        `This repository has a board of its own in ${join(root, '.clara')}.`,
+        'A repository keeps its board in .clara or in a workspace, not both.',
+      );
+    }
+    const at = resolve(context.io.cwd, input.workspace);
+    workspace = ensureWorkspace(at, basename(at)).workspace;
+  }
+  const joins = (wanted: string): boolean =>
+    workspace !== undefined && existsSync(join(workspace.dir, assertKey(wanted), 'config.json'));
+  // A project the workspace already has is joined only under a key the person named: a key
+  // Clara proposed from the folder's name could be another repository's project.
+  const named = typeof input.key === 'string' || context.place.workspace !== undefined;
+  if (workspace !== undefined && named && joins(key)) return linkTo(context, workspace, key);
+  const ask = context.io.ask;
+  const interactive =
+    input.yes !== true && ask !== undefined && context.io.isTTY && !context.globals.json;
+  if (workspace !== undefined && !interactive && joins(key)) {
+    throw fail(
+      'BOARD_EXISTS',
+      `The workspace ${workspace.name} already has a project ${key}, which may be another repository's.`,
+      `Join it with \`clara init --workspace ${input.workspace ?? workspace.dir} --key ${key}\`, or give this repository a key of its own with \`--key\`.`,
+    );
+  }
   let checks = proposeChecks(root);
   let setup = proposeSetup(root);
   const agents = findAgentCommands(context.io.env);
-  const ask = context.io.ask;
-  if (input.yes !== true && ask !== undefined && context.io.isTTY && !context.globals.json) {
+  if (interactive && ask !== undefined) {
     if (typeof input.name !== 'string')
       name = ((await ask(`Project name [${name}]: `)) ?? '').trim() || name;
-    if (typeof input.key !== 'string')
+    if (!named) {
       key = ((await ask(`Ticket prefix [${key}]: `)) ?? '').trim() || key;
+      if (workspace !== undefined && joins(key)) return linkTo(context, workspace, key);
+    }
     if (checks.length > 0) {
       context.out([
         'Checks that must pass before work is reviewed:',
@@ -225,6 +278,11 @@ const init: Custom = async (context, input) => {
       if (/^(n|no)$/i.test(keep)) setup = [];
     }
   }
+  if (workspace !== undefined) {
+    if (joins(key)) return linkTo(context, workspace, key);
+    // The board is made in the workspace: the session, opened from here on, reads there.
+    Object.assign(context.place, { dir: join(workspace.dir, key) });
+  }
   const actor = await context.actor();
   const people = actor.startsWith('agent:') ? [] : [actor];
   const result = await context.call<{ config: Config }>(
@@ -232,14 +290,26 @@ const init: Custom = async (context, input) => {
     { key, name, people, checks, setup },
     { creating: true },
   );
+  // A link that was already here named this project; it is kept as its author wrote it.
+  const linked =
+    workspace === undefined || context.place.workspace !== undefined
+      ? undefined
+      : writeLink(root, workspace, key);
   if (context.globals.json) {
-    context.json({ ...result.value, agents });
+    context.json({
+      ...result.value,
+      agents,
+      ...(workspace !== undefined && { workspace: { dir: workspace.dir, name: workspace.name } }),
+    });
     return 0;
   }
   const config = result.value.config;
   const lines = [
-    `Created a board for ${p.bold(config.name)} ${p.dim(`(${config.key})`)} in .clara/`,
+    `Created a board for ${p.bold(config.name)} ${p.dim(`(${config.key})`)} in ${
+      workspace === undefined ? '.clara/' : `the workspace ${workspace.name}, ${context.place.dir}`
+    }`,
   ];
+  if (linked !== undefined) lines.push(`Linked this repository to it with ${LINK_FILE}.`);
   if (context.globals.quiet) {
     context.out(lines);
     return 0;
@@ -276,11 +346,36 @@ const init: Custom = async (context, input) => {
     '',
     p.bold('Next'),
     `  clara add "The first thing to do"`,
-    '  git add .clara && git commit -m "chore: set up Clara"',
+    workspace === undefined
+      ? '  git add .clara && git commit -m "chore: set up Clara"'
+      : `  git add ${LINK_FILE} && git commit -m "chore: keep the board in a Clara workspace"`,
   );
   context.out(lines);
   return 0;
 };
+
+/** Joins a project the workspace already has: only `.clara.json` is written. */
+async function linkTo(context: Context, workspace: Workspace, key: string): Promise<number> {
+  const p = context.printer.paint;
+  const fresh = readWorkspace(workspace.dir);
+  const file = writeLink(context.place.root, fresh, key);
+  if (context.globals.json) {
+    context.json({ linked: key, workspace: { dir: fresh.dir, name: fresh.name }, file });
+    return 0;
+  }
+  context.out([
+    `Linked this repository to ${p.bold(key)} in the workspace ${p.bold(fresh.name)} (${fresh.dir}) with ${LINK_FILE}.`,
+    ...(context.globals.quiet
+      ? []
+      : [
+          '',
+          p.bold('Next'),
+          '  clara',
+          `  git add ${LINK_FILE} && git commit -m "chore: keep the board in a Clara workspace"`,
+        ]),
+  ]);
+  return 0;
+}
 
 interface Finding {
   code: string;
@@ -1063,10 +1158,84 @@ const plan: Custom = async (context, input) => {
 };
 
 /** The commands that run their own code, by name. */
+/** `clara workspace`: every project of the workspace, from a linked repository or the folder. */
+const workspaceView: Custom = async (context) => {
+  const p = context.printer.paint;
+  if (context.place.problem !== undefined) throw context.place.problem;
+  const { workspaceAt, workspaceHome } = await import('./workspace.js');
+  const found = context.place.workspace?.workspace ?? workspaceAt(context.io.cwd);
+  if (found === undefined) {
+    throw fail(
+      'NO_BOARD',
+      'This is not a Clara workspace, and no repository here is linked to one.',
+      'Run it in a repository with a `.clara.json`, or in the workspace folder. `clara init --workspace <folder>` makes one.',
+    );
+  }
+  const { systemEnv } = await import('../library/env.js');
+  const home = await workspaceHome(
+    found,
+    await context.actor(),
+    context.io.clock ?? systemEnv(),
+    context.place.workspace?.project,
+  );
+  if (context.globals.json) {
+    context.json(home);
+    return 0;
+  }
+  const lines = [`${p.bold(home.workspace.name)} ${p.dim(home.workspace.dir)}`];
+  if (home.projects.length === 0) {
+    lines.push(
+      '',
+      p.dim('No projects yet. Add one with `clara init --workspace <folder>` in a repository.'),
+    );
+  }
+  const shown = (items: readonly { id: string; title: string; assignee: string | null }[]) =>
+    items
+      .slice(0, 5)
+      .map(
+        (item) =>
+          `${item.id} ${item.title}${item.assignee !== null ? p.dim(` @${item.assignee}`) : ''}`,
+      )
+      .concat(items.length > 5 ? [p.dim(`and ${items.length - 5} more`)] : []);
+  for (const project of home.projects) {
+    lines.push(
+      '',
+      `${p.bold(project.key)}  ${project.name}${project.current ? p.dim('  (this repository)') : ''}`,
+    );
+    if (project.problem !== undefined) {
+      lines.push(
+        `  ${p.red('cannot be read')}  ${project.problem.message}`,
+        `  ${p.dim(project.problem.hint)}`,
+      );
+      continue;
+    }
+    const rows: [string, string[]][] = [
+      ['In progress', shown(project.in_progress)],
+      ['Blocked', shown(project.blocked)],
+      ['Needs you', shown(project.needs_you)],
+    ];
+    const any = rows.some(([, items]) => items.length > 0);
+    if (!any) {
+      lines.push(p.dim('  Nothing in progress, blocked or waiting on you.'));
+      continue;
+    }
+    for (const [label, items] of rows) {
+      if (items.length === 0) continue;
+      lines.push(
+        `  ${label.padEnd(12)}${items[0]}`,
+        ...items.slice(1).map((text) => `  ${' '.repeat(12)}${text}`),
+      );
+    }
+  }
+  context.out(lines);
+  return 0;
+};
+
 export const CUSTOM: Record<string, Custom> = {
   home,
   demo,
   init,
+  workspace: workspaceView,
   doctor,
   config,
   completion,

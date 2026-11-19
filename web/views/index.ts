@@ -10,6 +10,7 @@ import {
   BoardIcon,
   DocsIcon,
   GraphIcon,
+  HomeIcon,
   IdeaIcon,
   InsightsIcon,
   NeedsIcon,
@@ -33,10 +34,21 @@ import { SprintView } from './sprint/sprint.js';
 const InsightsView = lazy(() => import('./insights/insights.js').then((m) => m.InsightsView));
 /** Fetched the first time it is shown, with the layout it draws by. */
 const GraphView = lazy(() => import('./graph/graph.js').then((m) => m.GraphView));
+/** Fetched the first time it is shown: only a board in a workspace has it. */
+const HomeView = lazy(() => import('./home/home.js').then((m) => m.HomeView));
 /** Fetched the first time it is shown: reading notes is not needed to work the board. */
 const DocsView = lazy(() => import('./docs/docs.js').then((m) => m.DocsView));
 
 export const BUILT_VIEWS: readonly ViewEntry[] = [
+  {
+    name: 'home',
+    title: 'Home',
+    icon: HomeIcon,
+    component: HomeView,
+    filter: false,
+    listed: true,
+    workspace: true,
+  },
   {
     name: 'board',
     title: 'Board',

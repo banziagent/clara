@@ -19,6 +19,7 @@ import { findWebBuild } from '../server/assets.js';
 import { followed, insideRoot, refuseLinks, slashed, within, writePlain } from './inside.js';
 import { plural } from './print.js';
 import type { Context } from './run.js';
+import { boardCheckout } from './where.js';
 
 type Custom = (context: Context, input: Record<string, unknown>) => Promise<number>;
 
@@ -135,10 +136,12 @@ export async function writeStaticBoard(context: Context, out: string): Promise<S
     return result.value;
   };
   const { events } = await loadLog(session.storage, session.cache?.log);
-  const root = context.place.root;
-  const head = headCommit(root);
-  // A commit vouches for the board only when the board is as that commit holds it.
-  const committed = boardCommitted(root, relative(root, context.place.dir) || '.') === true;
+  // A commit vouches for the board only when the board is as that commit holds it: a commit
+  // of the repository its files are in, which for a workspace is the workspace's (D13, 2).
+  const checkout = boardCheckout(context.place);
+  const committed =
+    checkout !== undefined && boardCommitted(checkout.root, checkout.board) === true;
+  const head = checkout === undefined ? undefined : headCommit(checkout.root);
   const commit = committed ? head : undefined;
   const snapshot = await takeSnapshot(ask, {
     at: session.env.clock.now().toISOString(),

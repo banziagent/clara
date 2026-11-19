@@ -52,7 +52,7 @@ export function hookScript(name: HookName): string {
     '# without pulling, committing or pushing. Its exit never stops git.',
     '[ -n "$CLARA_SYNCING" ] && exit 0',
     '[ -n "$CLARA_RUN" ] && exit 0',
-    '[ -d .clara ] || exit 0',
+    '[ -d .clara ] || [ -f .clara.json ] || exit 0',
     'git_dir=$(git rev-parse --git-dir 2>/dev/null) || exit 0',
     // A rebase or `git am` keeps rebase-*, a cherry-pick or revert of several keeps sequencer;
     // one cherry-pick replays nothing after it, so the board follows it.

@@ -84,6 +84,14 @@ function tree(base: string, entries: Record<string, string>): void {
   }
 }
 
+/** A repository linked to project WEB of a workspace beside it (D-141). */
+const LINKED: Record<string, string> = {
+  'w/workspace.json': '{ "v": 1, "name": "w" }',
+  'w/WEB/config.json': '{}',
+  'r/.git/': '',
+  'r/.clara.json': '{ "workspace": "../w", "project": "WEB" }',
+};
+
 describe('where the hook looks for a board', () => {
   // Each case: the folders and files, and the folder a session starts in.
   const cases: [name: string, entries: Record<string, string>, start: string][] = [
@@ -138,6 +146,8 @@ describe('where the hook looks for a board', () => {
       'r',
     ],
     ['a board in a folder outside any repository', { 'p/.clara/config.json': '{}' }, 'p'],
+    ['a repository linked to a workspace’s project', LINKED, 'r'],
+    ['a folder deep inside a linked repository', { ...LINKED, 'r/src/app/': '' }, 'r/src/app'],
   ];
 
   it.each(cases)('agrees with clara on %s', (_, entries, start) => {
@@ -161,6 +171,8 @@ describe('where the hook looks for a board', () => {
       'a .clara folder with no config, under the board of its repository',
       'a .clara folder with no config at a repository root',
       'a board in a folder outside any repository',
+      'a repository linked to a workspace’s project',
+      'a folder deep inside a linked repository',
     ]);
   });
 

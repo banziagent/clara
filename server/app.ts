@@ -68,6 +68,11 @@ export interface AppOptions {
    * hosted app, runs nothing, and leaves it out to approve only.
    */
   approve?(caller: Caller, input: unknown): Promise<ApproveAnswer>;
+  /**
+   * In workspace mode, the workspace's name and every project in it, for `GET /api/home` and
+   * the web app's Home view (D13, 2). Left out, the route answers that there is no workspace.
+   */
+  home?: { name: string; read(caller: Caller): Promise<unknown> };
   /** Told of anything that escaped an operation and was not a ClaraError: a bug. */
   onBug?(error: unknown): void;
 }
@@ -144,8 +149,27 @@ export function createApp(options: AppOptions): Hono {
         version: VERSION,
         ...(simulation !== undefined && { simulation }),
         ...(options.account !== undefined && { account: options.account(caller) }),
+        ...(options.home !== undefined && { workspace: options.home.name }),
       },
     });
+  });
+
+  api.get('/home', async (c) => {
+    const caller = await options.caller(c.req.raw);
+    if (options.home === undefined) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'NO_BOARD',
+            message: 'This board is in no workspace, so there is no home of many projects.',
+            hint: 'Run `clara init --workspace <folder>` in a repository to keep its board in one.',
+          },
+        },
+        404,
+      );
+    }
+    return c.json({ ok: true, value: await options.home.read(caller) });
   });
 
   api.post(

@@ -16,6 +16,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { landingApprover } from '../library/conductor/approve.js';
+import type { Env } from '../library/env.js';
 import { fail } from '../library/errors.js';
 import { isAgentActor } from '../library/model/ids.js';
 import { claraHome } from '../library/node/home.js';
@@ -120,6 +121,7 @@ export async function runServe(context: Context, input: Record<string, unknown>)
       env: context.io.env,
       ...(context.io.gh !== undefined && { gh: context.io.gh() }),
     }),
+    ...(await workspaceHomeOf(context, actor, session.env)),
     onBug: (error) =>
       context.io.stderr(
         `clara serve hit a bug, and carried on: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
@@ -156,4 +158,21 @@ export async function runServe(context: Context, input: Record<string, unknown>)
     await running.close();
   }
   return 0;
+}
+
+/** In workspace mode, the home of every project, read afresh for each request (D13, 2). */
+async function workspaceHomeOf(
+  context: Context,
+  actor: string,
+  env: Env,
+): Promise<{ home?: { name: string; read(): Promise<unknown> } }> {
+  const link = context.place.workspace;
+  if (link === undefined) return {};
+  const { workspaceHome } = await import('./workspace.js');
+  return {
+    home: {
+      name: link.workspace.name,
+      read: () => workspaceHome(link.workspace, actor, env, link.project),
+    },
+  };
 }

@@ -1,0 +1,74 @@
+{
+  "success": true,
+  "data": [
+    {
+      "id": "0b9e3c0e-5f1a-4f0b-9a52-1d6c2f0e7a11",
+      "project_id": "6f1c2a8e-2b0d-4d55-8f1e-3c4b5a6d7e80",
+      "title": "Add a settings page",
+      "description": "Settings for the **theme** and the language.",
+      "status": "todo",
+      "parent_workspace_id": null,
+      "created_at": "2026-11-01T10:00:00Z",
+      "updated_at": "2026-11-01T10:00:00Z",
+      "has_in_progress_attempt": false,
+      "last_attempt_failed": false,
+      "executor": ""
+    },
+    {
+      "id": "1c2d3e4f-0000-4a1b-8c2d-3e4f5a6b7c8d",
+      "project_id": "6f1c2a8e-2b0d-4d55-8f1e-3c4b5a6d7e80",
+      "title": "Wire up the API client",
+      "description": null,
+      "status": "inprogress",
+      "parent_workspace_id": "9a8b7c6d-1111-4e2f-9a3b-4c5d6e7f8091",
+      "created_at": "2026-11-02T10:00:00Z",
+      "updated_at": "2026-11-03T10:00:00Z",
+      "has_in_progress_attempt": true,
+      "last_attempt_failed": false,
+      "executor": "CLAUDE_CODE"
+    },
+    {
+      "id": "2d3e4f5a-0000-4a1b-8c2d-3e4f5a6b7c8d",
+      "project_id": "6f1c2a8e-2b0d-4d55-8f1e-3c4b5a6d7e80",
+      "title": "Review the onboarding copy",
+      "description": "",
+      "status": "inreview",
+      "parent_workspace_id": null,
+      "created_at": "2026-11-02T10:00:00Z",
+      "updated_at": "2026-11-03T10:00:00Z"
+    },
+    {
+      "id": "3e4f5a6b-0000-4a1b-8c2d-3e4f5a6b7c8d",
+      "project_id": "6f1c2a8e-2b0d-4d55-8f1e-3c4b5a6d7e80",
+      "title": "Set up CI",
+      "description": "",
+      "status": "done",
+      "parent_workspace_id": null,
+      "created_at": "2026-10-02T10:00:00Z",
+      "updated_at": "2026-10-03T10:00:00Z"
+    },
+    {
+      "id": "4f5a6b7c-0000-4a1b-8c2d-3e4f5a6b7c8d",
+      "project_id": "6f1c2a8e-2b0d-4d55-8f1e-3c4b5a6d7e80",
+      "title": "Rewrite in Rust",
+      "description": "",
+      "status": "cancelled",
+      "parent_workspace_id": null,
+      "created_at": "2026-10-02T10:00:00Z",
+      "updated_at": "2026-10-03T10:00:00Z"
+    },
+    {
+      "id": "5a6b7c8d-0000-4a1b-8c2d-3e4f5a6b7c8d",
+      "title": "A status from a newer Vibe Kanban",
+      "status": "archived"
+    },
+    { "title": "No id" },
+    {
+      "id": "6b7c8d9e-0000-4a1b-8c2d-3e4f5a6b7c8d",
+      "title": "",
+      "status": "todo"
+    }
+  ],
+  "error_data": null,
+  "message": null
+}

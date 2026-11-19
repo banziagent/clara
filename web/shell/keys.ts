@@ -33,6 +33,7 @@ export const GO_KEYS: Readonly<Record<string, ViewName>> = {
   d: 'docs',
   n: 'insights',
   ',': 'settings',
+  h: 'home',
 };
 
 const PICKER_KEYS: Readonly<Record<string, PickerKind>> = {
@@ -189,6 +190,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: [['g', 'd']], does: 'Go to the docs', view: 'docs' },
   { keys: [['g', 'n']], does: 'Go to insights', view: 'insights' },
   { keys: [['g', ',']], does: 'Go to settings', view: 'settings' },
+  { keys: [['g', 'h']], does: "Go to the workspace's home", view: 'home' },
   {
     keys: [
       ['Ctrl', 'S'],
