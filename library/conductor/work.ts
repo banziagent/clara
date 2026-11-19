@@ -282,6 +282,11 @@ export interface WorkOptions
    */
   runtime?: Runtime;
   onNotice?: (notice: WorkNotice) => void;
+  /**
+   * Called each time the loop looks at the board, before it reads it: `clara work` makes the
+   * tickets routines are due here, so a worker left watching makes them on the day.
+   */
+  beforeLook?: () => Promise<void>;
 }
 
 export interface WorkResult {
@@ -424,6 +429,7 @@ export async function work(options: WorkOptions): Promise<WorkResult> {
 
   /** Starts what can start now. */
   const fill = async () => {
+    await options.beforeLook?.();
     const board = await loadBoard(session.storage);
     const commands = commandsToTrust(board.config, board.agents.values());
     if (commands.length > 0 && !trustStore(options.home).isTrusted(options.root, commands)) {

@@ -134,6 +134,12 @@ export interface SyncInput {
 }
 
 /**
+ * Board changes a caller makes after the pull and before the commit, such as the Action's
+ * routines: the commit carries them, under the subject and lines given.
+ */
+export type AfterPull = () => Promise<{ subject: string; lines: string[] } | undefined>;
+
+/**
  * Pulls, applies the merge rules, commits the board and pushes, as asked. `env` is added to
  * the pull's, the commit's and the push's environment, as the GitHub Action's identity is;
  * `credentials` only to the pull's and the push's, the two that reach the remote, so no hook
@@ -145,6 +151,7 @@ export async function runSync(
   input: SyncInput,
   env: Record<string, string> = {},
   credentials: Record<string, string> = {},
+  afterPull?: AfterPull,
 ): Promise<SyncOutcome> {
   const remote = { ...env, ...credentials };
   const p = context.printer.paint;
@@ -202,6 +209,7 @@ export async function runSync(
     }
   }
 
+  const before = dryRun ? undefined : await afterPull?.();
   const op = findOperation('sync.apply') as AnyOperation;
   const synced = (await context.call<Synced>(op, dryRun ? { dry_run: true } : {})).value;
 
@@ -209,7 +217,10 @@ export async function runSync(
   if (!dryRun && own && input.commit !== false) {
     const status = git(root, ['status', '--porcelain', '--untracked-files=all', '--', board]);
     if (status.ok && status.stdout.trim() !== '') {
-      const message = syncMessage(synced);
+      const message =
+        before === undefined
+          ? syncMessage(synced)
+          : [before.subject, '', ...before.lines, ...synced.tickets.map(ticketLine)].join('\n');
       const added = git(root, ['add', '--all', '--', board]);
       const made = added.ok
         ? git(root, ['commit', '--quiet', '-m', message, '--', board], undefined, env)

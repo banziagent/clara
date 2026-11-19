@@ -1,0 +1,40 @@
+# Written by `clara github setup` from Clara __CLARA_VERSION__.
+#
+# Each morning, Clara makes the tickets the board's routines are due, such as "every Monday,
+# audit the dependencies", and commits them to the base branch as github-actions[bot]. Each ticket
+# records the day it is for, so a second run, or `clara work` making them on someone's machine,
+# never makes one twice. Days are UTC. A protected base branch must let GitHub Actions push.
+
+name: Clara routines
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: clara-routines
+  cancel-in-progress: false
+
+jobs:
+  routines:
+    name: Make the routines' tickets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: __BASE_BRANCH__
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Run Clara's routines mode
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npx --yes __CLARA_PACKAGE__@__CLARA_VERSION__ github action routines

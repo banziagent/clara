@@ -202,14 +202,18 @@ export const sprintClose = defineOperation({
       else next.sprint = into;
       tx.saveTicket(next);
     }
-    const report = sprintReport(sprint, members, tx.today, into);
+    // The report is the sprint digest; a board that turned `automations.sprint_digest` off
+    // keeps the sprint's file as its people wrote it. The result is recorded either way.
+    const body = tx.config.automations.sprint_digest
+      ? setSection(sprint.body, REPORT_TITLE, sprintReport(sprint, members, tx.today, into))
+      : sprint.body;
     const next = tx.saveSprint({
       ...sprint,
       status: 'closed',
       end: sprint.end ?? tx.today,
       closed: tx.ts,
       result,
-      body: setSection(sprint.body, REPORT_TITLE, report),
+      body,
     });
     const data: Record<string, unknown> = {
       sprint: sprint.id,

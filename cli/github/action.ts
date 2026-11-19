@@ -12,6 +12,7 @@ type Mode = (context: Context, run: ActionsRun, input: Record<string, unknown>) 
 const MODES: Record<string, () => Promise<Mode>> = {
   validate: async () => (await import('./validate.js')).validate,
   sync: async () => (await import('./sync.js')).syncMode,
+  routines: async () => (await import('./routines.js')).routinesMode,
   publish: async () => (await import('./publish.js')).publish,
   digest: async () => (await import('./digest.js')).digest,
   work: async () => (await import('./work.js')).workMode,

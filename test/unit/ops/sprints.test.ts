@@ -104,6 +104,17 @@ describe('sprint.start', () => {
 });
 
 describe('sprint.close', () => {
+  it('writes no report when the board turned sprint_digest off, and records the result', async () => {
+    const automations = { epic_auto_done: true, flag_stale: true, sprint_digest: false };
+    const board = testBoard({ automations });
+    const { done, open } = await sprintUnderWay(board);
+    const before = (await board.run(sprintShow, AGENT, {})).value.sprint.body;
+    const { value } = await board.run(sprintClose, PERSON, {});
+    expect(value.sprint.body).toBe(before);
+    expect(value.sprint.body).not.toContain('## Report');
+    expect(value.sprint.result).toEqual({ done: [done], returned: [open], points: 3 });
+  });
+
   it('records the result, writes the report and takes unfinished work out', async () => {
     const board = testBoard();
     const { done, open } = await sprintUnderWay(board);

@@ -20,7 +20,7 @@ import type { Context } from '../run.js';
 import { noBoard } from '../where.js';
 
 /** The workflows Clara writes, in the order it lists them. */
-export const WORKFLOWS = ['validate', 'sync', 'work', 'publish', 'digest'] as const;
+export const WORKFLOWS = ['validate', 'sync', 'routines', 'work', 'publish', 'digest'] as const;
 export type WorkflowName = (typeof WORKFLOWS)[number];
 
 /** What `clara github setup` writes when no workflow is named. */
@@ -30,6 +30,8 @@ export const DEFAULT_WORKFLOWS: readonly WorkflowName[] = ['validate', 'sync'];
 const NEEDS: Record<WorkflowName, string | undefined> = {
   validate: undefined,
   sync: 'sync pushes the board to the base branch, so a protected branch must let GitHub Actions push.',
+  routines:
+    'routines pushes the tickets it makes to the base branch, so a protected branch must let GitHub Actions push.',
   work: "work needs an agent's key as a repository secret, ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY, and Settings > Actions > General must allow GitHub Actions to create pull requests.",
   publish: 'publish deploys once Settings > Pages has GitHub Actions as its source.',
   digest: 'digest posts once the repository has a CLARA_WEBHOOK_URL secret.',

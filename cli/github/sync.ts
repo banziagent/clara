@@ -15,7 +15,7 @@ import { loadBoard } from '../../library/ops/load.js';
 import { isBoardCommit } from '../../library/rules/sync.js';
 import { plural } from '../print.js';
 import type { Context } from '../run.js';
-import { runSync, type SyncOutcome } from '../sync.js';
+import { type AfterPull, runSync, type SyncOutcome } from '../sync.js';
 import {
   ACTIONS_BOT,
   type ActionsRun,
@@ -60,10 +60,11 @@ function pushRefused(error: unknown): string | undefined {
  * away and the next attempt pulls their work first. The work mode's changes could not be made
  * again, so it pushes its own way (`land.ts`).
  */
-async function syncAndPush(
+export async function syncAndPush(
   context: Context,
   run: ActionsRun,
   say: (line: string) => void,
+  afterPull?: AfterPull,
 ): Promise<{ outcome: SyncOutcome; attempts: number }> {
   const root = context.place.root;
   const identity = botIdentity();
@@ -72,7 +73,10 @@ async function syncAndPush(
   for (;;) {
     attempts += 1;
     try {
-      return { outcome: await runSync(context, { push: true }, identity, credentials), attempts };
+      return {
+        outcome: await runSync(context, { push: true }, identity, credentials, afterPull),
+        attempts,
+      };
     } catch (error) {
       const committed = pushRefused(error);
       if (committed === undefined || attempts >= ATTEMPTS) throw error;

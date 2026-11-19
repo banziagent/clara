@@ -83,6 +83,8 @@ export interface Ticket {
   updated: string;
   started?: string;
   completed?: string;
+  /** Where the ticket came from: `routine:<name>/<date>` or `<source>:<id>` (see `originSchema`). */
+  origin?: string;
   /** Markdown after the front matter, including the criteria and handoff sections. */
   body: string;
   extra?: Extra;

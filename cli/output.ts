@@ -510,6 +510,45 @@ function groupOutput(
         2,
       );
     }
+    case 'routine list': {
+      const routines = value.routines as Due[];
+      if (routines.length === 0)
+        return [
+          'The board has no routines.',
+          ...hint('Add them to `routines` in .clara/config.json; FORMAT.md says how.'),
+        ];
+      return table(
+        routines.map((r) => [
+          p.bold(r.name),
+          r.every,
+          r.title,
+          r.ticket === null ? p.yellow(`due ${r.occurrence}`) : `${r.ticket} for ${r.occurrence}`,
+          p.dim(`next ${r.next}`),
+        ]),
+        pr.columns,
+        2,
+      );
+    }
+    case 'routine run': {
+      const created = value.created as Due[];
+      const existing = value.existing as Due[];
+      const dry = value.dry_run === true;
+      const lines = created.map((r) =>
+        dry
+          ? `Would create ${p.bold(r.title)} for ${r.name} (${r.occurrence})`
+          : `Created ${p.bold(r.ticket ?? '')} ${r.title} ${p.dim(`for ${r.name}, ${r.occurrence}`)}`,
+      );
+      if (created.length === 0) {
+        lines.push(
+          existing.length === 0
+            ? 'The board has no routines.'
+            : 'Nothing is due: every routine has its ticket.',
+        );
+      } else if (existing.length > 0 && !quiet) {
+        lines.push(p.dim(`${plural(existing.length, 'other routine')} already had its ticket.`));
+      }
+      return lines;
+    }
     case 'view list': {
       const views = value.views as View[];
       if (views.length === 0)
@@ -663,6 +702,16 @@ function noteLines(pr: Printer, note: NoteOut): string[] {
     '',
     ...underTitle(note.body, note.title).split('\n'),
   ];
+}
+
+/** A routine as `routine.list` and `routine.run` give it. */
+interface Due {
+  name: string;
+  title: string;
+  every: string;
+  occurrence: string;
+  next: string;
+  ticket: string | null;
 }
 
 function sprintName(sprint: Sprint): string {

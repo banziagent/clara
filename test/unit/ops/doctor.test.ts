@@ -7,6 +7,7 @@ import {
   GITIGNORE_PATH,
   GITIGNORE_TEXT,
 } from '../../../library/format/paths.js';
+import type { Config } from '../../../library/model/types.js';
 import { activityList } from '../../../library/ops/activity.js';
 import { doctorCheck, doctorFix, outsideCode } from '../../../library/ops/doctor.js';
 import { sprintCreate } from '../../../library/ops/sprints.js';
@@ -25,8 +26,10 @@ import { type Files, mergeBranches } from '../../helpers/merge.js';
 // -----------------------------------------------------------------------------------------
 
 /** A board as `clara init` leaves it, git files included. */
-async function initialised(options: { attributes?: boolean } = {}): Promise<TestBoard> {
-  const board = testBoard();
+async function initialised(
+  options: { attributes?: boolean; config?: Partial<Config> } = {},
+): Promise<TestBoard> {
+  const board = testBoard(options.config);
   const changes = [{ type: 'write' as const, path: GITIGNORE_PATH, content: GITIGNORE_TEXT }];
   if (options.attributes !== false) {
     changes.push({ type: 'write', path: GITATTRIBUTES_PATH, content: GITATTRIBUTES_TEXT });
@@ -185,6 +188,18 @@ describe('doctor.fix', () => {
     expect(released).toMatchObject({ kind: 'released', ticket: id, actor: PERSON });
     expect(String(released?.data?.note)).toContain('clara doctor');
     expect((await check(board)).findings).toEqual([]);
+  });
+
+  it('leaves a long claim alone when the board turned flag_stale off', async () => {
+    const automations = { epic_auto_done: true, flag_stale: false, sprint_digest: true };
+    const board = await initialised({ config: { automations } });
+    const id = await board.create('Email links');
+    await board.run(ticketClaim, AGENT, { id });
+    board.env.advance(121 * 60 * 1000);
+
+    expect((await check(board)).findings).toEqual([]);
+    expect((await board.run(doctorFix, PERSON, {})).value.fixed).toEqual([]);
+    expect(await board.ticket(id)).toMatchObject({ status: 'in_progress', assignee: AGENT });
   });
 
   it('records a hand-edited status in the log, so history agrees with the files', async () => {

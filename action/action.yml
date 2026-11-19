@@ -16,7 +16,7 @@
 # `land`: the action checks it, pushes it and opens the pull requests.
 
 name: Clara
-description: Validate pull requests, sync the board, work agents' tickets, publish the board or post a digest.
+description: Validate pull requests, sync the board, make routines' tickets, work agents' tickets, publish the board or post a digest.
 author: Clara
 branding:
   icon: check-square
@@ -24,7 +24,7 @@ branding:
 
 inputs:
   mode:
-    description: validate, sync, work, publish or digest.
+    description: validate, sync, routines, work, publish or digest.
     required: true
   version:
     description: >-
@@ -72,11 +72,14 @@ outputs:
     description: "validate: how many errors the doctor found."
     value: ${{ steps.clara.outputs.errors }}
   committed:
-    description: 'sync and work with land: the commit the board was pushed in, if any.'
+    description: 'sync, routines and work with land: the commit the board was pushed in, if any.'
     value: ${{ steps.clara.outputs.committed }}
   closed:
     description: 'sync: the tickets marked done.'
     value: ${{ steps.clara.outputs.closed }}
+  created:
+    description: "routines: the tickets made, by id."
+    value: ${{ steps.clara.outputs.created }}
   handed_in:
     description: 'work: the tickets handed in.'
     value: ${{ steps.clara.outputs.handed_in }}
@@ -117,8 +120,8 @@ runs:
         LAND: ${{ inputs.land }}
       run: |
         case "$MODE" in
-          validate|sync|work|publish|digest) ;;
-          *) echo "::error::The mode must be validate, sync, work, publish or digest."; exit 2 ;;
+          validate|sync|routines|work|publish|digest) ;;
+          *) echo "::error::The mode must be validate, sync, routines, work, publish or digest."; exit 2 ;;
         esac
         set -- "$MODE"
         case "$MODE" in

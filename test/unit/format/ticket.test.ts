@@ -170,6 +170,17 @@ describe('reading a ticket a person wrote', () => {
     expect(ticket.completed).toBe('2026-11-18T09:00:00Z');
   });
 
+  it('keeps where a ticket came from, and refuses an origin that names no source', () => {
+    const text =
+      '---\nid: GEN-8\ntitle: T\norigin: jira:ABC-12\ncreated: 2026-11-16T18:02:11Z\n---\n';
+    const ticket = parseTicket(text);
+    expect(ticket.origin).toBe('jira:ABC-12');
+    expect(serializeTicket(ticket)).toContain('origin: jira:ABC-12\n');
+    expect(parseTicket(serializeTicket(ticket))).toEqual(ticket);
+    const error = parseError(text.replace('jira:ABC-12', 'ABC-12'));
+    expect(error.message).toContain('origin:');
+  });
+
   it('says which fields are wrong', () => {
     const error = parseError(
       '---\nid: GEN-1\ntitle: T\nstatus: doing\npoints: lots\ncreated: 2026-11-16T18:02:11Z\n---\n',

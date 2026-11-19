@@ -17,6 +17,7 @@ import type { RunOutcome, RunRecord } from '../library/model/run.js';
 import type { Runtime } from '../library/model/types.js';
 import { claraHome } from '../library/node/home.js';
 import { loadBoard } from '../library/ops/load.js';
+import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { answeredLine, askLines } from './asks.js';
 import { boardCommands, ensureTrusted } from './gates.js';
 import { dollars, firstLine, plural, table, took } from './print.js';
@@ -258,6 +259,13 @@ function maxOf(input: Record<string, unknown>): number | undefined {
   return max;
 }
 
+interface RoutineMade {
+  name: string;
+  title: string;
+  occurrence: string;
+  ticket: string | null;
+}
+
 export async function runWork(context: Context, input: Record<string, unknown>): Promise<number> {
   const watch = input.watch === true;
   const once = input.once === true;
@@ -329,6 +337,23 @@ export async function runWork(context: Context, input: Record<string, unknown>):
   }
 
   const labelled = new Set<string>();
+  // The routines' tickets due today, made once a day: on the first look, and with --watch on
+  // the first look of each new UTC day.
+  let routinesDay: string | undefined;
+  const routines = async () => {
+    const today = clock.now().toISOString().slice(0, 10);
+    if (today === routinesDay) return;
+    routinesDay = today;
+    if ((await loadBoard(session.storage)).config.routines.length === 0) return;
+    const op = findOperation('routine.run') as AnyOperation;
+    const made = (await context.call<{ created: RoutineMade[] }>(op, {})).value;
+    if (!human) return;
+    for (const routine of made.created) {
+      context.out([
+        `${p.bold(routine.ticket ?? '')} ${routine.title} ${p.dim(`made by the routine ${routine.name}, due ${routine.occurrence}`)}`,
+      ]);
+    }
+  };
 
   const result = await work({
     root: context.place.root,
@@ -346,6 +371,7 @@ export async function runWork(context: Context, input: Record<string, unknown>):
     ...(once && { once }),
     ...(max !== undefined && { maxParallel: max }),
     runtime,
+    beforeLook: routines,
     onNotice(notice) {
       if (!human) return;
       context.out(noticeLines(context, notice));

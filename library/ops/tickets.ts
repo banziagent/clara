@@ -155,7 +155,8 @@ function respace(tx: Transaction, ordered: readonly Ticket[]): Ticket[] {
   });
 }
 
-function rankAtEnd(tx: Transaction): string {
+/** A rank after every live ticket, respacing the ranks first when there is no room left. */
+export function rankAtEnd(tx: Transaction): string {
   const live = [...tx.liveTickets().values()];
   const after = rankAfter(lastRank(live));
   if (after !== undefined) return after;

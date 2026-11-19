@@ -258,8 +258,13 @@ function checkReplay(input: DoctorInput, skip: ReadonlySet<string>): Finding[] {
   }));
 }
 
-/** Agent claims with no activity for `stale_after_minutes` (rule 9). */
+/**
+ * Agent claims with no activity for `stale_after_minutes` (rule 9), or none when the board
+ * turned `automations.flag_stale` off: a team whose agents run for hours does not want them
+ * flagged, nor released by `doctor --fix`. The `is:stale` filter still finds them.
+ */
 export function staleClaims(input: Pick<DoctorInput, 'tickets' | 'config' | 'now'>): Ticket[] {
+  if (!input.config.automations.flag_stale) return [];
   return [...input.tickets.values()]
     .filter((ticket) => isStale(ticket, input.config, input.now))
     .sort((a, b) => (a.id < b.id ? -1 : 1));

@@ -229,6 +229,23 @@ describe('clara work', { timeout: 180_000 }, () => {
     expect(result.out).toContain('Nothing to work: no ticket is ready for an agent.');
   });
 
+  it("makes the routines' tickets due before it looks, and works them", async () => {
+    const b = await board();
+    await b.s.ok(['claim', 'APP-1']);
+    await b.s.ok(['claim', 'APP-2']);
+    const routines = [{ name: 'deps-audit', every: 'weekly:mon', title: 'Audit the dependencies' }];
+    await b.clara(['config', 'routines', JSON.stringify(routines)]);
+    const result = await b.clara(['work', '--once']);
+    expect(result.err).toBe('');
+    expect(result.out).toContain(
+      'APP-4 Audit the dependencies made by the routine deps-audit, due 2026-11-16',
+    );
+    expect(await b.status('APP-4')).not.toBe('todo');
+    const again = await b.clara(['work', '--once']);
+    expect(again.out).not.toContain('made by the routine');
+    expect(b.s.file('tickets/APP-4.md')).toContain('origin: routine:deps-audit/2026-11-16');
+  });
+
   it('waits under the daily ceiling, and exits 1 for the work it left', async () => {
     const b = await board();
     await b.s.ok(['config', 'conductor.daily_budget_usd', '0']);

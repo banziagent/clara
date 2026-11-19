@@ -6,11 +6,13 @@ import * as board from '../../../library/ops/board.js';
 import * as context from '../../../library/ops/context.js';
 import { DOORS } from '../../../library/ops/define.js';
 import * as doctor from '../../../library/ops/doctor.js';
+import * as importer from '../../../library/ops/import.js';
 import * as insights from '../../../library/ops/insights.js';
 import * as knowledge from '../../../library/ops/knowledge.js';
 import * as plan from '../../../library/ops/plan.js';
 import * as project from '../../../library/ops/project.js';
 import { findOperation, OPERATIONS, operationsFor } from '../../../library/ops/registry.js';
+import * as routines from '../../../library/ops/routines.js';
 import * as runReads from '../../../library/ops/run-reads.js';
 import * as runs from '../../../library/ops/runs.js';
 import * as sprints from '../../../library/ops/sprints.js';
@@ -36,6 +38,8 @@ describe('the operations registry', () => {
       project,
       runReads,
       runs,
+      routines,
+      importer,
       sprints,
       sync,
       tickets,

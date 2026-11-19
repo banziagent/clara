@@ -42,6 +42,7 @@ export function parseTicket(text: string): Ticket {
   if (front.blocked_question !== undefined) ticket.blocked_question = front.blocked_question;
   if (front.started !== undefined) ticket.started = stamp(front.started);
   if (front.completed !== undefined) ticket.completed = stamp(front.completed);
+  if (front.origin !== undefined) ticket.origin = front.origin;
   if (extra) ticket.extra = extra;
   return ticket;
 }
