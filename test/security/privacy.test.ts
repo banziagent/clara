@@ -14,7 +14,7 @@ import dgram from 'node:dgram';
 import dns from 'node:dns';
 import fs from 'node:fs';
 import net from 'node:net';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cliSession } from '../helpers/cli.js';
 
@@ -166,11 +166,45 @@ describe('what the source can reach (D15)', () => {
       for (const line of loads) {
         expect(line, path).not.toMatch(NETWORK);
       }
-      // The browser's ways out, in case code meant for a page lands here.
+      // The browser's ways out, in case code meant for a page lands here. A method named
+      // fetch, like Hono's `app.fetch(request)`, hands a request to a handler in this process
+      // and reaches nothing; `fetch(` alone, or `globalThis.fetch`, is the network.
       expect(body, path).not.toMatch(
-        /\bfetch\(|\bWebSocket\b|\bXMLHttpRequest\b|\bEventSource\b|sendBeacon/,
+        /(?<![.\w])fetch\(|\bWebSocket\b|\bXMLHttpRequest\b|\bEventSource\b|sendBeacon/,
       );
     }
+  });
+
+  it('reaches the network only from the hosted board, only GitHub, and never from the CLI or MCP', () => {
+    // The hosted board keeps the board in a repository through GitHub's API (M8): the GitHub
+    // storage adapter and the hosted server are the two files that hold the network, and each
+    // is handed it by whoever runs the hosted board.
+    const reaching = source().filter((path) => /\bglobalThis\.fetch\b/.test(text(path)));
+    expect(reaching.sort()).toEqual([
+      join('library', 'storage', 'github.ts'),
+      join('server', 'hosted.ts'),
+    ]);
+    for (const path of reaching) {
+      const code = text(path)
+        .split('\n')
+        .filter((line) => !/^\s*(?:\*|\/\/|\/\*\*)/.test(line))
+        .join('\n');
+      const addresses = [...code.matchAll(/['"`](https?:\/\/[^'"`/\s]+)/g)].map(
+        (match) => match[1],
+      );
+      expect(addresses.length, path).toBeGreaterThan(0);
+      for (const address of addresses) {
+        expect(['https://api.github.com', 'https://github.com'], path).toContain(address);
+      }
+    }
+    // Nothing the CLI or the MCP server loads can reach them, not even through the SDK's
+    // index, which exports the adapter: a local board never asks GitHub.
+    const loaders = source().filter(
+      (path) =>
+        (path.startsWith(`cli${sep}`) || path.startsWith(`mcp${sep}`)) &&
+        /from '[^']*(?:storage\/github|\/hosted(?:-entry)?|library\/index)\.js'/.test(text(path)),
+    );
+    expect(loaders).toEqual([]);
   });
 
   it('starts programs from thirteen places only, each for a reason a person chose', () => {
