@@ -68,14 +68,15 @@ describe('createKeys', () => {
       keys(press(key));
       expect(hash()).toBe(`#/${view}`);
     }
+    const last = hash();
     keys(press('g'));
     wait(SEQUENCE_MS);
     keys(press('l'));
-    expect(hash()).toBe('#/settings');
+    expect(hash()).toBe(last);
     const fewer = createKeys(clara, { views: ['board'], filtered: [] });
     fewer(press('g'));
     fewer(press('l'));
-    expect(hash()).toBe('#/settings');
+    expect(hash()).toBe(last);
   });
 
   it('adds a ticket with c, shows the shortcuts with ?, and goes to what needs you with n', () => {

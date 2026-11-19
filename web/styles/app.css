@@ -6351,6 +6351,10 @@ a.plan-ref,
   font: var(--clara-text-sm);
 }
 
+.home-group {
+  min-width: 0;
+}
+
 .home-group-title {
   display: flex;
   align-items: baseline;

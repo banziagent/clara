@@ -47,6 +47,7 @@ Flow
   next              Find the next ticket to work on
   board [query...]  Show the board in columns
   inbox             Show what needs you
+  workspace         Every project in the workspace: in progress, blocked, needs you
   standup           What was done, what is in progress and what is stuck
   log [ticket]      Show the activity log
   search <text...>  Find tickets by the words in their id, title or description
