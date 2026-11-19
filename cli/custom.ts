@@ -1,8 +1,8 @@
 /**
  * The commands that are more than one operation: the home screen, `init`, `doctor`,
  * `config`, `board`, `standup`, `search`, `open`, `release show`, `list --view` and
- * `completion`, from `gates.ts`, `trust` and `verify`, and `setup`, `mcp`, `serve` and
- * `start`, which load their own modules. Each still changes the board only through `execute`, so every rule holds;
+ * `completion`, from `gates.ts`, `trust` and `verify`, and `setup`, `mcp`, `serve`, `start`,
+ * `top` and `board --watch`, which load their own modules. Each still changes the board only through `execute`, so every rule holds;
  * `setup` writes an agent's settings, never the board. `idea` reads a file into the idea, and
  * `plan` loads the planner.
  * Each one's `uses` in `commands.ts` names the operations it runs.
@@ -17,7 +17,6 @@ import { getSection, HANDOFF_TITLE, parseCriteria } from '../library/format/body
 import { ARCHIVE_DIR, TICKETS_DIR } from '../library/format/paths.js';
 import { assertKey, tryParseActor } from '../library/model/ids.js';
 import type { Config, Release, Ticket, View } from '../library/model/types.js';
-import { STATUSES } from '../library/model/types.js';
 import {
   ensureWorkspace,
   LINK_FILE,
@@ -28,17 +27,11 @@ import {
 import { cutText } from '../library/ops/context.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { assertRealFolder } from '../library/storage/fs.js';
+import { boardColumns, boardSections } from './board-view.js';
 import { findCommand } from './commands.js';
+import { fitSections } from './live.js';
 import { readable } from './output.js';
-import {
-  colourPriority,
-  colourStatus,
-  heading,
-  type Printer,
-  plural,
-  table,
-  ticketTable,
-} from './print.js';
+import { colourStatus, heading, plural, table, ticketTable } from './print.js';
 import type { CallOptions, Context } from './run.js';
 
 export type Custom = (context: Context, input: Record<string, unknown>) => Promise<number>;
@@ -671,58 +664,31 @@ const search: Custom = async (context, input) => {
 // Flow
 // ------------------------------------------------------------------------------------------
 
-/** At most this many tickets of backlog and done are shown on the board. */
-const BOARD_TAIL = 10;
-
-function boardRows(pr: Printer, tickets: readonly Ticket[]): string[] {
-  const p = pr.paint;
-  return table(
-    tickets.map((ticket) => [
-      `  ${p.bold(ticket.id)}`,
-      colourPriority(p, ticket.priority),
-      ticket.type === 'task' ? ticket.title : `${p.dim(`${ticket.type}:`)} ${ticket.title}`,
-      ticket.assignee === undefined
-        ? ''
-        : ticket.assignee === pr.actor
-          ? p.bold(`${ticket.assignee} (you)`)
-          : ticket.assignee,
-    ]),
-    pr.columns,
-    2,
-  );
-}
-
 const board: Custom = async (context, input) => {
-  if (input.at !== undefined) return (await import('./insights.js')).pastBoard(context, input);
   const query = typeof input.query === 'string' ? input.query : '';
+  if (input.watch === true) {
+    if (input.at !== undefined) {
+      throw fail(
+        'INVALID_INPUT',
+        '--watch follows the board as it is now, and --at shows a past one, which does not change.',
+        'Use one of them: `clara board --watch` or `clara board --at <when>`.',
+      );
+    }
+    return (await import('./board-view.js')).watchBoard(context, query);
+  }
+  if (input.at !== undefined) return (await import('./insights.js')).pastBoard(context, input);
   const result = await listOf(context, query === '' ? 'sort:rank' : query);
-  const columns = STATUSES.map((status) => ({
-    status,
-    tickets: result.tickets.filter((ticket) => ticket.status === status),
-  }));
+  const columns = boardColumns(result.tickets);
   if (context.globals.json) {
     context.json({
       columns: columns.map((column) => ({ ...column, count: column.tickets.length })),
     });
     return 0;
   }
-  const p = context.printer.paint;
-  const lines: string[] = [];
-  for (const { status, tickets } of columns) {
-    if (lines.length > 0) lines.push('');
-    lines.push(`${colourStatus(p, status)} ${p.dim(`(${tickets.length})`)}`);
-    const long = (status === 'backlog' || status === 'done') && tickets.length > BOARD_TAIL;
-    const shownTickets = long ? tickets.slice(0, BOARD_TAIL) : tickets;
-    lines.push(...boardRows(context.printer, shownTickets));
-    if (long) {
-      lines.push(
-        p.dim(
-          `  and ${tickets.length - BOARD_TAIL} more: clara list status:${status}${query === '' ? '' : ` ${query}`}`,
-        ),
-      );
-    }
-  }
-  context.out(lines);
+  const { columns: width } = context.printer;
+  context.out(
+    fitSections(boardSections(context.printer, columns, query, width), Number.POSITIVE_INFINITY),
+  );
   return 0;
 };
 
@@ -979,6 +945,11 @@ const agents: Custom = async (context) => {
 const runs: Custom = async (context, input) => {
   const { runRuns } = await import('./runs.js');
   return runRuns(context, input);
+};
+
+const top: Custom = async (context) => {
+  const { runTop } = await import('./top.js');
+  return runTop(context);
 };
 
 const logs: Custom = async (context, input) => {
@@ -1265,6 +1236,7 @@ export const CUSTOM: Record<string, Custom> = {
   start,
   work,
   runs,
+  top,
   logs,
   stop,
   allow,

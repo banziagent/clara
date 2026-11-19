@@ -180,9 +180,11 @@ describe('hints that name a clara command (CLA-11)', () => {
     expect(problemWith(wordsOf('plan asks an agent'))).toBe('Unknown command "plan asks".');
     expect(problemWith(wordsOf('list --no-view'))).toBe('`clara list` has no flag --no-view.');
     expect(problemWith(wordsOf('add <title> -x 3'))).toBe('`clara add` has no flag -x.');
-    // Commands the brief names for later milestones (docs/STATUS.md, "Not built").
-    expect(problemWith(wordsOf('top'))).toBe('Unknown command "top".');
-    expect(problemWith(wordsOf('board --watch'))).toBe('`clara board` has no flag --watch.');
+    // The live views are built now, so a hint may name them, and only what they really take.
+    expect(problemWith(wordsOf('top'))).toBeUndefined();
+    expect(problemWith(wordsOf('board --watch'))).toBeUndefined();
+    expect(problemWith(wordsOf('top --all'))).toBe('`clara top` has no flag --all.');
+    expect(problemWith(wordsOf('board --follow'))).toBe('`clara board` has no flag --follow.');
   });
 
   it('excuses only text that is still there', () => {
