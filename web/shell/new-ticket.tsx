@@ -2,7 +2,7 @@
  * Adding a ticket (`c`). The few fields a ticket starts with; everything else is set later
  * from the ticket itself. A refusal stays in the form beside what was typed.
  */
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { Dialog } from '../components/dialog.js';
 import { Button, Field } from '../components/ui.js';
 import { PRIORITIES, priorityLabel, statusLabel } from '../lib/format.js';
@@ -10,6 +10,7 @@ import { typedCriteria } from '../lib/ticket-text.js';
 import { useClara } from '../state/context.js';
 import { isRefusal } from '../state/store.js';
 import type { NewTicket } from '../state/ui.js';
+import { type TemplateChoice, TemplateField } from './template-field.js';
 
 const TYPES = ['task', 'story', 'bug', 'chore', 'spike', 'epic'] as const;
 const TYPE_LABELS: Record<(typeof TYPES)[number], string> = {
@@ -32,6 +33,20 @@ function Form({ start, onDone }: { start: NewTicket; onDone(): void }) {
   const [criteria, setCriteria] = useState('');
   const [error, setError] = useState<{ message: string; hint: string } | undefined>();
   const [busy, setBusy] = useState(false);
+  const [templates, setTemplates] = useState<TemplateChoice[]>([]);
+  const [template, setTemplate] = useState<string | undefined>();
+
+  // The board's ticket templates, if it has any. The field is shown only then, and a board
+  // whose templates cannot be read is simply offered none.
+  useEffect(() => {
+    let live = true;
+    void store.read<{ templates: TemplateChoice[] }>('template.list').then((answer) => {
+      if (live && !isRefusal(answer)) setTemplates(answer.templates);
+    });
+    return () => {
+      live = false;
+    };
+  }, [store]);
 
   const submit = async (event: Event) => {
     event.preventDefault();
@@ -50,6 +65,7 @@ function Form({ start, onDone }: { start: NewTicket; onDone(): void }) {
         description,
         criteria: typedCriteria(criteria),
         ...(start.sprint === undefined ? {} : { sprint: start.sprint }),
+        ...(template === undefined ? {} : { template }),
       },
       { quiet: true },
     );
@@ -93,6 +109,17 @@ function Form({ start, onDone }: { start: NewTicket; onDone(): void }) {
           }}
         />
       </Field>
+      {templates.length === 0 ? null : (
+        <TemplateField
+          templates={templates}
+          value={template}
+          onPick={(picked) => {
+            setTemplate(picked.template);
+            if (picked.type !== undefined) setType(picked.type as (typeof TYPES)[number]);
+            if (picked.priority !== undefined) setPriority(picked.priority);
+          }}
+        />
+      )}
       <div class="form-row">
         <Field id="new-type" label="Type">
           <select

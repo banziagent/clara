@@ -12,6 +12,7 @@ export const VIEWS_DIR = 'views';
 export const ACTIVITY_DIR = 'activity';
 export const PLAYBOOKS_DIR = 'playbooks';
 export const DOCS_DIR = 'docs';
+export const TEMPLATES_DIR = 'templates';
 export const DECISIONS_DIR = 'docs/decisions';
 /** How the project works: one free Markdown file every context pack opens with. */
 export const CONVENTIONS_PATH = 'docs/conventions.md';
@@ -40,6 +41,11 @@ export function agentPath(name: string): string {
 
 export function viewPath(name: string): string {
   return `${VIEWS_DIR}/${name}.json`;
+}
+
+/** A ticket template, by its name: `templates/bug.md`. */
+export function templatePath(name: string): string {
+  return `${TEMPLATES_DIR}/${name}.md`;
 }
 
 /** The folder each kind of note lives in. */

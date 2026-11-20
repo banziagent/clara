@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. A [hosted board](HOSTED.md) adds `account`: `{ "repo", "signedIn" }`. |
-| `POST /api/ops/<name>` | Runs one of the 73 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 74 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 | `GET /api/attachments/<id>/<name>` | An attachment's bytes, such as `/api/attachments/GEN-12/shot.png`: `Content-Type` is the type read from the bytes (PNG, JPEG, GIF or WebP), with `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. A name that is not an attachment's is `400`, and a file that is missing or not one of those images is `404`. |
 
@@ -148,6 +148,7 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`view.list`](#viewlist) | List saved views | yes |
 | [`view.save`](#viewsave) | Save a view |  |
 | [`view.delete`](#viewdelete) | Delete a view |  |
+| [`template.list`](#templatelist) | List ticket templates | yes |
 | [`activity.list`](#activitylist) | Show the activity log | yes |
 | [`activity.undo`](#activityundo) | Undo your last change |  |
 | [`activity.inbox`](#activityinbox) | Show what needs you | yes |
@@ -231,15 +232,16 @@ It takes an empty object, `{}`.
 
 ### ticket.create
 
-**Create a ticket.** Adds a ticket with the next free id. People create in todo by default, agents in the backlog, where a person decides when it is ready.
+**Create a ticket.** Adds a ticket with the next free id. People create in todo by default, agents in the backlog, where a person decides when it is ready. A ticket template gives it a starting type, priority, labels and body; what is given here wins.
 
 `POST /api/ops/ticket.create`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
 | `title` | string, up to 200 characters | yes | One line saying what the work is. |
-| `type` | one of `epic`, `story`, `task`, `bug`, `chore`, `spike` |  | epic, story, task, bug, chore or spike. |
-| `priority` | one of `p0`, `p1`, `p2`, `p3` |  | p0 is the most urgent, p3 the least. |
+| `template` | string |  | A ticket template in .clara/templates, by name, such as bug. The ticket starts with its type, priority, points, labels, epic, release and body; what is given here wins, and labels and criteria are added to its own. |
+| `type` | one of `epic`, `story`, `task`, `bug`, `chore`, `spike` |  | epic, story, task, bug, chore or spike. Default: the template's type, or task. |
+| `priority` | one of `p0`, `p1`, `p2`, `p3` |  | p0 is the most urgent, p3 the least. Default: the template's priority, or p2. |
 | `status` | one of `backlog`, `todo` |  | Where the ticket starts: backlog or todo. |
 | `points` | number from 0 to 1000 |  | An estimate of size. |
 | `assignee` | string |  | A person by name, or an agent as agent:&lt;name>. |
@@ -250,7 +252,7 @@ It takes an empty object, `{}`.
 | `release` | string |  | The release, such as v0.3.0. |
 | `depends_on` | list of strings, up to 40 characters; up to 100 |  | Tickets that must be done first. |
 | `due` | string |  | The due date, YYYY-MM-DD. |
-| `description` | string, up to 100000 characters |  | What the work is and why, in Markdown. |
+| `description` | string, up to 100000 characters |  | What the work is and why, in Markdown. With a template, it replaces the template's opening text and keeps its sections. |
 | `criteria` | list of strings, up to 500 characters; up to 100 |  | Acceptance criteria, one sentence each. |
 
 ### ticket.get
@@ -933,6 +935,14 @@ It takes an empty object, `{}`.
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
 | `name` | string | yes | The view to delete. |
+
+### template.list
+
+**List ticket templates.** The ticket templates in `.clara/templates`, by name: the type, priority, points, labels, epic and release a ticket made from each starts with, and its body. `ticket.create` takes one by name.
+
+`POST /api/ops/template.list`. Reads only.
+
+It takes an empty object, `{}`.
 
 ### activity.list
 

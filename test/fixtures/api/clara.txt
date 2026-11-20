@@ -30,6 +30,8 @@ PLAN_LIMITS
 PLAN_STATUSES
 PLAYBOOKS_DIR
 PRIORITIES
+PROJECT_TEMPLATES
+PROJECT_TEMPLATE_NAMES
 QUERY_FIELDS
 QUERY_FLAGS
 QUERY_OPERATORS
@@ -45,6 +47,7 @@ SPRINT_STATUSES
 STATUSES
 STORY_TYPES
 SYSTEM
+TEMPLATES_DIR
 TICKETS_DIR
 TICKET_TYPES
 VERSION
@@ -139,6 +142,7 @@ parseNote
 parseQuery
 parseRelease
 parseSprint
+parseTemplate
 parseTicket
 parseView
 planApply
@@ -176,6 +180,7 @@ serializeEvent
 serializeNote
 serializeRelease
 serializeSprint
+serializeTemplate
 serializeTicket
 serializeView
 setCriteria
@@ -195,6 +200,8 @@ sprintUpdate
 storyOrder
 syncApply
 systemEnv
+templateList
+templatePath
 ticketAnswer
 ticketApprove
 ticketArchive

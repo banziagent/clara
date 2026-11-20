@@ -20,6 +20,7 @@ import type {
   Sprint,
   Ticket,
   TicketLinks,
+  TicketTemplate,
   View,
 } from './types.js';
 import {
@@ -175,6 +176,27 @@ export const ticketFrontSchema = z.object(ticketShape);
 
 /** What the schema yields: a ticket without its body, where `updated` may still be missing. */
 export type TicketFront = Omit<Ticket, 'body' | 'extra' | 'updated'> & { updated?: string };
+
+// ---------------------------------------------------------------------------------------
+// Ticket templates
+// ---------------------------------------------------------------------------------------
+
+/**
+ * The fields a ticket template may set: a ticket's own, with the same rules, less those that
+ * belong to one ticket only (its id, title, status, place, links, work and dates).
+ */
+const templateShape = {
+  type: z.enum(TICKET_TYPES).optional(),
+  priority: z.enum(PRIORITIES).optional(),
+  points: pointsSchema.optional(),
+  labels: z.array(labelSchema).max(50).default([]),
+  epic: ticketIdSchema.optional(),
+  release: slugSchema.optional(),
+};
+
+/** The front matter of a ticket template file. */
+export const templateFrontSchema = z.object(templateShape);
+export type TemplateFront = Omit<TicketTemplate, 'name' | 'body' | 'extra'>;
 
 // ---------------------------------------------------------------------------------------
 // Sprints, releases, agents, views
@@ -421,6 +443,7 @@ export type SchemaProofs = [
   Assert<Same<z.output<typeof sprintFrontSchema>, SprintFront>>,
   Assert<Same<z.output<typeof releaseFrontSchema>, ReleaseFront>>,
   Assert<Same<z.output<typeof noteFrontSchema>, NoteFront>>,
+  Assert<Same<z.output<typeof templateFrontSchema>, TemplateFront>>,
   Assert<Same<z.output<typeof agentFrontSchema>, AgentFront>>,
   Assert<Same<z.output<typeof viewSchema>, ViewFront>>,
   Assert<Same<z.output<typeof eventSchema>, Omit<Event, 'kind'> & { kind: string }>>,
@@ -432,6 +455,11 @@ export const TICKET_KEYS = Object.keys(ticketShape) as (keyof typeof ticketShape
 export const SPRINT_KEYS = Object.keys(sprintShape) as (keyof typeof sprintShape)[];
 export const RELEASE_KEYS = Object.keys(releaseShape) as (keyof typeof releaseShape)[];
 export const NOTE_KEYS = Object.keys(noteShape) as (keyof typeof noteShape)[];
+export const TEMPLATE_KEYS = Object.keys(templateShape) as (keyof typeof templateShape)[];
+/** A ticket's keys that a template may not set: each ticket has its own. */
+export const TICKET_ONLY_KEYS: readonly string[] = TICKET_KEYS.filter(
+  (key) => !(TEMPLATE_KEYS as readonly string[]).includes(key),
+);
 export const AGENT_KEYS = Object.keys(agentShape) as (keyof typeof agentShape)[];
 export const VIEW_KEYS = Object.keys(viewShape) as (keyof typeof viewShape)[];
 export const CONFIG_KEYS = Object.keys(configShape) as (keyof typeof configShape)[];
@@ -493,6 +521,7 @@ const SCHEMA_TITLES = {
     'Clara note',
     'The front matter of a playbook, `.clara/playbooks/<name>.md`, or a decision, `.clara/docs/decisions/<name>.md`.',
   ],
+  template: ['Clara ticket template', 'The front matter of `.clara/templates/<name>.md`.'],
   view: ['Clara saved view', '`.clara/views/<name>.json`: a named query and how to show it.'],
   event: ['Clara activity event', 'One line of `.clara/activity/<YYYY-MM>.jsonl`.'],
 } as const;
@@ -517,6 +546,7 @@ export function jsonSchemas(): Record<keyof typeof SCHEMA_TITLES, Record<string,
     release: z.toJSONSchema(z.looseObject(releaseShape), options),
     agent: z.toJSONSchema(z.looseObject(agentShape), options),
     note: z.toJSONSchema(z.looseObject(noteShape), options),
+    template: withoutKeys(z.toJSONSchema(z.looseObject(templateShape), options), TICKET_ONLY_KEYS),
     view: z.toJSONSchema(z.looseObject(viewShape), options),
     event: z.toJSONSchema(eventSchema, options),
   };
@@ -533,8 +563,18 @@ export function jsonSchemas(): Record<keyof typeof SCHEMA_TITLES, Record<string,
     release: titled('release', true),
     agent: titled('agent', true),
     note: titled('note', true),
+    template: titled('template', true),
     view: titled('view'),
     event: titled('event'),
+  };
+}
+
+/** The schema, refusing an object that has any of these keys, as Clara refuses them. */
+function withoutKeys(schema: Record<string, unknown>, keys: readonly string[]) {
+  const properties = (schema.properties ?? {}) as Record<string, unknown>;
+  return {
+    ...schema,
+    properties: { ...properties, ...Object.fromEntries(keys.map((key) => [key, false])) },
   };
 }
 

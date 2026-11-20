@@ -48,6 +48,7 @@ import {
   sprintUpdate,
 } from './sprints.js';
 import { syncApply } from './sync.js';
+import { templateList } from './templates.js';
 import {
   ticketArchive,
   ticketAssign,
@@ -156,6 +157,7 @@ export const OPERATIONS: readonly AnyOperation[] = [
   viewList,
   viewSave,
   viewDelete,
+  templateList,
   activityList,
   activityUndo,
   activityInbox,

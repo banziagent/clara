@@ -84,7 +84,9 @@ export {
   releasePath,
   SPRINTS_DIR,
   sprintPath,
+  TEMPLATES_DIR,
   TICKETS_DIR,
+  templatePath,
   ticketPath,
   VIEWS_DIR,
   viewPath,
@@ -99,6 +101,7 @@ export {
   serializeRelease,
   serializeSprint,
 } from './format/records.js';
+export { parseTemplate, serializeTemplate } from './format/template.js';
 export { parseTicket, serializeTicket } from './format/ticket.js';
 // The activity log and replay.
 export type { LoadedLog } from './log/log.js';
@@ -192,6 +195,7 @@ export type {
   Status,
   Ticket,
   TicketLinks,
+  TicketTemplate,
   TicketType,
   View,
 } from './model/types.js';
@@ -280,6 +284,8 @@ export {
   sprintUpdate,
 } from './ops/sprints.js';
 export { syncApply } from './ops/sync.js';
+export type { TemplateOut } from './ops/templates.js';
+export { templateList } from './ops/templates.js';
 export {
   ticketArchive,
   ticketAssign,
@@ -334,4 +340,11 @@ export type {
   StorageEntry,
   StorageFile,
 } from './storage/types.js';
+// Project templates for `clara init --template`.
+export type {
+  ProjectTemplate,
+  ProjectTemplateName,
+  StarterTicket,
+} from './templates/project.js';
+export { PROJECT_TEMPLATE_NAMES, PROJECT_TEMPLATES } from './templates/project.js';
 export { FORMAT_VERSION, PACKAGE_NAME, VERSION } from './version.js';

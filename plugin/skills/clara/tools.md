@@ -73,8 +73,9 @@ Changes the board; deletes nothing.
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
 | `title` | string, up to 200 characters | yes | One line saying what the work is. |
-| `type` | one of `epic`, `story`, `task`, `bug`, `chore`, `spike` |  | epic, story, task, bug, chore or spike. Default `task`. |
-| `priority` | one of `p0`, `p1`, `p2`, `p3` |  | p0 is the most urgent, p3 the least. Default `p2`. |
+| `template` | string |  | A ticket template in .clara/templates, by name, such as bug. The ticket starts with its type, priority, points, labels, epic, release and body; what is given here wins, and labels and criteria are added to its own. |
+| `type` | one of `epic`, `story`, `task`, `bug`, `chore`, `spike` |  | epic, story, task, bug, chore or spike. Default: the template's type, or task. |
+| `priority` | one of `p0`, `p1`, `p2`, `p3` |  | p0 is the most urgent, p3 the least. Default: the template's priority, or p2. |
 | `status` | one of `backlog`, `todo` |  | Where the ticket starts: backlog or todo. |
 | `points` | number from 0 to 1000 |  | An estimate of size. |
 | `assignee` | string |  | A person by name, or an agent as agent:&lt;name>. |
@@ -85,7 +86,7 @@ Changes the board; deletes nothing.
 | `release` | string |  | The release, such as v0.3.0. |
 | `depends_on` | list of strings, up to 40 characters; up to 100 |  | Tickets that must be done first. |
 | `due` | string |  | The due date, YYYY-MM-DD. |
-| `description` | string, up to 100000 characters |  | What the work is and why, in Markdown. |
+| `description` | string, up to 100000 characters |  | What the work is and why, in Markdown. With a template, it replaces the template's opening text and keeps its sections. |
 | `criteria` | list of strings, up to 500 characters; up to 100 |  | Acceptance criteria, one sentence each. |
 
 Runs `ticket.create`.

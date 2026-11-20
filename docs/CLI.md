@@ -14,7 +14,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 ## Commands
 
 - **Setup:** [`init`](#clara-init), [`doctor`](#clara-doctor), [`migrate`](#clara-migrate), [`config`](#clara-config), [`completion`](#clara-completion), [`import`](#clara-import), [`demo`](#clara-demo), [`trust`](#clara-trust)
-- **Tickets:** [`add`](#clara-add), [`show`](#clara-show), [`context`](#clara-context), [`list`](#clara-list), [`edit`](#clara-edit), [`move`](#clara-move), [`assign`](#clara-assign), [`claim`](#clara-claim), [`release`](#clara-release), [`block`](#clara-block), [`answer`](#clara-answer), [`comment`](#clara-comment), [`attach`](#clara-attach), [`checkpoint`](#clara-checkpoint), [`complete`](#clara-complete), [`link`](#clara-link), [`unlink`](#clara-unlink), [`rank`](#clara-rank), [`archive`](#clara-archive), [`restore`](#clara-restore), [`undo`](#clara-undo), [`open`](#clara-open)
+- **Tickets:** [`add`](#clara-add), [`templates`](#clara-templates), [`show`](#clara-show), [`context`](#clara-context), [`list`](#clara-list), [`edit`](#clara-edit), [`move`](#clara-move), [`assign`](#clara-assign), [`claim`](#clara-claim), [`release`](#clara-release), [`block`](#clara-block), [`answer`](#clara-answer), [`comment`](#clara-comment), [`attach`](#clara-attach), [`checkpoint`](#clara-checkpoint), [`complete`](#clara-complete), [`link`](#clara-link), [`unlink`](#clara-unlink), [`rank`](#clara-rank), [`archive`](#clara-archive), [`restore`](#clara-restore), [`undo`](#clara-undo), [`open`](#clara-open)
 - **Review:** [`verify`](#clara-verify), [`review`](#clara-review), [`approve`](#clara-approve), [`request-changes`](#clara-request-changes), [`reject`](#clara-reject)
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`workspace`](#clara-workspace), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
 - **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject), [`routine list`](#clara-routine-list), [`routine run`](#clara-routine-run)
@@ -74,11 +74,13 @@ Creates `.clara/` with the board settings, finds the checks your project already
 | `--key <text>` | Ticket prefix, 2 to 8 letters: GEN makes GEN-1. |
 | `--name <text>` | The project name. Default: the folder name. |
 | `--workspace <text>` | Keep the board in this workspace folder, with other projects, and point the repository at it with `.clara.json`. Made when it does not exist; with `--key` naming a project the workspace has, the repository joins it. |
+| `--template <template>` | Start from a project template: starting work-in-progress limits, ticket templates (bug, feature, chore) and a view. hackathon also adds an epic and its stories for a 48-hour build. The checks and setup are still found as without one. One of `web`, `library`, `cli`, `hackathon`. |
 | `-y, --yes` | Take every default without asking. |
 
 ```sh
 clara init
 clara init --key WEB --name "Web app" --yes
+clara init --template hackathon --yes
 clara init --workspace ../boards --key WEB
 ```
 
@@ -245,12 +247,13 @@ Create a ticket.
 clara add <title...> [flags]
 ```
 
-Adds a ticket with the next free id. People create in todo by default, agents in the backlog, where a person decides when it is ready.
+Adds a ticket with the next free id. People create in todo by default, agents in the backlog, where a person decides when it is ready. A ticket template gives it a starting type, priority, labels and body; what is given here wins.
 
 | Flag | What it does |
 | --- | --- |
-| `-t, --type <type>` | epic, story, task, bug, chore or spike. |
-| `-p, --priority <priority>` | p0 is the most urgent, p3 the least. One of `p0`, `p1`, `p2`, `p3`. |
+| `--template <text>` | A ticket template in .clara/templates, by name, such as bug. The ticket starts with its type, priority, points, labels, epic, release and body; what is given here wins, and labels and criteria are added to its own. |
+| `-t, --type <type>` | epic, story, task, bug, chore or spike. Default: the template's type, or task. |
+| `-p, --priority <priority>` | p0 is the most urgent, p3 the least. Default: the template's priority, or p2. One of `p0`, `p1`, `p2`, `p3`. |
 | `--status <status>` | Where the ticket starts: backlog or todo. |
 | `--points <n>` | An estimate of size. |
 | `-a, --assignee <text>` | A person by name, or an agent as agent:&lt;name>. |
@@ -261,16 +264,34 @@ Adds a ticket with the next free id. People create in todo by default, agents in
 | `--release <text>` | The release, such as v0.3.0. |
 | `--depends-on <a,b,...>` | Tickets that must be done first. Separate them with commas. |
 | `--due <text>` | The due date, YYYY-MM-DD. |
-| `-d, --description <text>` | What the work is and why, in Markdown. |
+| `-d, --description <text>` | What the work is and why, in Markdown. With a template, it replaces the template's opening text and keeps its sections. |
 | `--criteria <text>` | Acceptance criteria, one sentence each. Repeat the flag for each one. |
 
 ```sh
 clara add "Send sign-in links by email"
 clara add Fix the flaky upload test -t bug -p p1 -l ci,tests
 clara add "Expire links" --depends-on 12 --points 2
+clara add "Upload fails on large files" --template bug -p p0
 ```
 
 Runs `ticket.create`.
+
+### clara templates
+
+List ticket templates.
+
+```
+clara templates
+```
+
+The ticket templates in `.clara/templates`, by name: the type, priority, points, labels, epic and release a ticket made from each starts with, and its body. `ticket.create` takes one by name.
+
+```sh
+clara templates
+clara templates --json
+```
+
+Runs `template.list`.
 
 ### clara show
 

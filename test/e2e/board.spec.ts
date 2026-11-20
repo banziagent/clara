@@ -1,8 +1,10 @@
 /**
- * The board: adding a ticket, moving one by pointer and by keyboard, the fade at an edge with
+ * The board: adding a ticket, from a template too, moving one by pointer and by keyboard, the fade at an edge with
  * columns past it, a change made in a terminal arriving on the open page without a
  * reload, without losing words being typed, and a new link opening a tab that held an old key.
  */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { card, column, expect, test, ticketOnDisk, toasts } from './clara.js';
 
 test('a ticket added from the board is on the board and on disk', async ({ page, board }) => {
@@ -21,6 +23,43 @@ test('a ticket added from the board is on the board and on disk', async ({ page,
     title: 'Send a receipt by email',
     status: 'todo',
   });
+});
+
+test('a ticket added from a template starts with its type, priority and sections', async ({
+  page,
+  board,
+}) => {
+  // A board with no templates shows no template field.
+  await board.open(page, 'board');
+  await page.keyboard.press('c');
+  const dialog = page.getByRole('dialog', { name: 'New ticket' });
+  await expect(dialog.getByRole('textbox', { name: 'Title' })).toBeFocused();
+  await expect(dialog.getByLabel('Template')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  mkdirSync(join(board.dir, '.clara', 'templates'), { recursive: true });
+  writeFileSync(
+    join(board.dir, '.clara', 'templates', 'bug.md'),
+    '---\ntype: bug\npriority: p1\nlabels: [triage]\n---\n\nWhat goes wrong.\n\n## Steps to reproduce\n\nOpen the page.\n',
+  );
+  await page.keyboard.press('c');
+  await dialog.getByLabel('Title').fill('Receipts arrive twice');
+  await dialog.getByLabel('Template').selectOption('bug');
+  await expect(dialog.getByLabel('Type')).toHaveValue('bug');
+  await expect(dialog.getByLabel('Priority')).toHaveValue('p1');
+  // The person can still change what the template filled in.
+  await dialog.getByLabel('Priority').selectOption('p0');
+  await dialog.getByRole('button', { name: 'Add ticket' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(toasts(page)).toContainText('Added PAY-13.');
+  expect(ticketOnDisk(board, 'PAY-13')).toMatchObject({
+    title: 'Receipts arrive twice',
+    type: 'bug',
+    priority: 'p0',
+    labels: ['triage'],
+  });
+  expect(board.clara(['show', 'PAY-13'])).toContain('Steps to reproduce');
 });
 
 test('a card dragged to another column moves there, and on disk', async ({ page, board }) => {

@@ -280,9 +280,15 @@ const init: Custom = async (context, input) => {
   }
   const actor = await context.actor();
   const people = actor.startsWith('agent:') ? [] : [actor];
-  const result = await context.call<{ config: Config }>(
+  const template = typeof input.template === 'string' ? input.template : undefined;
+  const result = await context.call<{
+    config: Config;
+    templates: string[];
+    views: string[];
+    tickets: string[];
+  }>(
     op('project.init'),
-    { key, name, people, checks, setup },
+    { key, name, people, checks, setup, ...(template !== undefined && { template }) },
     { creating: true },
   );
   // A link that was already here named this project; it is kept as its author wrote it.
@@ -298,7 +304,20 @@ const init: Custom = async (context, input) => {
     });
     return 0;
   }
-  const config = result.value.config;
+  const { config, templates, views, tickets } = result.value;
+  // What a project template laid down, in the same table as what was found.
+  const limits = Object.entries(config.wip_limits).map(([status, limit]) => `${status} ${limit}`);
+  const started: string[][] =
+    template === undefined
+      ? []
+      : [
+          ['  Template', `${template}, with work-in-progress limits ${limits.join(', ')}`],
+          ['  Ticket templates', `${templates.join(', ')}, in .clara/templates`],
+          ...(views.length > 0 ? [['  Views', views.join(', ')]] : []),
+          ...(tickets.length > 0
+            ? [['  Tickets', `${tickets.length}, ${tickets[0]} to ${tickets.at(-1)}`]]
+            : []),
+        ];
   const lines = [
     `Created a board for ${p.bold(config.name)} ${p.dim(`(${config.key})`)} in ${
       workspace === undefined ? '.clara/' : `the workspace ${workspace.name}, ${context.place.dir}`
@@ -334,13 +353,18 @@ const init: Custom = async (context, input) => {
             : p.dim('none found on this machine'),
         ],
         ['  People', config.people.length > 0 ? config.people.join(', ') : p.dim('none yet')],
+        ...started,
       ],
       context.printer.columns,
       1,
     ),
     '',
     p.bold('Next'),
-    `  clara add "The first thing to do"`,
+    tickets.length > 0
+      ? `  clara list epic:${tickets[0]}`
+      : templates.includes('feature')
+        ? `  clara add "The first thing to do" --template feature`
+        : `  clara add "The first thing to do"`,
     workspace === undefined
       ? '  git add .clara && git commit -m "chore: set up Clara"'
       : `  git add ${LINK_FILE} && git commit -m "chore: keep the board in a Clara workspace"`,

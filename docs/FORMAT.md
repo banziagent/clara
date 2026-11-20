@@ -23,6 +23,7 @@ and write it back, and the bytes must not change.
   releases/v0.2.0.md       one file per release
   agents/claude.md         one file per agent profile
   views/my-bugs.json       one file per saved view
+  templates/bug.md         one file per ticket template
   playbooks/run-migrations.md          one file per playbook
   docs/decisions/tokens-are-hashed.md  one file per decision
   docs/conventions.md      how the project works, free Markdown
@@ -44,7 +45,8 @@ and write it back, and the bytes must not change.
 | `sprints/<ID>.md` | yes | `sprint.create`, `sprint.update`, `sprint.start`, `sprint.close` |
 | `releases/<ID>.md` | yes | `release.create`, `release.ship` |
 | `agents/<name>.md` | yes | people, by hand. No operation writes agent profiles. |
-| `views/<name>.json` | yes | `view.save`; `view.delete` removes the file |
+| `views/<name>.json` | yes | `view.save`; `view.delete` removes the file; `project.init` with a template |
+| `templates/<name>.md` | yes | `project.init` with a template; people, by hand. `template.list` reads them and `ticket.create` starts from one. |
 | `playbooks/<name>.md` | yes | `knowledge.propose` writes a draft, `knowledge.accept` accepts it, `knowledge.reject` removes a draft; people, by hand |
 | `docs/decisions/<name>.md` | yes | the same operations as playbooks; people, by hand |
 | `docs/conventions.md` | yes | people, by hand. No operation writes it. |
@@ -942,6 +944,65 @@ every pack, cut at 1,500 characters.
 
 `view.save` keeps any keys Clara does not know that the file already had.
 
+## Ticket templates
+
+`templates/<name>.md` is what a new ticket can start from (D14): `clara add "Title" --template
+bug`, `ticket.create` with `template`, or the template field of the web app's new-ticket dialog,
+which shows only when the board has templates. `clara templates` lists them. `clara init
+--template web|library|cli|hackathon` writes a bug, a feature and a chore template; people
+write the rest by hand.
+
+```markdown
+---
+type: bug
+priority: p1
+labels: [triage]
+---
+
+What goes wrong, in a sentence or two.
+
+## Steps to reproduce
+
+The page to start on, then each click or key press, in order.
+
+## Acceptance criteria
+
+- [ ] The steps above no longer show the problem
+- [ ] A test covers the case
+```
+
+The front matter takes the keys of a ticket's that are not about one ticket only, with the same
+rules as on a ticket:
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `type` | ticket type | none | |
+| `priority` | `p0` to `p3` | none | |
+| `points` | number, 0 to 1000 | none | |
+| `labels` | list of labels, at most 50 | `[]` | |
+| `epic` | ticket id | none | The epic must be on the board when a ticket is made from the template. |
+| `release` | slug | none | The release must be on the board when a ticket is made from the template. |
+
+A template that sets a key only one ticket can have (`id`, `title`, `status`, `assignee`,
+`parent`, `sprint`, `depends_on`, `links`, `due`, `rank`, `branch`, `pr`, `blocked_reason`,
+`blocked_question`, `created`, `updated`, `started`, `completed`) is refused with `PARSE_ERROR`
+rather than read as an unknown key. Other keys Clara does not know are kept. A file with no
+front matter is a body and nothing else. The file name is the template's name, a slug, so a
+name never reaches outside the folder; a file in a subfolder, or one not named as a slug, is
+not a template. `template.list` leaves out a file it cannot read, with a warning, and
+`ticket.create` refuses to use it, saying why.
+
+A ticket made from a template:
+
+- takes the template's `type`, `priority`, `points`, `epic` and `release` unless it is given
+  its own; without either, `type` is `task` and `priority` is `p2`;
+- has the template's labels and the ones it is given;
+- has the template's body. A description given replaces the text before the body's first
+  heading and keeps its sections; criteria given are added to the template's own under
+  "Acceptance criteria".
+
+Its `created` event names the template in `data.template`.
+
 ## The activity log
 
 Every change to the board is one event, written as one line of JSON in
@@ -1011,8 +1072,8 @@ The events Clara writes, with the operation that writes each one and its `data`.
 
 | Kind | Written by | `ticket` | `data` |
 | --- | --- | --- | --- |
-| `board_created` | `project.init` | no | `key`, `name` |
-| `created` | `ticket.create` | yes | `title`, `type`, `status`, `priority`; `assignee`, `sprint`, `points` and `epic` when set |
+| `board_created` | `project.init` | no | `key`, `name`; `template`, the project template, when one was used |
+| `created` | `ticket.create` | yes | `title`, `type`, `status`, `priority`; `assignee`, `sprint`, `points` and `epic` when set; `template` when the ticket was made from one |
 | `updated` | `ticket.update` | yes | `fields`: the names of the changed fields; `sprint` and `points` (the new value or `null`) when they changed; `title` when it changed |
 | `moved` | `ticket.move`; Clara (`system`) and `doctor.fix` when an epic follows its tickets; `sync.apply`, as the person who merged, when a closing commit lands on the base branch | yes | `from`, `to`; `assignee` when a person moved an unassigned ticket into `in_progress`, `blocked` or `in_review` and took it; `via: "epic"` for an epic; `via: "merge"` and `commit`, the closing commit, for a merge, with `merge`, the commit that brought it onto the base branch, when that is another one |
 | `assigned` | `ticket.assign` | yes | `assignee` (or `null`); `was` when it had one |
@@ -1301,6 +1362,7 @@ in code.
 | `clara-ipm/schemas/agent.schema.json` | Clara agent profile | the front matter of `agents/<name>.md` |
 | `clara-ipm/schemas/note.schema.json` | Clara note | the front matter of `playbooks/<name>.md` and `docs/decisions/<name>.md` |
 | `clara-ipm/schemas/view.schema.json` | Clara saved view | `views/<name>.json` |
+| `clara-ipm/schemas/template.schema.json` | Clara ticket template | the front matter of `templates/<name>.md` |
 | `clara-ipm/schemas/event.schema.json` | Clara activity event | one line of `activity/<YYYY-MM>.jsonl` |
 
 Each schema uses JSON Schema draft 2020-12 and has a `title` and a `description`. The guarantee,

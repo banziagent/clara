@@ -233,6 +233,7 @@ describe('published JSON Schemas', () => {
       'note',
       'release',
       'sprint',
+      'template',
       'ticket',
       'view',
     ]);
