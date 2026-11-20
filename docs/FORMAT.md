@@ -447,7 +447,7 @@ A name in `on` is one of these:
   `sprint_closed`, `release_created`, `release_shipped`, `config_changed`, `agent_saved`,
   `view_saved`, `view_deleted`, `doc_saved`, `knowledge_proposed`, `knowledge_accepted`,
   `knowledge_rejected`, `plan_applied`, `imported`, `renumbered`, `repaired`, `migrated`,
-  `synced`, `run_started`, `run_finished` or `undone`;
+  `synced`, `run_started`, `run_finished`, `attached` or `undone`;
 - a status, for a ticket that moves into it however it got there: `backlog`, `todo`,
   `in_progress`, `blocked`, `in_review` or `done`;
 - `run_failed`, for a run that failed, crashed or stopped at a limit;

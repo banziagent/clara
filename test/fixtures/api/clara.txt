@@ -63,8 +63,10 @@ agreementMarkdown
 applyMigration
 applyPatch
 archivePath
+attachmentAdd
 boardAt
 boardGet
+boardImport
 cardOf
 closest
 compareCards
@@ -95,6 +97,7 @@ gitHubStorage
 highestAllocated
 ideaGet
 ideaUpdate
+importOrigin
 insightsFlow
 insightsForecast
 insightsScorecard
@@ -166,6 +169,8 @@ releaseList
 releasePath
 releaseShip
 replay
+routineList
+routineRun
 runAnswer
 runAsk
 runFinish

@@ -147,6 +147,8 @@ describe('the workflows clara github setup writes', () => {
       [
         'publish:id-token',
         'publish:pages',
+        // Routines commit the tickets they make to the base branch, as sync commits the board.
+        'routines:contents',
         'sync:contents',
         'validate:pull-requests',
         'work:contents',

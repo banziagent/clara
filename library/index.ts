@@ -217,6 +217,7 @@ export {
 // Operations: every change to a board, and every read the tools share.
 export { activityInbox, activityList, activityUndo } from './ops/activity.js';
 export { runAnswer, runAsk } from './ops/asks.js';
+export { attachmentAdd } from './ops/attachments.js';
 export { boardGet, type Card, cardOf } from './ops/board.js';
 export type { ContextPack } from './ops/context.js';
 export {
@@ -233,6 +234,7 @@ export { DOORS } from './ops/define.js';
 export { doctorCheck, doctorFix } from './ops/doctor.js';
 export type { Result, Session } from './ops/engine.js';
 export { execute } from './ops/engine.js';
+export { boardImport, importOrigin } from './ops/import.js';
 export { boardAt, insightsFlow, insightsForecast, insightsScorecard } from './ops/insights.js';
 export {
   knowledgeAccept,
@@ -269,6 +271,7 @@ export {
 } from './ops/project.js';
 export type { AnyOperation } from './ops/registry.js';
 export { findOperation, OPERATIONS, operationsFor } from './ops/registry.js';
+export { routineList, routineRun } from './ops/routines.js';
 export { RUN_EVENTS_PAGE, runGet, runList } from './ops/run-reads.js';
 export { runFinish, runStart } from './ops/runs.js';
 export {

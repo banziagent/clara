@@ -164,11 +164,11 @@ const ticketShape = {
   pr: pullRequestSchema.optional(),
   blocked_reason: noteSchema.optional(),
   blocked_question: noteSchema.optional(),
+  origin: originSchema.optional(),
   created: timestampSchema,
   updated: timestampSchema.optional(),
   started: timestampSchema.optional(),
   completed: timestampSchema.optional(),
-  origin: originSchema.optional(),
 };
 
 /** The front matter of a ticket file. */
