@@ -10,6 +10,7 @@ import {
   getSection,
   HANDOFF_TITLE,
   parseCriteria,
+  setPreamble,
 } from '../format/body.js';
 import { activeSprintOf } from '../model/board.js';
 import { isAgentActor, ticketNumber } from '../model/ids.js';
@@ -49,6 +50,7 @@ import {
   ticketResult,
 } from './common.js';
 import { defineOperation } from './define.js';
+import { readTemplate, templateIn } from './templates.js';
 import type { Transaction } from './tx.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
@@ -171,11 +173,13 @@ export const ticketCreate = defineOperation({
   name: 'ticket.create',
   title: 'Create a ticket',
   description:
-    'Adds a ticket with the next free id. People create in todo by default, agents in the backlog, where a person decides when it is ready.',
+    'Adds a ticket with the next free id. People create in todo by default, agents in the backlog, where a person decides when it is ready. A ticket template gives it a starting type, priority, labels and body; what is given here wins.',
   input: z.strictObject({
     title: titleSchema,
-    type: z.enum(TICKET_TYPES).default('task'),
-    priority: z.enum(PRIORITIES).default('p2'),
+    template: templateIn.optional(),
+    // No defaults here: a type or priority left out comes from the template, if there is one.
+    type: z.enum(TICKET_TYPES).optional(),
+    priority: z.enum(PRIORITIES).optional(),
     status: z.enum(['backlog', 'todo']).optional(),
     points: pointsSchema.optional(),
     assignee: assigneeSchema.optional(),
@@ -201,27 +205,41 @@ export const ticketCreate = defineOperation({
         'Leave `assignee` out; a person or `clara next` hands the ticket out.',
       );
     }
+    const template =
+      input.template === undefined ? undefined : await readTemplate(tx, input.template);
     const id = await tx.nextTicketId();
+    const description = input.description.trim();
+    // A description given replaces the template's opening text and keeps its sections, such
+    // as the steps to reproduce a bug; criteria given join the template's own.
+    const body =
+      template === undefined
+        ? description
+        : description === ''
+          ? template.body
+          : setPreamble(template.body, description);
     const ticket: Ticket = {
       id,
       title: input.title,
-      type: input.type,
+      type: input.type ?? template?.type ?? 'task',
       status: input.status ?? (tx.isAgent ? 'backlog' : 'todo'),
-      priority: input.priority,
-      labels: unique(input.labels),
+      priority: input.priority ?? template?.priority ?? 'p2',
+      labels: unique([...(template?.labels ?? []), ...input.labels]),
       depends_on: dependenciesFor(tx, id, input.depends_on),
       links: { relates: [], duplicates: [] },
       rank: rankAtEnd(tx),
       created: tx.ts,
       updated: tx.ts,
-      body: addCriteria(input.description.trim(), input.criteria),
+      body: addCriteria(body, input.criteria),
     };
-    if (input.points !== undefined) ticket.points = input.points;
+    const points = input.points ?? template?.points;
+    const epic = input.epic ?? template?.epic;
+    const release = input.release ?? template?.release;
+    if (points !== undefined) ticket.points = points;
     if (input.assignee !== undefined) ticket.assignee = input.assignee;
-    if (input.epic !== undefined) ticket.epic = epicFor(tx, ticket, input.epic);
+    if (epic !== undefined) ticket.epic = epicFor(tx, ticket, epic);
     if (input.parent !== undefined) ticket.parent = parentFor(tx, id, input.parent);
     if (input.sprint !== undefined) ticket.sprint = sprintFor(tx, input.sprint);
-    if (input.release !== undefined) ticket.release = releaseFor(tx, input.release);
+    if (release !== undefined) ticket.release = releaseFor(tx, release);
     if (input.due !== undefined) ticket.due = input.due;
     checkWip(tx, { ...ticket, status: 'backlog' }, ticket.status);
 
@@ -236,6 +254,7 @@ export const ticketCreate = defineOperation({
     if (ticket.sprint !== undefined) data.sprint = ticket.sprint;
     if (ticket.points !== undefined) data.points = ticket.points;
     if (ticket.epic !== undefined) data.epic = ticket.epic;
+    if (template !== undefined) data.template = template.name;
     tx.emit('created', { ticket: id, data });
     return { ticket };
   },

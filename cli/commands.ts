@@ -5,6 +5,7 @@
  * (`completion`). `test/unit/cli/commands.test.ts` checks that every operation offered at the
  * CLI door has a command here, and that every command here runs something that exists.
  */
+import { PROJECT_TEMPLATE_NAMES } from '../library/templates/project.js';
 import type { FlagKind, Positional } from './args.js';
 
 export const GROUPS = [
@@ -76,6 +77,13 @@ export const COMMANDS: readonly CommandSpec[] = [
           'Keep the board in this workspace folder, with other projects, and point the repository at it with `.clara.json`. Made when it does not exist; with `--key` naming a project the workspace has, the repository joins it.',
       },
       {
+        key: 'template',
+        kind: 'text',
+        choices: [...PROJECT_TEMPLATE_NAMES],
+        description:
+          'Start from a project template: starting work-in-progress limits, ticket templates (bug, feature, chore) and a view. hackathon also adds an epic and its stories for a 48-hour build. The checks and setup are still found as without one.',
+      },
+      {
         key: 'yes',
         kind: 'switch',
         short: 'y',
@@ -85,6 +93,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: [
       'clara init',
       'clara init --key WEB --name "Web app" --yes',
+      'clara init --template hackathon --yes',
       'clara init --workspace ../boards --key WEB',
     ],
   },
@@ -208,7 +217,14 @@ export const COMMANDS: readonly CommandSpec[] = [
       'clara add "Send sign-in links by email"',
       'clara add Fix the flaky upload test -t bug -p p1 -l ci,tests',
       'clara add "Expire links" --depends-on 12 --points 2',
+      'clara add "Upload fails on large files" --template bug -p p0',
     ],
+  },
+  {
+    name: 'templates',
+    group: 'Tickets',
+    op: 'template.list',
+    examples: ['clara templates', 'clara templates --json'],
   },
   {
     name: 'show',

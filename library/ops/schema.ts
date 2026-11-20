@@ -86,12 +86,22 @@ const FIELDS: Record<string, string> = {
   duration_s: 'How long the run took, in seconds.',
   cost_usd: 'What the agent reported spending, in US dollars.',
   attempts: 'How many times the agent was started or resumed.',
+  template:
+    'A ticket template in .clara/templates, by name, such as bug. The ticket starts with its type, priority, points, labels, epic, release and body; what is given here wins, and labels and criteria are added to its own.',
 };
 
 /** Where an operation means something narrower than the shared wording. */
 const OVERRIDES: Record<string, string> = {
   'project.init.key': 'The ticket prefix, 2 to 8 letters or digits: GEN makes GEN-1.',
   'project.init.name': 'The project name.',
+  'project.init.template':
+    'A project template: web, library, cli or hackathon. It sets starting work-in-progress limits and writes ticket templates and views; hackathon also adds an epic and its stories for a 48-hour build.',
+  'ticket.create.type':
+    "epic, story, task, bug, chore or spike. Default: the template's type, or task.",
+  'ticket.create.priority':
+    "p0 is the most urgent, p3 the least. Default: the template's priority, or p2.",
+  'ticket.create.description':
+    "What the work is and why, in Markdown. With a template, it replaces the template's opening text and keeps its sections.",
   'release.create.id': 'The release name as it appears in ids, such as v0.3.0.',
   'release.create.name': 'A longer name, such as "Sign-in".',
   'release.ship.id': 'The release, such as v0.3.0.',

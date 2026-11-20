@@ -15,6 +15,7 @@ import * as runReads from '../../../library/ops/run-reads.js';
 import * as runs from '../../../library/ops/runs.js';
 import * as sprints from '../../../library/ops/sprints.js';
 import * as sync from '../../../library/ops/sync.js';
+import * as templates from '../../../library/ops/templates.js';
 import * as tickets from '../../../library/ops/tickets.js';
 import * as workflow from '../../../library/ops/workflow.js';
 
@@ -38,6 +39,7 @@ describe('the operations registry', () => {
       runs,
       sprints,
       sync,
+      templates,
       tickets,
       workflow,
     ];

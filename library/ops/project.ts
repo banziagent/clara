@@ -19,7 +19,9 @@ import {
   GITATTRIBUTES_TEXT,
   GITIGNORE_PATH,
   GITIGNORE_TEXT,
+  templatePath,
 } from '../format/paths.js';
+import { serializeTemplate } from '../format/template.js';
 import { activeSprintOf } from '../model/board.js';
 import { defaultConfig } from '../model/defaults.js';
 import {
@@ -33,8 +35,15 @@ import type { Config, Status, View } from '../model/types.js';
 import { STATUSES } from '../model/types.js';
 import { PROTOTYPE_KEYS } from '../model/values.js';
 import { mustParseQuery } from '../query/parser.js';
+import {
+  PROJECT_TEMPLATE_NAMES,
+  PROJECT_TEMPLATES,
+  type ProjectTemplate,
+} from '../templates/project.js';
 import { configOut, queryTickets, sprintOut, ticketOut } from './common.js';
 import { defineOperation } from './define.js';
+import { ticketCreate } from './tickets.js';
+import type { Transaction } from './tx.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
 const PEOPLE = ['person'] as const;
@@ -64,34 +73,83 @@ const initInput = z.strictObject({
       'must have a different name for each check',
     ),
   setup: z.array(z.string().trim().min(1).max(2000)).max(20).default([]),
+  template: z.enum(PROJECT_TEMPLATE_NAMES).optional(),
 });
+
+/**
+ * Lays down what a project template brings: its ticket templates, its views and its starter
+ * work. The tickets go through `ticket.create`, so they are numbered, ranked and logged as any
+ * other ticket is, and the epic exists before the stories that name it.
+ */
+async function applyTemplate(tx: Transaction, template: ProjectTemplate) {
+  for (const ticketTemplate of template.templates) {
+    tx.writeFile(templatePath(ticketTemplate.name), serializeTemplate(ticketTemplate), null);
+  }
+  for (const view of template.views) tx.saveView(view.name, { ...view });
+  const tickets: string[] = [];
+  if (template.starter === undefined) return tickets;
+  const { epic, stories } = template.starter;
+  const create = async (fields: Record<string, unknown>) =>
+    (await ticketCreate.run(tx, ticketCreate.input.parse({ status: 'todo', ...fields }))).ticket.id;
+  const epicId = await create({ ...epic });
+  tickets.push(epicId);
+  const ids: string[] = [];
+  for (const story of stories) {
+    const id = await create({
+      ...story,
+      epic: epicId,
+      depends_on: story.depends_on.map((index) => ids[index]),
+    });
+    ids.push(id);
+    tickets.push(id);
+  }
+  return tickets;
+}
 
 export const projectInit = defineOperation({
   name: 'project.init',
   title: 'Set up a board',
   description:
-    'Creates `.clara/` with its settings (the checks, and the setup commands a run makes in its worktree first), a `.gitignore` for the machine-local folders, and a `.gitattributes` line so the activity log merges cleanly.',
+    'Creates `.clara/` with its settings (the checks, and the setup commands a run makes in its worktree first), a `.gitignore` for the machine-local folders, and a `.gitattributes` line so the activity log merges cleanly. A project template adds starting settings, ticket templates, views and, for a hackathon, the work itself.',
   input: initInput,
-  output: z.object({ config: configOut }),
+  output: z.object({
+    config: configOut,
+    /** What a project template wrote, by name: empty without one. */
+    templates: z.array(z.string()),
+    views: z.array(z.string()),
+    tickets: z.array(z.string()),
+  }),
   callers: PEOPLE_AND_AGENTS,
   doors: ['cli', 'sdk'],
   readOnly: false,
   undoable: false,
   createsBoard(input: z.infer<typeof initInput>): Config {
     const config = defaultConfig(input.key, input.name, [...new Set(input.people)]);
+    const template = input.template === undefined ? undefined : PROJECT_TEMPLATES[input.template];
     return {
       ...config,
+      ...template?.config,
       checks: input.checks,
       conductor: { ...config.conductor, setup: input.setup },
     };
   },
-  run(tx) {
+  async run(tx, input) {
     const config = tx.config;
     tx.writeFile(CONFIG_PATH, serializeConfig(config), null);
     tx.writeFile(GITIGNORE_PATH, GITIGNORE_TEXT, null);
     tx.writeFile(GITATTRIBUTES_PATH, GITATTRIBUTES_TEXT, null);
-    tx.emit('board_created', { data: { key: config.key, name: config.name } });
-    return { config };
+    const data: Record<string, unknown> = { key: config.key, name: config.name };
+    if (input.template !== undefined) data.template = input.template;
+    tx.emit('board_created', { data });
+    const template = input.template === undefined ? undefined : PROJECT_TEMPLATES[input.template];
+    if (template === undefined) return { config, templates: [], views: [], tickets: [] };
+    const tickets = await applyTemplate(tx, template);
+    return {
+      config,
+      templates: template.templates.map((item) => item.name),
+      views: template.views.map((view) => view.name),
+      tickets,
+    };
   },
 });
 

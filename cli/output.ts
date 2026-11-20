@@ -13,6 +13,7 @@ import type { Event, Release, Sprint, Ticket, View } from '../library/model/type
 import type { ContextPack } from '../library/ops/context.js';
 import type { NoteOut, NoteSummary, PageOut, PageSummary } from '../library/ops/knowledge.js';
 import type { PlanApplied, PlanShown, PlanSummary } from '../library/ops/plan.js';
+import type { TemplateOut } from '../library/ops/templates.js';
 import type { TicketCode } from '../library/rules/sync.js';
 import type { CommandSpec } from './commands.js';
 import { appliedLines, editedLines, planLines, planListLines } from './plan-print.js';
@@ -522,6 +523,31 @@ function groupOutput(
         pr.columns,
         1,
       );
+    }
+    case 'templates': {
+      const templates = value.templates as TemplateOut[];
+      if (templates.length === 0)
+        return [
+          'There are no ticket templates.',
+          ...hint(
+            'Add one as .clara/templates/bug.md, with the front matter of a ticket and a body. See docs/FORMAT.md.',
+          ),
+        ];
+      return [
+        ...table(
+          templates.map((t) => [
+            p.bold(t.name),
+            [t.type, t.priority, t.points === undefined ? undefined : `${t.points} pt`]
+              .filter((part) => part !== undefined)
+              .join(' '),
+            t.labels.join(', '),
+            p.dim(`.clara/${t.path}`),
+          ]),
+          pr.columns,
+          1,
+        ),
+        ...hint(`Use one with: clara add "Title" --template ${templates[0]?.name}`),
+      ];
     }
     case 'view save': {
       const view = value.view as View;

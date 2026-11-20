@@ -183,9 +183,14 @@ describe('commandHelp', () => {
     expect(lines.slice(0, 3)).toEqual(['Create a ticket', '', '  clara add <title...> [flags]']);
     const flags = section(lines, 'Flags');
     expect(flags).toContain(
-      '  -t, --type <type>           epic, story, task, bug, chore or spike.',
+      "  -t, --type <type>           epic, story, task, bug, chore or spike. Default: the template's type, or task.",
     );
-    expect(flags).toContain('  -p, --priority <priority>   p0 is the most urgent, p3 the least.');
+    expect(flags).toContain(
+      "  -p, --priority <priority>   p0 is the most urgent, p3 the least. Default: the template's priority, or p2.",
+    );
+    expect(
+      flags.some((row) => row.startsWith('      --template <text>       A ticket template')),
+    ).toBe(true);
     expect(flags.some((row) => row.startsWith('      --points <n>  '))).toBe(true);
     expect(flags.some((row) => row.startsWith('  -l, --labels <a,b,...>  '))).toBe(true);
     expect(flags.some((row) => row.startsWith('      --depends-on <a,b,...>  '))).toBe(true);
@@ -195,6 +200,7 @@ describe('commandHelp', () => {
       '  clara add "Send sign-in links by email"',
       '  clara add Fix the flaky upload test -t bug -p p1 -l ci,tests',
       '  clara add "Expire links" --depends-on 12 --points 2',
+      '  clara add "Upload fails on large files" --template bug -p p0',
     ]);
     expect(lines.at(-1)).toBe(LAST_LINE);
   });
@@ -219,7 +225,7 @@ describe('commandHelp', () => {
 
   it('shows the short form of a flag of a command that combines operations', () => {
     const flags = section(commandHelp(off, spec('init')), 'Flags');
-    expect(flags).toContain('  -y, --yes               Take every default without asking.');
+    expect(flags).toContain('  -y, --yes                  Take every default without asking.');
   });
 
   it('never cuts a name or a description, however long', () => {

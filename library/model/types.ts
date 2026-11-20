@@ -158,6 +158,24 @@ export interface Note {
   extra?: Extra;
 }
 
+/**
+ * A ticket template: `templates/<name>.md`. What a new ticket made from it starts with: some of
+ * a ticket's fields and a body, which may hold acceptance criteria as a ticket's does. Fields
+ * that belong to one ticket only, such as its id, status and dates, are not part of it.
+ */
+export interface TicketTemplate {
+  /** The file name without extension, such as `bug`. */
+  name: string;
+  type?: TicketType;
+  priority?: Priority;
+  points?: number;
+  labels: string[];
+  epic?: string;
+  release?: string;
+  body: string;
+  extra?: Extra;
+}
+
 export interface AgentProfile {
   name: string;
   adapter: string;
