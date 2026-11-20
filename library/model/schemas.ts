@@ -132,6 +132,16 @@ const linksShape = {
   duplicates: z.array(ticketIdSchema).default([]),
 };
 
+/**
+ * Where a ticket came from, when Clara made it from something else: `routine:<name>/<date>`
+ * for a routine's occurrence, `<source>:<id>` for an imported ticket. Clara reads it to make each
+ * one ticket once, never twice.
+ */
+export const originSchema = z
+  .string()
+  .max(300, 'must be at most 300 characters')
+  .regex(/^[a-z][a-z0-9-]{0,31}:[!-~]+$/, 'must be a source and an id, such as jira:ABC-12');
+
 const ticketShape = {
   id: ticketIdSchema,
   title: titleSchema,
@@ -157,6 +167,7 @@ const ticketShape = {
   updated: timestampSchema.optional(),
   started: timestampSchema.optional(),
   completed: timestampSchema.optional(),
+  origin: originSchema.optional(),
 };
 
 /** The front matter of a ticket file. */

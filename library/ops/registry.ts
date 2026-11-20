@@ -32,6 +32,7 @@ import {
 } from './project.js';
 import { runGet, runList } from './run-reads.js';
 import { runFinish, runStart } from './runs.js';
+import { boardScan } from './scan.js';
 import {
   releaseCreate,
   releaseList,
@@ -146,6 +147,7 @@ export const OPERATIONS: readonly AnyOperation[] = [
   planEdit,
   planApply,
   planDiscard,
+  boardScan,
   viewList,
   viewSave,
   viewDelete,

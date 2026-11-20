@@ -558,6 +558,7 @@ In the order Clara writes them:
 | `updated` | timestamp | `created` | When the file last changed. Clara always writes it. |
 | `started` | timestamp | none | When the ticket first moved to `in_progress`. |
 | `completed` | timestamp | none | When the ticket moved to `done`. |
+| `origin` | a source and an id, such as `jira:ABC-12` or `routine:deps-audit/2026-11-23`, at most 300 characters | none | Where the ticket came from when Clara made it from something else: a routine's occurrence, an imported item, or a TODO or FIXME comment `clara scan` found (`scan:<path>#<hash>`, the path with `/` and any character outside printable ASCII as `%XX`, and a hash of the comment's words, with `.2`, `.3` for the same words again in one file). Clara reads it so it never makes the same one twice. |
 
 Clara keeps some fields in step with the status. `started` is set the first time a ticket
 enters `in_progress` and is never cleared. `completed` is set when the ticket enters `done` and

@@ -13,6 +13,7 @@ import * as project from '../../../library/ops/project.js';
 import { findOperation, OPERATIONS, operationsFor } from '../../../library/ops/registry.js';
 import * as runReads from '../../../library/ops/run-reads.js';
 import * as runs from '../../../library/ops/runs.js';
+import * as scan from '../../../library/ops/scan.js';
 import * as sprints from '../../../library/ops/sprints.js';
 import * as sync from '../../../library/ops/sync.js';
 import * as tickets from '../../../library/ops/tickets.js';
@@ -36,6 +37,7 @@ describe('the operations registry', () => {
       project,
       runReads,
       runs,
+      scan,
       sprints,
       sync,
       tickets,

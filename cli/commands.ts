@@ -611,6 +611,17 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara plan list', 'clara plan list --status review'],
   },
   {
+    name: 'scan',
+    group: 'Planning',
+    summary: 'Propose a ticket for each TODO and FIXME comment in the code',
+    description:
+      "Reads the files git tracks, or those in the files and folders named, and proposes a ticket for each comment whose first word is TODO or FIXME: `//`, `#`, `/* */`, `<!-- -->` and `--` comments, as the file's language writes them. Nothing reaches the board until --apply: then each becomes a ticket in the backlog, a bug for a FIXME and a task for a TODO, titled with the comment's words and with its file and line in the description. Each ticket remembers its comment by the file and the comment's words, not the line, so scanning again proposes only comments that are new, and a comment whose ticket was archived is never proposed again. Files git ignores or does not track, links, the board's folder, binary files and files over 1 MB are not read. A TODO written inside a string in the code is found too, so read the proposal before applying it.",
+    args: [{ key: 'paths', rest: true, optional: true }],
+    uses: ['board.scan'],
+    flags: [{ key: 'apply', kind: 'switch', description: 'Make the proposed tickets.' }],
+    examples: ['clara scan', 'clara scan src lib', 'clara scan --apply', 'clara scan --json'],
+  },
+  {
     name: 'docs list',
     group: 'Planning',
     op: 'knowledge.list',

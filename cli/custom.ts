@@ -1141,6 +1141,7 @@ const sync: Custom = async (context, input) => (await import('./sync.js')).sync(
 const badge: Custom = async (context, input) => (await import('./badge.js')).badge(context, input);
 const exportBoard: Custom = async (context, input) =>
   (await import('./export.js')).exportBoard(context, input);
+const scan: Custom = async (context, input) => (await import('./scan.js')).scan(context, input);
 const hooksInstall: Custom = async (context, input) =>
   (await import('./hooks.js')).hooksInstall(context, input);
 const hooksRemove: Custom = async (context, input) =>
@@ -1256,6 +1257,7 @@ export const CUSTOM: Record<string, Custom> = {
   'hooks remove': hooksRemove,
   badge,
   export: exportBoard,
+  scan,
   'github setup': githubSetup,
   'github action': githubAction,
   setup,
