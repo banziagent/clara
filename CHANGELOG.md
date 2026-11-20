@@ -261,6 +261,32 @@ is written by release-please from the commit history.
   one, and links the repository to it with a committed `.clara.json`. `clara workspace` and
   the web app's Home view (`h`) show every project: what is in progress, what is blocked and
   what needs you. `clara sync` and `clara export` commit in the workspace's repository.
+- Routines (D14, D-143): tickets made on a schedule (`daily`, `weekly:mon`, `monthly:1`), one
+  per occurrence however often or from wherever they run: `clara routine list` and
+  `routine run`, `clara work` as it starts, and the Action's `routines` mode. Settings shows
+  them. A ticket made from something else says where it came from in `origin` (D-142).
+- Automations (D-144): `epic_auto_done`, `flag_stale` and `sprint_digest` switch off what Clara
+  does unasked.
+- Importers (D-145): `clara import jira|linear|github|trello|beads|backlog-md|vibe-kanban
+  <path>` previews what an export would make and makes it with `--apply`, keeping statuses,
+  parents and dependencies, never twice. `clara init` offers a Beads or Backlog.md board it
+  finds in the repository.
+- Templates (D-146): ticket templates in `.clara/templates` (`clara add --template`,
+  `clara templates`, the web new-ticket dialog) and `clara init --template web`, `library`,
+  `cli` or `hackathon`.
+- Notifications (D-147): a board's webhooks post to Slack, Discord, Telegram or any JSON
+  endpoint on the events it names, once trusted with `clara trust`, and `clara notify test`
+  checks them. The served page can show browser notifications while its tab is hidden.
+- `clara ask` answers questions about the project read-only; `clara do` creates and starts a
+  ticket; `clara split` and `clara estimate` propose stories and sizes, with reasons, as plans
+  to review and apply (D-148).
+- `clara board --watch` and `clara top`, live views of the board and of the agent runs on this
+  machine (D-149).
+- Attachments (D-150): images pasted or dropped into a ticket, or attached with `clara attach`,
+  are saved under `attachments/<ticket>/` and shown in its text.
+- `clara scan [paths] [--apply]` (D-151): a TODO comment becomes a task and a FIXME a bug, in
+  the backlog, never made twice.
+- `clara export --format json|csv|md [query] [--archived] [--out file]`.
 
 ### Changed
 

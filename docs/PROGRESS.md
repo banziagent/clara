@@ -110,6 +110,15 @@ the web app's Home view show every project's work in progress, blocked work and 
 you. Proven with two temporary repositories sharing one workspace board that is a git
 repository of its own (`docs/EVIDENCE/M9.md`).
 
+**Reach (M10)** is what a team needs around the board (D14). Routines make a ticket on a
+schedule, once per occurrence, kept by the ticket's `origin` (D-142, D-143); automations can be
+switched off (D-144); seven tools' exports import with a preview first (D-145), and `init`
+offers a Beads or Backlog.md board it finds; ticket and project templates (D-146); trusted
+webhooks and browser notifications (D-147); `ask`, `do`, `split` and `estimate`, the last two
+as plans to review (D-148); `board --watch` and `top` (D-149); image attachments checked by
+their bytes (D-150); `scan` for TODO and FIXME comments (D-151); and exports to JSON, CSV and
+Markdown (`docs/EVIDENCE/M10.md`).
+
 ## Milestones
 
 - [x] M0. Foundations (`d1d6428`, CI fix `cbffdb7`)
@@ -121,14 +130,13 @@ repository of its own (`docs/EVIDENCE/M9.md`).
 - [x] M6. The brain (`ed24717`..`0831520`; `docs/EVIDENCE/M6.md`)
 - [x] M7. GitHub native (`aadd9ef`..the commit closing CLA-72; `docs/EVIDENCE/M7.md`)
 - [x] M8. Hosted (`c0e01db`..`6a3c90c`; `docs/EVIDENCE/M8.md`)
-- [x] M9. Many projects
-- [ ] M10. Reach
+- [x] M9. Many projects (`143957d`..`c23bea0`; `docs/EVIDENCE/M9.md`)
+- [x] M10. Reach (`docs/EVIDENCE/M10.md`)
 - [ ] M11. Launch kit
 
 ## In flight
 
-M10, Reach (D14): notifications and routines, templates, importers, exports, attachments,
-`ask`, `do`, `scan`, `split`, `estimate` and the live terminal views.
+M11, the launch kit: the README, the docs site, release-please and the final report.
 
 ## Known problems
 

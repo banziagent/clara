@@ -1466,3 +1466,63 @@ change shows in a diff.
 **What.** Workspace mode (D13, 2) lives in `library/node/workspace.ts`: `workspace.json` (`{ "v": 1, "name" }`) marks a workspace, each subfolder named by a valid key holding `config.json` is a project, and a repository's `.clara.json` (`{ "workspace", "project" }`) points at one. `findBoard` reads the link before `.clara` at each level, and a worktree reads its main checkout's; a broken link becomes the place's `problem`, thrown by any command that needs the board. `clara init --workspace <folder>` makes the workspace only in a new or empty folder (a `.git` alone allowed), and joins a project that already exists by writing the link alone. `boardCheckout` gives sync and export the git repository the board's files are in, the workspace's own for a workspace. `clara workspace` and `GET /api/home` (`cli/workspace.ts`) read every project through `board.get` and `activity.inbox` as the person asking; the web app's Home view is listed only when the session names a workspace.
 **Why.** The brief's design, made safe: a repository's file decides where Clara reads and writes, so it may lead only into a folder that already declares itself a workspace, and only by a key, never by a path (D15). Refusing a broken link instead of falling back keeps a team from splitting its board without noticing. Each project keeps the `.clara` format exactly, so every operation, the doctor and the GitHub adapter work on it unchanged. The module is under `library/node/` and not `library/storage/` as the brief's tree sketches, because it reads the disk directly and the portable library must compile without Node (C4.3).
 **Rejected.** A list of projects inside `workspace.json`: a second record of what the folders already say, which two clones would edit at once. Following any path in `.clara.json`: a cloned repository could aim Clara's writes anywhere the user can write. Making the workspace in a folder that already holds files: Clara would scatter boards among someone's own. Ticket ids across projects in one log: each project keeps its own log and key, and the home reads them side by side.
+
+### D-142. A ticket made from something else says where it came from, in `origin`
+
+**What.** A ticket has an optional `origin`: a source and an id, `routine:<name>/<date>` for a routine's occurrence and `<source>:<id>` for an imported item (`jira:SHOP-2`), printable ASCII only, at most 300 characters. Routines and importers read it on live and archived tickets before making one, and make nothing that is already there.
+**Why.** Routines run from several places (`clara work`, the Action's schedule, `clara routine run`) and imports are run again as an export grows; both must be safe to repeat. A field on the ticket travels with it through git, merges and archiving, so two machines that each make an occurrence see each other's ticket once their commits meet, with nothing extra to keep in step.
+**Rejected.** A separate index of what was made: a second record that two clones would edit at once and that archiving would have to keep. Matching on titles: people rename tickets, and two routines may share a title. Free text in `origin`: it is compared by value, so its form is fixed.
+
+### D-143. A routine has one occurrence at a time, made by whoever looks first
+
+**What.** `routines` in `config.json` name a schedule (`daily`, `weekly:<day>`, `monthly:<1-28>`). A routine's occurrence is the latest day its schedule names on or before today (UTC); `routine.run` makes that occurrence's ticket, in todo, if no ticket has its origin. `clara work` runs it before it looks for work, the Action's `routines` mode on a cron schedule, committing to the base branch only, and a person with `clara routine run`. Settings shows each routine, what it is due and its ticket.
+**Why.** "Every Monday, audit the dependencies" means one audit ticket a week, whoever is around to make it. Taking only the latest occurrence means a board left alone for a month gets one ticket, not four of the same chore. Day 28 at most keeps every month's occurrence on the day named.
+**Rejected.** A schedule language such as cron: four forms cover what the brief asks, and each one's meaning fits in a sentence. Making every missed occurrence: a backlog of the same chore. A routine made only by the Action: a board without GitHub would have none.
+
+### D-144. Automations are switches for what Clara does unasked
+
+**What.** `automations` holds three switches, all on by default: `epic_auto_done` (an epic moves to done when its last story does), `flag_stale` (the doctor flags, and `doctor --fix` releases, agent claims idle past `stale_after_minutes`) and `sprint_digest` (closing a sprint writes its report into the sprint's file). Off, Clara leaves those things to people; the `is:stale` filter and the close's recorded result stay.
+**Why.** Each is right for most boards and wrong for some: agents that run for hours, sprints whose files are written by hand. A switch says which, in the file the team already reviews.
+**Rejected.** Automations as user-written rules (when X, do Y): a second language to learn, test and trust, for three behaviours that already exist.
+
+### D-145. Imports preview first, keep each item's status, and link after making
+
+**What.** `board.import` reads Jira CSV, Linear CSV, GitHub issues JSON, Trello JSON, Beads JSONL, Backlog.md folders and Vibe Kanban exports (`library/import/`) into one shape, then, with `apply`, makes a ticket per item it has not made before, keeping its status (done ones completed now), and maps parents and dependencies onto the new ids, leaving out any that would make a loop, with a warning. Without `apply` it writes nothing and says what it would make. `clara import <source> <path>` reads a file or a folder, never through a symbolic link. It is for people only, and has no MCP tool. `clara init` offers a Beads or Backlog.md board it finds in the repository at a terminal, imports it only on a yes, and otherwise names the command.
+**Why.** An export is someone else's data in someone else's shape: seeing what Clara makes of it before anything is written is the only safe default. Keeping statuses keeps the board true to where the work is; holding imported work to WIP limits would refuse the import of a team's real board. Linking after making lets an item depend on one later in the file.
+**Rejected.** Writing by default with an undo: an import of hundreds of tickets is one undo away from a mess. Importing comments and history: each tool's are different, and a ticket's log begins when Clara makes it. Calling the other tools' APIs: an export file needs no token and no network.
+
+### D-146. Ticket templates are partial tickets; project templates are data in the code
+
+**What.** A ticket template is `templates/<name>.md` with a ticket's shared keys (type, priority, points, labels, epic, release) and a body; keys only one ticket can have are refused, and names are slugs. `clara add --template`, `ticket.create`'s `template` and the web app's new-ticket dialog use them, and `clara templates` lists them. Project templates (`clara init --template web`, `library`, `cli` or `hackathon`) are TypeScript data that write ordinary files.
+**Why.** Storage reads a template the same way on disk, in memory and on GitHub. Fetching nothing keeps `init` offline, and nothing a template holds touches the checks (D8).
+**Rejected.** A template field in `config.json`; fetching templates from a URL; a new MCP tool.
+
+### D-147. Webhooks are trusted like checks
+
+**What.** `notify` names webhooks (JSON, Slack, Discord or Telegram) and the events each is sent. Nothing is sent until `clara trust --yes`, any change to a webhook asks again, and the trust record keeps only the host and a sha256 digest of the address. `clara notify test` sends one message to each. The CLI, `clara serve` and `clara mcp` send after each change they commit. Browser notifications are a switch in Settings, kept in that browser's storage, and asked of the browser only when a person turns them on.
+**Why.** A webhook sends ticket text to an address the repository chose, so it carries the same risk as running the repository's commands (D8). A browser's notifications belong to the person using it, not to the board.
+**Rejected.** Sending without trust; storing or showing the full address, which often holds the token; browser notifications as a board setting.
+
+### D-148. Split, estimate and ask are plan runs with a purpose
+
+**What.** A plan-run record has a `purpose` (plan, split, estimate or ask) and the tickets it covers. `clara split` proposes stories with a new `parent` field, and `clara estimate` proposes points, each with its reasons, both reviewed with `plan show`, `plan edit` and `plan apply`. `clara ask` runs an agent whose MCP server offers only the tools that read; it ends `answered`, and any plan it proposes is thrown away. `clara do` creates a ticket and starts it.
+**Why.** One way to review and apply, and one set of guards, limits and records, instead of three new paths.
+**Rejected.** A new plan kind or MCP tool (the limit is 20); applying sizes directly without review.
+
+### D-149. Live views read run records every second, and "queued" means ready to start
+
+**What.** `clara board --watch` and `clara top` draw over the whole terminal and draw again when the board changes or the window is resized; `q` or Ctrl-C puts the terminal back. Off a terminal each change prints a whole frame, or a JSON line with `--json`. `top` also reads the run records in `.clara/.local` every second, which the board's watcher leaves out, and its "queued" are the tickets `clara work` would start next. Agent text is shown through the terminal filter, never obeyed.
+**Why.** Run records change many times a second while a run goes, and are this machine's own, so a short read beats watching a folder the watcher ignores on purpose. Drawing is a pure function of what was read and the window, so tests hold each frame to exact lines.
+**Rejected.** A curses dependency; a queue of its own for `top`, which would disagree with what `clara work` does.
+
+### D-150. Attachments are checked images, sent as base64 in JSON and shown from `blob:` addresses
+
+**What.** An image pasted or dropped into a ticket, or attached with `clara attach`, is saved under `attachments/<TICKET-ID>/` and linked from the ticket's text. Only PNG, JPEG, GIF and WebP are kept, told by their first bytes, never by name or a claimed type, at most 3 MiB each; SVG is refused. `GET /api/attachments/<id>/<name>` serves one with the type its bytes were checked to be, `nosniff` and `inline`; the web app fetches it with its key and shows it from a `blob:` address.
+**Why.** Every door already speaks JSON, so base64 in it needs no second upload path. An SVG is XML that can carry script. The board's key goes in a header, which an image cannot send, so the page fetches the bytes and shows them from a `blob:` address, which its image policy allows.
+**Rejected.** Multipart uploads; any type the client names; SVG; images kept outside the repository.
+
+### D-151. Scanned comments become backlog tickets keyed by their words
+
+**What.** `clara scan [paths]` reads the files git tracks for comments that begin `TODO` or `FIXME` (a TODO becomes a task, a FIXME a bug) and, with `--apply`, makes a backlog ticket for each one not made before. Each ticket's origin is `scan:<path>#<hash of the comment's words>`, with `.2`, `.3` for the same words again in one file; live and archived tickets both count.
+**Why.** Moving lines does not duplicate a ticket, and archiving a ticket says no to that comment for good. The backlog keeps the ready queue and work-in-progress limits clear of a flood of found work.
+**Rejected.** Keying by line number, which moving code would duplicate; putting found work in todo; a parser per language.
