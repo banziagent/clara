@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import { type CliIO, run } from '../../cli/run.js';
+import type { AgentAdapter } from '../../library/conductor/adapter.js';
 import { customAdapter } from '../../library/conductor/adapters/custom.js';
 import { type FixedEnv, fixedEnv } from '../../library/env.js';
 import {
@@ -48,6 +49,11 @@ export interface CliOptions {
    * checkout has built, so a test never depends on `npm run build` having run.
    */
   webBuild?: string;
+  /**
+   * The agents Clara may start, instead of the fake Claude Code and a custom agent: for a test
+   * of an agent that differs from those, such as one that loads files of the checkout itself.
+   */
+  agents?: () => AgentAdapter[];
 }
 
 export interface CliSession {
@@ -109,7 +115,7 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
       gitName: () => 'Ada Lovelace',
       loginName: () => 'ada',
       webBuild: () => opts.webBuild,
-      agents: () => [fakeClaude(), customAdapter()],
+      agents: opts.agents ?? (() => [fakeClaude(), customAdapter()]),
       gh: fakeGh,
       self: claraFromSource,
       demo: () => ({ agent: demoAgentFromSource(), template: DEMO_TEMPLATE }),

@@ -1157,6 +1157,27 @@ const plan: Custom = async (context, input) => {
   return runPlan(context, input);
 };
 
+const split: Custom = async (context, input) => {
+  const { runSplit } = await import('./plan.js');
+  return runSplit(context, input);
+};
+
+const estimate: Custom = async (context, input) => {
+  const { runEstimate } = await import('./plan.js');
+  return runEstimate(context, input);
+};
+
+const ask: Custom = async (context, input) => {
+  const { runAsk } = await import('./plan.js');
+  return runAsk(context, input);
+};
+
+const doTask: Custom = async (context, input) => {
+  // Loaded when used, as `clara start` is: it carries the conductor.
+  const { runDo } = await import('./do.js');
+  return runDo(context, input);
+};
+
 /** The commands that run their own code, by name. */
 /** `clara workspace`: every project of the workspace, from a linked repository or the folder. */
 const workspaceView: Custom = async (context) => {
@@ -1262,6 +1283,8 @@ export const CUSTOM: Record<string, Custom> = {
   mcp,
   serve,
   agents,
+  ask,
+  do: doTask,
   start,
   work,
   runs,
@@ -1274,4 +1297,6 @@ export const CUSTOM: Record<string, Custom> = {
   reject,
   idea,
   plan,
+  split,
+  estimate,
 };

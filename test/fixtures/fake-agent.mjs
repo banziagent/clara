@@ -60,6 +60,18 @@
  *   crash       breaks off in the middle of a line and exits 1
  *   hang        says one thing and waits to be stopped
  *
+ * What the run is for comes in `CLARA_PLAN_PURPOSE`. For `split`, `estimate` and `ask`,
+ * `propose` (the default) does that run's work instead of planning from the idea; the other
+ * modes behave as above, and `meddle` also tries clara_plan_propose:
+ *
+ *   split       proposes a story for each `- [ ]` criterion of the ticket in its prompt (two
+ *               when it has none), each waiting for the one before it and linked to the
+ *               ticket as the prompt says, with the reasons as the summary
+ *   estimate    proposes points for each ticket in the prompt's "tickets to size": 1 for a
+ *               bug, 3 for anything else, each with its reason
+ *   ask         reads the idea, then answers with the question, the idea's first heading and
+ *               how many tickets the prompt names
+ *
  * Asked `--version` or `auth status --json`, as `clara agents` asks, it answers as Claude Code
  * does: signed in, unless `FAKE_AGENT_SIGNED_OUT` is set.
  *
@@ -170,6 +182,7 @@ const planRun = process.env.CLARA_PLAN_RUN;
 const planning = planRun !== undefined && planRun !== '';
 const PLAN_MODES = ['propose', 'update', 'bad', 'meddle', 'none', 'crash', 'hang'];
 const planMode = process.env.FAKE_PLAN_MODE ?? 'propose';
+const purpose = process.env.CLARA_PLAN_PURPOSE ?? 'plan';
 if (planning && !PLAN_MODES.includes(planMode)) {
   refuse(`the fake agent has no plan mode "${planMode}"`, 1);
 }
@@ -211,10 +224,9 @@ for await (const chunk of process.stdin) chunks.push(chunk);
 const prompt = Buffer.concat(chunks).toString('utf8');
 if (process.env.FAKE_AGENT_LOG) {
   const env = Object.fromEntries(
-    ['CLARA_ACTOR', 'CLARA_RUN', 'CLARA_TICKET', 'CLARA_PLAN_RUN'].map((name) => [
-      name,
-      process.env[name] ?? null,
-    ]),
+    ['CLARA_ACTOR', 'CLARA_RUN', 'CLARA_TICKET', 'CLARA_PLAN_RUN', 'CLARA_PLAN_PURPOSE'].map(
+      (name) => [name, process.env[name] ?? null],
+    ),
   );
   const file = flags['--append-system-prompt-file'];
   const instructions = file === undefined ? null : readFileSync(file, 'utf8');
@@ -656,8 +668,14 @@ async function plan() {
       return `File created successfully at: ${file}`;
     });
     await clara('clara_create', { title: 'Build everything at once' }).catch(() => false);
+    if (purpose === 'ask') {
+      await clara('clara_plan_propose', { summary: 'A plan nobody asked for.' }).catch(() => false);
+    }
     return finish('success', 'I could change nothing, so I proposed no plan.');
   }
+  if (purpose === 'split') return split();
+  if (purpose === 'estimate') return estimate();
+  if (purpose === 'ask') return answer(idea);
   const parts = ideaParts(idea);
   const board = planMode === 'update' ? promptTickets(prompt) : [];
   const { epics, stories, sprints } = planFrom(parts, board);
@@ -695,6 +713,85 @@ async function plan() {
   }
   await clara('clara_plan_propose', content);
   return finish('success', `Proposed a plan of ${stories.length} stories.`);
+}
+
+/** The lines between the markers of the prompt's fence labelled `label`. */
+function fenced(label) {
+  const lines = prompt.split('\n');
+  const start = lines.findIndex((line) => line.startsWith(`--- ${label} `));
+  if (start < 0) return [];
+  const end = lines.findIndex((line, index) => index > start && line.startsWith('--- end '));
+  return lines.slice(start + 1, end < 0 ? undefined : end);
+}
+
+/** A split of the ticket in the prompt: one story for each of its criteria. */
+async function split() {
+  const text = fenced('the ticket to split');
+  const [ticketShown] = promptTickets(text[0] ?? '');
+  if (ticketShown === undefined) return finish('success', 'I found no ticket to split.');
+  // The prompt says how each piece is linked: to the epic it splits, or to the ticket.
+  const link = /Give every story (`[^.]+)\./.exec(prompt)?.[1] ?? '';
+  const parent = /`parent: "([^"]+)"`/.exec(link)?.[1];
+  const epic = /`epic: "([^"]+)"`/.exec(link)?.[1];
+  const criteria = text
+    .map((line) => /^\s*[-*] \[[ xX]\] (.+)$/.exec(line)?.[1])
+    .filter((each) => each !== undefined);
+  const pieces =
+    criteria.length > 0
+      ? criteria
+      : [`Build the first half of ${ticketShown.title}`, `Build the rest of ${ticketShown.title}`];
+  const stories = pieces.map((piece, index) => ({
+    ref: `S${index + 1}`,
+    title: piece,
+    criteria: [`${piece} works`, 'It is covered by a test'],
+    points: 2,
+    ...(parent !== undefined && { parent }),
+    ...(epic !== undefined && { epic }),
+    depends_on: index === 0 ? [] : [`S${index}`],
+  }));
+  say(`Splitting ${ticketShown.id} into ${stories.length} pieces.`);
+  await clara('clara_plan_propose', {
+    summary: `Each criterion of ${ticketShown.id} can ship and be checked on its own.`,
+    stories,
+  });
+  return finish('success', `Proposed a split of ${ticketShown.id} into ${stories.length}.`);
+}
+
+/** Sizes for the tickets the prompt asks about: 1 for a bug, 3 for anything else. */
+async function estimate() {
+  const tickets = promptTickets(fenced('tickets to size').join('\n'));
+  const changes = tickets.map((each) => ({
+    id: each.id,
+    points: each.type === 'bug' ? 1 : 3,
+    reason:
+      each.type === 'bug'
+        ? 'A bug with one cause to find and a test to add.'
+        : 'A few files and their tests.',
+  }));
+  say(`Sizing ${changes.length} tickets.`);
+  await clara('clara_plan_propose', {
+    summary: 'Sized against the tickets already sized.',
+    changes,
+  });
+  return finish('success', `Proposed sizes for ${changes.length} tickets.`);
+}
+
+/** An answer to the question in the prompt, from what the prompt and the idea say. */
+async function answer(idea) {
+  const question = prompt
+    .split('\n')
+    .filter((line) => line.startsWith('> '))
+    .map((line) => line.slice(2))
+    .join(' ');
+  const heading = /^#\s+(.+)$/m.exec(idea)?.[1] ?? 'no heading';
+  // A ticket the question bears on is in the prompt twice: on its own, and in the board's list.
+  const listed = new Set(promptTickets(prompt).map((each) => each.id)).size;
+  say('Reading the board.');
+  await clara('clara_list', {}).catch(() => false);
+  return finish(
+    'success',
+    `You asked: ${question}\nThe idea is "${heading}", and the prompt names ${listed} tickets.`,
+  );
 }
 
 /**
