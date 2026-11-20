@@ -65,7 +65,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Setup',
     summary: 'Set up a board in this repository',
     description:
-      'Creates `.clara/` with the board settings, finds the checks your project already runs, the install its lockfiles pin, which each agent run makes first in its worktree, and the agent CLIs on this machine, and asks what it needs. With --yes, or with no terminal to ask in, it takes the defaults and the flags given. Commit `.clara/` to share the board.',
+      'Creates `.clara/` with the board settings, finds the checks your project already runs, the install its lockfiles pin, which each agent run makes first in its worktree, and the agent CLIs on this machine, and asks what it needs. A Beads or Backlog.md board kept in the repository is offered for import at a terminal and named otherwise; nothing is imported unasked. With --yes, or with no terminal to ask in, it takes the defaults and the flags given. Commit `.clara/` to share the board.',
     uses: ['project.init'],
     flags: [
       { key: 'key', kind: 'text', description: 'Ticket prefix, 2 to 8 letters: GEN makes GEN-1.' },

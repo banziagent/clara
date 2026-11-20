@@ -31,6 +31,7 @@ import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { assertRealFolder } from '../library/storage/fs.js';
 import { boardColumns, boardSections } from './board-view.js';
 import { findCommand } from './commands.js';
+import type { FoundExport } from './detect.js';
 import { fitSections } from './live.js';
 import { readable } from './output.js';
 import { colourStatus, heading, plural, table, ticketTable } from './print.js';
@@ -198,7 +199,7 @@ const init: Custom = async (context, input) => {
       `Run \`clara init\` in the main checkout, ${root}; this worktree will use that board.`,
     );
   }
-  const { findAgentCommands, proposeChecks, proposeKey, proposeSetup } = await import(
+  const { findAgentCommands, findExports, proposeChecks, proposeKey, proposeSetup } = await import(
     './detect.js'
   );
   const folder = basename(root);
@@ -296,10 +297,14 @@ const init: Custom = async (context, input) => {
     workspace === undefined || context.place.workspace !== undefined
       ? undefined
       : writeLink(root, workspace, key);
+  // Another tool's board in the repository (D14): offered at a terminal, named otherwise. Its
+  // tickets are made only when someone says so, as `clara import` makes them only with --apply.
+  const exports = findExports(root);
   if (context.globals.json) {
     context.json({
       ...result.value,
       agents,
+      exports,
       ...(workspace !== undefined && { workspace: { dir: workspace.dir, name: workspace.name } }),
     });
     return 0;
@@ -369,7 +374,28 @@ const init: Custom = async (context, input) => {
       ? '  git add .clara && git commit -m "chore: set up Clara"'
       : `  git add ${LINK_FILE} && git commit -m "chore: keep the board in a Clara workspace"`,
   );
+  const offered: FoundExport[] = [];
+  for (const found of exports) {
+    const command = `clara import ${found.source} ${found.path}`;
+    if (!interactive) {
+      lines.push(`  ${command} ${p.dim(`(${found.name} keeps its tickets here)`)}`);
+    } else offered.push(found);
+  }
   context.out(lines);
+  for (const found of offered) {
+    const name = found.name;
+    const keep = (
+      (await ask?.(`Import the ${name} tickets in ${found.path}? [y/N] `)) ?? ''
+    ).trim();
+    if (!/^(y|yes)$/i.test(keep)) {
+      context.out([
+        `Left ${found.path} alone. Import it later with clara import ${found.source} ${found.path}.`,
+      ]);
+      continue;
+    }
+    const { importBoard } = await import('./import.js');
+    await importBoard(context, { source: found.source, path: join(root, found.path), apply: true });
+  }
   return 0;
 };
 

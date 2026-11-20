@@ -4,7 +4,7 @@
  * coding-agent CLIs are on this machine. Files are read, never executed; the PATH is searched,
  * and nothing found there is run.
  */
-import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, lstatSync, readFileSync, statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { envValue } from '../library/conductor/launch.js';
 
@@ -165,6 +165,43 @@ export function findAgentCommands(
   return AGENT_COMMANDS.filter((command) =>
     dirs.some((dir) => extensions.some((ext) => isProgram(join(dir, `${command}${ext}`), windows))),
   );
+}
+
+/** Another tool's board kept in the repository, which `clara import` can read. */
+export interface FoundExport {
+  source: 'beads' | 'backlog-md';
+  /** The tool's name, as `clara import` gives it. */
+  name: string;
+  /** Relative to the repository, with `/`, as a person would type it. */
+  path: string;
+}
+
+/** Whether `path` is a real file or folder: a symbolic link is not followed, as import refuses it. */
+function isReal(path: string, kind: 'file' | 'folder'): boolean {
+  try {
+    const stat = lstatSync(path);
+    return kind === 'file' ? stat.isFile() : stat.isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The boards of other tools that keep theirs in the repository: Beads' `.beads/issues.jsonl` and
+ * Backlog.md's `backlog/` folder, which holds `tasks/`. Only their places are looked at.
+ */
+export function findExports(root: string): FoundExport[] {
+  const found: FoundExport[] = [];
+  if (
+    isReal(join(root, '.beads'), 'folder') &&
+    isReal(join(root, '.beads', 'issues.jsonl'), 'file')
+  ) {
+    found.push({ source: 'beads', name: 'Beads', path: '.beads/issues.jsonl' });
+  }
+  if (isReal(join(root, 'backlog'), 'folder') && isReal(join(root, 'backlog', 'tasks'), 'folder')) {
+    found.push({ source: 'backlog-md', name: 'Backlog.md', path: 'backlog' });
+  }
+  return found;
 }
 
 /**
