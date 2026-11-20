@@ -6448,3 +6448,18 @@ a.home-ticket:hover .home-title {
   border-radius: var(--clara-radius-md);
   overflow-wrap: anywhere;
 }
+
+/* A routine: what it makes and when, then the ticket it has made for the time it is due. */
+.settings-routine {
+  flex-wrap: wrap;
+}
+
+.settings-routine-due {
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+.settings-routine-ticket {
+  font: var(--clara-text-sm);
+  font-family: var(--clara-font-mono);
+}

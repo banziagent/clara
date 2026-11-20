@@ -8,7 +8,8 @@
  * Nothing here can trust a command (SPEC D8): checks run only on a machine where a person has
  * read them in a terminal and said yes, and a change made here is asked about again there.
  * Browser notifications are this browser's own choice, kept in its storage, so the switch for
- * them is offered to anyone; it comes in a chunk of its own (alerts.tsx). Only people change
+ * them is offered to anyone; it comes in a chunk of its own (alerts.tsx), as the routines do,
+ * which are read here and written in config.json (routines.tsx). Only people change
  * the board's settings; an agent sees them read-only.
  */
 import { useState } from 'preact/hooks';
@@ -35,6 +36,8 @@ import { latest, Row, Section, save, usePending } from './parts.js';
 
 /** Fetched the first time Settings is shown: most visits never touch it. */
 const BrowserAlerts = lazy(() => import('./alerts.js').then((m) => m.BrowserAlerts));
+/** Likewise: most boards have no routines, and most visits do not look at them. */
+const Routines = lazy(() => import('./routines.js').then((m) => m.Routines));
 
 async function addPerson(clara: Clara, name: string): Promise<boolean> {
   if (name === '') return true;
@@ -463,6 +466,7 @@ export function SettingsView() {
       <Runs clara={clara} config={config} locked={locked} />
       <Routing clara={clara} config={config} locked={locked} />
       <Limits clara={clara} config={config} locked={locked} />
+      <Routines clara={clara} />
       {clara.store.readOnly === undefined ? <BrowserAlerts clara={clara} /> : null}
 
       <Section

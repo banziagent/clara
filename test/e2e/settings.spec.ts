@@ -103,3 +103,36 @@ test('setup commands, limits and what approved work does are set here; trust is 
   await expect(parallel).toHaveValue('5');
   expect(settingsOnDisk(board).conductor.max_parallel).toBe(5);
 });
+
+test('routines show what each is due and the ticket it made, read live from the board', async ({
+  page,
+  board,
+}) => {
+  await board.open(page, 'settings');
+  const routines = page.getByRole('region', { name: 'Routines' });
+  await expect(routines).toContainText('No routines yet.');
+
+  // Written in a terminal, as routines are: the page follows the board.
+  board.clara([
+    'config',
+    'routines',
+    JSON.stringify([
+      { name: 'deps', title: 'Audit the dependencies', every: 'weekly:mon' },
+      { name: 'invoices', title: 'Send the invoices', every: 'monthly:1' },
+    ]),
+  ]);
+  const items = routines.getByRole('listitem');
+  await expect(items).toHaveText([
+    /Audit the dependencies\s*Every Monday, as deps\. Next due \d{4}-\d\d-\d\d\.\s*Due \d{4}-\d\d-\d\d, no ticket yet/,
+    /Send the invoices\s*On the 1st of each month, as invoices\./,
+  ]);
+
+  board.clara(['routine', 'run', 'deps', '--quiet']);
+  const ticket = items.first().getByRole('link');
+  await expect(ticket).toHaveText(/^PAY-\d+$/);
+  const id = (await ticket.textContent()) ?? '';
+  await ticket.click();
+  await expect(
+    page.getByRole('complementary', { name: `${id}: Audit the dependencies` }),
+  ).toBeVisible();
+});

@@ -554,7 +554,9 @@ export function readyForRuns(board: Board): void {
 }
 
 /** Where the page says what it did, with Undo when it can be undone. */
-export const toasts = (page: Page) => page.getByRole('region', { name: 'Notifications' });
+// Exact, as Settings has a section named "Browser notifications" too.
+export const toasts = (page: Page) =>
+  page.getByRole('region', { name: 'Notifications', exact: true });
 
 /** A card's face on the board, which takes the keyboard and the pointer. */
 export const card = (page: Page, id: string) => page.locator(`[data-card-face="${id}"]`);
