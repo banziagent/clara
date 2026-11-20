@@ -8,9 +8,11 @@
  */
 import type { Readable, Writable } from 'node:stream';
 import { StdioServerTransport, serveStdio } from '@modelcontextprotocol/server/stdio';
+import { type Notifier, notifier } from '../cli/notify.js';
 import { findBoard, noBoard } from '../cli/where.js';
 import { systemEnv, ULID } from '../library/env.js';
 import { gitRepoReader } from '../library/git/reader.js';
+import { claraHome } from '../library/node/home.js';
 import type { Session } from '../library/ops/engine.js';
 import { createBoardCache } from '../library/ops/load.js';
 import { diskLocalStore, diskStorage } from '../library/storage/fs.js';
@@ -31,10 +33,19 @@ export interface StdioOptions {
 /** Serves MCP on stdin and stdout until the client hangs up. */
 export async function serveMcp(options: StdioOptions): Promise<void> {
   let session: Session | undefined;
+  let sending: Notifier | undefined;
   const board = (): Session => {
     if (session !== undefined) return session;
     const place = findBoard(options.cwd);
     if (!place.exists) throw noBoard(place);
+    // An agent's changes send the board's webhooks as a person's do (SPEC D14). What goes
+    // wrong is for the person, on standard error, never for the agent.
+    sending = notifier({
+      root: place.root,
+      home: claraHome(options.env),
+      env: options.env,
+      report: (text) => options.warn(`clara mcp: warning: ${text}`),
+    });
     session = {
       storage: diskStorage(place.dir),
       local: diskLocalStore(place.dir),
@@ -42,6 +53,7 @@ export async function serveMcp(options: StdioOptions): Promise<void> {
       repo: gitRepoReader(place.root),
       env: systemEnv(),
       cache: createBoardCache(),
+      committed: sending.committed,
     };
     return session;
   };
@@ -80,4 +92,5 @@ export async function serveMcp(options: StdioOptions): Promise<void> {
   );
   await ended;
   await handle.close();
+  await sending?.settle();
 }

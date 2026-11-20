@@ -7,12 +7,14 @@
  *
  * Nothing here can trust a command (SPEC D8): checks run only on a machine where a person has
  * read them in a terminal and said yes, and a change made here is asked about again there.
- * Notifications are not offered: nothing sends them yet (docs/STATUS.md). Only people change
- * settings; an agent sees them read-only.
+ * Browser notifications are this browser's own choice, kept in its storage, so the switch for
+ * them is offered to anyone; it comes in a chunk of its own (alerts.tsx). Only people change
+ * the board's settings; an agent sees them read-only.
  */
 import { useState } from 'preact/hooks';
 import { SETUP_AGENT_INFO, SETUP_AGENTS, setupCommand } from '../../../library/setup.js';
 import type { Config } from '../../client/types.js';
+import { lazy } from '../../components/lazy.js';
 import { Button, Mark } from '../../components/ui.js';
 import { CloseIcon, CopyIcon, LockIcon, PlusIcon } from '../../icons.js';
 import { isAgent, statusLabel } from '../../lib/format.js';
@@ -30,6 +32,9 @@ import {
   withPerson,
 } from './facts.js';
 import { latest, Row, Section, save, usePending } from './parts.js';
+
+/** Fetched the first time Settings is shown: most visits never touch it. */
+const BrowserAlerts = lazy(() => import('./alerts.js').then((m) => m.BrowserAlerts));
 
 async function addPerson(clara: Clara, name: string): Promise<boolean> {
   if (name === '') return true;
@@ -458,6 +463,7 @@ export function SettingsView() {
       <Runs clara={clara} config={config} locked={locked} />
       <Routing clara={clara} config={config} locked={locked} />
       <Limits clara={clara} config={config} locked={locked} />
+      {clara.store.readOnly === undefined ? <BrowserAlerts clara={clara} /> : null}
 
       <Section
         id="settings-agents"

@@ -15,7 +15,7 @@ import type { AttemptReason, RunRecord } from '../library/model/run.js';
 import type { Config } from '../library/model/types.js';
 import { claraHome } from '../library/node/home.js';
 import { answeredLine, askLines } from './asks.js';
-import { boardCommands, ensureTrusted } from './gates.js';
+import { boardCommands, ensureTrusted, everything } from './gates.js';
 import { checkLines, dollars, firstLine, indent, plural, took } from './print.js';
 import type { Context } from './run.js';
 
@@ -215,8 +215,9 @@ export async function runStart(context: Context, input: Record<string, unknown>)
     );
   }
 
-  const { config, commands, files } = await boardCommands(context);
-  const all = [...commands, ...files];
+  const board = await boardCommands(context);
+  const { config, commands } = board;
+  const all = everything(board);
   if (commands.length > 0) await ensureTrusted(context, commands, all);
 
   const human = !context.globals.json && !context.globals.quiet;

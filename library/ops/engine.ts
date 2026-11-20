@@ -14,7 +14,7 @@ import type { Board } from '../model/board.js';
 import type { RepoReader } from '../model/changes.js';
 import { parseActor } from '../model/ids.js';
 import { describeIssues, schemaIssues } from '../model/schemas.js';
-import type { Event, Ticket } from '../model/types.js';
+import type { Config, Event, Ticket } from '../model/types.js';
 import type { LocalStore, Storage } from '../storage/types.js';
 import type { Operation } from './define.js';
 import { derive } from './derive.js';
@@ -39,6 +39,18 @@ export interface Session {
    * Tests pass one that does not wait, or one that moves a fake clock.
    */
   sleep?(ms: number): Promise<void>;
+  /**
+   * Told of each change once it is committed: the events it recorded and the settings it ran
+   * under. The CLI, `clara serve` and `clara mcp` send the board's webhooks from here (SPEC
+   * D14). It is not awaited, and nothing it does can fail the change, which is already saved.
+   */
+  committed?(change: Committed): void;
+}
+
+/** A change as it was committed, for `Session.committed`. */
+export interface Committed {
+  events: readonly Event[];
+  config: Config;
 }
 
 export interface Result<O> {
@@ -180,6 +192,19 @@ function asCommitted<O>(value: O, tx: Transaction, plan: Plan): O {
 }
 
 /**
+ * Tells the session of a committed change. The change is saved whatever the listener does, so
+ * a listener that throws is not let undo the answer: it reports its own trouble, and a mistake
+ * in one must not turn a saved change into an error the caller would try again.
+ */
+function tell(session: Session, change: Committed): void {
+  try {
+    session.committed?.(change);
+  } catch {
+    // See above: the caller is told what happened to the board, which is that it changed.
+  }
+}
+
+/**
  * Runs one operation as `actor` with untrusted `raw` input. Throws a ClaraError for every
  * refusal; anything else that escapes is a bug.
  */
@@ -264,6 +289,7 @@ export async function execute<I, O>(
         });
       }
       await tx.runHooks();
+      tell(session, { events: tx.events, config: board.config });
       return { value, warnings: tx.warnings, events: tx.events, version, changed: true };
     } catch (error) {
       if (!isClaraError(error) || error.code !== 'CONFLICT' || attempt >= MAX_ATTEMPTS) throw error;

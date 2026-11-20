@@ -4,25 +4,32 @@
  * HTTP with a GitHub token.
  */
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fixedEnv } from '../../../library/env.js';
 import { serializeConfig } from '../../../library/format/config.js';
 import { hostedApp, hostedOptionsFromEnv, sealer } from '../../../server/hosted.js';
 import { makeConfig } from '../../helpers/factory.js';
 import { fakeGitHub } from '../../helpers/fake-github.js';
+import { localWebhook } from '../../helpers/webhook.js';
 
 const SECRET = 'a-secret-that-is-long-enough-for-the-key-0123456789';
 const SITE = 'https://board.example.com';
 
 let made = 0;
 
-function setup(options: { publicRead?: boolean; private?: boolean } = {}) {
+function setup(
+  options: {
+    publicRead?: boolean;
+    private?: boolean;
+    config?: Parameters<typeof makeConfig>[0];
+  } = {},
+) {
   const github = fakeGitHub();
   made += 1;
   const repo = `acme/hosted-${made}`;
   github.repo(
     repo,
-    { '.clara/config.json': serializeConfig(makeConfig({ key: 'GEN' })) },
+    { '.clara/config.json': serializeConfig(makeConfig({ key: 'GEN', ...options.config })) },
     { private: options.private ?? true },
   );
   const sam = github.user({ login: 'sam', id: 7, read: [], write: [repo] });
@@ -208,6 +215,26 @@ describe('signing in with GitHub', () => {
     const api = github.requests.filter((r) => !r.path.startsWith('/login/'));
     expect(api.length).toBeGreaterThan(0);
     expect(api.every((r) => r.auth === `Bearer ${sam}`)).toBe(true);
+  });
+
+  it("sends none of the board's webhooks, which only a person's own machine may trust (D14)", async () => {
+    const hook = await localWebhook();
+    const sent = vi.spyOn(globalThis, 'fetch');
+    try {
+      const { ask, signIn, sam, github, repo } = setup({
+        config: { notify: [{ on: ['created'], webhook: hook.url, format: 'json' }] },
+      });
+      const { cookie } = await signIn(sam);
+      const made = await ask('/api/ops/ticket.create', write(cookie, { title: 'Refunds' }));
+      expect(made.status).toBe(200);
+      expect(github.log(repo)[0]?.message).toBe('clara: GEN-1 created (sam)');
+      await new Promise((done) => setTimeout(done, 50));
+      expect(hook.posts).toEqual([]);
+      expect(sent).not.toHaveBeenCalled();
+    } finally {
+      sent.mockRestore();
+      await hook.close();
+    }
   });
 
   it('refuses a write from another site, or with no Origin, though the cookie came with it', async () => {

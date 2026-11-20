@@ -330,6 +330,29 @@ describe('settings', () => {
     ]);
     expect(codes(diagnose(input([])))).not.toContain('unknown_setting');
   });
+
+  it('warns about a name in notify.on that no event has, so it would never be sent (D14)', () => {
+    const config = makeConfig({
+      notify: [
+        {
+          on: ['blocked', 'in_reveiw', 'run_failed'],
+          webhook: 'env:SLACK_WEBHOOK',
+          format: 'slack',
+        },
+      ],
+    });
+    const findings = diagnose(input([], { config }));
+    expect(
+      findings.map((finding) => [finding.code, finding.severity, finding.message, finding.hint]),
+    ).toEqual([
+      [
+        'unknown_setting',
+        'warning',
+        '`notify` target 1 waits for `in_reveiw`, which is no event Clara records, so it is never sent.',
+        'Did you mean `in_review`? The names it can wait for are listed in docs/FORMAT.md, under `notify`.',
+      ],
+    ]);
+  });
 });
 
 describe('diagnose', () => {

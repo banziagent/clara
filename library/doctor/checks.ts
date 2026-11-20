@@ -9,6 +9,7 @@
 import { unknownSettings } from '../format/config.js';
 import { effectiveEvents } from '../log/log.js';
 import { compareWithReplay, type ReplayMismatch, replay, type TicketState } from '../log/replay.js';
+import { unknownNotifyEvents } from '../model/notify.js';
 import type { Config, Event, FileProblem, Release, Sprint, Ticket } from '../model/types.js';
 import { isStale } from '../rules/claims.js';
 import { findDependencyCycle, findParentCycle } from '../rules/deps.js';
@@ -465,7 +466,7 @@ function checkGit(input: DoctorInput): Finding[] {
  * such as `revew.mode` leaves the real setting at its default without a word.
  */
 function checkSettings(input: DoctorInput): Finding[] {
-  return unknownSettings(input.config).map((setting) => ({
+  const unknown = unknownSettings(input.config).map((setting) => ({
     code: 'unknown_setting' as const,
     severity: 'warning' as const,
     path: 'config.json',
@@ -474,6 +475,18 @@ function checkSettings(input: DoctorInput): Finding[] {
       setting.meant !== undefined ? `Did you mean \`${setting.meant}\`? ` : ''
     }Remove it with \`clara config ${setting.name} --unset\`, or leave it if a newer Clara wrote it.`,
   }));
+  // A name in `notify.on` that is no event is kept, as the board must still load, but no
+  // event ever matches it, so the person waiting for that message would wait for ever.
+  const events = unknownNotifyEvents(input.config).map(({ target, name, meant }) => ({
+    code: 'unknown_setting' as const,
+    severity: 'warning' as const,
+    path: 'config.json',
+    message: `\`notify\` target ${target} waits for \`${name}\`, which is no event Clara records, so it is never sent.`,
+    hint: `${
+      meant !== undefined ? `Did you mean \`${meant}\`? ` : ''
+    }The names it can wait for are listed in docs/FORMAT.md, under \`notify\`.`,
+  }));
+  return [...unknown, ...events];
 }
 
 /** Every finding, errors first, then in a stable order. */

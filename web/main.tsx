@@ -62,6 +62,16 @@ const store = data === null ? servedStore(kept) : await snapshotStore(data.textC
 const clara: Clara = { store, router: windowRouter(), ui: createUi(readTheme(kept)) };
 clara.store.start();
 
+// Browser notifications, once a person turned them on in Settings (D14): the code that shows
+// them is fetched only then. A snapshot has no live events to notify of.
+try {
+  if (data === null && 'Notification' in window && kept?.getItem('clara.notifications') === 'on') {
+    void import('./lib/alerts.js').then((alerts) => alerts.follow(clara));
+  }
+} catch {
+  // Storage refused to be read: they stay off until turned on again.
+}
+
 const mount = document.getElementById('clara');
 if (mount !== null) {
   render(
