@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   commandsToTrust,
   filesToTrust,
+  notifyToTrust,
   type TrustedCommand,
   trustDigest,
   trustStore,
@@ -88,6 +89,44 @@ describe('commandsToTrust', () => {
       { name: 'zed', adapter: 'custom', command: 'zed-agent {prompt}' },
     ]);
     expect(trustDigest(changed)).not.toBe(trustDigest(listed));
+  });
+});
+
+describe('notifyToTrust', () => {
+  const SECRET = 'https://hooks.slack.com/services/T0001/B0002/abcdefSECRET';
+
+  it('lists each webhook by its place, where it goes, its format and what it waits for', () => {
+    const items = notifyToTrust({
+      notify: [
+        { on: ['blocked', 'in_review'], webhook: 'env:SLACK_WEBHOOK', format: 'slack' },
+        { on: ['created'], webhook: SECRET, format: 'discord' },
+      ],
+    });
+    const digest = createHash('sha256').update(SECRET).digest('hex').slice(0, 16);
+    expect(items).toEqual([
+      { kind: 'notify', name: '1', run: 'env:SLACK_WEBHOOK as slack, on blocked, in_review' },
+      {
+        kind: 'notify',
+        name: '2',
+        run: `https://hooks.slack.com/… (address sha256 ${digest}) as discord, on created`,
+      },
+    ]);
+    expect(notifyToTrust({ notify: [] })).toEqual([]);
+  });
+
+  it('never holds the address, yet changes when any part of it does, so a change asks again', () => {
+    const one = notifyToTrust({ notify: [{ on: ['created'], webhook: SECRET, format: 'json' }] });
+    const other = notifyToTrust({
+      notify: [{ on: ['created'], webhook: `${SECRET}x`, format: 'json' }],
+    });
+    expect(JSON.stringify(one)).not.toContain('SECRET');
+    expect(JSON.stringify(one)).not.toContain('T0001');
+    expect(one[0]?.run).not.toBe(other[0]?.run);
+    const home = tempDir();
+    trustStore(home).grant('/repo', one, AT);
+    expect(trustStore(home).isTrusted('/repo', one)).toBe(true);
+    expect(trustStore(home).isTrusted('/repo', other)).toBe(false);
+    expect(readFileSync(join(home, 'trust.json'), 'utf8')).not.toContain('SECRET');
   });
 });
 

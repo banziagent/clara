@@ -13,7 +13,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 
 ## Commands
 
-- **Setup:** [`init`](#clara-init), [`doctor`](#clara-doctor), [`migrate`](#clara-migrate), [`config`](#clara-config), [`completion`](#clara-completion), [`demo`](#clara-demo), [`trust`](#clara-trust)
+- **Setup:** [`init`](#clara-init), [`doctor`](#clara-doctor), [`migrate`](#clara-migrate), [`config`](#clara-config), [`completion`](#clara-completion), [`demo`](#clara-demo), [`trust`](#clara-trust), [`notify test`](#clara-notify-test)
 - **Tickets:** [`add`](#clara-add), [`show`](#clara-show), [`context`](#clara-context), [`list`](#clara-list), [`edit`](#clara-edit), [`move`](#clara-move), [`assign`](#clara-assign), [`claim`](#clara-claim), [`release`](#clara-release), [`block`](#clara-block), [`answer`](#clara-answer), [`comment`](#clara-comment), [`checkpoint`](#clara-checkpoint), [`complete`](#clara-complete), [`link`](#clara-link), [`unlink`](#clara-unlink), [`rank`](#clara-rank), [`archive`](#clara-archive), [`restore`](#clara-restore), [`undo`](#clara-undo), [`open`](#clara-open)
 - **Review:** [`verify`](#clara-verify), [`review`](#clara-review), [`approve`](#clara-approve), [`request-changes`](#clara-request-changes), [`reject`](#clara-reject)
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`workspace`](#clara-workspace), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
@@ -209,6 +209,27 @@ Checks and setup commands come from the repository's settings, so Clara runs non
 clara trust
 clara trust --yes
 clara trust --revoke
+```
+
+Runs `config.get`.
+
+### clara notify test
+
+Send a test message to the board's webhooks.
+
+```
+clara notify test [flags]
+```
+
+Sends each webhook in the board's `notify` settings a message saying it is a test, in the format it is set to (json, slack, discord or telegram), and says for each whether it was taken. A webhook sends what tickets say to an address the repository names, so, like a check, it sends nothing until you have trusted it on this machine with `clara trust`. An address written `env:NAME` is read from that environment variable. Clara names a webhook by its host or its variable, never by its whole address, whose path is usually its secret. See docs/NOTIFICATIONS.md.
+
+| Flag | What it does |
+| --- | --- |
+| `--target <n>` | Test only this webhook: its number in the list, from 1. |
+
+```sh
+clara notify test
+clara notify test --target 2
 ```
 
 Runs `config.get`.

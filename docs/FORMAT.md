@@ -388,6 +388,29 @@ Each item:
 | `webhook` | `env:NAME`, or an `http://` or `https://` address up to 2000 characters | required |
 | `format` | `json`, `slack`, `discord` or `telegram` | `json` |
 
+After each change is committed, by a command, `clara serve` or `clara mcp`, every target whose
+`on` covers one of the change's events is sent one message about the change, in its `format`.
+Nothing is sent until a person on this machine has trusted the board's webhooks with
+`clara trust`, and the hosted board sends nothing. [NOTIFICATIONS.md](NOTIFICATIONS.md) has the
+bodies, the Telegram address, and `clara notify test`.
+
+A name in `on` is one of these:
+
+- an event's kind: `board_created`, `created`, `updated`, `moved`, `assigned`, `claimed`,
+  `released`, `blocked`, `answered`, `commented`, `checkpointed`, `completed`, `verified`,
+  `reviewed`, `approved`, `changes_requested`, `rejected`, `linked`, `unlinked`, `ranked`,
+  `archived`, `restored`, `sprint_created`, `sprint_updated`, `sprint_started`,
+  `sprint_closed`, `release_created`, `release_shipped`, `config_changed`, `agent_saved`,
+  `view_saved`, `view_deleted`, `doc_saved`, `knowledge_proposed`, `knowledge_accepted`,
+  `knowledge_rejected`, `plan_applied`, `imported`, `renumbered`, `repaired`, `migrated`,
+  `synced`, `run_started`, `run_finished` or `undone`;
+- a status, for a ticket that moves into it however it got there: `backlog`, `todo`,
+  `in_progress`, `blocked`, `in_review` or `done`;
+- `run_failed`, for a run that failed, crashed or stopped at a limit;
+- `mentioned`, for a comment that mentions someone with `@`.
+
+A name that is none of these is kept, and `clara doctor` warns that it is never sent.
+
 ### `automations`
 
 | Key | Type | Default | Meaning |
@@ -414,9 +437,10 @@ Each item:
 ### What reads each setting
 
 Clara checks every setting when it reads the file. In this version, operations read `people`,
-`review`, `checks`, `wip_limits`, `stale_after_minutes` and `automations.epic_auto_done`. The
-other settings (`conductor`, `routing`, `git`, `notify`, `routines`, `automations.flag_stale`
-and `automations.sprint_digest`) are checked and kept, and nothing reads them yet.
+`review`, `checks`, `wip_limits`, `stale_after_minutes` and `automations.epic_auto_done`, and
+the CLI and `clara mcp` read `notify` after each change they commit. The other settings
+(`conductor`, `routing`, `git`, `routines`, `automations.flag_stale` and
+`automations.sprint_digest`) are checked and kept, and nothing reads them yet.
 
 ### Keys Clara does not know
 

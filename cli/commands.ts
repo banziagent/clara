@@ -196,6 +196,22 @@ export const COMMANDS: readonly CommandSpec[] = [
     ],
     examples: ['clara trust', 'clara trust --yes', 'clara trust --revoke'],
   },
+  {
+    name: 'notify test',
+    group: 'Setup',
+    summary: "Send a test message to the board's webhooks",
+    description:
+      "Sends each webhook in the board's `notify` settings a message saying it is a test, in the format it is set to (json, slack, discord or telegram), and says for each whether it was taken. A webhook sends what tickets say to an address the repository names, so, like a check, it sends nothing until you have trusted it on this machine with `clara trust`. An address written `env:NAME` is read from that environment variable. Clara names a webhook by its host or its variable, never by its whole address, whose path is usually its secret. See docs/NOTIFICATIONS.md.",
+    uses: ['config.get'],
+    flags: [
+      {
+        key: 'target',
+        kind: 'integer',
+        description: 'Test only this webhook: its number in the list, from 1.',
+      },
+    ],
+    examples: ['clara notify test', 'clara notify test --target 2'],
+  },
 
   // Tickets --------------------------------------------------------------------------------
   {

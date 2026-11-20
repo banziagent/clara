@@ -18,7 +18,7 @@ import type { Runtime } from '../library/model/types.js';
 import { claraHome } from '../library/node/home.js';
 import { loadBoard } from '../library/ops/load.js';
 import { answeredLine, askLines } from './asks.js';
-import { boardCommands, ensureTrusted } from './gates.js';
+import { boardCommands, ensureTrusted, everything } from './gates.js';
 import { dollars, firstLine, plural, table, took } from './print.js';
 import type { Context } from './run.js';
 import { paintOutcome } from './runs.js';
@@ -305,8 +305,9 @@ export async function runWork(context: Context, input: Record<string, unknown>):
       'Run clara work from the clara command itself.',
     );
   }
-  const { commands, files } = await boardCommands(context);
-  if (commands.length > 0) await ensureTrusted(context, commands, [...commands, ...files]);
+  const board = await boardCommands(context);
+  const { commands } = board;
+  if (commands.length > 0) await ensureTrusted(context, commands, everything(board));
 
   const human = !context.globals.json && !context.globals.quiet;
   const p = context.printer.paint;

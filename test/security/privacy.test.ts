@@ -2,8 +2,9 @@
  * D15, privacy: "no telemetry, no update checks, no network calls beyond the ones the user
  * configured." Clara has nobody to call. The board is files in the repository, git is asked
  * only about the checkout, and the only other programs it starts are the ones a person chose:
- * their editor, the checks they trusted, the agents they installed. The one call that leaves
- * the machine is landing work a person approved, to the remote and with the `gh` they set up.
+ * their editor, the checks they trusted, the agents they installed. What leaves the machine is
+ * landing work a person approved, to the remote and with the `gh` they set up, and a message to
+ * each webhook the board's `notify` names, once a person on this machine trusted them (D14).
  *
  * Two kinds of test hold it to that. One runs every command a person or an agent would, with
  * every way out of the process trapped, and expects the trap to stay empty. The other reads
@@ -149,6 +150,30 @@ describe('no call home (D15)', () => {
     }
     expect(attempts).toEqual([]);
   });
+
+  it("sends nothing to a board's webhooks that nobody here has trusted (D8, D14)", async () => {
+    const s = cliSession({ git: true });
+    const env = { HOOK: 'https://hooks.example.com/services/T/B/secret' };
+    const notify = [
+      { on: ['created', 'claimed', 'blocked', 'commented'], webhook: 'env:HOOK', format: 'slack' },
+      { on: ['created', 'in_review'], webhook: env.HOOK, format: 'discord' },
+    ];
+    for (const args of [
+      ['init', '--yes', '--key', 'WEB'],
+      ['config', 'notify', JSON.stringify(notify)],
+      ['add', 'Magic sign-in links'],
+      ['claim', '1', ...AGENT],
+      ['comment', '1', 'Tokens are stored hashed.', ...AGENT],
+      ['block', '1', 'Reuse is unclear', '--question', 'Should a link work twice?', ...AGENT],
+      ['trust'],
+    ]) {
+      const result = await s.clara(args, { env });
+      expect(result.code, `clara ${args.join(' ')}: ${result.err}`).toBe(0);
+      // Setting it says back what the person typed; nothing after names the address.
+      if (args[0] !== 'config') expect(result.out + result.err).not.toContain('secret');
+    }
+    expect(attempts).toEqual([]);
+  });
 });
 
 describe('what the source can reach (D15)', () => {
@@ -175,21 +200,28 @@ describe('what the source can reach (D15)', () => {
     }
   });
 
-  it('reaches the network only from the hosted board, only GitHub, and never from the CLI or MCP', () => {
+  it('reaches the network only from the hosted board, to GitHub, and the webhooks a board names', () => {
     // The hosted board keeps the board in a repository through GitHub's API (M8): the GitHub
-    // storage adapter and the hosted server are the two files that hold the network, and each
-    // is handed it by whoever runs the hosted board.
+    // storage adapter and the hosted server hold the network, and each is handed it by
+    // whoever runs the hosted board. The CLI and MCP reach it in one file, cli/notify.ts, and
+    // only to post to the webhooks a board's `notify` names once a person trusted them (D14).
     const reaching = source().filter((path) => /\bglobalThis\.fetch\b/.test(text(path)));
+    const webhooks = join('cli', 'notify.ts');
     expect(reaching.sort()).toEqual([
+      webhooks,
       join('library', 'storage', 'github.ts'),
       join('server', 'hosted.ts'),
     ]);
-    for (const path of reaching) {
-      const code = text(path)
+    const code = (path: string) =>
+      text(path)
         .split('\n')
         .filter((line) => !/^\s*(?:\*|\/\/|\/\*\*)/.test(line))
         .join('\n');
-      const addresses = [...code.matchAll(/['"`](https?:\/\/[^'"`/\s]+)/g)].map(
+    // The webhooks' file knows no address of its own: every one it posts to is the board's.
+    expect(code(webhooks)).not.toMatch(/['"`]https?:\/\//);
+    expect(text(webhooks)).toMatch(/trustStore\(options\.home\)/);
+    for (const path of reaching.filter((item) => item !== webhooks)) {
+      const addresses = [...code(path).matchAll(/['"`](https?:\/\/[^'"`/\s]+)/g)].map(
         (match) => match[1],
       );
       expect(addresses.length, path).toBeGreaterThan(0);

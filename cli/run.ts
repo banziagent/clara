@@ -17,6 +17,7 @@ import { type Env, systemEnv } from '../library/env.js';
 import { type ClaraError, closest, fail, isClaraError, toClaraError } from '../library/errors.js';
 import { gitRepoReader } from '../library/git/reader.js';
 import { describeIssues, type SchemaIssue } from '../library/model/schemas.js';
+import { claraHome } from '../library/node/home.js';
 import { execute, type Result, type Session } from '../library/ops/engine.js';
 import { loadBoard } from '../library/ops/load.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
@@ -30,6 +31,7 @@ import { COMMANDS, type CommandSpec, findCommand, PARENTS } from './commands.js'
 import { CUSTOM, type Custom } from './custom.js';
 import { commandFlags } from './flags.js';
 import { commandHelp, groupHelp, mainHelp, synopsis } from './help.js';
+import { type Notifier, notifier } from './notify.js';
 import { readable } from './output.js';
 import type { Printer } from './print.js';
 import { type BoardPlace, findBoard, noBoard } from './where.js';
@@ -117,8 +119,11 @@ export interface Context {
   warn(text: string): void;
   out(lines: readonly string[]): void;
   json(value: unknown): void;
-  /** Keeps what the command learned about the board for the next one (D-042). */
-  finish(): void;
+  /**
+   * Waits for the webhooks the command's changes started (SPEC D14), each a few seconds at
+   * most, then keeps what the command learned about the board for the next one (D-042).
+   */
+  finish(): Promise<void>;
 }
 
 /** Takes the global flags out of the words, wherever they are before `--`. */
@@ -193,6 +198,7 @@ function makeContext(io: CliIO, globals: Globals): Context {
   const on = wantsColour(io.env, io.isTTY, globals.colour);
   let session: Session | undefined;
   let kept: KeptCache | undefined;
+  let sending: Notifier | undefined;
   let actor: Promise<string> | undefined;
   // Set while the actor is being looked up with git, which takes tens of milliseconds.
   let lookingUp = false;
@@ -208,12 +214,21 @@ function makeContext(io: CliIO, globals: Globals): Context {
       if (place.problem !== undefined) throw place.problem;
       if (!place.exists && !creating) throw noBoard(place);
       kept = openCache(io.env, place.dir);
+      // The board's webhooks, sent after each change any command here commits, `clara serve`'s
+      // included; a problem with one is a warning, said once however many changes meet it.
+      sending = notifier({
+        root: place.root,
+        home: claraHome(io.env),
+        env: io.env,
+        report: (text) => context.warn(text),
+      });
       session = {
         storage: diskStorage(place.dir),
         local: diskLocalStore(place.dir),
         repo: gitRepoReader(place.root),
         env: io.clock ?? systemEnv(),
         cache: kept.cache,
+        committed: sending.committed,
       };
       return session;
     },
@@ -262,7 +277,8 @@ function makeContext(io: CliIO, globals: Globals): Context {
     json(value) {
       io.stdout(jsonForTerminal(`${JSON.stringify(value, null, 2)}\n`));
     },
-    finish() {
+    async finish() {
+      await sending?.settle();
       if (kept !== undefined) saveCache(io.env, kept);
     },
   };
@@ -375,7 +391,7 @@ export async function run(argv: string[], io: CliIO): Promise<number> {
   }
   try {
     // After a failed command too: what it read of the board is still true.
-    state.context?.finish();
+    await state.context?.finish();
   } catch (error) {
     return report(io, state.globals, error);
   }

@@ -9,6 +9,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { webhookLabel } from '../model/notify.js';
 import type { AgentProfile, Config } from '../model/types.js';
 
 /**
@@ -16,13 +17,13 @@ import type { AgentProfile, Config } from '../model/types.js';
  * repository an agent would load by itself (`file`), with what it holds.
  */
 export interface TrustedCommand {
-  kind: 'check' | 'setup' | 'router' | 'agent' | 'file';
+  kind: 'check' | 'setup' | 'router' | 'agent' | 'file' | 'notify';
   /**
    * The check's name, the setup command's place in the list, `command` for the router, the
-   * agent's name, or the file's path in the repository.
+   * agent's name, the file's path in the repository, or the webhook's place in `notify`.
    */
   name: string;
-  /** The command, or what the file holds. */
+  /** The command, what the file holds, or where a webhook sends which events and how. */
   run: string;
 }
 
@@ -75,6 +76,27 @@ export function commandsToTrust(
     // Likewise left out when there are none.
     ...custom,
   ];
+}
+
+/**
+ * The board's webhooks (SPEC D14), as things to trust. A webhook sends what tickets say to an
+ * address the repository names, so, like a command, it does nothing until a person here has
+ * read where it goes and said yes. The address itself is not kept or shown, as its path is
+ * usually its secret: its host and a digest of all of it stand for it, so changing any part
+ * asks again. An address read from the environment is named by its variable, which this
+ * machine sets.
+ */
+export function notifyToTrust(config: Pick<Config, 'notify'>): TrustedCommand[] {
+  return config.notify.map((target, index): TrustedCommand => {
+    const where = target.webhook.startsWith('env:')
+      ? target.webhook
+      : `${webhookLabel(target.webhook)} (address sha256 ${createHash('sha256').update(target.webhook).digest('hex').slice(0, 16)})`;
+    return {
+      kind: 'notify',
+      name: String(index + 1),
+      run: `${where} as ${target.format}, on ${target.on.join(', ')}`,
+    };
+  });
 }
 
 /** The most of a file shown as it is; a longer one, or one that is not text, is shown by its digest. */

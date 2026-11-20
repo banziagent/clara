@@ -1128,6 +1128,8 @@ const idea: Custom = async (context, input) => {
 
 // The rarer commands load their code when run, so `clara list` does not compile it (D-123).
 const trust: Custom = async (context, input) => (await import('./gates.js')).trust(context, input);
+const notifyTest: Custom = async (context, input) =>
+  (await import('./notify.js')).notifyTest(context, input);
 const verify: Custom = async (context, input) =>
   (await import('./gates.js')).verify(context, input);
 const stats: Custom = async (context, input) =>
@@ -1251,6 +1253,7 @@ export const CUSTOM: Record<string, Custom> = {
   'release show': releaseShow,
   trust,
   verify,
+  'notify test': notifyTest,
   sync,
   'hooks install': hooksInstall,
   'hooks remove': hooksRemove,

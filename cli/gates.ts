@@ -11,6 +11,7 @@ import { type CheckRun, runChecks } from '../library/conductor/gates.js';
 import {
   commandsToTrust,
   filesToTrust,
+  notifyToTrust,
   sameTrusted,
   type TrustedCommand,
   trustStore,
@@ -40,12 +41,16 @@ export function checkoutOf(context: Context): string {
 }
 
 /**
- * The board's config, every command of the board that needs trust before it runs, and the
- * files of this checkout that the agents Clara can start would load by themselves.
+ * The board's config, every command of the board that needs trust before it runs, the files
+ * of this checkout that the agents Clara can start would load by themselves, and the webhooks
+ * that need trust before they are sent anything (SPEC D14).
  */
-export async function boardCommands(
-  context: Context,
-): Promise<{ config: Config; commands: TrustedCommand[]; files: TrustedCommand[] }> {
+export async function boardCommands(context: Context): Promise<{
+  config: Config;
+  commands: TrustedCommand[];
+  files: TrustedCommand[];
+  notify: TrustedCommand[];
+}> {
   const config = (await context.call<{ config: Config }>(op('config.get'), {})).value.config;
   // The profiles too: a custom agent's command is trusted with the checks.
   const { agents } = await loadBoard(context.session().storage);
@@ -58,12 +63,31 @@ export async function boardCommands(
       checkoutOf(context),
       adapters.flatMap((adapter) => adapter.projectFiles ?? []),
     ),
+    notify: notifyToTrust(config),
   };
+}
+
+/**
+ * Everything there is to trust here, as a yes grants it: a yes replaces what was trusted, so
+ * asking about part of it with less than this would forget the rest.
+ */
+export function everything(board: {
+  commands: readonly TrustedCommand[];
+  files: readonly TrustedCommand[];
+  notify: readonly TrustedCommand[];
+}): TrustedCommand[] {
+  return [...board.commands, ...board.files, ...board.notify];
 }
 
 /** What a person is told before they trust these. */
 function trustHeading(items: readonly TrustedCommand[], changed: boolean): string {
   const files = items.some((item) => item.kind === 'file');
+  const webhooks = items.some((item) => item.kind === 'notify');
+  if (webhooks) {
+    if (changed)
+      return 'What this board runs, sends or loads changed since you trusted it. It is now:';
+    return 'This board sends its events to these webhooks, and runs or loads what is listed with them:';
+  }
   const commands = items.some((item) => item.kind !== 'file');
   if (changed) {
     return files
@@ -86,7 +110,7 @@ function commandLines(context: Context, commands: readonly TrustedCommand[]): st
   const names = commands.map((command) =>
     command.kind === 'check' || command.kind === 'agent' || command.kind === 'file'
       ? command.name
-      : command.kind === 'setup'
+      : command.kind === 'setup' || command.kind === 'notify'
         ? `#${command.name}`
         : '',
   );
@@ -141,7 +165,9 @@ export async function ensureTrusted(
   }
   const what = commands.every((command) => command.kind === 'file')
     ? 'files an agent here would load by itself'
-    : 'commands in this board';
+    : commands.every((command) => command.kind === 'notify')
+      ? 'webhooks in this board'
+      : 'commands in this board';
   throw fail(
     'NOT_TRUSTED',
     changed
@@ -161,8 +187,8 @@ export async function ensureTrusted(
 export const trust: Custom = async (context, input) => {
   const p = context.printer.paint;
   const board = await boardCommands(context);
-  // The board's commands, then the files its agents load by themselves.
-  const commands = [...board.commands, ...board.files];
+  // The board's commands, then the files its agents load by themselves, then its webhooks.
+  const commands = everything(board);
   const store = trustStore(claraHome(context.io.env));
   const root = context.place.root;
 
@@ -237,12 +263,22 @@ export const trust: Custom = async (context, input) => {
   }
   const run = board.commands.length;
   const load = board.files.length;
-  context.out([
+  const send = board.notify.length;
+  const without =
     load === 0
       ? `This board runs ${plural(run, 'command')} on your machine:`
       : run === 0
         ? `Agents Clara starts here load ${plural(load, 'file')} of the repository by themselves:`
-        : `This board runs ${plural(run, 'command')} on your machine, and agents load ${plural(load, 'file')} of it by themselves:`,
+        : `This board runs ${plural(run, 'command')} on your machine, and agents load ${plural(load, 'file')} of it by themselves:`;
+  const parts = [
+    run > 0 ? `runs ${plural(run, 'command')} on your machine` : '',
+    `sends its events to ${plural(send, 'webhook')}`,
+    load > 0 ? `has ${plural(load, 'file')} agents load by themselves` : '',
+  ].filter((part) => part !== '');
+  context.out([
+    send === 0
+      ? without
+      : `This board ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`}:`,
     ...commandLines(context, commands),
     '',
     trusted
@@ -263,7 +299,8 @@ export const trust: Custom = async (context, input) => {
 
 export const verify: Custom = async (context, input) => {
   const p = context.printer.paint;
-  const { config, commands } = await boardCommands(context);
+  const board = await boardCommands(context);
+  const { config, commands } = board;
   const ticket = (await context.call<{ ticket: Ticket }>(op('ticket.get'), { id: input.id })).value
     .ticket;
   const human = !context.globals.json && !context.globals.quiet;
@@ -299,7 +336,7 @@ export const verify: Custom = async (context, input) => {
     );
   }
 
-  await ensureTrusted(context, commands);
+  await ensureTrusted(context, commands, [...commands, ...board.notify]);
 
   const short = commit.slice(0, 12);
   const clock = (context.io.clock ?? systemEnv()).clock;

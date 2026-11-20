@@ -13,7 +13,7 @@ import type { PlanRunRecord } from '../library/model/run.js';
 import { claraHome } from '../library/node/home.js';
 import type { PlanShown } from '../library/ops/plan.js';
 import { findOperation } from '../library/ops/registry.js';
-import { boardCommands, ensureTrusted } from './gates.js';
+import { boardCommands, ensureTrusted, everything } from './gates.js';
 import { planLines } from './plan-print.js';
 import { dollars, firstLine, indent, took } from './print.js';
 import type { Context } from './run.js';
@@ -102,8 +102,7 @@ export async function runPlan(context: Context, input: Record<string, unknown>):
 
   // A plan run runs none of the board's commands; the files the agent loads by itself are
   // asked about when it starts, with everything else the board would have trusted.
-  const { commands, files } = await boardCommands(context);
-  const all = [...commands, ...files];
+  const all = everything(await boardCommands(context));
 
   const human = !context.globals.json && !context.globals.quiet;
   const stop = new AbortController();
