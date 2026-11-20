@@ -86,10 +86,44 @@ export function httpClient(options: HttpOptions): ClaraClient {
     return body;
   }
 
+  const attachments = new Map<string, Promise<string>>();
+
+  async function fetchAttachment(path: string): Promise<string> {
+    let response: Response;
+    try {
+      response = await doFetch(`${options.base}api/${path}`, { headers: headers() });
+    } catch {
+      throw OFFLINE();
+    }
+    if (!response.ok) {
+      let body: Body | undefined;
+      try {
+        body = (await response.json()) as Body;
+      } catch {
+        body = undefined;
+      }
+      throw refusal(response.status, body);
+    }
+    return URL.createObjectURL(await response.blob());
+  }
+
   return {
     async session() {
       const body = await request('api/session', { headers: headers(), cache: 'no-store' });
       return body.value as Session;
+    },
+
+    attachment(path: string) {
+      // An attachment never changes once saved (a new one gets a new name), so each is fetched
+      // once per page. It is fetched rather than given to <img> as an address, because the key
+      // goes in a header and an image cannot send one; the bytes come back as a blob: address.
+      let url = attachments.get(path);
+      if (url === undefined) {
+        url = fetchAttachment(path);
+        attachments.set(path, url);
+        url.catch(() => attachments.delete(path));
+      }
+      return url;
     },
 
     async home() {

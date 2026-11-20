@@ -28,6 +28,7 @@ and write it back, and the bytes must not change.
   docs/conventions.md      how the project works, free Markdown
   docs/sign-in-spec.md     one file per spec, retro or other page, free Markdown
   idea.md                  what the project is for, free Markdown
+  attachments/GEN-12/screen-shot.png   images pasted into a ticket
   activity/2026-11.jsonl   the activity log, one file per month
   .gitignore
   .gitattributes
@@ -49,6 +50,7 @@ and write it back, and the bytes must not change.
 | `docs/conventions.md` | yes | people, by hand. No operation writes it. |
 | `docs/<name>.md` | yes | people, by hand: specs, retros and the like. `knowledge.pages` lists them and `knowledge.page` reads one, by its first `# ` heading; no operation writes them. |
 | `idea.md` | yes | `idea.update`; people, by hand |
+| `attachments/<ID>/<name>` | yes | `attachment.add`. See [Attachments](#attachments). |
 | `activity/<YYYY-MM>.jsonl` | yes | every operation that changes the board |
 | `.gitignore` | yes | `project.init`; `doctor.fix` adds a missing line |
 | `.gitattributes` | yes | `project.init`; `doctor.fix` adds a missing line |
@@ -74,7 +76,8 @@ activity/*.jsonl merge=union
 - Clara reads only files directly inside each folder, with the right extension: `.md` in
   `tickets/`, `archive/`, `sprints/`, `releases/` and `agents/`, `.json` in `views/`, and
   `YYYY-MM.jsonl` in `activity/`. Files in sub-folders and files with another name are not
-  part of the board.
+  part of the board. `attachments/` is not read with the board: an attachment is read only
+  when someone asks for it.
 - A file's name must match the id or name inside it: `tickets/GEN-12.md` holds `id: GEN-12`,
   and `agents/claude.md` holds `name: claude`. A file whose name does not match is reported as
   a problem and left out.
@@ -99,6 +102,42 @@ characters. Clara refuses a path that:
   extension;
 - starts with `.local`, `.cache` or `.git`. Those folders are never read or written as part of
   the board.
+
+### Attachments
+
+`attachments/<ID>/<name>` is an image pasted or dropped into a ticket's description or a
+comment, or attached with `clara attach`. Ticket text shows it with a Markdown image whose
+address is the path inside `.clara`:
+
+```markdown
+![screen-shot](attachments/GEN-12/screen-shot.png)
+```
+
+- **Types.** PNG, JPEG, GIF and WebP only, told by the bytes the file starts with: a PNG
+  signature, `FF D8 FF`, `GIF87a` or `GIF89a`, or `RIFF` with `WEBP` at byte 8. The name a file
+  came with and the type a client claims count for nothing. SVG, HTML and every other type are
+  refused with `INVALID_INPUT`, because a browser can run script in them.
+- **Size.** At most 3 MiB (3,145,728 bytes) a file. This is a fixed limit, not a setting: the
+  web app sends a file as base64 inside JSON, and 3 MiB of it is just over 4 MiB, which every
+  host the hosted board runs on accepts in one request.
+- **Names.** The name is the slug of the file's own name, without its extension, at most 60
+  characters, or `image` when nothing is left, followed by the extension of the type the bytes
+  are: `.png`, `.jpg`, `.gif` or `.webp`. A name a ticket already has, in any case, gets `-2`,
+  `-3` and so on, so an attachment never replaces another. The write is also conditional on
+  the file not being there.
+- **Records.** `attachment.add` writes the file and an `attached` event in one commit. The
+  ticket's own file is rewritten too, so that its `updated` moves, as with every event about a
+  ticket (D-009).
+- **Undo.** `activity.undo` does not take an attachment away: undo puts back text, and the
+  file may already be shown in a comment.
+- **Archive.** `ticket.archive` leaves a ticket's attachments where they are, as it leaves its
+  history in the log, so its text still shows them and `ticket.restore` needs nothing put back.
+  Clara never deletes an attachment; a person can remove the folder by hand.
+- **Reading.** The local and hosted servers serve an attachment at
+  `GET /api/attachments/<ID>/<name>` to whoever may read the board. Each read checks the id
+  and the name, and checks the bytes again, so a file that is not one of the four types is
+  never served, whoever put it there. A static export does not carry attachments, so its pages
+  show the image's alt text.
 
 ### `.local/`
 
@@ -982,6 +1021,7 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `blocked` | `ticket.block` | yes | `from: "in_progress"`, `to: "blocked"`, `reason`, `question` |
 | `answered` | `ticket.answer` | yes | `from: "blocked"`, `to: "in_progress"`, `answer`; `question` when the ticket had one |
 | `commented` | `ticket.comment` | yes | `text`; `mentions` when the text mentions anyone |
+| `attached` | `attachment.add` | yes | `name`, `path` (inside `.clara`), `type` (`image/png`, `image/jpeg`, `image/gif` or `image/webp`), `size` in bytes |
 | `checkpointed` | `ticket.checkpoint` | yes | `handoff: true` when the Handoff changed; `ticked` and `unticked`, the criteria numbers, when given |
 | `completed` | `ticket.complete` | yes | `from: "in_progress"`, `to: "in_review"`, `summary`; `commit` and `pr` when given; `files`, the paths the ticket's branch changed against `conductor.base_branch` (at most 300), when Clara could read them |
 | `verified` | `verify.record` | yes | `commit`, `passed`, `results`: one `{name, passed, exit_code, duration_ms, tail}` per check, where `tail` is the last 4000 characters of a failing check's output, with secrets hidden as `[hidden]`, and empty for a passing check (D-059) |

@@ -4,6 +4,7 @@
  */
 import { activityInbox, activityList, activityUndo } from './activity.js';
 import { runAnswer, runAsk } from './asks.js';
+import { attachmentAdd } from './attachments.js';
 import { boardGet } from './board.js';
 import { ideaGet, ideaUpdate, ticketChanges, ticketContext, ticketReview } from './context.js';
 import type { Door, Operation } from './define.js';
@@ -104,6 +105,7 @@ export const OPERATIONS: readonly AnyOperation[] = [
   ticketBlock,
   ticketAnswer,
   ticketComment,
+  attachmentAdd,
   ticketCheckpoint,
   ticketComplete,
   verifyRecord,

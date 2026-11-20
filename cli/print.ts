@@ -155,6 +155,8 @@ export function eventText(event: Event): string {
       return syncedText(data);
     case 'commented':
       return `commented${quoted(text('text'))}`;
+    case 'attached':
+      return text('name') === '' ? 'attached an image' : `attached ${text('name')}`;
     case 'blocked':
       return `blocked${quoted(text('question') || text('reason'))}`;
     case 'answered':

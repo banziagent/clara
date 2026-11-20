@@ -11,7 +11,7 @@ Every route is under `/api/` at the address `clara serve` printed, such as `http
 
 - **The key**, in an `X-Clara-Key` header: the part after `#key=` in the link `clara serve` printed. It is new each time the server starts.
 - **A local `Host`**: `127.0.0.1`, `localhost` or `[::1]`, with the server's port.
-- **For a `POST`, the server's own `Origin`**, such as `http://127.0.0.1:25272`, and `Content-Type: application/json`, with a body of at most 1 MiB.
+- **For a `POST`, the server's own `Origin`**, such as `http://127.0.0.1:25272`, and `Content-Type: application/json`, with a body of at most 1 MiB. [attachment.add](#attachmentadd) alone takes more, for an image of up to 3 MiB in base64.
 
 Every operation is a `POST`, reads included, and takes one JSON object of its fields:
 
@@ -26,8 +26,9 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. A [hosted board](HOSTED.md) adds `account`: `{ "repo", "signedIn" }`. |
-| `POST /api/ops/<name>` | Runs one of the 72 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 73 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
+| `GET /api/attachments/<id>/<name>` | An attachment's bytes, such as `/api/attachments/GEN-12/shot.png`: `Content-Type` is the type read from the bytes (PNG, JPEG, GIF or WebP), with `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. A name that is not an attachment's is `400`, and a file that is missing or not one of those images is `404`. |
 
 Anything else under `/api/` is 404, and any other path is a file of the web app or 404.
 
@@ -60,6 +61,7 @@ The server itself turns these away before they reach the board:
 | `NOT_JSON` | 415 | The request must be JSON, sent as application/json. | Set Content-Type: application/json and send a JSON object. |
 | `BAD_JSON` | 400 | The request body is not valid JSON. | Send one JSON object, such as {}. |
 | `TOO_LARGE` | 413 | The request is larger than 1024 KB. | Send less: long text belongs in a file in the repository, linked from the ticket. |
+| `IMAGE_TOO_LARGE` | 413 | The image is larger than 3 MB, the most an attachment can be. | Make it smaller, such as by cropping it or saving it as a JPEG, and attach it again. |
 | `NO_OPERATION` | 404 | There is no such operation over HTTP. | The operations and their names are listed in docs/REST.md. |
 | `WRONG_METHOD` | 405 | Operations are called with POST. | Send POST with a JSON object of the operation’s input. |
 
@@ -101,6 +103,7 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`ticket.block`](#ticketblock) | Block a ticket on a question |  |
 | [`ticket.answer`](#ticketanswer) | Answer a blocked ticket |  |
 | [`ticket.comment`](#ticketcomment) | Comment on a ticket |  |
+| [`attachment.add`](#attachmentadd) | Attach an image to a ticket |  |
 | [`ticket.checkpoint`](#ticketcheckpoint) | Save a handoff |  |
 | [`ticket.complete`](#ticketcomplete) | Send a ticket to review |  |
 | [`ticket.approve`](#ticketapprove) | Approve work in review |  |
@@ -414,6 +417,18 @@ It takes an empty object, `{}`.
 | --- | --- | --- | --- |
 | `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
 | `text` | string, up to 20000 characters | yes | The comment, in Markdown. Mention people with @name. |
+
+### attachment.add
+
+**Attach an image to a ticket.** Stores a PNG, JPEG, GIF or WebP image of at most 3 MB under attachments/&lt;ticket id>/ and returns the Markdown that shows it, for the ticket's description or a comment. The type is read from the bytes, never from the name; SVG and every other type is refused. A name already taken gets -2, -3 and so on.
+
+`POST /api/ops/attachment.add`. Changes the board.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
+| `name` | string, up to 200 characters | yes | The file's own name, such as Screen Shot.png. Clara saves it as a slug of that name. |
+| `data` | string, up to 4194304 characters | yes | The file's bytes in base64. |
 
 ### ticket.checkpoint
 

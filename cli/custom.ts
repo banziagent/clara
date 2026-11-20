@@ -2,9 +2,10 @@
  * The commands that are more than one operation: the home screen, `init`, `doctor`,
  * `config`, `board`, `standup`, `search`, `open`, `release show`, `list --view` and
  * `completion`, from `gates.ts`, `trust` and `verify`, and `setup`, `mcp`, `serve`, `start`,
- * `top` and `board --watch`, which load their own modules. Each still changes the board only through `execute`, so every rule holds;
- * `setup` writes an agent's settings, never the board. `idea` reads a file into the idea, and
- * `plan` loads the planner.
+ * `top` and `board --watch`, which load their own modules. Each still changes the board only
+ * through `execute`, so every rule holds; `setup` writes an agent's settings, never the board.
+ * `idea` reads a file into the idea, `attach` reads an image file into a ticket's attachments,
+ * and `plan` loads the planner.
  * Each one's `uses` in `commands.ts` names the operations it runs.
  */
 import { spawnSync } from 'node:child_process';
@@ -15,6 +16,7 @@ import { fence } from '../library/context/fence.js';
 import { closest, fail, isClaraError } from '../library/errors.js';
 import { getSection, HANDOFF_TITLE, parseCriteria } from '../library/format/body.js';
 import { ARCHIVE_DIR, TICKETS_DIR } from '../library/format/paths.js';
+import { ATTACHMENT_LIMIT } from '../library/model/attachments.js';
 import { assertKey, tryParseActor } from '../library/model/ids.js';
 import type { Config, Release, Ticket, View } from '../library/model/types.js';
 import {
@@ -1097,6 +1099,58 @@ const idea: Custom = async (context, input) => {
   return 0;
 };
 
+// ------------------------------------------------------------------------------------------
+// `clara attach`: an image file into a ticket's attachments
+// ------------------------------------------------------------------------------------------
+
+/** The bytes of an image file, refused before reading when it is over the limit. */
+async function readImage(context: Context, from: string): Promise<Buffer> {
+  const path = resolve(context.io.cwd, from);
+  try {
+    const info = await stat(path);
+    if (!info.isFile()) {
+      throw fail('INVALID_INPUT', `${from} is not a file.`, 'Name a PNG, JPEG, GIF or WebP image.');
+    }
+    if (info.size > ATTACHMENT_LIMIT) {
+      throw fail(
+        'INVALID_INPUT',
+        `${from} is ${(info.size / 1024 / 1024).toFixed(1)} MB, and an attachment can be at most ${ATTACHMENT_LIMIT / 1024 / 1024} MB.`,
+        'Make it smaller, such as by cropping it or saving it as a JPEG, and attach it again.',
+        { path: from, size: info.size, limit: ATTACHMENT_LIMIT },
+      );
+    }
+    return await readFile(path);
+  } catch (error) {
+    if (isClaraError(error)) throw error;
+    throw fail('NOT_FOUND', `Could not read ${from}.`, 'Check the path, from where you are.', {
+      path: from,
+    });
+  }
+}
+
+const attach: Custom = async (context, input) => {
+  const from = String(input.file);
+  const bytes = await readImage(context, from);
+  const added = await value<{ path: string; markdown: string }>(context, 'attachment.add', {
+    id: input.id,
+    name: basename(from),
+    data: bytes.toString('base64'),
+  });
+  if (context.globals.json) {
+    context.json(added);
+    return 0;
+  }
+  // The Markdown goes to standard output on its own line, so `clara attach … | pbcopy` copies
+  // just that; what to do with it is said only when someone is reading.
+  context.out([added.markdown]);
+  if (!context.globals.quiet) {
+    context.io.stderr(
+      `Saved .clara/${added.path}. Put the line above in the ticket's description or a comment to show it.\n`,
+    );
+  }
+  return 0;
+};
+
 // The rarer commands load their code when run, so `clara list` does not compile it (D-123).
 const trust: Custom = async (context, input) => (await import('./gates.js')).trust(context, input);
 const verify: Custom = async (context, input) =>
@@ -1249,4 +1303,5 @@ export const CUSTOM: Record<string, Custom> = {
   reject,
   idea,
   plan,
+  attach,
 };

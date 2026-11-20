@@ -572,6 +572,8 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
       client.home === undefined
         ? Promise.reject(new Error('This board is in no workspace.'))
         : client.home(),
+    /** An address to show an attachment from; none on a board that has no server. */
+    attachment: client.attachment?.bind(client),
     events,
     toasts,
     announcement,

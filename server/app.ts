@@ -1,8 +1,9 @@
 /**
  * Clara over HTTP: every operation with the REST door at `POST /api/ops/<name>`, who is
- * calling at `GET /api/session`, the board's changes as they happen at `GET /api/events`, and
- * the web app's files. It knows nothing of sockets or of Node, so the local server runs it and
- * an app that embeds Clara can mount it under a path of its own (C4.9).
+ * calling at `GET /api/session`, the board's changes as they happen at `GET /api/events`, a
+ * ticket's images at `GET /api/attachments/<id>/<name>`, and the web app's files. It knows
+ * nothing of sockets or of Node, so the local server runs it and an app that embeds Clara can
+ * mount it under a path of its own (C4.9).
  *
  * The local server adds its guards (`local`): the Host must be this machine, a write must come
  * from Clara's own page, and the API answers only a page that sends the key it printed. The
@@ -12,6 +13,7 @@
 import { type Context, Hono } from 'hono';
 import type { ApproveAnswer } from '../library/conductor/approve.js';
 import { isClaraError } from '../library/errors.js';
+import { attachmentAdd, readAttachment } from '../library/ops/attachments.js';
 import type { Session } from '../library/ops/engine.js';
 import { execute } from '../library/ops/engine.js';
 import { findOperation } from '../library/ops/registry.js';
@@ -29,6 +31,7 @@ import {
   SECURITY_HEADERS,
   sameSecret,
   statusOf,
+  UPLOAD_LIMIT,
 } from './http.js';
 import type { LiveBoard } from './live.js';
 
@@ -179,8 +182,11 @@ export function createApp(options: AppOptions): Hono {
       return next();
     },
     async (c) => {
-      const text = await readBody(c.req.raw);
-      if (text === undefined) return refuse(c, 'TOO_LARGE');
+      // An image comes as base64 in JSON like any other input, so it passes every check a
+      // write passes; only its operation may send a body that large.
+      const upload = c.req.param('name') === attachmentAdd.name;
+      const text = await readBody(c.req.raw, upload ? UPLOAD_LIMIT : undefined);
+      if (text === undefined) return refuse(c, upload ? 'IMAGE_TOO_LARGE' : 'TOO_LARGE');
       const operation = findOperation(c.req.param('name'));
       if (operation === undefined || !operation.doors.includes('rest')) {
         return refuse(c, 'NO_OPERATION');
@@ -207,6 +213,18 @@ export function createApp(options: AppOptions): Hono {
     },
   );
   api.all('/ops/:name', (c) => refuse(c, 'WRONG_METHOD'));
+
+  // An attachment, for whoever may read the board. The type sent is the one its bytes were
+  // checked to be, never one taken from its name, and the browser is told not to guess.
+  api.get('/attachments/:id/:name', async (c) => {
+    const caller = await options.caller(c.req.raw);
+    const name = c.req.param('name');
+    const { bytes, type } = await readAttachment(caller.session.storage, c.req.param('id'), name);
+    c.header('Content-Type', type);
+    c.header('Content-Disposition', `inline; filename="${name}"`);
+    c.header('Content-Length', String(bytes.byteLength));
+    return c.body(bytes as Uint8Array<ArrayBuffer>);
+  });
 
   if (options.live !== undefined) {
     const live = options.live;

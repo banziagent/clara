@@ -13,6 +13,7 @@ import { MOD_KEY } from '../../lib/platform.js';
 import { afterSend } from '../../lib/sent.js';
 import { commentOn } from '../../state/actions.js';
 import { useClara } from '../../state/context.js';
+import { allowDrop, attachImages } from './paste.js';
 
 /** How many events the panel reads; a ticket with more says so. */
 export const TIMELINE_LIMIT = 200;
@@ -112,6 +113,9 @@ export function CommentBox({ card }: { card: Card }) {
         value={text}
         placeholder="Comment; @name brings someone in"
         onInput={(event) => keep(event.currentTarget.value)}
+        onPaste={(event) => attachImages(event, clara, card.id, keep)}
+        onDrop={(event) => attachImages(event, clara, card.id, keep)}
+        onDragOver={allowDrop}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
             event.preventDefault();

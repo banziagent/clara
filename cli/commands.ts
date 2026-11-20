@@ -318,6 +318,16 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara comment 12 "Use the existing mailer, @ada knows it"'],
   },
   {
+    name: 'attach',
+    group: 'Tickets',
+    summary: 'Attach an image to a ticket, and print the Markdown that shows it',
+    description:
+      "Saves a PNG, JPEG, GIF or WebP image of at most 3 MB in .clara/attachments/<ticket id>/ and prints the Markdown that shows it, such as ![screen-shot](attachments/GEN-12/screen-shot.png), to put in the ticket's description or a comment. The type is read from the file's bytes, not its name, and SVG and every other type is refused. The file is saved under a slug of its name, and a name the ticket already has gets -2, -3 and so on. In the web app, pasting or dropping an image into a ticket does the same.",
+    uses: ['attachment.add'],
+    args: [id, { key: 'file' }],
+    examples: ['clara attach 12 "Screen Shot.png"'],
+  },
+  {
     name: 'checkpoint',
     group: 'Tickets',
     op: 'ticket.checkpoint',

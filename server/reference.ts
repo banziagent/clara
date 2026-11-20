@@ -7,6 +7,7 @@
  * Only the docs script loads this; the server never does.
  */
 import { anchor, cell, prose } from '../cli/reference.js';
+import { ATTACHMENT_LIMIT } from '../library/model/attachments.js';
 import type { AnyOperation } from '../library/ops/registry.js';
 import { operationsFor } from '../library/ops/registry.js';
 import { inputJsonSchema } from '../library/ops/schema.js';
@@ -73,7 +74,7 @@ export function restReference(): string {
     '',
     `- **The key**, in an \`${KEY_HEADER.replace(/(^|-)([a-z])/g, (_, dash: string, letter: string) => `${dash}${letter.toUpperCase()}`)}\` header: the part after \`#key=\` in the link \`clara serve\` printed. It is new each time the server starts.`,
     `- **A local \`Host\`**: \`127.0.0.1\`, \`localhost\` or \`[::1]\`, with the server's port.`,
-    `- **For a \`POST\`, the server's own \`Origin\`**, such as \`${origin}\`, and \`Content-Type: application/json\`, with a body of at most ${BODY_LIMIT / 1024 / 1024} MiB.`,
+    `- **For a \`POST\`, the server's own \`Origin\`**, such as \`${origin}\`, and \`Content-Type: application/json\`, with a body of at most ${BODY_LIMIT / 1024 / 1024} MiB. [attachment.add](#attachmentadd) alone takes more, for an image of up to ${ATTACHMENT_LIMIT / 1024 / 1024} MiB in base64.`,
     '',
     'Every operation is a `POST`, reads included, and takes one JSON object of its fields:',
     '',
@@ -90,6 +91,7 @@ export function restReference(): string {
     '| `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. A [hosted board](HOSTED.md) adds `account`: `{ "repo", "signedIn" }`. |',
     `| \`POST /api/ops/<name>\` | Runs one of the ${operations.length} [operations](#operations) below. |`,
     '| `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |',
+    "| `GET /api/attachments/<id>/<name>` | An attachment's bytes, such as `/api/attachments/GEN-12/shot.png`: `Content-Type` is the type read from the bytes (PNG, JPEG, GIF or WebP), with `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. A name that is not an attachment's is `400`, and a file that is missing or not one of those images is `404`. |",
     '',
     'Anything else under `/api/` is 404, and any other path is a file of the web app or 404.',
     '',

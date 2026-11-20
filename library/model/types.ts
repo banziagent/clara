@@ -284,6 +284,7 @@ export const EVENT_KINDS = [
   'blocked',
   'answered',
   'commented',
+  'attached',
   'checkpointed',
   'completed',
   'verified',

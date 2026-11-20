@@ -5,9 +5,17 @@
  * printed. They are plain functions of the request, so each is tested on its own.
  */
 import type { ClaraError } from '../library/errors.js';
+import { ATTACHMENT_LIMIT } from '../library/model/attachments.js';
 
 /** The largest request body the server reads: a ticket's text is far smaller. */
 export const BODY_LIMIT = 1024 * 1024;
+
+/**
+ * The largest body `attachment.add` may send: the biggest image an attachment may be, as
+ * base64, and room for the rest of the JSON. At just over 4 MiB it stays under the 4.5 MB a
+ * request to the hosted board's host may carry.
+ */
+export const UPLOAD_LIMIT = Math.ceil(ATTACHMENT_LIMIT / 3) * 4 + 64 * 1024;
 
 /**
  * A request's body as text, or undefined when it is over `limit` bytes. A length the request
@@ -59,7 +67,9 @@ export const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
-  "img-src 'self' data:",
+  // An attachment is fetched with the key and shown from a blob: URL, which only the page's
+  // own script can make.
+  "img-src 'self' data: blob:",
   "font-src 'self'",
   "connect-src 'self'",
   "manifest-src 'self'",
@@ -114,6 +124,11 @@ export const REFUSALS = {
     status: 413,
     message: `The request is larger than ${BODY_LIMIT / 1024} KB.`,
     hint: 'Send less: long text belongs in a file in the repository, linked from the ticket.',
+  },
+  IMAGE_TOO_LARGE: {
+    status: 413,
+    message: `The image is larger than ${ATTACHMENT_LIMIT / 1024 / 1024} MB, the most an attachment can be.`,
+    hint: 'Make it smaller, such as by cropping it or saving it as a JPEG, and attach it again.',
   },
   NO_OPERATION: {
     status: 404,

@@ -51,6 +51,7 @@ describe('completeWords at the top level', () => {
       'approve',
       'archive',
       'assign',
+      'attach',
     ]);
     expect(completeWords(['sp'])).toEqual(['sprint']);
     expect(completeWords(['zzz'])).toEqual([]);
