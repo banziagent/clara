@@ -5,16 +5,19 @@ Usage  clara <command> [arguments] [flags]
        clara on its own shows what needs you, what is in progress and what is ready.
 
 Setup
-  init                  Set up a board in this repository
-  doctor                Find what a merge or a hand edit broke, and repair it with --fix
-  migrate               Upgrade the board format
-  config [key] [value]  Show or change the board settings
-  completion <shell>    Print a shell completion script for bash, zsh or fish
-  demo                  Watch scripted agents work a made-up project, labelled a simulation
-  trust                 Read the commands this board runs, and trust them on this machine
+  init                    Set up a board in this repository
+  doctor                  Find what a merge or a hand edit broke, and repair it with --fix
+  migrate                 Upgrade the board format
+  config [key] [value]    Show or change the board settings
+  completion <shell>      Print a shell completion script for bash, zsh or fish
+  import <source> <path>  Make tickets from another tool's export: GitHub, Jira, Linear, Trello and more
+  demo                    Watch scripted agents work a made-up project, labelled a simulation
+  trust                   Read the commands this board runs, and trust them on this machine
+  notify test             Send a test message to the board's webhooks
 
 Tickets
   add <title...>                Create a ticket
+  templates                     List ticket templates
   show <id>                     Show a ticket
   context <id>                  Gather what a ticket needs, as an agent reads it
   list [query...]               List tickets
@@ -26,6 +29,7 @@ Tickets
   block <id> <reason...>        Block a ticket on a question
   answer <id> <answer...>       Answer a blocked ticket
   comment <id> <text...>        Comment on a ticket
+  attach <id> <file>            Attach an image to a ticket, and print the Markdown that shows it
   checkpoint <id> [handoff...]  Save a handoff
   complete <id> <summary...>    Send a ticket to review
   link <id> <kind> <target>     Link two tickets
@@ -57,11 +61,14 @@ Flow
 Planning
   idea                            Show the idea, or save a file as the idea
   plan                            Ask an agent for a plan from the idea, to review and apply
+  split <id>                      Ask an agent to split a large ticket into smaller ones, to review and apply
+  estimate [ids...]               Ask an agent to size tickets, each with its reason, to review and apply
   plan show [id]                  Show a plan
   plan edit <item>                Edit a plan
   plan apply [id]                 Apply a plan
   plan discard [id]               Discard a plan
   plan list                       List plans
+  scan [paths...]                 Propose a ticket for each TODO and FIXME comment in the code
   docs list                       List playbooks and decisions
   docs show <kind> <name>         Read a playbook or decision
   docs pages                      List the conventions, specs and other pages
@@ -69,6 +76,8 @@ Planning
   docs propose <kind> <title...>  Propose a playbook or decision
   docs accept <kind> <name>       Accept a playbook or decision
   docs reject <kind> <name>       Reject a draft playbook or decision
+  routine list                    List the routines
+  routine run [name]              Make the tickets routines are due
 
 Sprints and releases
   sprint create [name...]        Plan a sprint
@@ -91,6 +100,8 @@ Agents
   setup <agent>         Give a coding agent what it needs to work the board
   mcp                   Serve the board to a coding agent over MCP
   agents                Show the agents this board names and whether each can start here
+  ask <question...>     Ask an agent a question about the project, and print its answer
+  do <title...>         Create a ticket and start an agent on it, in one step
   start <id>            Start an agent on a ticket and see it through to review
   work                  Let agents work every ready ticket, several at once, in dependency order
   runs [ticket]         List the agent runs on this machine, newest first
@@ -106,7 +117,7 @@ Git
   hooks install                Have git run clara sync after each commit and merge
   hooks remove                 Take away the git hooks clara hooks install wrote
   badge [sprint]               Draw the sprint's progress as an SVG badge for a README
-  export                       Write the board as a read-only website for GitHub Pages or any static host
+  export [query...]            Write the board as a read-only website, or its tickets as JSON, CSV or Markdown
   github setup [workflows...]  Write the GitHub workflows that keep the board, for you to commit
   github action <mode>         Run a mode of Clara's GitHub Action, as its workflow does
 

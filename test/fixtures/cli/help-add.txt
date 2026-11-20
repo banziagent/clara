@@ -2,11 +2,12 @@ Create a ticket
 
   clara add <title...> [flags]
 
-Adds a ticket with the next free id. People create in todo by default, agents in the backlog, where a person decides when it is ready.
+Adds a ticket with the next free id. People create in todo by default, agents in the backlog, where a person decides when it is ready. A ticket template gives it a starting type, priority, labels and body; what is given here wins.
 
 Flags
-  -t, --type <type>           epic, story, task, bug, chore or spike.
-  -p, --priority <priority>   p0 is the most urgent, p3 the least.
+      --template <text>       A ticket template in .clara/templates, by name, such as bug. The ticket starts with its type, priority, points, labels, epic, release and body; what is given here wins, and labels and criteria are added to its own.
+  -t, --type <type>           epic, story, task, bug, chore or spike. Default: the template's type, or task.
+  -p, --priority <priority>   p0 is the most urgent, p3 the least. Default: the template's priority, or p2.
       --status <status>       Where the ticket starts: backlog or todo.
       --points <n>            An estimate of size.
   -a, --assignee <text>       A person by name, or an agent as agent:<name>.
@@ -17,12 +18,13 @@ Flags
       --release <text>        The release, such as v0.3.0.
       --depends-on <a,b,...>  Tickets that must be done first. Separate them with commas.
       --due <text>            The due date, YYYY-MM-DD.
-  -d, --description <text>    What the work is and why, in Markdown.
+  -d, --description <text>    What the work is and why, in Markdown. With a template, it replaces the template's opening text and keeps its sections.
       --criteria <text>       Acceptance criteria, one sentence each. Repeat the flag for each one.
 
 Examples
   clara add "Send sign-in links by email"
   clara add Fix the flaky upload test -t bug -p p1 -l ci,tests
   clara add "Expire links" --depends-on 12 --points 2
+  clara add "Upload fails on large files" --template bug -p p0
 
 Every command also takes --json, --as, --quiet, --no-color and -C.

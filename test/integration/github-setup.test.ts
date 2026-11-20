@@ -63,7 +63,7 @@ describe('clara github setup', () => {
     expect(s.git('status', '--porcelain', '--', '.github')).toContain('?? .github/');
   });
 
-  it('writes each workflow named, all five with all, for the branch the board names', async () => {
+  it('writes each workflow named, all six with all, for the branch the board names', async () => {
     const s = await board();
     await s.ok(['config', 'conductor.base_branch', 'trunk']);
     const result = await s.clara(['github', 'setup', 'all', '--json']);
@@ -76,6 +76,7 @@ describe('clara github setup', () => {
     expect(report.written.map((each) => each.name)).toEqual([
       'validate',
       'sync',
+      'routines',
       'work',
       'publish',
       'digest',
@@ -149,7 +150,7 @@ describe('clara github setup', () => {
     const result = await s.clara(['github', 'setup', 'deploy', '--json']);
     expect(result.code).not.toBe(0);
     expect(JSON.parse(result.err).error.code).toBe('INVALID_INPUT');
-    expect(result.err).toContain('validate, sync, work, publish, digest');
+    expect(result.err).toContain('validate, sync, routines, work, publish, digest');
   });
 
   it('is for a person, not an agent', async () => {
