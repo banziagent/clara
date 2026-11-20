@@ -218,7 +218,7 @@ describe('clara export --static', () => {
     const noStatic = await s.clara(['export', '--out', 'site', '--json'], { webBuild: build });
     expect(JSON.parse(noStatic.err).error).toMatchObject({
       code: 'INVALID_INPUT',
-      hint: 'Run `clara export --static --out site`.',
+      hint: 'Run `clara export --static --out site`, or `clara export --format csv`.',
     });
     const noOut = await s.clara(['export', '--static', '--json'], { webBuild: build });
     expect(JSON.parse(noOut.err).error.code).toBe('INVALID_INPUT');

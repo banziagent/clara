@@ -3,15 +3,26 @@
  * change. The web app's own build, copied into a folder of the repository, with a snapshot of
  * the board written into its page. Every reading the page shows is taken now, through the same
  * operations the server runs, so the site shows what `clara serve` would have shown.
+ *
+ * `clara export --format json|csv|md` (D14): the tickets a query finds, as a file for other
+ * tools, printed or written to a file in the repository. `library/export/tickets.ts` writes
+ * each format.
  */
 import { cp, mkdir, readdir, readFile, rm } from 'node:fs/promises';
-import { join, relative, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fail } from '../library/errors.js';
 import { type Ask, SNAPSHOT_ELEMENT, takeSnapshot } from '../library/export/snapshot.js';
 import { staticPage } from '../library/export/static.js';
+import {
+  EXPORT_FORMATS,
+  type ExportFormat,
+  ticketsCsv,
+  ticketsJson,
+  ticketsMarkdown,
+} from '../library/export/tickets.js';
 import { boardCommitted, headCommit } from '../library/git/repo.js';
 import { loadLog } from '../library/log/log.js';
-import type { Config } from '../library/model/types.js';
+import type { Config, Ticket } from '../library/model/types.js';
 import { execute, type Session } from '../library/ops/engine.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { VERSION } from '../library/version.js';
@@ -175,12 +186,122 @@ export async function writeStaticBoard(context: Context, out: string): Promise<S
   };
 }
 
+const FORMAT_NAMES: Record<ExportFormat, string> = { json: 'JSON', csv: 'CSV', md: 'Markdown' };
+
+/**
+ * Where `--out` points for a file of tickets: a file inside the repository, because Clara
+ * writes nowhere else, and outside git's own folder and the board's. A link out of the
+ * repository counts as outside it.
+ */
+async function outFile(context: Context, out: string): Promise<string> {
+  const root = context.place.root;
+  const path = resolve(context.io.cwd, out);
+  const inside = relative(root, path);
+  if (inside === '') {
+    throw fail(
+      'INVALID_PATH',
+      `${out} is the repository itself.`,
+      'Name a file, such as tickets.csv.',
+    );
+  }
+  if (!within(path, root) || !(await insideRoot(path, root))) {
+    throw fail(
+      'INVALID_PATH',
+      `${out} is outside the repository at ${root}.`,
+      'Write the tickets to a file inside the repository, such as tickets.csv, or leave out --out to print them.',
+    );
+  }
+  const first = inside.split(/[\\/]/)[0];
+  if (first === '.git' || first === '.clara') {
+    throw fail(
+      'INVALID_PATH',
+      `${out} is inside ${first}, which is not Clara's to write an export into.`,
+      'Choose a file outside it, such as tickets.csv.',
+    );
+  }
+  return path;
+}
+
+/** The tickets `query` finds, in `format`, printed or written to `--out`. */
+async function exportTickets(
+  context: Context,
+  format: ExportFormat,
+  input: Record<string, unknown>,
+): Promise<number> {
+  const out =
+    typeof input.out === 'string' && input.out.trim() !== ''
+      ? await outFile(context, input.out)
+      : undefined;
+  const query = typeof input.query === 'string' ? input.query : '';
+  const archived = input.archived === true;
+  const list = findOperation('ticket.list') as AnyOperation;
+  const { tickets } = (await context.call<{ tickets: Ticket[] }>(list, { query, archived })).value;
+  let text: string;
+  if (format === 'json') text = ticketsJson(tickets);
+  else if (format === 'csv') text = ticketsCsv(tickets);
+  else {
+    const get = findOperation('config.get') as AnyOperation;
+    const { config } = (await context.call<{ config: Config }>(get, {})).value;
+    const at = context.session().env.clock.now().toISOString();
+    text = ticketsMarkdown({ name: config.name, at, tickets });
+  }
+  if (out === undefined) {
+    if (context.globals.json) {
+      context.json({ format, tickets: tickets.length, content: text });
+      return 0;
+    }
+    // The file itself, as it is, so a redirect or a pipe gets it whole.
+    context.io.stdout(text);
+    return 0;
+  }
+  // A folder on the way that links out of the repository was refused above, and the file
+  // itself is written only as a plain file, never through a link.
+  await mkdir(dirname(out), { recursive: true });
+  await writePlain(out, text, input.out as string);
+  if (context.globals.json) {
+    context.json({ file: out, format, tickets: tickets.length });
+    return 0;
+  }
+  if (!context.globals.quiet) {
+    const where = slashed(relative(context.io.cwd, out) || out);
+    context.out([
+      `Wrote ${plural(tickets.length, 'ticket')} to ${where} as ${FORMAT_NAMES[format]}.`,
+    ]);
+  }
+  return 0;
+}
+
 export const exportBoard: Custom = async (context, input) => {
+  const format = input.format as ExportFormat | undefined;
+  if (input.static === true && format !== undefined) {
+    throw fail(
+      'INVALID_INPUT',
+      'clara export takes --static or --format, not both: one writes a website, the other a file of tickets.',
+      'Run `clara export --static --out site` for the website, or `clara export --format csv` for the tickets.',
+    );
+  }
+  if (format !== undefined) {
+    if (!EXPORT_FORMATS.includes(format)) {
+      throw fail(
+        'INVALID_INPUT',
+        `${String(format)} is not a format clara export writes.`,
+        `Choose one of ${EXPORT_FORMATS.join(', ')}.`,
+      );
+    }
+    return exportTickets(context, format, input);
+  }
   if (input.static !== true) {
     throw fail(
       'INVALID_INPUT',
-      'clara export writes the board as a static website, and needs --static to say so.',
-      'Run `clara export --static --out site`.',
+      'clara export needs --static to write the board as a website, or --format to write its tickets as a file.',
+      'Run `clara export --static --out site`, or `clara export --format csv`.',
+    );
+  }
+  if ((typeof input.query === 'string' && input.query.trim() !== '') || input.archived === true) {
+    throw fail(
+      'INVALID_INPUT',
+      'clara export --static writes the whole board, so it takes no query.',
+      'Leave out the query, or use --format to export the tickets it finds.',
     );
   }
   if (typeof input.out !== 'string' || input.out.trim() === '') {
