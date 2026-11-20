@@ -42,6 +42,7 @@ RELEASE_STATUSES
 REVIEW_MODES
 RUNTIMES
 RUN_EVENTS_PAGE
+SCAN_MAX
 SPRINTS_DIR
 SPRINT_STATUSES
 STATUSES
@@ -67,6 +68,7 @@ attachmentAdd
 boardAt
 boardGet
 boardImport
+boardScan
 cardOf
 closest
 compareCards
