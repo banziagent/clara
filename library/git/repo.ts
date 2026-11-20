@@ -108,3 +108,15 @@ export function commitFolders(cwd: string, branch: string): string[] | undefined
   }
   return [...new Set([gitDir, join(shared, 'objects'), ref, log])];
 }
+
+/**
+ * The files git tracks in the folder `cwd` and below, or in `paths` there, by their paths from
+ * `cwd` with `/`, as git writes them. The paths are read as written, never as patterns. Files
+ * git ignores or does not track yet are not listed. Returns nothing when `cwd` is not in a
+ * repository, or git refuses a path, as it does one outside the repository.
+ */
+export function trackedFiles(cwd: string, paths: readonly string[] = []): string[] | undefined {
+  const out = git(cwd, ['--literal-pathspecs', 'ls-files', '-z', '--cached', '--', ...paths]);
+  if (out === undefined) return undefined;
+  return [...new Set(out.split('\0').filter((path) => path !== ''))];
+}

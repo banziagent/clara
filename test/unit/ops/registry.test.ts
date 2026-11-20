@@ -16,6 +16,7 @@ import { findOperation, OPERATIONS, operationsFor } from '../../../library/ops/r
 import * as routines from '../../../library/ops/routines.js';
 import * as runReads from '../../../library/ops/run-reads.js';
 import * as runs from '../../../library/ops/runs.js';
+import * as scan from '../../../library/ops/scan.js';
 import * as sprints from '../../../library/ops/sprints.js';
 import * as sync from '../../../library/ops/sync.js';
 import * as templates from '../../../library/ops/templates.js';
@@ -43,6 +44,7 @@ describe('the operations registry', () => {
       runs,
       routines,
       importer,
+      scan,
       sprints,
       sync,
       templates,

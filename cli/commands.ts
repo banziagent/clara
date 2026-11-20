@@ -724,6 +724,17 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara plan list', 'clara plan list --status review'],
   },
   {
+    name: 'scan',
+    group: 'Planning',
+    summary: 'Propose a ticket for each TODO and FIXME comment in the code',
+    description:
+      "Reads the files git tracks, or those in the files and folders named, and proposes a ticket for each comment whose first word is TODO or FIXME: `//`, `#`, `/* */`, `<!-- -->` and `--` comments, as the file's language writes them. Nothing reaches the board until --apply: then each becomes a ticket in the backlog, a bug for a FIXME and a task for a TODO, titled with the comment's words and with its file and line in the description. Each ticket remembers its comment by the file and the comment's words, not the line, so scanning again proposes only comments that are new, and a comment whose ticket was archived is never proposed again. Files git ignores or does not track, links, the board's folder, binary files and files over 1 MB are not read. A TODO written inside a string in the code is found too, so read the proposal before applying it.",
+    args: [{ key: 'paths', rest: true, optional: true }],
+    uses: ['board.scan'],
+    flags: [{ key: 'apply', kind: 'switch', description: 'Make the proposed tickets.' }],
+    examples: ['clara scan', 'clara scan src lib', 'clara scan --apply', 'clara scan --json'],
+  },
+  {
     name: 'docs list',
     group: 'Planning',
     op: 'knowledge.list',
@@ -1274,9 +1285,9 @@ export const COMMANDS: readonly CommandSpec[] = [
   {
     name: 'export',
     group: 'Git',
-    summary: 'Write the board as a read-only website for GitHub Pages or any static host',
+    summary: 'Write the board as a read-only website, or its tickets as JSON, CSV or Markdown',
     description:
-      "With --static, writes a website of the board into a folder of the repository: Clara's web app, with a snapshot of the board written into its page. It shows the board, backlog, sprint, graph, activity, docs and insights as they stand now, with filters, ticket timelines and the replay, and nothing on it can be changed. The page asks nothing of the network and carries its own content security policy, so any static host can serve the folder as it is. It names the commit the board was at when the board is committed, and says when it is not. Only what the repository holds goes on the page, never what .clara/.local keeps on this machine, such as runs, plans and undo history. The folder must be new or empty, or hold a board exported before: then its page and scripts are replaced, and its other files, such as a CNAME, are kept.",
+      "With --static, writes a website of the board into a folder of the repository: Clara's web app, with a snapshot of the board written into its page. It shows the board, backlog, sprint, graph, activity, docs and insights as they stand now, with filters, ticket timelines and the replay, and nothing on it can be changed. The page asks nothing of the network and carries its own content security policy, so any static host can serve the folder as it is. It names the commit the board was at when the board is committed, and says when it is not. Only what the repository holds goes on the page, never what .clara/.local keeps on this machine, such as runs, plans and undo history. The folder must be new or empty, or hold a board exported before: then its page and scripts are replaced, and its other files, such as a CNAME, are kept. With --format instead, prints the tickets a query finds, the same query `clara list` takes, or writes them to the file --out names inside the repository. `json` is an array of tickets with every field, as `clara list --json` gives them. `csv` has a header row and these columns, in this order: id, title, status, type, priority, assignee, points, labels (joined with `;`), sprint, epic, due, created, updated. A cell that starts with `=`, `+`, `-` or `@`, which a spreadsheet would run as a formula, is written after a `'`, so it shows as text. `md` is a report with a table for each status. --static and --format cannot be given together.",
     uses: [
       'board.get',
       'ticket.list',
@@ -1290,15 +1301,34 @@ export const COMMANDS: readonly CommandSpec[] = [
       'knowledge.pages',
       'knowledge.page',
     ],
+    args: [{ key: 'query', rest: true, optional: true }],
     flags: [
       { key: 'static', kind: 'switch', description: 'Write the board as a static website.' },
       {
+        key: 'format',
+        kind: 'text',
+        description: 'Write the tickets the query finds in this format instead.',
+        choices: ['json', 'csv', 'md'],
+      },
+      {
+        key: 'archived',
+        kind: 'switch',
+        description: 'With --format, export archived tickets as well as live ones.',
+      },
+      {
         key: 'out',
         kind: 'text',
-        description: 'The folder to write it into, inside the repository, such as site.',
+        description:
+          'The folder to write the website into, or with --format the file to write, inside the repository.',
       },
     ],
-    examples: ['clara export --static --out site', 'clara export --static --out site --json'],
+    examples: [
+      'clara export --static --out site',
+      'clara export --static --out site --json',
+      'clara export --format csv --out tickets.csv',
+      'clara export --format md status:done sprint:3 > sprint-3.md',
+      'clara export --format json "type:bug or label:urgent"',
+    ],
   },
   {
     name: 'github setup',

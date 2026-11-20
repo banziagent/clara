@@ -1220,6 +1220,7 @@ const exportBoard: Custom = async (context, input) =>
   (await import('./export.js')).exportBoard(context, input);
 const importBoard: Custom = async (context, input) =>
   (await import('./import.js')).importBoard(context, input);
+const scan: Custom = async (context, input) => (await import('./scan.js')).scan(context, input);
 const hooksInstall: Custom = async (context, input) =>
   (await import('./hooks.js')).hooksInstall(context, input);
 const hooksRemove: Custom = async (context, input) =>
@@ -1358,6 +1359,7 @@ export const CUSTOM: Record<string, Custom> = {
   badge,
   export: exportBoard,
   import: importBoard,
+  scan,
   'github setup': githubSetup,
   'github action': githubAction,
   setup,
