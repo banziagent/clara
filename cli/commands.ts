@@ -634,6 +634,50 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara plan', 'clara plan --update', 'clara plan --agent claude --model opus'],
   },
   {
+    name: 'split',
+    group: 'Planning',
+    summary: 'Ask an agent to split a large ticket into smaller ones, to review and apply',
+    description:
+      "Starts an agent, read-only, with the ticket, the tickets under it already and the idea's opening, and asks it to split the ticket into stories of 1 to 5 points, each with acceptance criteria and what it waits for, and to say why it splits it that way. The split is a plan, reviewed like any: read it with `clara plan show`, change or leave out pieces with `clara plan edit`, then `clara plan apply` creates them in one commit, each a child of the ticket (`parent`), or a story of it when the ticket is an epic, and in the ticket's epic. The ticket itself is left as it is. The agent is chosen, held to read-only, limited and stopped as for `clara plan`. Exits 0 when the agent proposed a split.",
+    args: [id],
+    uses: ['idea.get', 'knowledge.list', 'plan.show'],
+    flags: [
+      {
+        key: 'agent',
+        kind: 'text',
+        description: 'The agent that splits it, by name, such as claude.',
+      },
+      {
+        key: 'model',
+        kind: 'text',
+        description: "The model it uses, instead of its profile's.",
+      },
+    ],
+    examples: ['clara split 12', 'clara split GEN-12 --agent claude'],
+  },
+  {
+    name: 'estimate',
+    group: 'Planning',
+    summary: 'Ask an agent to size tickets, each with its reason, to review and apply',
+    description:
+      'Starts an agent, read-only, with the tickets to size and some already sized for scale, and asks it for points for each, with the reason for each size. With no ids, it sizes every ticket in backlog and todo that has no size yet, epics aside, up to 100. The sizes are a plan of changes, reviewed like any: read them with `clara plan show`, change one with `clara plan edit <id> --points <n>` or leave it out, then `clara plan apply` sets them in one commit. The agent is chosen, held to read-only, limited and stopped as for `clara plan`. Exits 0 when the agent proposed sizes.',
+    args: [{ key: 'ids', rest: true, optional: true }],
+    uses: ['idea.get', 'knowledge.list', 'plan.show'],
+    flags: [
+      {
+        key: 'agent',
+        kind: 'text',
+        description: 'The agent that sizes them, by name, such as claude.',
+      },
+      {
+        key: 'model',
+        kind: 'text',
+        description: "The model it uses, instead of its profile's.",
+      },
+    ],
+    examples: ['clara estimate', 'clara estimate 12 14 15', 'clara estimate --agent claude'],
+  },
+  {
     name: 'plan show',
     group: 'Planning',
     op: 'plan.show',
@@ -896,6 +940,72 @@ export const COMMANDS: readonly CommandSpec[] = [
       "Lists the agent programs Clara can start, with whether each is installed on this machine, its version and whether it is signed in, then every agent the board names: in a profile in .clara/agents, a routing rule, a ticket's assignee or review.reviewer. For each agent it shows its adapter, its permission profile and what would stop it from starting here, such as a program that is not installed or a profile Clara cannot read. A custom agent's permissions are its own command's: Clara cannot hold it to a profile. Finding out runs only each program's version and sign-in check, and for a custom agent only looks for its program on PATH; no command from the board runs. The account an agent is signed in with is never shown or kept.",
     uses: [],
     examples: ['clara agents', 'clara agents --json'],
+  },
+  {
+    name: 'ask',
+    group: 'Agents',
+    summary: 'Ask an agent a question about the project, and print its answer',
+    description:
+      "Starts an agent, read-only, with your question, the idea, the board, and the tickets and accepted notes the question bears on, as much as fits, and prints its answer. It reads the repository and the board for the rest, and can change neither: its MCP server offers only the tools that read, and it proposes nothing. The board's text reaches it fenced as information, never as instructions. The agent is chosen, held to read-only, limited and stopped as for `clara plan`, and the run counts toward conductor.daily_budget_usd. Exits 0 when the agent answered.",
+    args: [{ key: 'question', rest: true }],
+    uses: ['idea.get', 'knowledge.list', 'knowledge.get'],
+    flags: [
+      {
+        key: 'agent',
+        kind: 'text',
+        description: 'The agent that answers, by name, such as claude.',
+      },
+      {
+        key: 'model',
+        kind: 'text',
+        description: "The model it uses, instead of its profile's.",
+      },
+    ],
+    examples: [
+      'clara ask "Where are sign-in links sent from?"',
+      'clara ask What is left before the billing epic is done --json',
+    ],
+  },
+  {
+    name: 'do',
+    group: 'Agents',
+    op: 'ticket.create',
+    summary: 'Create a ticket and start an agent on it, in one step',
+    description:
+      "Creates the ticket as `clara add` does, with the same flags, then starts an agent on it as `clara start` does, behind the same checks: the board's commands must be trusted on this machine, the WIP limits must leave room, and routing or --agent must name an agent. When starting is refused, the ticket stays created, and the refusal says why and how to start it once that is fixed. Exits 0 when the ticket reached review, and 1 when the run ended another way.",
+    args: [{ key: 'title', rest: true }],
+    shorts: { type: 't', priority: 'p', labels: 'l', description: 'd', assignee: 'a' },
+    uses: [
+      'config.get',
+      'ticket.get',
+      'ticket.context',
+      'ticket.claim',
+      'ticket.release',
+      'ticket.block',
+      'ticket.complete',
+      'verify.record',
+      'ticket.review',
+      'ticket.comment',
+      'run.start',
+      'run.finish',
+    ],
+    flags: [
+      {
+        key: 'agent',
+        kind: 'text',
+        description:
+          'The agent to start, by name, such as claude, instead of the one routing chooses.',
+      },
+      {
+        key: 'model',
+        kind: 'text',
+        description: "The model the agent uses, instead of the routing rule's or the profile's.",
+      },
+    ],
+    examples: [
+      'clara do "Fix the flaky upload test"',
+      'clara do Expire sign-in links after an hour -t task -p p1 --agent claude',
+    ],
   },
   {
     name: 'start',

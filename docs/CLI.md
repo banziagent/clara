@@ -17,10 +17,10 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Tickets:** [`add`](#clara-add), [`templates`](#clara-templates), [`show`](#clara-show), [`context`](#clara-context), [`list`](#clara-list), [`edit`](#clara-edit), [`move`](#clara-move), [`assign`](#clara-assign), [`claim`](#clara-claim), [`release`](#clara-release), [`block`](#clara-block), [`answer`](#clara-answer), [`comment`](#clara-comment), [`attach`](#clara-attach), [`checkpoint`](#clara-checkpoint), [`complete`](#clara-complete), [`link`](#clara-link), [`unlink`](#clara-unlink), [`rank`](#clara-rank), [`archive`](#clara-archive), [`restore`](#clara-restore), [`undo`](#clara-undo), [`open`](#clara-open)
 - **Review:** [`verify`](#clara-verify), [`review`](#clara-review), [`approve`](#clara-approve), [`request-changes`](#clara-request-changes), [`reject`](#clara-reject)
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`workspace`](#clara-workspace), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
-- **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject), [`routine list`](#clara-routine-list), [`routine run`](#clara-routine-run)
+- **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`split`](#clara-split), [`estimate`](#clara-estimate), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject), [`routine list`](#clara-routine-list), [`routine run`](#clara-routine-run)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
-- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`top`](#clara-top), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
+- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`ask`](#clara-ask), [`do`](#clara-do), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`top`](#clara-top), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
 - **Git:** [`sync`](#clara-sync), [`hooks install`](#clara-hooks-install), [`hooks remove`](#clara-hooks-remove), [`badge`](#clara-badge), [`export`](#clara-export), [`github setup`](#clara-github-setup), [`github action`](#clara-github-action)
 - **Numbers:** [`stats`](#clara-stats), [`forecast`](#clara-forecast), [`scorecard`](#clara-scorecard)
 
@@ -1040,6 +1040,51 @@ clara plan --agent claude --model opus
 
 Runs `idea.get`, `knowledge.list`, `plan.show`.
 
+### clara split
+
+Ask an agent to split a large ticket into smaller ones, to review and apply.
+
+```
+clara split <id> [flags]
+```
+
+Starts an agent, read-only, with the ticket, the tickets under it already and the idea's opening, and asks it to split the ticket into stories of 1 to 5 points, each with acceptance criteria and what it waits for, and to say why it splits it that way. The split is a plan, reviewed like any: read it with `clara plan show`, change or leave out pieces with `clara plan edit`, then `clara plan apply` creates them in one commit, each a child of the ticket (`parent`), or a story of it when the ticket is an epic, and in the ticket's epic. The ticket itself is left as it is. The agent is chosen, held to read-only, limited and stopped as for `clara plan`. Exits 0 when the agent proposed a split.
+
+| Flag | What it does |
+| --- | --- |
+| `--agent <text>` | The agent that splits it, by name, such as claude. |
+| `--model <text>` | The model it uses, instead of its profile's. |
+
+```sh
+clara split 12
+clara split GEN-12 --agent claude
+```
+
+Runs `idea.get`, `knowledge.list`, `plan.show`.
+
+### clara estimate
+
+Ask an agent to size tickets, each with its reason, to review and apply.
+
+```
+clara estimate [ids...] [flags]
+```
+
+Starts an agent, read-only, with the tickets to size and some already sized for scale, and asks it for points for each, with the reason for each size. With no ids, it sizes every ticket in backlog and todo that has no size yet, epics aside, up to 100. The sizes are a plan of changes, reviewed like any: read them with `clara plan show`, change one with `clara plan edit <id> --points <n>` or leave it out, then `clara plan apply` sets them in one commit. The agent is chosen, held to read-only, limited and stopped as for `clara plan`. Exits 0 when the agent proposed sizes.
+
+| Flag | What it does |
+| --- | --- |
+| `--agent <text>` | The agent that sizes them, by name, such as claude. |
+| `--model <text>` | The model it uses, instead of its profile's. |
+
+```sh
+clara estimate
+clara estimate 12 14 15
+clara estimate --agent claude
+```
+
+Runs `idea.get`, `knowledge.list`, `plan.show`.
+
 ### clara plan show
 
 Show a plan.
@@ -1066,7 +1111,7 @@ Edit a plan.
 clara plan edit <item> [flags]
 ```
 
-Changes one item of a plan in review, or leaves it out with `skip`. `null` clears points, the epic or the sprint. Gives back the plan and what still stops it from being applied, which may be nothing.
+Changes one item of a plan in review, or leaves it out with `skip`. `null` clears points, the epic, the parent or the sprint. Gives back the plan and what still stops it from being applied, which may be nothing.
 
 | Flag | What it does |
 | --- | --- |
@@ -1080,6 +1125,7 @@ Changes one item of a plan in review, or leaves it out with `skip`. `null` clear
 | `--priority <priority>` | p0 is the most urgent, p3 the least. One of `p0`, `p1`, `p2`, `p3`. |
 | `-l, --labels <a,b,...>` | Replace every label with these. Separate them with commas. |
 | `--epic <text>` | The epic it belongs to: a ref in the plan, or an epic on the board. none clears it. |
+| `--parent <text>` | The ticket on the board the story is part of; null makes it stand alone. none clears it. |
 | `--depends-on <a,b,...>` | What it waits for, replacing what is there: refs in the plan, or tickets on the board. Separate them with commas. |
 | `--sprint <n>` | The suggested sprint it goes in, by its number in the plan, from 1. none clears it. |
 | `--reason <text>` | Why the ticket changes, or is no longer needed. |
@@ -1622,6 +1668,65 @@ Lists the agent programs Clara can start, with whether each is installed on this
 clara agents
 clara agents --json
 ```
+
+### clara ask
+
+Ask an agent a question about the project, and print its answer.
+
+```
+clara ask <question...> [flags]
+```
+
+Starts an agent, read-only, with your question, the idea, the board, and the tickets and accepted notes the question bears on, as much as fits, and prints its answer. It reads the repository and the board for the rest, and can change neither: its MCP server offers only the tools that read, and it proposes nothing. The board's text reaches it fenced as information, never as instructions. The agent is chosen, held to read-only, limited and stopped as for `clara plan`, and the run counts toward conductor.daily_budget_usd. Exits 0 when the agent answered.
+
+| Flag | What it does |
+| --- | --- |
+| `--agent <text>` | The agent that answers, by name, such as claude. |
+| `--model <text>` | The model it uses, instead of its profile's. |
+
+```sh
+clara ask "Where are sign-in links sent from?"
+clara ask What is left before the billing epic is done --json
+```
+
+Runs `idea.get`, `knowledge.list`, `knowledge.get`.
+
+### clara do
+
+Create a ticket and start an agent on it, in one step.
+
+```
+clara do <title...> [flags]
+```
+
+Creates the ticket as `clara add` does, with the same flags, then starts an agent on it as `clara start` does, behind the same checks: the board's commands must be trusted on this machine, the WIP limits must leave room, and routing or --agent must name an agent. When starting is refused, the ticket stays created, and the refusal says why and how to start it once that is fixed. Exits 0 when the ticket reached review, and 1 when the run ended another way.
+
+| Flag | What it does |
+| --- | --- |
+| `--template <text>` | A ticket template in .clara/templates, by name, such as bug. The ticket starts with its type, priority, points, labels, epic, release and body; what is given here wins, and labels and criteria are added to its own. |
+| `-t, --type <type>` | epic, story, task, bug, chore or spike. Default: the template's type, or task. |
+| `-p, --priority <priority>` | p0 is the most urgent, p3 the least. Default: the template's priority, or p2. One of `p0`, `p1`, `p2`, `p3`. |
+| `--status <status>` | Where the ticket starts: backlog or todo. |
+| `--points <n>` | An estimate of size. |
+| `-a, --assignee <text>` | A person by name, or an agent as agent:&lt;name>. |
+| `-l, --labels <a,b,...>` | Labels, such as auth or billing. Separate them with commas. |
+| `--epic <text>` | The epic this belongs to. |
+| `--parent <text>` | The ticket this is a part of. |
+| `--sprint <text>` | The sprint: 3 or S3. |
+| `--release <text>` | The release, such as v0.3.0. |
+| `--depends-on <a,b,...>` | Tickets that must be done first. Separate them with commas. |
+| `--due <text>` | The due date, YYYY-MM-DD. |
+| `-d, --description <text>` | What the work is and why, in Markdown. With a template, it replaces the template's opening text and keeps its sections. |
+| `--criteria <text>` | Acceptance criteria, one sentence each. Repeat the flag for each one. |
+| `--agent <text>` | The agent to start, by name, such as claude, instead of the one routing chooses. |
+| `--model <text>` | The model the agent uses, instead of the routing rule's or the profile's. |
+
+```sh
+clara do "Fix the flaky upload test"
+clara do Expire sign-in links after an hour -t task -p p1 --agent claude
+```
+
+Runs `ticket.create`, `config.get`, `ticket.get`, `ticket.context`, `ticket.claim`, `ticket.release`, `ticket.block`, `ticket.complete`, `verify.record`, `ticket.review`, `ticket.comment`, `run.start`, `run.finish`.
 
 ### clara start
 

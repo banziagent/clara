@@ -91,7 +91,10 @@ export function sprintName(plan: Plan, sprint: number | undefined): string | und
   return plan.sprints[sprint - 1]?.name ?? `Sprint ${sprint}`;
 }
 
-/** The facts of a story beside its title: what it is, its size, its sprint, what it waits for. */
+/**
+ * The facts of a story beside its title: what it is, its size, its sprint, the ticket it is
+ * part of (from `clara split`), what it waits for.
+ */
 export function storyFacts(plan: Plan, story: PlanStory): string[] {
   const facts: string[] = [];
   if (story.type !== 'story') facts.push(story.type);
@@ -99,6 +102,7 @@ export function storyFacts(plan: Plan, story: PlanStory): string[] {
   if (story.priority !== 'p2') facts.push(story.priority.toUpperCase());
   const sprint = sprintName(plan, story.sprint);
   if (sprint !== undefined) facts.push(sprint);
+  if (story.parent !== undefined) facts.push(`part of ${story.parent.toUpperCase()}`);
   if (story.depends_on.length > 0) facts.push(`waits for ${story.depends_on.join(', ')}`);
   if (story.criteria.length > 0) facts.push(plural(story.criteria.length, 'criterion', 'criteria'));
   return facts;

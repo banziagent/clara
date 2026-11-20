@@ -7,6 +7,8 @@
  * a story can sit under an epic, and wait for another story, before either exists. Anywhere a
  * ref goes, a ticket already on the board may go instead. A plan may also change tickets on
  * the board and name ones the idea no longer needs, which is what `clara plan --update` asks.
+ * `clara split` proposes stories that are part of a ticket on the board (`parent`), and
+ * `clara estimate` proposes only changes that size tickets, each with its reason.
  *
  * A person edits a plan before applying it: any item can be left out (`skip`), and each
  * field can be changed. `planProblems` says what stops a plan from being applied, so the same
@@ -99,6 +101,11 @@ export const planStorySchema = z.strictObject({
   labels: labelsSchema,
   /** The epic it belongs to: a ref of this plan, or an epic on the board. */
   epic: pointerSchema.optional(),
+  /**
+   * The ticket on the board it is part of, as `clara split` proposes: the story becomes a child
+   * of that ticket. Only a ticket on the board, never a ref, since a story has no children.
+   */
+  parent: pointerSchema.optional(),
   /** What it waits for: refs of this plan's stories, or tickets on the board. */
   depends_on: z.array(pointerSchema).max(50).default([]),
   /** The suggested sprint it goes in, counting from 1. */
@@ -272,6 +279,20 @@ export function planProblems(plan: PlanContent, board: PlanBoard): string[] {
         } else if (archiving.has(epic.ticket.id)) {
           say(`${story.ref} is under ${epic.ticket.id}, which the plan marks obsolete.`);
         }
+      }
+    }
+    if (story.parent !== undefined) {
+      const parent = resolve(plan, board, story.parent);
+      if (parent === undefined) {
+        say(`${story.ref} is part of ${story.parent}, which is not a ticket on the board.`);
+      } else if (parent.kind !== 'ticket') {
+        say(
+          `${story.ref} is part of ${story.parent}, which is in the plan; a story can be part of a ticket on the board only.`,
+        );
+      } else if (parent.archived) {
+        say(`${story.ref} is part of ${parent.ticket.id}, which is archived.`);
+      } else if (archiving.has(parent.ticket.id)) {
+        say(`${story.ref} is part of ${parent.ticket.id}, which the plan marks obsolete.`);
       }
     }
     if (story.sprint !== undefined && story.sprint > plan.sprints.length) {

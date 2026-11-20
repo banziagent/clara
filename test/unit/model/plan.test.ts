@@ -127,6 +127,27 @@ describe('planProblems', () => {
     ]);
   });
 
+  it('says what is wrong with the ticket a story from a split is part of', () => {
+    const p = plan({
+      epics: [{ ref: 'E1', title: 'Accounts' }],
+      stories: [
+        { ref: 'S1', title: 'One', parent: 'GEN-2' },
+        { ref: 'S2', title: 'Two', parent: 'GEN-9' },
+        { ref: 'S3', title: 'Three', parent: 'E1' },
+        { ref: 'S4', title: 'Four', parent: 'GEN-4' },
+        { ref: 'S5', title: 'Five', parent: '3' },
+      ],
+      obsolete: [{ id: 'GEN-3', reason: 'The idea signs in with links now.' }],
+    });
+    const archived = makeTicket({ id: 'GEN-4', title: 'Remember the device' });
+    expect(planProblems(p, board([SIGN_IN, SESSIONS, OLD, archived], ['GEN-4']))).toEqual([
+      'S2 is part of GEN-9, which is not a ticket on the board.',
+      'S3 is part of E1, which is in the plan; a story can be part of a ticket on the board only.',
+      'S4 is part of GEN-4, which is archived.',
+      'S5 is part of GEN-3, which the plan marks obsolete.',
+    ]);
+  });
+
   it('says what is wrong with what a story waits for', () => {
     const p = plan({
       epics: [{ ref: 'E1', title: 'Accounts' }],

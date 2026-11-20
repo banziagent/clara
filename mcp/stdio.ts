@@ -69,6 +69,7 @@ export async function serveMcp(options: StdioOptions): Promise<void> {
   const planRun = ULID.test(options.env.CLARA_PLAN_RUN ?? '')
     ? options.env.CLARA_PLAN_RUN
     : undefined;
+  const planPurpose = planRun === undefined ? undefined : options.env.CLARA_PLAN_PURPOSE;
   const ended = new Promise<void>((resolve) => {
     options.stdin.once('end', resolve);
     options.stdin.once('close', resolve);
@@ -80,6 +81,7 @@ export async function serveMcp(options: StdioOptions): Promise<void> {
         actor,
         run,
         planRun,
+        planPurpose,
         onBug: (error) =>
           options.warn(
             `clara mcp: a bug: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,

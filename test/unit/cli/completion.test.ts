@@ -50,10 +50,11 @@ describe('completeWords at the top level', () => {
       'answer',
       'approve',
       'archive',
+      'ask',
       'assign',
       'attach',
     ]);
-    expect(completeWords(['sp'])).toEqual(['sprint']);
+    expect(completeWords(['sp'])).toEqual(['split', 'sprint']);
     expect(completeWords(['zzz'])).toEqual([]);
   });
 
@@ -239,7 +240,7 @@ describe('completeWords for positionals', () => {
 describe('completeWords after help', () => {
   it('offers the first words of commands', () => {
     expect(completeWords(['help', ''])).toEqual(completeWords(['']));
-    expect(completeWords(['help', 'sp'])).toEqual(['sprint']);
+    expect(completeWords(['help', 'sp'])).toEqual(['split', 'sprint']);
     expect(completeWords(['--json', 'help', 'v'])).toEqual(['verify', 'view']);
   });
 

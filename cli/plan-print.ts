@@ -1,7 +1,7 @@
 /**
  * A plan as a person reviews it in the terminal (D10, D-120): what it builds, the suggested
  * sprints, then each epic with its stories as a tree, every story with its size, its sprint,
- * what it waits for and its criteria; then the changes to tickets on the board, the tickets it
+ * the ticket it is part of, what it waits for and its criteria; then the changes to tickets on the board, the tickets it
  * would archive, the risks and questions, what still stops it from being applied, and what to
  * do next. An agent wrote all of it: `out` shows it, and nothing here obeys it.
  */
@@ -39,6 +39,9 @@ function storyLines(p: Paint, shown: PlanShown, story: PlanStory, depth: string)
   const lines = [`${depth}${p.bold(story.ref)}  ${title}  ${p.dim(facts.join(' · '))}`];
   if (story.skip) return lines;
   const under = `${depth}    `;
+  if (story.parent !== undefined) {
+    lines.push(`${under}${p.dim('part of')} ${pointerName(shown, story.parent)}`);
+  }
   if (story.depends_on.length > 0) {
     lines.push(
       `${under}${p.dim('waits for')} ${story.depends_on.map((each) => pointerName(shown, each)).join(', ')}`,

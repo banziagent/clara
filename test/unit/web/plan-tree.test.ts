@@ -105,6 +105,13 @@ describe('the words beside each item', () => {
     expect(sprintName(PLAN, undefined)).toBeUndefined();
   });
 
+  it('says which ticket on the board a story from a split is part of', () => {
+    const split = plan({
+      stories: [{ ref: 'S1', title: 'Send the link', parent: 'pay-7', depends_on: ['S2'] }],
+    });
+    expect(storyFacts(split, nth(split.stories, 0))).toEqual(['part of PAY-7', 'waits for S2']);
+  });
+
   it('says what a change does to its ticket', () => {
     const changed = plan({
       changes: [

@@ -862,7 +862,7 @@ It takes an empty object, `{}`.
 
 ### plan.edit
 
-**Edit a plan.** Changes one item of a plan in review, or leaves it out with `skip`. `null` clears points, the epic or the sprint. Gives back the plan and what still stops it from being applied, which may be nothing.
+**Edit a plan.** Changes one item of a plan in review, or leaves it out with `skip`. `null` clears points, the epic, the parent or the sprint. Gives back the plan and what still stops it from being applied, which may be nothing.
 
 `POST /api/ops/plan.edit`. Changes the board. Only a person may call it, as the local server does.
 
@@ -879,6 +879,7 @@ It takes an empty object, `{}`.
 | `priority` | one of `p0`, `p1`, `p2`, `p3` |  | p0 is the most urgent, p3 the least. |
 | `labels` | list of strings; up to 20 |  | Replace every label with these. |
 | `epic` | string, up to 40 characters, or `null` |  | The epic it belongs to: a ref in the plan, or an epic on the board. |
+| `parent` | string, up to 40 characters, or `null` |  | The ticket on the board the story is part of; null makes it stand alone. |
 | `depends_on` | list of strings, up to 40 characters; up to 50 |  | What it waits for, replacing what is there: refs in the plan, or tickets on the board. |
 | `sprint` | whole number from 1 to 9007199254740991, or `null` |  | The suggested sprint it goes in, by its number in the plan, from 1. |
 | `reason` | string, up to 1000 characters |  | Why the ticket changes, or is no longer needed. |

@@ -52,12 +52,20 @@ export interface ClaraServerOptions {
    * nothing on the board, whatever its agent's own controls allow.
    */
   planRun?: string | undefined;
+  /**
+   * `CLARA_PLAN_PURPOSE`: what that plan run is for. A run that answers a question (`ask`)
+   * proposes nothing either, so its server offers only the tools that read.
+   */
+  planPurpose?: string | undefined;
 }
 
 /** The tools a plan run's server offers. */
 export const PLAN_RUN_TOOLS: readonly string[] = TOOLS.filter(
   (tool) => readsOnly(tool) || tool.name === 'clara_plan_propose',
 ).map((tool) => tool.name);
+
+/** The tools the server of a plan run that answers a question offers: only those that read. */
+export const ASK_RUN_TOOLS: readonly string[] = TOOLS.filter(readsOnly).map((tool) => tool.name);
 
 /** What the server tells every agent when it connects. */
 export const INSTRUCTIONS = [
@@ -247,7 +255,9 @@ export function createServer(options: ClaraServerOptions): McpServer {
   const run = options.run;
   const offered =
     options.planRun !== undefined
-      ? TOOLS.filter((tool) => PLAN_RUN_TOOLS.includes(tool.name))
+      ? TOOLS.filter((tool) =>
+          (options.planPurpose === 'ask' ? ASK_RUN_TOOLS : PLAN_RUN_TOOLS).includes(tool.name),
+        )
       : run === undefined
         ? TOOLS
         : [...TOOLS, ...RUN_TOOLS];
