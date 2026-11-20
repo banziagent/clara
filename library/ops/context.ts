@@ -134,8 +134,11 @@ export function cutText(text: string, limit: number): string {
   return `${text.slice(0, end).trimEnd()}${CUT}`;
 }
 
-/** Counts what the pack holds and remembers what it had to leave out. */
-class Budget {
+/**
+ * Counts what a pack holds and remembers what it had to leave out: a ticket's context here, and
+ * the project's context a `clara ask` run is given.
+ */
+export class Budget {
   used = 0;
   readonly omitted: string[] = [];
 

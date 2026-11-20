@@ -296,6 +296,7 @@ function shown(tx: Transaction, plan: Plan) {
   const pointers = [
     ...plan.stories.flatMap((story) => [
       ...(story.epic === undefined ? [] : [story.epic]),
+      ...(story.parent === undefined ? [] : [story.parent]),
       ...story.depends_on,
     ]),
     ...plan.changes.map((change) => change.id),
@@ -441,6 +442,7 @@ const EDIT_FIELDS = {
     'priority',
     'labels',
     'epic',
+    'parent',
     'depends_on',
     'sprint',
   ],
@@ -470,6 +472,14 @@ const editIn = z.strictObject({
   priority: z.enum(PRIORITIES).optional(),
   labels: z.array(labelSchema).max(20).optional(),
   epic: z.string().trim().min(1).max(40).nullable().optional(),
+  parent: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .nullable()
+    .optional()
+    .describe('The ticket on the board the story is part of; null makes it stand alone.'),
   depends_on: z.array(z.string().trim().min(1).max(40)).max(50).optional(),
   sprint: z.number().int().min(1).nullable().optional(),
   reason: z.string().trim().min(1).max(1000).optional(),
@@ -553,7 +563,7 @@ export const planEdit = defineOperation({
   name: 'plan.edit',
   title: 'Edit a plan',
   description:
-    'Changes one item of a plan in review, or leaves it out with `skip`. `null` clears points, the epic or the sprint. Gives back the plan and what still stops it from being applied, which may be nothing.',
+    'Changes one item of a plan in review, or leaves it out with `skip`. `null` clears points, the epic, the parent or the sprint. Gives back the plan and what still stops it from being applied, which may be nothing.',
   input: editIn,
   output: planShownOut,
   callers: PEOPLE,
@@ -710,6 +720,7 @@ export const planApply = defineOperation({
           depends_on: story.depends_on.map(idOf),
           ...(story.points !== undefined && { points: story.points }),
           ...(story.epic !== undefined && { epic: idOf(story.epic) }),
+          ...(story.parent !== undefined && { parent: idOf(story.parent) }),
           ...(sprint !== undefined && { sprint }),
         }),
       );

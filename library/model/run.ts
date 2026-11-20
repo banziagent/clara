@@ -178,11 +178,13 @@ export const liveKey = (ticket: string) => `live/${ticket}`;
 /**
  * How a plan run ended (D-120):
  * - `proposed`: the agent proposed a plan, which waits for a person.
- * - `none`: the agent ended without proposing one; its last words say why.
+ * - `answered`: the agent answered the question it was asked (`clara ask`).
+ * - `none`: the agent ended without proposing one, or without an answer; its last words say why.
  * - `failed`, `limit`, `stopped`, `crashed`: as for any run.
  */
 export const PLAN_RUN_OUTCOMES = [
   'proposed',
+  'answered',
   'none',
   'failed',
   'limit',
@@ -192,7 +194,16 @@ export const PLAN_RUN_OUTCOMES = [
 export type PlanRunOutcome = (typeof PLAN_RUN_OUTCOMES)[number];
 
 /**
- * A plan run: one read-only agent run in the repository that proposes a plan (`clara plan`).
+ * What a plan run is for: a plan from the idea (`clara plan`), a ticket split into smaller ones
+ * (`clara split`), sizes for tickets (`clara estimate`), each proposed as a plan, or an answer
+ * to a question about the project (`clara ask`), which proposes nothing.
+ */
+export const PLAN_RUN_PURPOSES = ['plan', 'split', 'estimate', 'ask'] as const;
+export type PlanRunPurpose = (typeof PLAN_RUN_PURPOSES)[number];
+
+/**
+ * A plan run: one read-only agent run in the repository that proposes a plan (`clara plan`,
+ * `clara split`, `clara estimate`) or answers a question (`clara ask`).
  * It works no ticket and has no branch or worktree, so it is a record of its own, in
  * `.clara/.local/plan-runs/<id>.json`; its events and output sit beside a run's, under
  * `runs/`. What it spends counts towards the day's ceiling with every other run's. The board
@@ -202,9 +213,11 @@ export type PlanRunOutcome = (typeof PLAN_RUN_OUTCOMES)[number];
 export const planRunSchema = z.strictObject({
   v: z.literal(1),
   id: z.string().regex(ULID, 'must be a ULID'),
-  purpose: z.literal('plan'),
+  purpose: z.enum(PLAN_RUN_PURPOSES),
   /** True for `clara plan --update`: the idea held against the tickets already there. */
   update: z.boolean(),
+  /** The tickets a split or an estimate is about. */
+  tickets: z.array(ticketIdSchema).max(100).optional(),
   agent: agentNameSchema,
   adapter: z.string().min(1).max(40),
   model: z.string().min(1).max(200).nullable(),

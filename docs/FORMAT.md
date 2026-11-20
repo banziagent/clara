@@ -110,7 +110,7 @@ the board.
 | `.local/storage/` | The disk storage's own files: `lock`, `lock.steal`, `journal.json`, `version` and `tmp/`. |
 | `.local/undo/<event id>.json` | One undo record per operation a person ran on this machine. |
 | `.local/runs/<run id>.json` | An agent run's record: its ticket, agent, branch, worktree, state, outcome, attempts, spend and limits (D-113). Beside it, `<run id>.events.jsonl` (its normalised events), `<run id>.log` (the agent's output, secrets hidden) and, while someone asks it to stop, `<run id>.stop`. A plan run's events and output sit here too. |
-| `.local/plan-runs/<run id>.json` | A plan run's record: the agent that `clara plan` asked for a plan, how it ended, what it spent, and the plan it proposed (D-120). |
+| `.local/plan-runs/<run id>.json` | A plan run's record: the agent that `clara plan` asked for a plan, how it ended, what it spent, and the plan it proposed (D-120). `purpose` says what the run was for: `plan`, `split` (`clara split`), `estimate` (`clara estimate`) or `ask` (`clara ask`); `tickets` lists the ticket a split run splits or the tickets an estimate run sizes. A run that answered a question ends `answered`, and keeps no answer: the answer is printed, and is in the run's log. |
 | `.local/live/<ticket id>` | The run working that ticket on this machine, so two never start at once; `live/plan` is the plan run going. |
 | `.local/asks/<run id>/<ask id>.json` | A question a guarded run asked before using a tool, and the answer a person gave (D-107). |
 | `.local/plans/<plan id>.json` | A plan an agent proposed, kept for a person to review, edit and apply (D-120). |
@@ -130,7 +130,10 @@ A plan file is pretty-printed JSON with `v: 1`, its `id` (a ULID), `status` (`re
 `changes`, `obsolete`, `risks` and `questions`. Epics and stories have refs of the plan's own
 (`E1`, `S1`) so that they can name each other before any is a ticket; a story's `epic` and
 `depends_on` take a ref or the id of a ticket on the board, and `sprint` is the number of one of
-the plan's `sprints`. Any item can carry `skip: true`, which leaves it out. Once applied,
+the plan's `sprints`. A story's `parent`, set by `clara split`, is the id of the ticket on the
+board it is part of: applied, it is the new ticket's `parent`. A split proposes stories with
+`parent` (or `epic`, when the ticket split is an epic); an estimate proposes only `changes`,
+each a ticket's `id`, its `points` and the `reason`. Any item can carry `skip: true`, which leaves it out. Once applied,
 `applied` records `ts`, `by`, `tickets` (each ref and the id it became) and `sprints`. The file
 is written after the board's commit, so the log decides: a plan with a `plan_applied` event
 that stands is applied, and one whose every `plan_applied` event was undone is in review again,
