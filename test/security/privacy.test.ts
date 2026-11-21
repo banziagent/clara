@@ -286,15 +286,20 @@ describe('what the source can reach (D15)', () => {
       'merge-tree',
       'merge',
       'remote',
+      // Which files git tracks, for `clara scan` (repo.ts).
+      'ls-files',
     ]);
     const worktree = text(join('library', 'git', 'worktree.ts'));
     const branch = text(join('library', 'git', 'branch.ts'));
     const named = (source: string) =>
       [...source.matchAll(/\bgit\(\s*root,\s*\[\s*'([a-z-]+)'/g)].map((match) => match[1]);
     const asked = [
-      ...[...text(join('library', 'git', 'repo.ts')).matchAll(/git\(cwd, \[\s*'([a-z-]+)'/g)].map(
-        (match) => match[1],
-      ),
+      // The command, after any of git's own options such as `--literal-pathspecs`.
+      ...[
+        ...text(join('library', 'git', 'repo.ts')).matchAll(
+          /git\(cwd, \[\s*(?:'--[a-z-]+',\s*)*'([a-z-]+)'/g,
+        ),
+      ].map((match) => match[1]),
       ...named(worktree),
       ...named(branch).filter((command) => command !== 'push'),
       ...[...text(join('cli', 'run.ts')).matchAll(/'git',\s*\[\s*'([a-z-]+)'/g)].map(
