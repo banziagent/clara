@@ -19,9 +19,12 @@ in their own git worktrees and hand their work in for review.
 npx clara-ipm demo
 ```
 
-`clara demo` makes a throwaway project in a temporary folder and runs three scripted agents
-on its board, with Clara's real work loop, worktrees, MCP server and merge. One agent asks a
-question and waits for you. Nothing touches your own repositories or settings.
+`clara demo` makes a throwaway project in a temporary folder and works its board with
+scripted agents and Clara's real work loop: each agent claims a ticket and works in a worktree
+of its own, one asks its lead a question, the checks fail once and pass on the second try, and
+each ticket reaches review and is merged. The board opens in your browser, labelled a
+simulation, until Ctrl-C. No keys, agent or model are needed, and nothing leaves your
+machine.
 
 To use it on your own repository (Node 22 or later):
 
@@ -33,6 +36,16 @@ npx clara serve          # the web board on 127.0.0.1
 ```
 
 The package is `clara-ipm`; the command it installs is `clara`.
+
+Until it is on npm, run it from a clone:
+
+```sh
+git clone https://github.com/sherwinvishesh/Clara.git && cd Clara
+npm ci && npm run build
+node dist/cli.js demo
+```
+
+In another repository, `node <path to Clara>/dist/cli.js init` and `serve` work the same way.
 
 ## The loop
 

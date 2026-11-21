@@ -34,8 +34,9 @@ Some details:
 - Optional: a hosted board where every read and write is a GitHub API call with the
   signed-in person's own token, and a GitHub Action.
 
-Claude Code is the agent I have tested against. The adapters for Codex, Cursor, Gemini CLI,
-OpenCode and Copilot CLI are built from their documentation and labelled experimental.
+Claude Code has started Clara's MCP server and listed its tools. Every agent adapter,
+Claude Code's included, has so far run only against a scripted stand-in, and is labelled
+experimental until it has run against the real program.
 
 `npx clara-ipm demo` runs three scripted agents on a throwaway board in a temporary folder.
 Apache-2.0. I'd like to hear where the loop breaks for you.

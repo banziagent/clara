@@ -287,6 +287,8 @@ is written by release-please from the commit history.
 - `clara scan [paths] [--apply]` (D-151): a TODO comment becomes a task and a FIXME a bug, in
   the backlog, never made twice.
 - `clara export --format json|csv|md [query] [--archived] [--out file]`.
+- Releases (D-152) come from release-please pull requests, and each push to main can publish a
+  `next` build; both wait for the `CLARA_PUBLISH` repository variable.
 
 ### Changed
 
@@ -354,3 +356,11 @@ is written by release-please from the commit history.
   key; the page now reloads with the new one.
 - The keyboard shortcuts list could not be scrolled with the keyboard once it was taller
   than the window; it now takes the focus.
+- `clara export` printed to a terminal skipped the terminal filter, so a control character in
+  a ticket's title reached the terminal. Markdown cells now drop C1 controls too.
+- A routine occurrence made on a laptop and by the Action at once left two tickets.
+  `clara doctor` names the later one, and `--fix` archives it while nobody has started it.
+- An imported id too long for a ticket's origin was cut, so importing again did not find it
+  and links to it did not resolve; it is now hashed. Imported tickets already in progress get
+  a start date.
+- The release workflow ran the browser tests without installing the browser.

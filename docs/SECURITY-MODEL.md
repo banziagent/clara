@@ -134,7 +134,7 @@ generated JSONC layouts, comments included, and reads every value back.
 the settings `--global` writes, from a repository that plants its own `clara` and registry,
 and shows the planted one never runs, while the plain command would run it.
 
-**Limit.** Until the owner holds the name `clara` on npm, a lookup by that name finds another
+**Limit.** Until the owner holds the name `clara-ipm` on npm, a lookup by that name finds another
 publisher's package (`docs/LAUNCH-CHECKLIST.md`, step 1).
 
 ## Commands
