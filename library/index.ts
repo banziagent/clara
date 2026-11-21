@@ -273,8 +273,8 @@ export type { AnyOperation } from './ops/registry.js';
 export { findOperation, OPERATIONS, operationsFor } from './ops/registry.js';
 export { routineList, routineRun } from './ops/routines.js';
 export { RUN_EVENTS_PAGE, runGet, runList } from './ops/run-reads.js';
-export { boardScan, SCAN_MAX } from './ops/scan.js';
 export { runFinish, runStart } from './ops/runs.js';
+export { boardScan, SCAN_MAX } from './ops/scan.js';
 export {
   releaseCreate,
   releaseList,
