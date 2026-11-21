@@ -202,6 +202,34 @@ describe('doctor.fix', () => {
     expect(await board.ticket(id)).toMatchObject({ status: 'in_progress', assignee: AGENT });
   });
 
+  it('archives the later of two tickets made for one routine occurrence, if nobody started it', async () => {
+    const board = await initialised();
+    const first = await board.create('Audit the dependencies');
+    const second = await board.create('Audit the dependencies');
+    const third = await board.create('Audit the dependencies');
+    for (const id of [first, second, third]) {
+      await handEdit(board, `tickets/${id}.md`, addField('origin: routine:audit/2026-11-16'));
+    }
+    await board.run(ticketClaim, AGENT, { id: third });
+
+    const before = await check(board);
+    expect(before.findings.filter((f) => f.code === 'routine_twice')).toMatchObject([
+      { ticket: second, fix: `Archives ${second}, the later copy.` },
+      { ticket: third },
+    ]);
+    expect(before.findings.find((f) => f.ticket === third)?.fix).toBeUndefined();
+    const { value } = await board.run(doctorFix, PERSON, {});
+    expect(value.fixed.filter((f) => f.code === 'routine_twice')).toMatchObject([
+      { ticket: second },
+    ]);
+    const loaded = await board.board();
+    expect(loaded.archived.has(second)).toBe(true);
+    expect(loaded.tickets.has(first)).toBe(true);
+    expect(loaded.tickets.has(third)).toBe(true);
+    expect(value.left.filter((f) => f.code === 'routine_twice')).toMatchObject([{ ticket: third }]);
+    await expectReplayAgrees(board);
+  });
+
   it('records a hand-edited status in the log, so history agrees with the files', async () => {
     const board = await initialised();
     const id = await board.create('Email links');

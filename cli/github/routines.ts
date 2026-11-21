@@ -1,9 +1,10 @@
 /**
  * The Action's `routines` mode (D14), on a schedule: the tickets the board's routines are due,
  * made and committed to the base branch as the Actions bot, with the merge rules applied as
- * `sync` applies them. Each ticket carries its occurrence, so a run that comes twice in a day,
- * or one that races `clara work` on someone's machine, makes nothing twice once their commits
- * meet: the second to pull sees the first one's ticket.
+ * `sync` applies them. Each ticket carries its occurrence, so a run that comes twice in a day
+ * makes nothing twice. One that races `clara work` on someone's machine, each making the
+ * ticket before pulling the other's, leaves two after the merge: `clara doctor` names the later
+ * one and `doctor --fix` archives it while nobody has started it (D-143).
  */
 import { currentBranch } from '../../library/git/repo.js';
 import { loadBoard } from '../../library/ops/load.js';

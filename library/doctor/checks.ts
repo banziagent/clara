@@ -9,6 +9,7 @@
 import { unknownSettings } from '../format/config.js';
 import { effectiveEvents } from '../log/log.js';
 import { compareWithReplay, type ReplayMismatch, replay, type TicketState } from '../log/replay.js';
+import { ticketNumber } from '../model/ids.js';
 import { unknownNotifyEvents } from '../model/notify.js';
 import type { Config, Event, FileProblem, Release, Sprint, Ticket } from '../model/types.js';
 import { isStale } from '../rules/claims.js';
@@ -25,6 +26,7 @@ export const FINDING_CODES = [
   'dangling_reference',
   'dependency_cycle',
   'epic_status',
+  'routine_twice',
   'rank',
   'git_setup',
   'unknown_setting',
@@ -394,6 +396,59 @@ function checkEpics(input: DoctorInput): Finding[] {
   }));
 }
 
+/** One routine occurrence with more than one live ticket. */
+export interface RoutineTwins {
+  origin: string;
+  /** The first made, which stays. */
+  kept: Ticket;
+  /** The others, newest last. */
+  extra: Ticket[];
+}
+
+/**
+ * Routine occurrences given two live tickets: `clara work` on one machine and the Action's
+ * schedule on another each made it before seeing the other's, and git kept both, since each
+ * ticket is a file of its own. The first made is kept.
+ */
+export function routineTwins(tickets: ReadonlyMap<string, Ticket>): RoutineTwins[] {
+  const byOrigin = new Map<string, Ticket[]>();
+  for (const ticket of tickets.values()) {
+    if (!ticket.origin?.startsWith('routine:')) continue;
+    byOrigin.set(ticket.origin, [...(byOrigin.get(ticket.origin) ?? []), ticket]);
+  }
+  const twins: RoutineTwins[] = [];
+  for (const [origin, made] of byOrigin) {
+    if (made.length < 2) continue;
+    const [kept, ...extra] = made.sort(
+      (a, b) =>
+        (a.created < b.created ? -1 : a.created > b.created ? 1 : 0) ||
+        ticketNumber(a.id) - ticketNumber(b.id),
+    ) as [Ticket, ...Ticket[]];
+    twins.push({ origin, kept, extra });
+  }
+  return twins.sort((a, b) => ticketNumber(a.kept.id) - ticketNumber(b.kept.id));
+}
+
+/** A copy nobody has touched: still waiting, held by no one. Only those are archived. */
+export function untouched(ticket: Ticket): boolean {
+  return (ticket.status === 'todo' || ticket.status === 'backlog') && ticket.assignee === undefined;
+}
+
+function checkRoutineTwins(input: DoctorInput): Finding[] {
+  return routineTwins(input.tickets).flatMap(({ origin, kept, extra }) =>
+    extra.map((ticket) => ({
+      code: 'routine_twice' as const,
+      severity: 'warning' as const,
+      ticket: ticket.id,
+      message: `${ticket.id} and ${kept.id} were both made for the same routine occurrence (${origin.slice('routine:'.length)}).`,
+      hint: untouched(ticket)
+        ? 'Routines ran in two places before either saw the other, and the merge kept both.'
+        : `${ticket.id} has been started, so a person decides which to keep: \`clara archive\` the other.`,
+      ...(untouched(ticket) && { fix: `Archives ${ticket.id}, the later copy.` }),
+    })),
+  );
+}
+
 /** Tickets whose rank leaves no room to place others next to them. */
 export function badRanks(tickets: ReadonlyMap<string, Ticket>): Ticket[] {
   return [...tickets.values()]
@@ -504,6 +559,7 @@ export function diagnose(input: DoctorInput): Finding[] {
     ...checkReplay(input, disputed),
     ...checkStale(input),
     ...checkEpics(input),
+    ...checkRoutineTwins(input),
     ...checkReferences(input),
     ...checkRanks(input),
     ...checkGit(input),

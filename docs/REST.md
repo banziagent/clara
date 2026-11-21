@@ -985,7 +985,7 @@ It takes an empty object, `{}`.
 
 ### doctor.fix
 
-**Fix what the check found.** Fixes what `doctor.check` marks as fixable, in one commit: resolves conflicts in the log and in tickets, renumbers a ticket two branches both made, releases stale claims, moves epics that fell behind, spaces out ranks, repairs the git files, and records in the log what the files say. Lists what it did and what is left for a person.
+**Fix what the check found.** Fixes what `doctor.check` marks as fixable, in one commit: resolves conflicts in the log and in tickets, renumbers a ticket two branches both made, releases stale claims, moves epics that fell behind, archives a second ticket for one routine occurrence, spaces out ranks, repairs the git files, and records in the log what the files say. Lists what it did and what is left for a person.
 
 `POST /api/ops/doctor.fix`. Changes the board. Only a person may call it, as the local server does.
 
