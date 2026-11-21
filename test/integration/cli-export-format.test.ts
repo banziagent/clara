@@ -54,6 +54,28 @@ describe('clara export --format', { timeout: 120_000 }, () => {
     expect(md).toContain('| APP-3 | Ping @​ada about \\*this\\* \\| that | task |');
   });
 
+  it('prints to a terminal through its filter, and to a pipe as the file is', async () => {
+    const s = await board();
+    // U+009B is the one-character form of ESC [, which some terminals obey.
+    await s.ok(['add', 'Clear \u009b2J the screen']);
+    const piped = await s.ok(['export', '--format', 'csv']);
+    expect(piped).toContain('Clear \u009b2J the screen');
+    const csv = (await s.clara(['export', '--format', 'csv'], { tty: true })).out;
+    expect(csv).not.toContain('\u009b');
+    expect(csv).toContain('Clear ');
+    expect(csv.split('\r\n')[0]).toBe(
+      'id,title,status,type,priority,assignee,points,labels,sprint,epic,due,created,updated',
+    );
+    const json = (await s.clara(['export', '--format', 'json'], { tty: true })).out;
+    expect(json).not.toContain('\u009b');
+    expect(JSON.parse(json).find((t: { id: string }) => t.id === 'APP-4').title).toBe(
+      'Clear \u009b2J the screen',
+    );
+    const md = (await s.clara(['export', '--format', 'md'], { tty: true })).out;
+    expect(md).not.toContain('\u009b');
+    expect(await s.ok(['export', '--format', 'md'])).toContain('| APP-4 | Clear  2J the screen |');
+  });
+
   it('takes the query clara list takes, and archived tickets on request', async () => {
     const s = await board();
     const bugs = JSON.parse(await s.ok(['export', '--format', 'json', 'type:bug']));

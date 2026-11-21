@@ -89,7 +89,7 @@ const STATUS_HEADINGS: Record<Status, string> = {
  */
 const MARKDOWN_PUNCTUATION = /[\\`*_{}[\]<>|~]/g;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: removing them is the point.
-const HIDDEN = /[\u0000-\u001f\u007f\u0085\u2028\u2029]+/g;
+const HIDDEN = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g;
 
 /**
  * Text for one cell of a Markdown table: on one line, every character that could start markup

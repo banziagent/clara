@@ -27,6 +27,7 @@ import { execute, type Session } from '../library/ops/engine.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { VERSION } from '../library/version.js';
 import { findWebBuild } from '../server/assets.js';
+import { forTerminal, jsonForTerminal } from './colour.js';
 import { followed, insideRoot, refuseLinks, slashed, within, writePlain } from './inside.js';
 import { plural } from './print.js';
 import type { Context } from './run.js';
@@ -250,8 +251,12 @@ async function exportTickets(
       context.json({ format, tickets: tickets.length, content: text });
       return 0;
     }
-    // The file itself, as it is, so a redirect or a pipe gets it whole.
-    context.io.stdout(text);
+    // The file itself, as it is, so a redirect or a pipe gets it whole. A terminal gets it
+    // through the same filter as everything else Clara prints, since ticket text is shown,
+    // never obeyed; CSV's line ends are kept, not shown as controls.
+    if (!context.io.isTTY) context.io.stdout(text);
+    else if (format === 'json') context.io.stdout(jsonForTerminal(text));
+    else context.io.stdout(text.split('\r\n').map(forTerminal).join('\r\n'));
     return 0;
   }
   // A folder on the way that links out of the repository was refused above, and the file
