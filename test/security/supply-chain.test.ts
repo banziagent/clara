@@ -151,7 +151,13 @@ describe('the lockfile (D15)', () => {
 describe('the workflows (D15)', () => {
   it('exist, so the checks below read something', () => {
     expect(WORKFLOWS).toEqual(
-      expect.arrayContaining(['ci.yml', 'codeql.yml', 'dependency-review.yml', 'release.yml']),
+      expect.arrayContaining([
+        'canary.yml',
+        'ci.yml',
+        'codeql.yml',
+        'dependency-review.yml',
+        'release.yml',
+      ]),
     );
   });
 
@@ -186,13 +192,17 @@ describe('the workflows (D15)', () => {
   });
 
   it('read by default, and write only where a job needs it', () => {
-    // The one write each job needs, and why: CodeQL uploads its findings; the release proves
-    // to npm where the package was built; Clara's own board comments on a pull request when it
-    // checks it, and its sync, started by hand, commits the board; Pages deploys the board's
-    // page and proves to GitHub which workflow built it.
+    // The one write each job needs, and why: CodeQL uploads its findings; Clara's own board
+    // comments on a pull request when it checks it, and its sync, started by hand, commits the
+    // board; Pages deploys the board's page and proves to GitHub which workflow built it. The
+    // release, in order of its jobs: release-please opens the release pull request and creates
+    // the release (contents, pull-requests), publishing proves to npm where the package was
+    // built (id-token), and the last job moves the Action's major tag (contents). The canary
+    // proves the same to npm.
     const writes: Record<string, string[]> = {
       'codeql.yml': ['security-events'],
-      'release.yml': ['id-token'],
+      'release.yml': ['contents', 'pull-requests', 'id-token', 'contents'],
+      'canary.yml': ['id-token'],
       'clara.yml': ['pull-requests', 'contents'],
       'pages.yml': ['pages', 'id-token'],
     };
@@ -244,13 +254,34 @@ describe('the workflows (D15)', () => {
 
 describe('releasing Clara (D15)', () => {
   const release = workflow('release.yml');
+  const canary = workflow('canary.yml');
 
-  it('starts only when a person starts it', () => {
+  it('starts on a push to main or by a person, never from a pull request or another workflow', () => {
+    // A release is a person's decision: merging the release pull request, which is a push to
+    // main, or starting the workflow by hand. Nothing a stranger opens can start it.
     const on = (topBlock(release, 'on') as string[]).join('\n');
     expect(on).toMatch(/workflow_dispatch:/);
-    expect(on).not.toMatch(
-      /\b(push|pull_request|pull_request_target|schedule|release|workflow_run):/,
-    );
+    expect(on).toMatch(/^ {2}push:\n {4}branches: \[main\]$/m);
+    expect(on).not.toMatch(/\b(pull_request|pull_request_target|schedule|release|workflow_run):/);
+    const next = (topBlock(canary, 'on') as string[]).join('\n');
+    expect(next).toBe('on:\n  push:\n    branches: [main]\n');
+  });
+
+  it('publishes nothing unless the repository variable says so', () => {
+    // Every job that can publish, tag or release names the switch in its condition.
+    for (const [name, text] of [
+      ['release.yml', release],
+      ['canary.yml', canary],
+    ] as const) {
+      const conditions = [...text.matchAll(/^ {4}if: (?:>-\n((?: {6}.*\n)+)|(.*)\n)/gm)].map(
+        (match) => (match[1] ?? match[2] ?? '').replace(/\s+/g, ' '),
+      );
+      const jobs = (topBlock(text, 'jobs') ?? []).filter((line) => /^ {2}[a-z-]+:$/.test(line));
+      expect(jobs.length, name).toBeGreaterThan(0);
+      expect(conditions, name).toHaveLength(jobs.length);
+      for (const condition of conditions) expect(condition, name).toMatch(/vars\.CLARA_PUBLISH/);
+    }
+    expect(release).toMatch(/skip-github-release: \$\{\{ vars\.CLARA_PUBLISH != 'true' \}\}/);
   });
 
   it('publishes with provenance, after every gate, from the version a person confirmed', () => {
@@ -264,5 +295,16 @@ describe('releasing Clara (D15)', () => {
     expect(scripts).toMatch(/require\('\.\/package\.json'\)\.version/);
     // The token, when there is one, is read from the environment; it is never written out.
     expect(release).not.toMatch(/_authToken=\$\{\{/);
+  });
+
+  it('publishes a canary with provenance, under next, after every gate, with no token', () => {
+    const scripts = runScripts(canary).join('\n');
+    const publishes = scripts.split('\n').filter((line) => /\bnpm publish\b/.test(line));
+    expect(publishes).toEqual(['npm publish --provenance --access public --tag next']);
+    const gates = scripts.indexOf('node scripts/ci.mjs');
+    expect(gates).toBeGreaterThan(-1);
+    expect(gates).toBeLessThan(scripts.indexOf('npm publish'));
+    // Trusted publishing only: no secret reaches this workflow at all.
+    expect(canary).not.toMatch(/secrets\./);
   });
 });

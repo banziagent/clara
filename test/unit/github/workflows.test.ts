@@ -282,3 +282,191 @@ describe("Clara's own workflows", () => {
     });
   }
 });
+
+describe("Clara's releases (SPEC E2)", () => {
+  interface ReleaseJob extends Omit<Job, 'needs'> {
+    needs?: string | string[];
+    environment?: string;
+    outputs?: Record<string, string>;
+  }
+  interface ReleaseWorkflow extends Omit<Workflow, 'jobs'> {
+    jobs: Record<string, ReleaseJob>;
+  }
+  const folder = join(root, '.github', 'workflows');
+  const read = (file: string) => parse(readFileSync(join(folder, file), 'utf8')) as ReleaseWorkflow;
+  const release = read('release.yml');
+  const canary = read('canary.yml');
+  const when = (job: ReleaseJob | undefined) => job?.if?.replace(/\s+/g, ' ').trim();
+  const steps = (job: ReleaseJob | undefined) => job?.steps ?? [];
+  /** The scripts of a job, in order, as one text. */
+  const scripts = (job: ReleaseJob | undefined) =>
+    steps(job)
+      .flatMap((step) => (step.run === undefined ? [] : [step.run]))
+      .join('\n');
+
+  it('grant nothing by default, never cancel a release, and give every job a timeout', () => {
+    for (const workflow of [release, canary]) {
+      expect(workflow.permissions).toEqual({});
+      for (const job of Object.values(workflow.jobs)) {
+        expect(job['timeout-minutes']).toBeGreaterThan(0);
+        expect(job['timeout-minutes']).toBeLessThanOrEqual(60);
+        expect(job.permissions).toBeDefined();
+      }
+    }
+    expect(release.concurrency).toEqual({ group: 'release', 'cancel-in-progress': false });
+    expect(canary.concurrency?.group).toBe('canary');
+  });
+
+  it('run on pushes to main, and the release also by hand', () => {
+    expect(release.on).toEqual({
+      push: { branches: ['main'] },
+      workflow_dispatch: expect.anything(),
+    });
+    const inputs = (release.on.workflow_dispatch as { inputs: Record<string, unknown> }).inputs;
+    expect(inputs.version).toMatchObject({ required: true, type: 'string' });
+    // A run by hand rehearses unless a person says otherwise (D-067).
+    expect(inputs.dry_run).toMatchObject({ type: 'boolean', default: true });
+    expect(canary.on).toEqual({ push: { branches: ['main'] } });
+  });
+
+  it('keep the release pull request only once the switch is set, with a job that runs no code', () => {
+    const job = release.jobs['release-please'];
+    expect(when(job)).toBe(
+      "github.event_name == 'push' && (vars.CLARA_PUBLISH == 'true' || vars.CLARA_PUBLISH == 'false')",
+    );
+    expect(job?.permissions).toEqual({ contents: 'write', 'pull-requests': 'write' });
+    // The token can write, so nothing from the repository is checked out or run beside it.
+    expect(steps(job)).toHaveLength(1);
+    const [step] = steps(job);
+    expect(step?.uses).toMatch(/^googleapis\/release-please-action@[0-9a-f]{40}$/);
+    expect(step?.run).toBeUndefined();
+    expect(step?.with).toEqual({
+      'config-file': 'release-please-config.json',
+      'manifest-file': '.release-please-manifest.json',
+      // With the switch off, a merged release pull request makes no tag and no release.
+      'skip-github-release': expression("vars.CLARA_PUBLISH != 'true'"),
+    });
+  });
+
+  it('publish only by hand or after release-please created a release with the switch on', () => {
+    const job = release.jobs.publish;
+    expect(job?.needs).toBe('release-please');
+    expect(when(job)).toBe(
+      "!cancelled() && (github.event_name == 'workflow_dispatch' || (needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true' && vars.CLARA_PUBLISH == 'true'))",
+    );
+    expect(job?.environment).toBe('npm');
+    expect(job?.permissions).toEqual({ contents: 'read', 'id-token': 'write' });
+    const checkout = steps(job).find((step) => step.uses?.startsWith('actions/checkout@'));
+    expect(checkout?.with?.ref).toBe(expression('needs.release-please.outputs.sha || github.sha'));
+    const check = steps(job).find((step) => step.run?.includes("require('./package.json')"));
+    expect(check?.env?.WANTED).toBe(
+      expression('inputs.version || needs.release-please.outputs.version'),
+    );
+    const publish = steps(job).find((step) => step.run?.includes('npm publish'));
+    // Only a run by hand can be a dry run; a merged release pull request publishes.
+    expect(publish?.env?.DRY_RUN).toBe(
+      expression("github.event_name == 'workflow_dispatch' && inputs.dry_run"),
+    );
+  });
+
+  it('run every gate, with the browser the journeys need, before anything is published', () => {
+    for (const job of [release.jobs.publish, canary.jobs.publish]) {
+      const text = scripts(job);
+      const browser = text.indexOf('node scripts/e2e.mjs --install --with-deps');
+      const gates = text.indexOf('node scripts/ci.mjs');
+      expect(browser).toBeGreaterThan(-1);
+      expect(gates).toBeGreaterThan(browser);
+      expect(text.indexOf('npm publish')).toBeGreaterThan(gates);
+      expect(text).not.toMatch(/scripts\/ci\.mjs --(skip|only)/);
+    }
+  });
+
+  it('move the major tag only after the version is on npm, and only with the switch on', () => {
+    const job = release.jobs['action-tag'];
+    expect(job?.needs).toEqual(['release-please', 'publish']);
+    expect(when(job)).toBe(
+      "needs.release-please.outputs.release_created == 'true' && vars.CLARA_PUBLISH == 'true'",
+    );
+    expect(job?.permissions).toEqual({ contents: 'write' });
+    // It moves one ref through the API: no checkout, so no code runs beside the token.
+    expect(steps(job).filter((step) => step.uses !== undefined)).toEqual([]);
+    const text = scripts(job);
+    expect(text).toContain('tag="v$MAJOR"');
+    expect(text).toMatch(/git\/refs\/tags\/\$tag" -f sha="\$SHA" -F force=true/);
+    expect(release.jobs['release-please']?.outputs).toMatchObject({
+      release_created: expression('steps.release.outputs.release_created'),
+      version: expression('steps.release.outputs.version'),
+      major: expression('steps.release.outputs.major'),
+      sha: expression('steps.release.outputs.sha'),
+    });
+  });
+
+  it('publish a next build behind the same switch, from a version it never commits', () => {
+    const job = canary.jobs.publish;
+    expect(when(job)).toBe("vars.CLARA_PUBLISH == 'true'");
+    expect(job?.environment).toBe('npm-next');
+    expect(job?.permissions).toEqual({ contents: 'read', 'id-token': 'write' });
+    const text = scripts(job);
+    expect(text).toContain('-next.$short');
+    expect(text).toContain('npm version "$version" --no-git-tag-version --ignore-scripts');
+    // The plugin carries the version too, so it is written again before the docs gate.
+    expect(text.indexOf('npm run -s docs')).toBeGreaterThan(text.indexOf('npm version'));
+    expect(text.indexOf('node scripts/ci.mjs')).toBeGreaterThan(text.indexOf('npm run -s docs'));
+    const publishes = text.split('\n').filter((line) => /\bnpm publish\b/.test(line));
+    expect(publishes).toEqual(['npm publish --provenance --access public --tag next']);
+    expect(text).not.toMatch(/\bgit (commit|push|tag)\b/);
+  });
+
+  it('only ever let the publish jobs prove their identity to npm', () => {
+    const minted = [release, canary].flatMap((workflow) =>
+      Object.entries(workflow.jobs)
+        .filter(([, job]) => job.permissions?.['id-token'] === 'write')
+        .map(([name, job]) => `${name}:${job.environment}`),
+    );
+    expect(minted).toEqual(['publish:npm', 'publish:npm-next']);
+  });
+});
+
+describe("release-please's settings", () => {
+  const json = (file: string) => JSON.parse(readFileSync(join(root, file), 'utf8'));
+  const manifest = json('package.json') as { name: string; version: string };
+  const config = json('release-please-config.json') as {
+    'release-type': string;
+    'include-component-in-tag': boolean;
+    'bump-minor-pre-major': boolean;
+    packages: Record<string, Record<string, unknown>>;
+  };
+
+  it('release the one package at the root, by the name and version package.json gives', () => {
+    expect(config['release-type']).toBe('node');
+    expect(Object.keys(config.packages)).toEqual(['.']);
+    expect(config.packages['.']?.['package-name']).toBe(PACKAGE_NAME);
+    expect(manifest.name).toBe(PACKAGE_NAME);
+    expect(json('.release-please-manifest.json')).toEqual({ '.': manifest.version });
+    // Tags are v1.2.3, the form the Action's major tag and the launch checklist use.
+    expect(config['include-component-in-tag']).toBe(false);
+    // Below 1.0.0 a breaking change raises the minor version: 1.0.0 is a person's call.
+    expect(config['bump-minor-pre-major']).toBe(true);
+  });
+
+  it('raise the plugin with the package, so the generated docs stay current', () => {
+    expect(config.packages['.']?.['extra-files']).toEqual([
+      { type: 'json', path: 'plugin/.claude-plugin/plugin.json', jsonpath: '$.version' },
+    ]);
+    expect(json('plugin/.claude-plugin/plugin.json').version).toBe(manifest.version);
+  });
+
+  it('write CHANGELOG.md, whose title and introduction stay above every release', () => {
+    expect(config.packages['.']?.['changelog-path']).toBe('CHANGELOG.md');
+    // release-please writes above the first heading that starts with a version. With none,
+    // it puts a title of its own on top and turns the file's into a section: a release pull
+    // request that did that fails here.
+    const lines = readFileSync(join(root, 'CHANGELOG.md'), 'utf8').split('\n');
+    expect(lines[0]).toBe('# Changelog');
+    expect(lines.filter((line) => /^#{1,2} /.test(line) && /changelog/i.test(line))).toEqual([
+      '# Changelog',
+    ]);
+    const firstSection = lines.findIndex((line) => line.startsWith('## '));
+    expect(lines.slice(1, firstSection).join('\n')).toMatch(/release-please/);
+  });
+});

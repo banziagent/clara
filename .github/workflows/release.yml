@@ -1,19 +1,36 @@
 name: Release
 
-# Publishes the package to npm with provenance, so anyone can check which commit and which
-# workflow built what they install. Nothing starts it but a person:
+# Releases come from the commit history (SPEC E2). On each push to main, release-please keeps
+# one pull request open that raises the version in package.json and the plugin, and adds the
+# commits since the last release to CHANGELOG.md, read from their Conventional Commit titles.
+# Merging that pull request is a person's decision to release. On the push the merge makes,
+# release-please tags the release and creates the GitHub release with its changelog; then the
+# package is published to npm with provenance, and the Action's major tag (v0, v1, ...) moves
+# to the release, so `uses: sherwinvishesh/Clara/action@v1` runs it.
+#
+# The repository variable CLARA_PUBLISH decides how much of that happens:
+#
+#   not set   nothing runs: the repository is not ready (docs/LAUNCH-CHECKLIST.md).
+#   false     release-please keeps the release pull request up to date, and nothing else.
+#             No tag, no GitHub release, no upload. A release pull request merged meanwhile
+#             is released on the first push after the variable says true.
+#   true      merging the release pull request releases.
+#
+# A person can also start it by hand, to rehearse a release or to publish the version in
+# package.json themselves (the first version must be, before trusted publishing exists):
 #
 #   gh workflow run release.yml --ref main -f version=0.1.0 -f dry_run=false
 #
-# It refuses unless `version` is the one in package.json, runs every gate, then publishes.
-# A dry run (the default) does everything but the upload. docs/LAUNCH-CHECKLIST.md lists the
-# steps that come before the first real run.
+# Either way it refuses unless the version is the one in package.json, and runs every gate
+# before it publishes. A run by hand is a dry run unless told otherwise.
 #
 # It authenticates with npm's trusted publishing (OpenID Connect), so no long-lived token is
 # stored. Until trusted publishing is set up on npmjs.com, an NPM_TOKEN secret can stand in;
 # it is read from the environment and never written out.
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       version:
@@ -25,20 +42,55 @@ on:
         type: boolean
         default: true
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: release
+  # A release half done is worse than one that waits: runs queue, none is cancelled.
   cancel-in-progress: false
 
 jobs:
+  release-please:
+    name: Release pull request
+    if: >-
+      github.event_name == 'push' &&
+      (vars.CLARA_PUBLISH == 'true' || vars.CLARA_PUBLISH == 'false')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Opening the pull request and creating the release need these. Nothing is checked out
+    # and nothing from the repository runs in this job, so no code holds the token.
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      version: ${{ steps.release.outputs.version }}
+      major: ${{ steps.release.outputs.major }}
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          # Without the switch on, a merged release pull request makes no tag and no release:
+          # it waits, labelled pending, until the switch is on.
+          skip-github-release: ${{ vars.CLARA_PUBLISH != 'true' }}
+
   publish:
     name: Publish to npm
+    needs: release-please
+    # By hand, or after release-please has created a release with the switch on.
+    if: >-
+      !cancelled() &&
+      (github.event_name == 'workflow_dispatch' ||
+      (needs.release-please.result == 'success' &&
+      needs.release-please.outputs.release_created == 'true' &&
+      vars.CLARA_PUBLISH == 'true'))
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     # Add required reviewers to this environment in the repository settings to make every
-    # release wait for a second person.
+    # release wait for a second person, and limit it to main.
     environment: npm
     permissions:
       contents: read
@@ -46,13 +98,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The commit release-please tagged, which is not the newest one when a release pull
+          # request merged while the switch was off.
+          ref: ${{ needs.release-please.outputs.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
       - name: Check the version and npm
         env:
-          WANTED: ${{ inputs.version }}
+          WANTED: ${{ inputs.version || needs.release-please.outputs.version }}
         run: |
           actual=$(node -p "require('./package.json').version")
           if [ "$actual" != "$WANTED" ]; then
@@ -63,11 +118,13 @@ jobs:
           node -e "const [a,b,c]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)" "$(npm --version)" \
             || { echo "npm $(npm --version) cannot use trusted publishing; it needs 11.5.1 or later." >&2; exit 1; }
       - run: npm ci --ignore-scripts
+      - name: Fetch Chromium for the browser journeys
+        run: node scripts/e2e.mjs --install --with-deps
       - name: All gates
         run: node scripts/ci.mjs
       - name: Publish
         env:
-          DRY_RUN: ${{ inputs.dry_run }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [ -n "$NPM_TOKEN" ]; then
@@ -80,3 +137,32 @@ jobs:
           else
             npm publish --provenance --access public
           fi
+
+  action-tag:
+    name: Move the Action's major tag
+    needs: [release-please, publish]
+    # Only once the version is on npm: the Action at a tag runs the version its commit holds.
+    if: >-
+      needs.release-please.outputs.release_created == 'true' &&
+      vars.CLARA_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Point the major tag at the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MAJOR: ${{ needs.release-please.outputs.major }}
+          SHA: ${{ needs.release-please.outputs.sha }}
+        run: |
+          case "$MAJOR" in ''|*[!0-9]*) echo "release-please gave no major version." >&2; exit 1;; esac
+          case "$SHA" in *[!0-9a-f]*|'') echo "release-please gave no commit." >&2; exit 1;; esac
+          tag="v$MAJOR"
+          if gh api "repos/$REPO/git/ref/tags/$tag" --silent 2>/dev/null; then
+            gh api --method PATCH "repos/$REPO/git/refs/tags/$tag" -f sha="$SHA" -F force=true --silent
+          else
+            gh api --method POST "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" --silent
+          fi
+          echo "$tag now points at $SHA."
