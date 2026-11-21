@@ -1375,3 +1375,24 @@ Zod 4 `z.toJSONSchema()` is native | confirmed | Exported from the root `zod` en
 Zod import path | confirmed | `import { z } from 'zod'` or `import * as z from 'zod'` is Zod 4, since `latest` is 4.6.7 and the root entry re-exports `v4/classic`. `zod/v4` is an equivalent subpath and is what the MCP SDK docs use. `zod/v3` and `zod/mini` also exist. | zod@4.6.7 exports map and index.d.ts
 TypeScript version | changed | `latest` is 7.0.2 (published 2026-07-08). 6.0.3 was the last 6.x. Still exposes the `tsc` bin. Worth checking that every tool in the chain accepts TS 7 before pinning it. | npm
 
+
+## Other tools, read 2026-11-25
+
+The facts the README's comparison table uses. Each was read on 2026-11-25 from the project's
+own README on its default branch and from GitHub's API (`gh api repos/<owner>/<name>`, for
+stars and the licence GitHub detects). Where a README does not describe something, the table
+says so rather than guessing. The brief (A4) gave older figures; where they differ, these win.
+
+| Tool | Fact | Value | Source |
+|---|---|---|---|
+| Backlog.md (`MrLesk/Backlog.md`) | Stars, licence | 7,486; MIT | GitHub API |
+| Backlog.md | Where the board lives | Markdown task files in the repository, with a CLI, a terminal board and a web UI (`backlog browser`) | README |
+| Backlog.md | Agents | An MCP server; milestones, dependencies and acceptance criteria. It does not describe starting or supervising agents, nor sprints | README |
+| Backlog.md | Static export | A generated folder "with a static host such as GitHub Pages or GitLab Pages" | README |
+| Vibe Kanban (`BloopAI/vibe-kanban`) | Stars, licence | 28,812; Apache-2.0 | GitHub API |
+| Vibe Kanban | State | Its README's headline: "Vibe Kanban is sunsetting.", linking https://www.vibekanban.com/blog/shutdown. The date and what follows were not checked | README |
+| Vibe Kanban | What it is | Run with `npx vibe-kanban`; kanban issues, then "workspaces where coding agents can execute"; an MCP server (`MCP_HOST`); a self-hostable cloud | README |
+| Multica (`multica-ai/multica`) | Stars, licence | 57,840; Apache-2.0 "subject to the additional conditions" in its LICENSE, which restrict offering it as a hosted or embedded service and the use of its branding | GitHub API, LICENSE |
+| Multica | What you run | A Go server, a Next.js web app and PostgreSQL 17, on its cloud or self-hosted with Docker Compose or Helm, and a daemon on each machine that runs agents | README |
+| Multica | Planning | "projects, workflows, and Gantt views, but no sprints, cycles, or roadmaps" | README |
+| Beads (`gastownhall/beads`) | Stars, licence | 29,042; MIT. "A memory upgrade for your coding agent": an issue tracker for agents, which Clara imports from | GitHub API, README |
