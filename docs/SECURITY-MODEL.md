@@ -135,7 +135,7 @@ the settings `--global` writes, from a repository that plants its own `clara` an
 and shows the planted one never runs, while the plain command would run it.
 
 **Limit.** Until the owner holds the name `clara` on npm, a lookup by that name finds another
-publisher's package (`docs/LAUNCH-CHECKLIST.md`, step 3).
+publisher's package (`docs/LAUNCH-CHECKLIST.md`, step 1).
 
 ## Commands
 
@@ -541,14 +541,19 @@ commit hashes with least-privilege permissions, and publishing with provenance.
   tool's install script runs either.
 - Every action in `.github/workflows/` is pinned to a full commit hash, with its version in a
   comment. Tools the workflows install are named by version: Node by its major line, whose
-  updates are security fixes, and Bun exactly. Every workflow reads by default. Only two jobs can write anything: CodeQL uploads
-  its findings, and the release job proves its identity to npm. Checkouts do not keep the
-  token on disk. Values a stranger can type, such as a pull request's title, reach scripts
-  only through the environment, never pasted into the script. The one `pull_request_target`
-  workflow checks out nothing and runs nothing.
-- `release.yml` publishes with `npm publish --provenance`. A person starts it and confirms the
-  version; it runs every gate first. It uses npm's trusted publishing, so no long-lived token
-  is stored.
+  updates are security fixes, and Bun exactly. Every workflow reads by default, and a job may
+  write only what an allowlist in the test names: CodeQL uploads its findings; Clara's board
+  comments on a pull request and its sync commits the board; Pages deploys; release-please
+  opens the release pull request and creates the release, in a job that checks out and runs
+  nothing; the major tag job moves one tag through the API; and the two publish jobs prove
+  their identity to npm. Checkouts do not keep the token on disk. Values a stranger can type,
+  such as a pull request's title, reach scripts only through the environment, never pasted
+  into the script. The one `pull_request_target` workflow checks out nothing and runs nothing.
+- `release.yml` publishes with `npm publish --provenance`, only after a person merges the
+  release pull request and only while the repository variable `CLARA_PUBLISH` is `true`; it
+  checks the version against `package.json` and runs every gate first. A person can also start
+  it by hand, as a dry run unless told otherwise. `canary.yml` publishes `next` builds behind
+  the same variable. Both use npm's trusted publishing, so no long-lived token is stored.
 
 **Tested by** reading the manifest, the lockfile and the workflows as committed, and by
 `scripts/pack-smoke.mjs`. That script installs the packed tarball offline and checks it has no
