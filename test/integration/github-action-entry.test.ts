@@ -171,7 +171,9 @@ describe.skipIf(process.platform === 'win32')("the composite action's script", (
   it('refuses a mode that is not one, running nothing', () => {
     const ran = runAction({ mode: 'sync; touch pwned' });
     expect(ran.code).toBe(2);
-    expect(ran.out).toContain('::error::The mode must be validate, sync, routines, work, publish or digest.');
+    expect(ran.out).toContain(
+      '::error::The mode must be validate, sync, routines, work, publish or digest.',
+    );
     expect(ran.calls).toEqual([]);
     expect(existsSync(join(ran.workspace, 'pwned'))).toBe(false);
   });
