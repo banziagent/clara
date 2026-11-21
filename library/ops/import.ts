@@ -16,6 +16,7 @@ import { IMPORT_SOURCES, type ImportItem, readImport, SOURCE_NAMES } from '../im
 import type { Ticket } from '../model/types.js';
 import { unique } from '../model/values.js';
 import { findDependencyCycle, findParentCycle } from '../rules/deps.js';
+import { textHash } from '../scan/todos.js';
 import { defineOperation } from './define.js';
 import { rankAtEnd } from './tickets.js';
 import type { Transaction } from './tx.js';
@@ -25,9 +26,22 @@ const MAX_FILES = 20_000;
 /** The most text one file can hold, 20 MB: a Jira export of a few thousand issues fits. */
 const MAX_FILE = 20_000_000;
 
+/** The longest an origin may be, as the ticket schema holds it. */
+const ORIGIN_MAX = 300;
+
+/**
+ * What stands for an item's id in its origin and in the links between items: its printable
+ * characters, or a hash of the id when the origin would be too long to hold it, so a long id is
+ * still found again on the next import and its links still resolve.
+ */
+function importKey(source: string, originalId: string): string {
+  const key = originalId.replace(/[^!-~]/g, '_');
+  return source.length + 1 + key.length <= ORIGIN_MAX ? key : `~${textHash(originalId)}`;
+}
+
 /** The `origin` of an item: printable characters only, at most 300, as the schema holds it. */
 export function importOrigin(source: string, originalId: string): string {
-  return `${source}:${originalId.replace(/[^!-~]/g, '_')}`.slice(0, 300);
+  return `${source}:${importKey(source, originalId)}`;
 }
 
 const madeOut = z.object({
@@ -68,6 +82,10 @@ function ticketFor(tx: Transaction, id: string, item: ImportItem, origin: string
   if (item.points !== undefined) ticket.points = item.points;
   if (item.assignee !== undefined) ticket.assignee = item.assignee;
   if (item.due !== undefined) ticket.due = item.due;
+  // Work the source had started counts as started now, so cycle time and ageing see it.
+  if (item.status === 'in_progress' || item.status === 'in_review' || item.status === 'blocked') {
+    ticket.started = tx.ts;
+  }
   if (item.status === 'done') ticket.completed = tx.ts;
   return ticket;
 }
@@ -146,10 +164,10 @@ export const boardImport = defineOperation({
       const id = await tx.nextTicketId();
       const ticket = ticketFor(tx, id, item, importOrigin(input.source, item.original_id));
       tx.saveTicket(ticket);
-      ids.set(item.original_id.replace(/[^!-~]/g, '_'), id);
+      ids.set(importKey(input.source, item.original_id), id);
       made.push(ticket);
     }
-    const idOf = (originalId: string) => ids.get(originalId.replace(/[^!-~]/g, '_'));
+    const idOf = (originalId: string) => ids.get(importKey(input.source, originalId));
     fresh.forEach((item, index) => {
       const ticket = { ...(made[index] as Ticket) };
       const parent = item.parent === undefined ? undefined : idOf(item.parent);

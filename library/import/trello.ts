@@ -18,7 +18,7 @@
  * | an archived card, or a card in an archived list | skipped                      |
  * | label Bug / Feature / Epic ...                  | bug / story / epic ...       |
  * | label "P1" or "Priority: High"                  | p1                           |
- * | checklist items                                 | criteria, in checklist order |
+ * | checklist items                                 | criteria, in checklist order, unchecked |
  * | members                                         | assignee, by username        |
  *
  * Archived cards are skipped, not imported as done: Trello archives what is finished and

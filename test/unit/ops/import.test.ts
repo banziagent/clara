@@ -109,6 +109,32 @@ describe('board.import', () => {
     );
   });
 
+  it('finds a long id again on the next import, and links to it', async () => {
+    const board = testBoard();
+    const long = `bd-${'x'.repeat(400)}`;
+    const first = beads({ id: long, title: 'Long one' });
+    await board.run(boardImport, PERSON, { source: 'beads', files: first, apply: true });
+    const files = beads(
+      { id: long, title: 'Long one' },
+      { id: 'bd-2', title: 'Waits', dependencies: [blocks('bd-2', long)] },
+    );
+    const again = await board.run(boardImport, PERSON, { source: 'beads', files, apply: true });
+    expect(again.value.existing).toEqual([{ original_id: long, ticket: 'GEN-1' }]);
+    expect(again.value.created.map((item) => item.ticket)).toEqual(['GEN-2']);
+    expect((await board.ticket('GEN-2')).depends_on).toEqual(['GEN-1']);
+  });
+
+  it('counts work the source had started as started', async () => {
+    const board = testBoard();
+    const files = beads(
+      { id: 'bd-1', title: 'Going', status: 'in_progress' },
+      { id: 'bd-2', title: 'Waiting', status: 'open' },
+    );
+    await board.run(boardImport, PERSON, { source: 'beads', files, apply: true });
+    expect((await board.ticket('GEN-1')).started).toBeDefined();
+    expect((await board.ticket('GEN-2')).started).toBeUndefined();
+  });
+
   it('is for people only', async () => {
     const board = testBoard();
     const refused = await board.refuse(boardImport, AGENT, {
@@ -122,6 +148,13 @@ describe('board.import', () => {
 describe('importOrigin', () => {
   it('keeps printable characters and the schema length', () => {
     expect(importOrigin('trello', 'a b\tc')).toBe('trello:a_b_c');
-    expect(importOrigin('jira', 'X'.repeat(400))).toHaveLength(300);
+    // An id too long to keep whole is hashed, not cut: two ids that share their first 300
+    // characters stay two items, and the same id gives the same origin on every import.
+    const long = importOrigin('jira', 'X'.repeat(400));
+    expect(long.length).toBeLessThanOrEqual(300);
+    expect(long).toMatch(/^jira:~[0-9a-f]{16}$/);
+    expect(importOrigin('jira', 'X'.repeat(400))).toBe(long);
+    expect(importOrigin('jira', `${'X'.repeat(399)}Y`)).not.toBe(long);
+    expect(importOrigin('jira', 'X'.repeat(295))).toBe(`jira:${'X'.repeat(295)}`);
   });
 });
