@@ -1,0 +1,67 @@
+name: Canary
+
+# Publishes each push to main to npm under the `next` tag (SPEC E2), so anyone can try what
+# main holds before it is released: `npx clara-ipm@next`. The version is the one in
+# package.json with `-next.<short commit hash>` added, such as 0.2.0-next.1a2b3c4. A plain
+# `npm install clara-ipm` still gets `latest`, which only the release workflow moves.
+#
+# It runs only when the repository variable CLARA_PUBLISH is `true`, the switch the release
+# workflow uses (docs/LAUNCH-CHECKLIST.md). Otherwise its one job is skipped. It publishes
+# with provenance through npm's trusted publishing, so it stores no token, and it commits
+# nothing: the version it sets lives only in this run's checkout.
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: canary
+  # Only the newest push to main is worth a canary; an older run still waiting gives way.
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: Publish a next build
+    if: vars.CLARA_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # Limit this environment to main in the repository settings, so no other branch's copy
+    # of this workflow can publish. It needs no reviewer: a canary is not a release.
+    environment: npm-next
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Check npm
+        run: |
+          # Trusted publishing needs npm 11.5.1 or later.
+          node -e "const [a,b,c]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)" "$(npm --version)" \
+            || { echo "npm $(npm --version) cannot use trusted publishing; it needs 11.5.1 or later." >&2; exit 1; }
+      - run: npm ci --ignore-scripts
+      - name: Set the next version
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          short=$(printf '%s' "$SHA" | cut -c1-7)
+          # A hash of digits alone would be a number to semver, which may not start with 0;
+          # a g in front, as git describe writes it, keeps it a name.
+          case "$short" in *[!0-9]*) ;; *) short="g$short";; esac
+          version="$(node -p "require('./package.json').version")-next.$short"
+          npm version "$version" --no-git-tag-version --ignore-scripts
+          # The plugin carries the version too; the docs gate checks they agree.
+          npm run -s docs
+          echo "Building $version."
+      - name: Fetch Chromium for the browser journeys
+        run: node scripts/e2e.mjs --install --with-deps
+      - name: All gates
+        run: node scripts/ci.mjs
+      - name: Publish
+        run: npm publish --provenance --access public --tag next
