@@ -411,3 +411,4 @@
 {"v":1,"id":"01M89080MV9BT5J9F8P7GA95GK","ts":"2026-11-25T09:23:02Z","actor":"sherwin-vishesh-jathanna","kind":"created","ticket":"CLA-85","data":{"title":"clara ask can keep its answer on the ticket","type":"story","status":"todo","priority":"p3"}}
 {"v":1,"id":"01M890813TXBQCGYAA1NA1KDQ3","ts":"2026-11-25T09:23:02Z","actor":"sherwin-vishesh-jathanna","kind":"created","ticket":"CLA-86","data":{"title":"clara init offers the project templates","type":"story","status":"todo","priority":"p3"}}
 {"v":1,"id":"01M89081X6XB68K3QJY2H7VGH5","ts":"2026-11-25T09:23:03Z","actor":"sherwin-vishesh-jathanna","kind":"created","ticket":"CLA-87","data":{"title":"Send each webhook kind to its real service once","type":"chore","status":"todo","priority":"p3"}}
+{"v":1,"id":"01M8921D03WXZN1V3T496RWSH4","ts":"2026-11-25T09:54:22Z","actor":"sherwin-vishesh-jathanna","kind":"moved","ticket":"CLA-30","data":{"from":"backlog","to":"done"}}

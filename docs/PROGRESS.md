@@ -119,6 +119,12 @@ as plans to review (D-148); `board --watch` and `top` (D-149); image attachments
 their bytes (D-150); `scan` for TODO and FIXME comments (D-151); and exports to JSON, CSV and
 Markdown (`docs/EVIDENCE/M10.md`).
 
+**The launch kit (M11)** is the README, the user docs, a website that `pages.yml` deploys with
+the board (D-153), the demo recording, releases through release-please pull requests that
+publish only once a person says so (D-152), and drafts of the launch posts. A fresh clone,
+following the README's from-source steps, served a working board in about 39 seconds
+(`docs/EVIDENCE/M11.md`). The final report is `docs/FINAL-REPORT.md`.
+
 ## Milestones
 
 - [x] M0. Foundations (`ea75723`, CI fix `817e8b3`)
@@ -132,11 +138,11 @@ Markdown (`docs/EVIDENCE/M10.md`).
 - [x] M8. Hosted (`50deed6`..`0b68e8a`; `docs/EVIDENCE/M8.md`)
 - [x] M9. Many projects (`9f5971d`..`8b38dae`; `docs/EVIDENCE/M9.md`)
 - [x] M10. Reach (`docs/EVIDENCE/M10.md`)
-- [ ] M11. Launch kit
+- [x] M11. Launch kit (`docs/EVIDENCE/M11.md`; `docs/FINAL-REPORT.md`)
 
 ## In flight
 
-M11, the launch kit: the README, the docs site, release-please and the final report.
+Nothing. Every milestone of the brief is done. What comes next is on Clara's board, starting with the ten tickets in `docs/FINAL-REPORT.md`, and the person's steps are in `docs/LAUNCH-CHECKLIST.md`.
 
 ## Known problems
 
@@ -152,7 +158,7 @@ M11, the launch kit: the README, the docs site, release-please and the final rep
 
 - Bun running the CLI: Bun is not installed locally (D-017). Proven only by the `bun` job in CI.
 - CodeQL and dependency review have never run: the repository is private (D-027).
-- `release.yml` has never run: publishing is a person's step, and its dry run needs the `npm`
+- `pages.yml`, `canary.yml` and `release.yml` have never run on GitHub: Pages and publishing are a person's steps, and the release's dry run needs the `npm`
   environment a person creates (`docs/LAUNCH-CHECKLIST.md`).
 - Windows and Linux are proven only by hosted CI, which runs by hand. Results are in each
   milestone's evidence.
