@@ -25,4 +25,4 @@ completed: 2026-11-17T18:35:07Z
 
 ## Handoff
 
-Every field rule is a pattern in the schemas; front matter schemas refuse prototype keys; config version bounded (4617115). zod 4 already counts length in code points, as JSON Schema does; emoji tests at each limit pin it.
+Every field rule is a pattern in the schemas; front matter schemas refuse prototype keys; config version bounded (2832fd6). zod 4 already counts length in code points, as JSON Schema does; emoji tests at each limit pin it.

@@ -48,7 +48,7 @@ checks each file's tag against the cache, then queries and sorts the result.
 ## On the hosted CI
 
 The hosted CI runs the same measurements on each system it tests. These are from run
-44199352044 at `07aac90` (2026-11-17), Node 24, best of 15 runs. The runners are shared
+44199352044 at `e8dc257` (2026-11-17), Node 24, best of 15 runs. The runners are shared
 machines, so their numbers vary from run to run more than a quiet laptop's.
 
 | Budget | Limit | Ubuntu | macOS | Windows |

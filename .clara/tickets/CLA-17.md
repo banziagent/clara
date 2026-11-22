@@ -25,4 +25,4 @@ Start `clara mcp` as a child process and drive it with the official SDK client: 
 
 ## Handoff
 
-Conformance suite in test/conformance/mcp.ts, run over a clara mcp child process and over HTTP by test/integration/mcp-conformance.test.ts (part of npm test, no network). test/unit/mcp/conformance.test.ts shows schemaDisagreements and trafficProblems catch doctored schemas and exchanges. Found and fixed clara_review's unlimited id and note (a271a4d). D-077.
+Conformance suite in test/conformance/mcp.ts, run over a clara mcp child process and over HTTP by test/integration/mcp-conformance.test.ts (part of npm test, no network). test/unit/mcp/conformance.test.ts shows schemaDisagreements and trafficProblems catch doctored schemas and exchanges. Found and fixed clara_review's unlimited id and note (e6da120). D-077.

@@ -14,7 +14,7 @@ started: 2026-11-17T23:22:55Z
 completed: 2026-11-17T23:32:16Z
 ---
 
-Hosted CI run 44197512471 at 6fab2cd failed 8 tests on windows-latest. A check that times out is never stopped on Windows, so clara verify waits for good. Trust is keyed by a path that a worktree spells differently (RUNNER~1 against runneradmin), so a worktree loses its trust. Three tests spell paths the POSIX way.
+Hosted CI run 44197512471 at 1c128f5 failed 8 tests on windows-latest. A check that times out is never stopped on Windows, so clara verify waits for good. Trust is keyed by a path that a worktree spells differently (RUNNER~1 against runneradmin), so a worktree loses its trust. Three tests spell paths the POSIX way.
 
 ## Acceptance criteria
 
@@ -25,4 +25,4 @@ Hosted CI run 44197512471 at 6fab2cd failed 8 tests on windows-latest. A check t
 
 ## Handoff
 
-Windows CI fixed: taskkill /t /f stops a timed-out check's whole tree; a check that ends while something it started holds the output returns after drainMs and says so (LEFT_RUNNING, D-070); trust and the cache key a checkout by realpathSync.native so short and long Windows names agree; three tests spell paths and programs the Windows way. Hosted run 44199352044 at 07aac90 passed on all seven jobs.
+Windows CI fixed: taskkill /t /f stops a timed-out check's whole tree; a check that ends while something it started holds the output returns after drainMs and says so (LEFT_RUNNING, D-070); trust and the cache key a checkout by realpathSync.native so short and long Windows names agree; three tests spell paths and programs the Windows way. Hosted run 44199352044 at e8dc257 passed on all seven jobs.

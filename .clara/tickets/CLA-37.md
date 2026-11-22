@@ -22,4 +22,4 @@ M2 review #3. library/conductor/gates.ts:103 keeps the output tail for passing c
 
 ## Handoff
 
-Fixed in 027bfbd and documented in 77595a8 (D-059). library/conductor/redact.ts hides secret-named env values and known token shapes; gates.ts hides them before cutting the tail; verify.record keeps no tail for a passing check and hides shapes again. Tests: test/unit/conductor/redact.test.ts, test/unit/ops/workflow.test.ts, test/security/secrets.test.ts. Each layer was mutation-checked.
+Fixed in 5b31bf7 and documented in 94b007c (D-059). library/conductor/redact.ts hides secret-named env values and known token shapes; gates.ts hides them before cutting the tail; verify.record keeps no tail for a passing check and hides shapes again. Tests: test/unit/conductor/redact.test.ts, test/unit/ops/workflow.test.ts, test/security/secrets.test.ts. Each layer was mutation-checked.

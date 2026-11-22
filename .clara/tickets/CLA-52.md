@@ -24,4 +24,4 @@ Columns by status with work-in-progress limits, swimlanes by epic, assignee or p
 
 ## Handoff
 
-The board was built in 6006662, cba8100 and 257ef0b: columns with WIP limits read from config, lanes by epic, assignee or priority, the header filter suggesting fields then values, drag by pointer and touch, carry by keyboard (Space, arrows, Space), optimistic moves that roll back on refusal, cards that travel with FLIP unless motion is reduced, an agent's hue and live line on its cards, and one assertive live region the store throttles to one announcement every two seconds. Left for CLA-55: these as Playwright journeys with axe.
+The board was built in 4a109fa, 51107b5 and 86fa3a5: columns with WIP limits read from config, lanes by epic, assignee or priority, the header filter suggesting fields then values, drag by pointer and touch, carry by keyboard (Space, arrows, Space), optimistic moves that roll back on refusal, cards that travel with FLIP unless motion is reduced, an agent's hue and live line on its cards, and one assertive live region the store throttles to one announcement every two seconds. Left for CLA-55: these as Playwright journeys with axe.

@@ -26,4 +26,4 @@ completed: 2026-11-18T06:02:26Z
 
 ## Handoff
 
-The server is built and pushed (fb1f1e4): server/app.ts has the routes and guards, server/http.ts the rules, server/live.ts the Server-Sent Events, cli/serve.ts the command. D-088 records the key and patch design; SECURITY-MODEL has the section. Next: the web app (CLA-51) builds against /api/ops and /api/events.
+The server is built and pushed (aa3e4f2): server/app.ts has the routes and guards, server/http.ts the rules, server/live.ts the Server-Sent Events, cli/serve.ts the command. D-088 records the key and patch design; SECURITY-MODEL has the section. Next: the web app (CLA-51) builds against /api/ops and /api/events.

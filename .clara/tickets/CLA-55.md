@@ -24,4 +24,4 @@ scripts/build-web.mjs --check holds the size budgets, scripts/e2e.mjs runs the b
 
 ## Handoff
 
-The web gate holds 69.6 KB first load and 26.8 KB for Markdown. The 41 journeys pass in Chromium with axe clean in both themes, in a clean checkout of 2437ac3. docs/screenshots holds round two, and docs/EVIDENCE/M4.md has both rounds' notes and the fresh-eyes review with its nine fixes. Left: the first hosted run, whose Linux baselines are looked at and committed.
+The web gate holds 69.6 KB first load and 26.8 KB for Markdown. The 41 journeys pass in Chromium with axe clean in both themes, in a clean checkout of 850bef3. docs/screenshots holds round two, and docs/EVIDENCE/M4.md has both rounds' notes and the fresh-eyes review with its nine fixes. Left: the first hosted run, whose Linux baselines are looked at and committed.

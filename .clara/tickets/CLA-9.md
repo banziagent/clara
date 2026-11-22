@@ -24,4 +24,4 @@ completed: 2026-11-17T18:35:07Z
 
 ## Handoff
 
-One device rule, the part before the first dot, shared by slugs and agent names (898414a). The property test uses its own device list, superscript COM and LPT included.
+One device rule, the part before the first dot, shared by slugs and agent names (238ca4f). The property test uses its own device list, superscript COM and LPT included.

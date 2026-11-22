@@ -22,4 +22,4 @@ M2 review #1. created is stored to the second, so two different tickets look lik
 
 ## Handoff
 
-Fixed in 34b4672. fixTickets treats two created events in the log as two tickets even when both sides share a created time; ours keeps the number on a tie; creationOf (library/doctor/checks.ts) matches a file to its creation by moment, then by recorded title, and gives up rather than guess. Tests in test/unit/ops/doctor.test.ts: the conflict case with a renamed side, the dropped-file case from both sides, and the case nothing can tell apart. Each rule was mutation-checked.
+Fixed in 9ecc6ee. fixTickets treats two created events in the log as two tickets even when both sides share a created time; ours keeps the number on a tie; creationOf (library/doctor/checks.ts) matches a file to its creation by moment, then by recorded title, and gives up rather than guess. Tests in test/unit/ops/doctor.test.ts: the conflict case with a renamed side, the dropped-file case from both sides, and the case nothing can tell apart. Each rule was mutation-checked.

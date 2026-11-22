@@ -121,16 +121,16 @@ Markdown (`docs/EVIDENCE/M10.md`).
 
 ## Milestones
 
-- [x] M0. Foundations (`d1d6428`, CI fix `cbffdb7`)
-- [x] M1. The library (`e0ba4e6`..`844cf88`, review fixes to `95eb7d7`; `docs/EVIDENCE/M1.md`)
-- [x] M2. The CLI (`11759b6`..the commit closing CLA-12; `docs/EVIDENCE/M2.md`)
-- [x] M3. The agents' door (`3c91250`..the commit closing CLA-14; `docs/EVIDENCE/M3.md`)
-- [x] M4. The board (`14d7f00`..`89c837f`, review fixes `61f3bf3`..`1225b76`; hosted run green; `docs/EVIDENCE/M4.md`)
-- [x] M5. The conductor (`25ff0da`..`fd33c7b`, hosted CI's fixes `ecdf64f`..`129cb1a`; hosted run green; `docs/EVIDENCE/M5.md`)
-- [x] M6. The brain (`ed24717`..`0831520`; `docs/EVIDENCE/M6.md`)
-- [x] M7. GitHub native (`aadd9ef`..the commit closing CLA-72; `docs/EVIDENCE/M7.md`)
-- [x] M8. Hosted (`c0e01db`..`6a3c90c`; `docs/EVIDENCE/M8.md`)
-- [x] M9. Many projects (`143957d`..`c23bea0`; `docs/EVIDENCE/M9.md`)
+- [x] M0. Foundations (`ea75723`, CI fix `817e8b3`)
+- [x] M1. The library (`2b7ddeb`..`fd6f6df`, review fixes to `1461c6b`; `docs/EVIDENCE/M1.md`)
+- [x] M2. The CLI (`4119897`..the commit closing CLA-12; `docs/EVIDENCE/M2.md`)
+- [x] M3. The agents' door (`012cc96`..the commit closing CLA-14; `docs/EVIDENCE/M3.md`)
+- [x] M4. The board (`fd611dd`..`1a80cf1`, review fixes `6b8d961`..`f3a7bb2`; hosted run green; `docs/EVIDENCE/M4.md`)
+- [x] M5. The conductor (`cd97f27`..`121ce76`, hosted CI's fixes `4f81190`..`9c1c0ce`; hosted run green; `docs/EVIDENCE/M5.md`)
+- [x] M6. The brain (`e5371f1`..`789b04c`; `docs/EVIDENCE/M6.md`)
+- [x] M7. GitHub native (`5023dea`..the commit closing CLA-72; `docs/EVIDENCE/M7.md`)
+- [x] M8. Hosted (`50deed6`..`0b68e8a`; `docs/EVIDENCE/M8.md`)
+- [x] M9. Many projects (`9f5971d`..`8b38dae`; `docs/EVIDENCE/M9.md`)
 - [x] M10. Reach (`docs/EVIDENCE/M10.md`)
 - [ ] M11. Launch kit
 
