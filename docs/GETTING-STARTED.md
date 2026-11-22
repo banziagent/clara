@@ -14,9 +14,21 @@ Every command here is in [CLI.md](CLI.md), with all its flags.
 
 ## Install
 
-Clara is not on npm yet. The package will be `clara-ipm` and the command is `clara`.
+The package is `clara-ipm` and the command it installs is `clara`. Install it in the
+repository whose board it keeps:
 
-### Today: from a clone
+```sh
+npm install --save-dev clara-ipm
+npx clara --version
+```
+
+To try it once without installing anything, `npx clara-ipm demo` works too.
+
+Installing it in the project matters for agents: `clara setup` writes `npx -y clara-ipm mcp`
+into the agent's settings, and that finds the copy your project installed, at the version you
+chose.
+
+### From a clone
 
 ```sh
 git clone https://github.com/sherwinvishesh/Clara.git
@@ -26,8 +38,8 @@ npm run build
 node dist/cli.js --version
 ```
 
-`node dist/cli.js` is the `clara` command. To use it in another repository, pack it and install
-the tarball there:
+`node dist/cli.js` is the `clara` command. To use a build of your own in another repository,
+pack it and install the tarball there:
 
 ```sh
 # in the Clara clone
@@ -37,17 +49,6 @@ npm install --save-dev /path/to/Clara/clara-ipm-0.1.0.tgz
 npx clara --version
 ```
 
-Installing it in the project matters for agents: `clara setup` writes `npx -y clara-ipm mcp`
-into the agent's settings, and that finds the copy your project installed. Before Clara is
-published there is no other copy for `npx` to find.
-
-### After it is published
-
-```sh
-npx clara-ipm init
-```
-
-or install it in the project with `npm install --save-dev clara-ipm` and run `npx clara`.
 
 ## Try it without an agent
 

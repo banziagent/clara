@@ -1,6 +1,6 @@
 # Launch posts
 
-Drafts for a person to post once `clara-ipm` is on npm and the repository is public
+Drafts for a person to post once the repository is public
 ([LAUNCH-CHECKLIST.md](LAUNCH-CHECKLIST.md)). Each claim here is in [STATUS.md](STATUS.md);
 check the numbers again on the day, and change the wording to sound like you.
 

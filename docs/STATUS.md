@@ -150,5 +150,7 @@ claims are reported by `clara doctor` and released by `clara doctor --fix` (rule
   sign-in it could use without touching the owner's own settings. Claude Code started the
   plugin's server and listed its tools; the calls were made over the same command
   (`docs/EVIDENCE/M3.md`).
-- The release workflow has never run: publishing is a person's step, and its dry run needs
-  the `npm` environment a person creates (`docs/LAUNCH-CHECKLIST.md`).
+- The release workflow has never run: its dry run needs the `npm` environment a person
+  creates (`docs/LAUNCH-CHECKLIST.md`). Version 0.1.0 was published to npm by hand, at the
+  owner's request, from a clean build of `main` on 2026-11-25, so it carries no provenance.
+  Later versions are for the release workflow.

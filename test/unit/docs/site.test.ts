@@ -92,10 +92,11 @@ describe('site/index.html', () => {
     }
   });
 
-  it('says Clara is not on npm yet, and runs it from a clone until it is', () => {
-    expect(landing).toContain('not on npm yet');
+  it('names the package on npm, and shows how to run it from npm and from a clone', () => {
+    expect(landing).toContain('on npm as <code>clara-ipm</code>');
+    expect(landing).toContain('npx clara-ipm demo');
+    expect(landing).toContain('npm install --save-dev clara-ipm');
     expect(landing).toContain('node dist/cli.js demo');
-    expect(landing).toContain('Once it is on npm');
   });
 
   it('leads, from the repository, to files that are there', () => {

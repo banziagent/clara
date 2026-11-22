@@ -1,7 +1,9 @@
 # Launch checklist
 
 The steps only a person may take, in the order SPEC E2 gives them. Clara's build did none of
-them: nothing was published, deployed, tagged or changed in repository settings.
+them, with one exception: at the owner's request, version 0.1.0 was published to npm by hand
+on 2026-11-25, which claimed the name (step 1). Nothing was deployed or changed in repository
+settings.
 
 Two workflows release Clara, and both do nothing until a person turns them on with the
 repository variable `CLARA_PUBLISH` (step 8):
@@ -26,6 +28,11 @@ installs two commands, `clara` and `clara-ipm`. `npm view clara-ipm` found nothi
 2026-11-24. The Claude Code plugin, the settings `clara setup` writes and the workflows
 `clara github setup` writes all start Clara through npx by that name, so they work only once
 it is published.
+
+**Done for 0.1.0 by hand**, with `npm publish` from a clean build, so 0.1.0 has no
+provenance. The steps below are the way this checklist meant it to happen, and the
+environment, the changelog section and the release markers in them still apply before the
+next release.
 
 Publishing the first version claims the name. It is published by hand, with a short-lived
 token, because npm sets up trusted publishing from the package's settings page, which exists

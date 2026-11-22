@@ -114,8 +114,9 @@ something is missing or broken, 2 for a malformed command, 3 when a rule of the 
 
 ## Is it on npm?
 
-Not yet. The package will be `clara-ipm` and the command `clara`.
-[GETTING-STARTED.md](GETTING-STARTED.md) shows how to run it from a clone today.
+Yes, as `clara-ipm`; the command it installs is `clara`. `npx clara-ipm demo` tries it
+without installing anything, and [GETTING-STARTED.md](GETTING-STARTED.md) shows how to install
+it in a project or run it from a clone.
 
 ## Can I use Clara without any agents?
 

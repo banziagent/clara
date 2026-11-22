@@ -64,7 +64,7 @@ This writes workflows into `.github/workflows/clara-<name>.yml`. It commits noth
 then commit and push them. It never writes over a workflow you changed, unless `--force`.
 
 Each workflow runs `clara github action <mode>` from npm at the exact version of Clara that
-wrote it. Clara is not on npm yet, so these workflows start working once it is published. Every
+wrote it, so a workflow written by a build that was never published cannot start. Every
 action is pinned to a commit, every job has a timeout and only the permissions it needs, and no
 two runs of one workflow race. A workflow that needs a secret or a setting the repository lacks
 says so in its log and passes.

@@ -29,7 +29,7 @@
       <a class="button button-primary" href="./board/">See Clara's own board</a>
       <a class="button" href="../docs/STATUS.md">What is built</a>
     </p>
-    <p class="note">Clara is being built, and is not on npm yet. <a href="../docs/STATUS.md">Status</a> lists what exists, what is experimental and what is not built.</p>
+    <p class="note">Clara is on npm as <code>clara-ipm</code>, at version 0.1.0. <a href="../docs/STATUS.md">Status</a> lists what exists, what is experimental and what is not built.</p>
   </section>
 
   <figure class="demo">
@@ -39,10 +39,10 @@
 
   <section class="section" aria-labelledby="start">
     <h2 id="start">Start</h2>
-    <p>Clara needs Node 22 or later and git. It is not published yet: the package will be <code>clara-ipm</code> and the command <code>clara</code>. Until then, run it from a clone.</p>
+    <p>Clara needs Node 22 or later and git. The package is <code>clara-ipm</code> and the command it installs is <code>clara</code>.</p>
     <div class="steps">
       <div class="step">
-        <h3>From a clone, today</h3>
+        <h3>From a clone</h3>
 <pre><code>git clone https://github.com/sherwinvishesh/Clara.git
 cd Clara
 npm ci &amp;&amp; npm run build
@@ -50,7 +50,7 @@ node dist/cli.js demo</code></pre>
         <p>The demo makes its own project in a temporary folder, opens the board in your browser and removes the folder when you press Ctrl-C. It needs no keys and no agent CLI.</p>
       </div>
       <div class="step">
-        <h3>Once it is on npm</h3>
+        <h3>From npm</h3>
 <pre><code>npx clara-ipm demo
 
 # in your own repository
@@ -151,7 +151,7 @@ npx clara serve --open</code></pre>
     <h2 id="honest">Where it stands</h2>
     <ul class="plain">
       <li>The agent adapters, Claude Code's included, are experimental: none has yet been tested against the real CLI.</li>
-      <li>Clara is not on npm yet, and its release workflow has never run.</li>
+      <li>Version 0.1.0 was published to npm by hand. The release workflow, which publishes later versions with provenance, has never run.</li>
       <li>The web board is tested in Chromium only. Firefox and Safari have not been tried.</li>
     </ul>
     <p><a href="../docs/STATUS.md">Status</a> is the full list, and the source of every claim on this page.</p>
