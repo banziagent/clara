@@ -282,3 +282,53 @@ describe("Clara's own workflows", () => {
     });
   }
 });
+
+describe("pages.yml, Clara's website", () => {
+  const text = readFileSync(join(root, '.github', 'workflows', 'pages.yml'), 'utf8');
+  const workflow = parse(text) as Workflow;
+  const build = workflow.jobs.build;
+  const deploy = workflow.jobs.deploy;
+  const steps = build?.steps ?? [];
+  const at = (find: (step: Step) => boolean): number => steps.findIndex(find);
+  const board = at((step) => step.uses === './action');
+  const site = at((step) => step.run?.trim() === 'node scripts/site.mjs _site');
+  const upload = at((step) => step.uses?.startsWith('actions/upload-pages-artifact@') === true);
+
+  it('starts by hand only, one run at a time, with no permission it does not name', () => {
+    expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch']);
+    expect(workflow.permissions).toEqual({});
+    expect(workflow.concurrency).toEqual({ group: 'pages', 'cancel-in-progress': false });
+  });
+
+  it('writes the board into board/ first, from this checkout, then builds the site around it', () => {
+    expect(board).toBeGreaterThan(-1);
+    expect(steps[board]?.with).toEqual({
+      mode: 'publish',
+      version: 'workspace',
+      out: '_site/board',
+    });
+    expect(site).toBeGreaterThan(board);
+    expect(steps[site]?.if).toBeUndefined();
+    expect(upload).toBeGreaterThan(site);
+    expect(expressionsInScripts(steps)).toEqual([]);
+  });
+
+  it('uploads the whole site, and only when Pages takes it', () => {
+    expect(steps[upload]?.with).toEqual({ path: '_site' });
+    expect(steps[upload]?.if).toBe(
+      `steps.${String((steps[board] as { id?: string }).id)}.outputs.deploy == 'true'`,
+    );
+    expect(build?.permissions).toEqual({ contents: 'read', pages: 'read' });
+    expect(deploy?.needs).toBe('build');
+    expect(deploy?.if).toBe("needs.build.outputs.deploy == 'true'");
+    expect(deploy?.permissions).toEqual({ pages: 'write', 'id-token': 'write' });
+    expect((deploy?.steps ?? []).map((step) => step.uses?.split('@')[0])).toEqual([
+      'actions/deploy-pages',
+    ]);
+  });
+
+  it('builds what it uploads, and the folder is never committed', () => {
+    expect(readFileSync(join(root, '.gitignore'), 'utf8').split('\n')).toContain('_site/');
+    expect(readdirSync(join(root, 'site')).sort()).toEqual(['index.html', 'style.css']);
+  });
+});

@@ -62,13 +62,15 @@ the first version there is no token to keep or leak (D-067).
 ## 4. GitHub workflows
 
 Clara keeps its own board with its own Action: `.github/workflows/clara.yml` (validate on pull
-requests, sync by hand) and `.github/workflows/pages.yml` (the board's website, by hand). Both
+requests, sync by hand) and `.github/workflows/pages.yml` (the website, by hand: the landing
+page from `site/`, the docs under `docs/` and Clara's own board under `board/`). Both
 build the Action from the checkout, so they work before anything is published. The workflows
 `clara github setup` writes for other repositories run `npx clara-ipm@<version>`, so they wait
 for step 3.
 
 - [ ] Turn on GitHub Pages: Settings, then Pages, then Source: GitHub Actions. Then
-      `gh workflow run pages.yml --ref main`, and put the board's address in the README.
+      `gh workflow run pages.yml --ref main`, open the site, its docs and `board/`, and put the
+      site's address in the README.
 - [ ] If `main` is protected, let GitHub Actions push to it, or sync cannot commit the board.
 - [ ] When CI runs on pushes again (step 2), add `push: { branches: [main] }` to `clara.yml`
       and `pages.yml`, and give the sync job `if: github.event_name != 'pull_request'`.
