@@ -104,8 +104,8 @@ flowchart LR
     board[".clara/<br/>tickets, sprints, config,<br/>activity log"]
     code["Your code"]
   end
-  you["You"] -- "clara (CLI)" --> lib
-  you -- "browser" --> serve["clara serve<br/>127.0.0.1 only"] --> lib
+  you["You"] -- "command line" --> lib
+  you -- "browser" --> serve["127.0.0.1 only<br/>clara serve"] --> lib
   agent["Coding agent<br/>(Claude Code, Codex, ...)"] -- "MCP" --> mcp["clara mcp"] --> lib
   lib["Clara library<br/>one set of operations,<br/>one set of rules"] --> board
   work["clara work"] -- "starts, in a git worktree" --> agent
