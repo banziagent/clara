@@ -1,0 +1,576 @@
+/*
+ * The website's styles: the landing page and the docs rendered beside it (scripts/site.mjs).
+ * The colours and sizes are the web app's tokens (web/styles/tokens.css, docs/DESIGN.md), so the
+ * site reads as the same tool: neutral surfaces, hairlines, ink on paper for the one primary
+ * action, and colour only where it means something. Light, and dark when the system asks.
+ */
+
+:root {
+  color-scheme: light;
+
+  --clara-canvas: #f7f7f8;
+  --clara-surface: #ffffff;
+  --clara-sunken: #f1f1f3;
+  --clara-border: #e4e4e7;
+  --clara-border-strong: #d4d4d8;
+  --clara-text: #18181b;
+  --clara-text-2: #52525b;
+  --clara-text-3: #6b6b74;
+  --clara-ink: #18181b;
+  --clara-on-ink: #ffffff;
+  --clara-focus: #18181b;
+
+  --clara-font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --clara-font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+
+  --clara-space-1: 4px;
+  --clara-space-2: 8px;
+  --clara-space-3: 12px;
+  --clara-space-4: 16px;
+  --clara-space-6: 24px;
+  --clara-space-8: 32px;
+  --clara-space-12: 48px;
+  --clara-space-16: 64px;
+
+  --clara-radius-sm: 4px;
+  --clara-radius-md: 6px;
+  --clara-radius-lg: 8px;
+
+  --clara-page: 1080px;
+  --clara-measure: 72ch;
+  --clara-touch: 40px;
+  --clara-header: 52px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --clara-canvas: #0e0e10;
+    --clara-surface: #161618;
+    --clara-sunken: #1e1e21;
+    --clara-border: #2a2a2e;
+    --clara-border-strong: #3a3a40;
+    --clara-text: #ededef;
+    --clara-text-2: #b4b4bb;
+    --clara-text-3: #8f8f98;
+    --clara-ink: #ededef;
+    --clara-on-ink: #161618;
+    --clara-focus: #ededef;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--clara-canvas);
+  color: var(--clara-text);
+  font: 400 16px / 26px var(--clara-font-sans);
+  overflow-wrap: break-word;
+}
+
+/* Links as the app's prose has them: the text's own colour, underlined in grey. */
+a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--clara-text-3);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+a:focus-visible,
+.button:focus-visible {
+  outline: 2px solid var(--clara-focus);
+  outline-offset: 2px;
+  border-radius: var(--clara-radius-sm);
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--clara-font-mono);
+  font-size: 0.875em;
+}
+
+:not(pre) > code {
+  padding: 1px var(--clara-space-1);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-sm);
+  background: var(--clara-sunken);
+  overflow-wrap: anywhere;
+}
+
+pre {
+  margin: 0 0 var(--clara-space-4);
+  padding: var(--clara-space-3) var(--clara-space-4);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-sunken);
+  line-height: 22px;
+  overflow-x: auto;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--clara-text);
+  text-wrap: balance;
+}
+
+.skip {
+  position: absolute;
+  left: var(--clara-space-4);
+  top: -100px;
+  padding: var(--clara-space-2) var(--clara-space-3);
+  background: var(--clara-surface);
+  border: 1px solid var(--clara-border-strong);
+  border-radius: var(--clara-radius-md);
+}
+
+.skip:focus {
+  top: var(--clara-space-2);
+}
+
+/* The bar along the top, on every page. */
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--clara-space-4);
+  min-height: var(--clara-header);
+  padding: 0 max(var(--clara-space-4), calc((100% - var(--clara-page)) / 2));
+  border-bottom: 1px solid var(--clara-border);
+  background: var(--clara-surface);
+}
+
+.wordmark {
+  color: var(--clara-text);
+  font-weight: 600;
+  font-size: 17px;
+  text-decoration: none;
+}
+
+.bar-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--clara-space-4);
+}
+
+.bar-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--clara-touch);
+  color: var(--clara-text-2);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.bar-nav a:hover {
+  color: var(--clara-text);
+}
+
+/* The landing page. */
+
+main {
+  width: 100%;
+  max-width: calc(var(--clara-page) + 2 * var(--clara-space-4));
+  margin: 0 auto;
+  padding: 0 var(--clara-space-4);
+}
+
+.hero {
+  padding: var(--clara-space-16) 0 var(--clara-space-8);
+  max-width: 760px;
+}
+
+.hero h1 {
+  margin: 0 0 var(--clara-space-4);
+  font-size: clamp(32px, 6vw, 52px);
+  line-height: 1.1;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.lede {
+  margin: 0 0 var(--clara-space-6);
+  color: var(--clara-text-2);
+  font-size: clamp(17px, 2.4vw, 20px);
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clara-space-3);
+  margin: 0 0 var(--clara-space-4);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--clara-touch);
+  padding: 0 var(--clara-space-4);
+  border: 1px solid var(--clara-border-strong);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-surface);
+  color: var(--clara-text);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.button:hover {
+  border-color: var(--clara-text-3);
+}
+
+.button-primary {
+  border-color: var(--clara-ink);
+  background: var(--clara-ink);
+  color: var(--clara-on-ink);
+}
+
+.button-primary:hover {
+  border-color: var(--clara-ink);
+  opacity: 0.88;
+}
+
+.note {
+  margin: 0;
+  color: var(--clara-text-3);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.demo {
+  margin: 0 0 var(--clara-space-12);
+}
+
+.demo img,
+.loop-step img {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-lg);
+  background: var(--clara-surface);
+}
+
+figcaption {
+  margin-top: var(--clara-space-3);
+  color: var(--clara-text-2);
+  font-size: 14px;
+  line-height: 22px;
+  max-width: var(--clara-measure);
+}
+
+.section {
+  padding: var(--clara-space-12) 0 var(--clara-space-8);
+  border-top: 1px solid var(--clara-border);
+}
+
+.section > h2 {
+  margin: 0 0 var(--clara-space-3);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+}
+
+.section > p {
+  margin: 0 0 var(--clara-space-6);
+  max-width: var(--clara-measure);
+  color: var(--clara-text-2);
+}
+
+.section h3 {
+  margin: 0 0 var(--clara-space-2);
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.steps,
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--clara-space-6);
+}
+
+.step,
+.panel {
+  min-width: 0;
+  padding: var(--clara-space-6);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-lg);
+  background: var(--clara-surface);
+}
+
+.step p {
+  margin: 0;
+  color: var(--clara-text-2);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.panel ul,
+.plain {
+  margin: 0;
+  padding-left: var(--clara-space-6);
+  color: var(--clara-text-2);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.plain > * + * {
+  margin-top: var(--clara-space-2);
+}
+
+.panel ul > * + * {
+  margin-top: var(--clara-space-2);
+}
+
+.plain {
+  margin-bottom: var(--clara-space-4);
+  max-width: var(--clara-measure);
+}
+
+.loop {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: loop;
+}
+
+.loop-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--clara-space-8);
+  align-items: start;
+  padding: var(--clara-space-8) 0;
+  counter-increment: loop;
+}
+
+.loop-step + .loop-step {
+  border-top: 1px solid var(--clara-border);
+}
+
+.loop-text h3::before {
+  content: counter(loop) ". ";
+  color: var(--clara-text-3);
+}
+
+.loop-text p {
+  margin: 0;
+  color: var(--clara-text-2);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.links li {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: var(--clara-space-4);
+  padding: var(--clara-space-3) 0;
+  border-bottom: 1px solid var(--clara-border);
+}
+
+.links span {
+  color: var(--clara-text-2);
+}
+
+.footer {
+  max-width: calc(var(--clara-page) + 2 * var(--clara-space-4));
+  margin: var(--clara-space-8) auto 0;
+  padding: var(--clara-space-6) var(--clara-space-4) var(--clara-space-12);
+  border-top: 1px solid var(--clara-border);
+  color: var(--clara-text-3);
+  font-size: 14px;
+}
+
+.footer p {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .hero {
+    padding-top: var(--clara-space-12);
+  }
+
+  .loop-step {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--clara-space-4);
+  }
+
+  .links li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--clara-space-1);
+  }
+
+  .step,
+  .panel {
+    padding: var(--clara-space-4);
+  }
+}
+
+/* A doc, rendered from docs/ by scripts/site.mjs. */
+
+.doc {
+  max-width: calc(var(--clara-measure) + 2 * var(--clara-space-4));
+  padding-top: var(--clara-space-8);
+  padding-bottom: var(--clara-space-16);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.doc h1 {
+  margin: 0 0 var(--clara-space-4);
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 650;
+}
+
+.doc h2 {
+  margin: var(--clara-space-12) 0 var(--clara-space-3);
+  padding-top: var(--clara-space-4);
+  border-top: 1px solid var(--clara-border);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.doc h3,
+.doc h4,
+.doc h5,
+.doc h6 {
+  margin: var(--clara-space-8) 0 var(--clara-space-2);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.doc p,
+.doc ul,
+.doc ol {
+  margin: 0 0 var(--clara-space-4);
+}
+
+.doc li + li {
+  margin-top: var(--clara-space-1);
+}
+
+.doc blockquote {
+  margin: 0 0 var(--clara-space-4);
+  padding: var(--clara-space-2) var(--clara-space-4);
+  border-left: 2px solid var(--clara-border-strong);
+  color: var(--clara-text-2);
+}
+
+.doc blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+.doc hr {
+  margin: var(--clara-space-8) 0;
+  border: 0;
+  border-top: 1px solid var(--clara-border);
+}
+
+/* A wide table scrolls inside itself, so a phone never scrolls the page sideways. */
+.doc table {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 var(--clara-space-4);
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.doc th,
+.doc td {
+  padding: var(--clara-space-2) var(--clara-space-3);
+  border: 1px solid var(--clara-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc th {
+  background: var(--clara-sunken);
+  font-weight: 600;
+}
+
+.doc td code {
+  overflow-wrap: normal;
+}
+
+.doc img {
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+}
+
+.doc input[type="checkbox"] {
+  margin: 0 var(--clara-space-2) 0 0;
+}
+
+.doc-index {
+  margin: 0 0 var(--clara-space-8);
+  padding: 0;
+  list-style: none;
+}
+
+.doc .doc-index li {
+  margin: 0;
+  padding: var(--clara-space-3) 0;
+  border-bottom: 1px solid var(--clara-border);
+}
+
+.doc-index a {
+  font-weight: 600;
+}
+
+.doc-index p {
+  margin: var(--clara-space-1) 0 0;
+  color: var(--clara-text-2);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.doc-index-compact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clara-space-2) var(--clara-space-4);
+}
+
+.doc .doc-index-compact li {
+  padding: 0;
+  border: 0;
+}
+
+.doc-index-compact p {
+  display: none;
+}

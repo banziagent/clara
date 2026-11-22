@@ -13,3 +13,4 @@ playwright-report/
 .vercel/
 # Clara's own local state is ignored by .clara/.gitignore
 .playwright-browsers/
+_site/
