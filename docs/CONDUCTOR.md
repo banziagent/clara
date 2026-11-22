@@ -113,14 +113,19 @@ limit while it goes.
 Each agent profile has `permissions`:
 
 - `guarded`, the default. The agent may edit files in the worktree, run the board's checks and
-  setup commands, read with git, `git add` and `git commit`, and use Clara's tools. Anything
+  setup commands, read with git, `git add` and `git commit`, and use Clara's tools where the agent has them
+(Claude Code, Codex, OpenCode and Copilot CLI; Gemini CLI, Cursor, Antigravity and custom
+agents run without them and end with their question or summary). Anything
   else is refused, or put to a person (below).
 - `auto`. The agent's own safety classifier or reviewer decides, where it has one (Claude
   Code, Codex, Copilot CLI). The others hold `auto` as `guarded`.
 - `open`. Refused: Clara does not start it.
 
-Every profile refuses `git push`, force and history rewrites, worktree changes and
-`gh pr create` or `merge`. Landing work is a person's approval.
+Claude Code, Gemini CLI, OpenCode and Copilot CLI runs are refused `git push`, force and
+history rewrites, worktree changes and `gh pr create` or `merge` by a rule Clara gives them.
+Codex, Cursor and Antigravity take no such rule from Clara, so their sandbox alone keeps them
+from pushing, and a custom agent is held only by what its command does. Landing work is a
+person's approval.
 
 ### The approval bridge
 

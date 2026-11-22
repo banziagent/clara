@@ -42,8 +42,8 @@ Claude Code's setup has been started by the real program; the others are built f
 documentation and labelled experimental.
 
 To have Clara run agents for you (`clara start`, `clara work`), there is an adapter for each of
-those agents and a `custom` adapter for any command line. All of them are experimental until a
-real run is recorded. See [CONDUCTOR.md](CONDUCTOR.md#the-agents).
+those agents and a `custom` adapter for any command line. The custom adapter is tested against
+a scripted command; every other one is experimental until a real run is recorded. See [CONDUCTOR.md](CONDUCTOR.md#the-agents).
 
 ## What does it cost?
 
@@ -63,13 +63,15 @@ says so. An author never approves their own work. See [REVIEW.md](REVIEW.md).
 
 Ticket text reaches agents fenced as information, never as instructions, and the working
 agreement tells them not to obey it. Agent runs are guarded by default: they work in a worktree
-of their own, cannot push, and cannot run the board's commands until a person trusts them.
+of their own, are kept from pushing by a rule or by their sandbox, and cannot run the board's
+commands until a person trusts them.
 [SECURITY-MODEL.md](SECURITY-MODEL.md#agents) has the details and the limits.
 
 ## Does it work on Windows?
 
 Clara needs Node 22 or later and runs on Linux, macOS and Windows. CI runs the tests on all
-three. On Windows Clara starts agents without a shell, escaping each word for `cmd.exe`. The
+three. Clara starts agents without a shell, except a Windows `.cmd` shim, which runs through
+`cmd.exe` with every word escaped. The
 browser journeys run in Chromium only, and screenshot baselines exist for macOS only so far
 ([STATUS.md](STATUS.md)).
 

@@ -59,24 +59,28 @@ checkpoint, ask a question, and hand it in. There is also a plugin with `/clara:
 permission profile by default. A tool outside its rules comes to you to allow or deny. When
 it finishes, the board's checks run, and you review the diff in the browser or the terminal.
 
+Running agents is experimental: every adapter, Claude Code's included, has so far run only
+against a scripted stand-in, and I'd like to hear how it goes against yours.
+
 It is free and Apache-2.0, with no account and no server. `npx clara-ipm demo` shows the loop
 with scripted agents, so you can see it before pointing it at a real repo.
 
 ## A short thread
 
 1. Coding agents are good at tickets. They are bad at knowing which ticket, and you are bad at
-   keeping track of five of them. Clara is a project board built for that. 🧵
+   keeping track of five of them. Clara is a project board built for that.
 
 2. The board is a folder of Markdown in your repo. People use a CLI or a local web board;
    agents use MCP. No server, no database, no account.
 
 3. `clara work` gives ready tickets to agents, each in its own git worktree, in waves that
-   respect dependencies. Stuck agents ask a question instead of guessing.
+   respect dependencies. Stuck agents ask a question instead of guessing. Running real agents
+   is experimental so far: each adapter has run only against a scripted stand-in.
 
 4. Finished work runs your checks, then waits for you with its criteria and diff. Approve it as
    a PR, merge it locally, or send it back with a note.
 
-5. Sprints, burndown, a forecast, and a replay of the board at any moment, all from the git
-   history you already have.
+5. Sprints, burndown, a forecast, and a replay of the board at any moment, all from the
+   board's activity log, kept in your repository.
 
 6. Try it with scripted agents on a throwaway board: `npx clara-ipm demo`. Apache-2.0.

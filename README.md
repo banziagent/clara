@@ -19,6 +19,7 @@ in their own git worktrees and hand their work in for review.
 npx clara-ipm demo
 ```
 
+That works once `clara-ipm` is on npm; until then, use the steps from a clone below.
 `clara demo` makes a throwaway project in a temporary folder and works its board with
 scripted agents and Clara's real work loop: each agent claims a ticket and works in a worktree
 of its own, one asks its lead a question, the checks fail once and pass on the second try, and
@@ -55,7 +56,9 @@ acceptance criteria, sizes and dependencies. Nothing lands until you apply it.
 ![The backlog](docs/screenshots/backlog-1440-light.png)
 
 **2. Start agents.** `clara work` hands ready tickets to the agents you named, each in its own
-git worktree, in waves that respect dependencies and the limits you set.
+git worktree, in waves that respect dependencies and the limits you set. Running agents is
+experimental: every adapter, Claude Code's included, has so far run only against Clara's
+scripted stand-in.
 
 ![The board](docs/screenshots/board-1440-light.png)
 
@@ -165,12 +168,14 @@ Clara needs no server. When a team wants one shared board in the browser:
 - **The hosted board**: deploy the same web board on Vercel or any host that runs a `fetch`
   handler. People sign in with GitHub, and every read and write is a GitHub API call made with
   their own token, so the repository stays the only storage. See
-  [`docs/HOSTED.md`](docs/HOSTED.md).
+  [`docs/HOSTED.md`](docs/HOSTED.md). Built and tested against a stand-in for GitHub; not yet
+  deployed.
 - **A read-only board on GitHub Pages**: `clara export --static` writes the board, sprint,
   graph, activity and insights views as static files.
 - **The GitHub Action**: checks the board on pull requests, moves a ticket to done when a
   commit that closes it lands, makes routine tickets on a schedule and posts digests.
-  `clara github setup` writes the workflows.
+  `clara github setup` writes the workflows. They run the published package, so they wait
+  for the first release, and have so far run only in tests.
 
 ## Clara's roadmap is a Clara board
 
