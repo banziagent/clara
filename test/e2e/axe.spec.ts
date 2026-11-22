@@ -111,6 +111,9 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     test('every view has no serious axe violation', async ({ page, board }) => {
+      // One axe pass per view, in one test: 13 seconds alone, but over 30 when the machine is
+      // loaded, as it is after the coverage gate, so it has its own limit, as demo.spec has.
+      test.setTimeout(90_000);
       await board.open(page);
       for (const [route, title] of VIEWS) {
         await page.evaluate((hash) => {
