@@ -203,7 +203,7 @@ and neither starts coding agents on your machine.
 ## How it works
 
 ```
-┌──────────────────────────── your repository ────────────────────────────┐
+┌──────────────────────────── your repository ─────────────────────────────┐
 │                                                                          │
 │   .clara/  tickets, sprints, config, activity log         your code      │
 │      ▲                                                        ▲          │
