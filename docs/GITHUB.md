@@ -69,8 +69,7 @@ action is pinned to a commit, every job has a timeout and only the permissions i
 two runs of one workflow race. A workflow that needs a secret or a setting the repository lacks
 says so in its log and passes.
 
-The help of `clara github setup` currently names five workflows and leaves out `routines`
-(CLA-73). There are six:
+There are six:
 
 | Workflow | When it runs | What it does | Permissions |
 | --- | --- | --- | --- |

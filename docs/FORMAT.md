@@ -839,7 +839,7 @@ The `## Changes` section in the example above was written by hand.
 ```markdown
 ---
 name: claude
-adapter: claude-code
+adapter: claude
 model: null
 runtime: local
 max_parallel: 2

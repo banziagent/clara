@@ -143,23 +143,19 @@ Read it with Clara:
 ```sh
 node --import tsx cli/main.ts list
 node --import tsx cli/main.ts next
-node --import tsx cli/main.ts show CLA-73
+node --import tsx cli/main.ts show CLA-75
 ```
 
 `review.mode` is `gates`: work in review is approved once lint, typecheck and the tests pass on
 the commit handed in (decision D-043). To take a ticket, claim it, work on a branch, run
 `clara verify` and `clara complete`, and open a pull request with a commit that says
-`closes CLA-73`; once it is merged, `clara sync` marks the ticket done. Commit the changes Clara makes in
+`closes CLA-75`; once it is merged, `clara sync` marks the ticket done. Commit the changes Clara makes in
 `.clara/` with your work, adding the paths by name.
 
 ## Good first issues
 
 These are on the board with the label `good-first-issue`:
 
-- **CLA-73** (bug): the help for `clara github setup` and `clara github action` leaves out the
-  routines workflow.
-- **CLA-74** (chore): `docs/FORMAT.md`'s agent profile example names the adapter
-  `claude-code`, but Clara's id is `claude`.
 - **CLA-75** (task): `clara runs` takes `--limit` but not `-n`, unlike `clara log` and
   `clara next`.
 - **CLA-76** (story): shell completion for PowerShell.
