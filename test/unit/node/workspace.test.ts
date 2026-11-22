@@ -23,6 +23,7 @@ import {
   workspaceProjects,
   writeLink,
 } from '../../../library/node/workspace.js';
+import { diskStorage } from '../../../library/storage/fs.js';
 import { tempDir } from '../../helpers/tmp.js';
 
 const base = (): string => realpathSync.native(tempDir('clara-ws-'));
@@ -187,6 +188,32 @@ describe('links', () => {
       symlinkSync(target, join(other, LINK_FILE));
       expect(codeOf(() => writeLink(other, workspace, 'API'))).toBe('INVALID_PATH');
       expect(existsSync(target)).toBe(false);
+    },
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'neither lists nor opens a project folder that is a symbolic link out of the workspace',
+    async () => {
+      // A cloned workspace could hold WEB as a link to anywhere on the machine.
+      const top = base();
+      const { workspace } = ensureWorkspace(join(top, 'boards'), 'boards');
+      const outside = join(top, 'outside');
+      mkdirSync(outside);
+      writeFileSync(join(outside, 'config.json'), '{}');
+      symlinkSync(outside, join(workspace.dir, 'WEB'));
+      expect(workspaceProjects(workspace)).toEqual([]);
+
+      const repo = join(top, 'web');
+      mkdirSync(repo);
+      writeFileSync(
+        join(repo, LINK_FILE),
+        JSON.stringify({ workspace: '../boards', project: 'WEB' }),
+      );
+      const link = readLink(repo);
+      expect(link?.dir).toBe(join(workspace.dir, 'WEB'));
+      const disk = diskStorage(link?.dir ?? '');
+      await expect(disk.read('config.json')).rejects.toMatchObject({ code: 'INVALID_PATH' });
+      await expect(disk.list('')).rejects.toMatchObject({ code: 'INVALID_PATH' });
     },
   );
 
