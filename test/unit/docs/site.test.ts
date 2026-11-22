@@ -38,7 +38,7 @@ describe('site/index.html', () => {
     expect(readme).toContain('**Jira tracks work. Clara ships it.**');
     expect(landing).toContain('<h1 id="pitch">Jira tracks work. Clara ships it.</h1>');
     const tagline =
-      'Project management for software teams that work with coding agents. No server. No database. No daemon. A folder in your repo.';
+      'Project management for software teams that work with coding agents. The board is a folder of Markdown files in your repository, so there is no server, no database and no account.';
     expect(readme.replace(/\n/g, ' ')).toContain(tagline);
     expect(landing).toContain(tagline);
   });
