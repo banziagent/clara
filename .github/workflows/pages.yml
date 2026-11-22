@@ -1,9 +1,15 @@
 name: Pages
 
-# Builds Clara's own board as a read-only website, with its badge, using the Action's publish
-# mode from this checkout, and deploys it to GitHub Pages when Pages is on with GitHub Actions
-# as its source (SPEC E2). Until then the site is built, not deployed, and the run passes.
-# Started by hand while the repository is private (D-028):
+# Builds Clara's website and deploys it to GitHub Pages when Pages is on with GitHub Actions as
+# its source (SPEC E2). Until then the site is built, not deployed, and the run passes.
+#
+#   /          the landing page, from site/
+#   /docs/     every page of docs/, rendered by scripts/site.mjs
+#   /board/    Clara's own board, read-only, with its badge, from the Action's publish mode
+#
+# The board is written first, into a new folder, as the Action requires; the site is built
+# around it. Both use this checkout, and the site runs no script and loads nothing from the
+# network. Started by hand while the repository is private (D-028):
 #
 #   gh workflow run pages.yml --ref main
 
@@ -35,10 +41,13 @@ jobs:
         with:
           mode: publish
           version: workspace
+          out: _site/board
+      - name: Build the landing page and the docs around the board
+        run: node scripts/site.mjs _site
       - if: steps.clara.outputs.deploy == 'true'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: ${{ steps.clara.outputs.path }}
+          path: _site
 
   deploy:
     name: Deploy to GitHub Pages

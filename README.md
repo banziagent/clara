@@ -175,8 +175,8 @@ Clara needs no server. When a team wants one shared board in the browser:
 ## Clara's roadmap is a Clara board
 
 Clara was built using its own board, in [`.clara/`](.clara). Its next tickets, sprints and
-history are there, and `pages.yml` publishes it as a static board once GitHub Pages is turned
-on for the repository.
+history are there. `pages.yml` publishes the landing page in `site/`, these docs as HTML and
+the board under `board/`, once GitHub Pages is turned on for the repository.
 
 ## More
 

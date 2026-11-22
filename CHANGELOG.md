@@ -287,6 +287,12 @@ is written by release-please from the commit history.
 - `clara scan [paths] [--apply]` (D-151): a TODO comment becomes a task and a FIXME a bug, in
   the backlog, never made twice.
 - `clara export --format json|csv|md [query] [--archived] [--out file]`.
+- The README in full; guides for getting started, concepts, the conductor, review, GitHub
+  and the architecture; a FAQ, a docs index, `CONTRIBUTING.md` and a code of conduct
+  (Contributor Covenant 2.1).
+- A landing page, the docs as HTML and Clara's board, deployed together by `pages.yml`
+  (D-153); `npm run demo:record` records the demo as a GIF and an MP4.
+- Launch drafts in `docs/LAUNCH-POSTS.md`.
 - Releases (D-152) come from release-please pull requests, and each push to main can publish a
   `next` build; both wait for the `CLARA_PUBLISH` repository variable.
 
@@ -364,3 +370,4 @@ is written by release-please from the commit history.
   and links to it did not resolve; it is now hashed. Imported tickets already in progress get
   a start date.
 - The release workflow ran the browser tests without installing the browser.
+- The help for `clara github setup` and `clara github action` left out the routines workflow.

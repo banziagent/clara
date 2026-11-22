@@ -67,7 +67,8 @@ console.log(JSON.parse(readFileSync(new URL(url), 'utf8')).title);
   const setup = JSON.parse(
     sh(clara, ['--as', 'sherwin', 'github', 'setup', 'all', '--json'], { cwd: project, env }),
   );
-  if (setup.written.length !== 5)
+  // validate, sync, routines, work, publish and digest (WORKFLOWS in cli/github/setup.ts).
+  if (setup.written.length !== 6)
     throw new Error(`clara github setup gave ${JSON.stringify(setup)}`);
   const sync = readFileSync(join(project, '.github', 'workflows', 'clara-sync.yml'), 'utf8');
   if (!sync.includes(`npx --yes ${pkg.name}@${pkg.version} github action sync`)) {

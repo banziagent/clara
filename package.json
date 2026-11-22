@@ -76,7 +76,8 @@
     "ci": "node scripts/ci.mjs",
     "package": "node scripts/pack-smoke.mjs",
     "e2e": "node scripts/e2e.mjs",
-    "screenshots": "node scripts/e2e.mjs --screenshots"
+    "screenshots": "node scripts/e2e.mjs --screenshots",
+    "demo:record": "node scripts/record-demo.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

@@ -3,7 +3,7 @@
 What exists, what is tested, and what is not built. This file is the source of truth for
 every claim in the README: a feature is "done" only when it has a test that runs in CI.
 
-Last updated during milestone **M10** (2026-11-24). M9 ended with its fresh-eyes review and a green local run.
+Last updated at the end of milestone **M11** (2026-11-25), the last of the brief's milestones.
 
 ## Built
 
@@ -93,7 +93,7 @@ Last updated during milestone **M10** (2026-11-24). M9 ended with its fresh-eyes
 | Direct mode (D13): the web app talking to GitHub from the browser | not built (D-140): the library in the page would be 165 KB gzipped against C2's 60 KB | `docs/DECISIONS.md` D-140 |
 | Workspaces (D13, D-141): one folder of boards for many repositories, each linked by a committed `.clara.json`; `clara init --workspace`, which makes a project or joins one; a link that leads anywhere but a workspace's key refused; `clara workspace` and the web app's Home view, every project with what is in progress, blocked and needs you; sync and export in the workspace's own repository | done | `test/unit/node/workspace.test.ts`, `test/unit/cli/where.test.ts`, `test/integration/workspace.test.ts`, `test/e2e/home.spec.ts`; `docs/EVIDENCE/M9.md` |
 | Clara's own workflows (E2): `clara.yml` validates pull requests and syncs by hand, `pages.yml` builds and deploys Clara's board, both with the Action built from the checkout; started by hand while the repository is private (D-028) | done, not yet run on GitHub | `test/unit/github/workflows.test.ts` (pins, permissions, timeouts) |
-| Routines (D14, D-142, D-143): `routines` in `config.json` (`daily`, `weekly:<day>`, `monthly:<1-28>`); `routine.list` and `routine.run`, `clara routine list` and `routine run`, run by `clara work` as it starts and by the Action's `routines` mode on a schedule; one ticket per occurrence, kept by its `origin` on live and archived tickets; the Settings view shows each with what it is due and its ticket | done | `test/unit/rules/routines.test.ts`, `test/unit/ops/routines.test.ts`, `test/integration/cli-routines.test.ts`, `test/integration/github-routines.test.ts`, `test/e2e/settings.spec.ts` |
+| Routines (D14, D-142, D-143): `routines` in `config.json` (`daily`, `weekly:<day>`, `monthly:<1-28>`); `routine.list` and `routine.run`, `clara routine list` and `routine run`, run by `clara work` as it starts and by the Action's `routines` mode on a schedule; one ticket per occurrence, kept by its `origin` on live and archived tickets, and a second ticket for one occurrence, made where two places ran it at once, named by `clara doctor` and archived by `doctor --fix` while nobody has started it; the Settings view shows each with what it is due and its ticket | done | `test/unit/rules/routines.test.ts`, `test/unit/ops/routines.test.ts`, `test/integration/cli-routines.test.ts`, `test/integration/github-routines.test.ts`, `test/unit/ops/doctor.test.ts`, `test/e2e/settings.spec.ts` |
 | Automations (D-144): `epic_auto_done`, `flag_stale` and `sprint_digest`, each on by default and off when the board says | done | `test/unit/doctor/checks.test.ts`, `test/unit/ops/doctor.test.ts`, `test/unit/ops/sprints.test.ts` |
 | Importers (D14, D-145): `board.import` and `clara import <source> <path>` for Jira CSV, Linear CSV, GitHub issues JSON, Trello JSON, Beads JSONL, Backlog.md folders and Vibe Kanban, previewed first, statuses kept, parents and dependencies mapped, never twice; `clara init` offers a Beads or Backlog.md board it finds | done | `test/unit/import/*`, `test/unit/ops/import.test.ts`, `test/integration/cli-import.test.ts`, `test/integration/cli-init-import.test.ts` |
 | Templates (D14, D-146): ticket templates in `.clara/templates` (`clara add --template`, `ticket.create`'s `template`, `clara templates`, the web's new-ticket dialog); `clara init --template web`, `library`, `cli` or `hackathon` | done | `test/unit/ops/templates.test.ts`, `test/integration/cli-templates.test.ts` |
@@ -104,6 +104,11 @@ Last updated during milestone **M10** (2026-11-24). M9 ended with its fresh-eyes
 | `clara scan` (D-151): TODO and FIXME comments in the files git tracks proposed as backlog tickets, made with `--apply`, never twice | done | `test/unit/scan/todos.test.ts`, `test/unit/ops/scan.test.ts`, `test/integration/cli-scan.test.ts` |
 | Exports (D14): `clara export --format json`, `csv` or `md` for the tickets a query finds, to stdout or `--out`, CSV guarded against formula injection | done | `test/unit/export/tickets.test.ts`, `test/integration/cli-export-format.test.ts` |
 | The static board (D12, D-132): `clara export --static --out <folder>`, the web app with a snapshot of the board written into its page; the board, backlog, sprint, graph, activity, docs and insights views, with filters, timelines and replay worked out in the page, read-only, with no network access and a policy of its own; never what `.clara/.local` holds; the commit named only when the board is committed | done | `test/unit/export/snapshot.test.ts` (the page's answers equal the operations'), `test/unit/export/static.test.ts`, `test/integration/export.test.ts`, the page kept in `test/fixtures/export/` |
+| The README (E3): the pitch, the recording, the ten-second start, the loop in five screenshots, a comparison with Backlog.md, Vibe Kanban and Multica checked on 2026-11-25, a diagram, what Clara can and cannot do on your machine, setup per agent, hosting and the roadmap board | done | `README.md`; the facts in `docs/VERIFIED.md`; every `clara` command it names is checked by `test/unit/cli/hints.test.ts` |
+| User docs (E3): getting started, concepts, the conductor and adapters, review, GitHub and Actions, architecture, a FAQ and an index, beside the generated CLI, MCP and REST references, the format, queries, hosting and the security model; `CONTRIBUTING.md` with good first issues kept as Clara tickets, and a code of conduct | done | `docs/README.md`; `test/unit/cli/hints.test.ts`; `node scripts/docs.mjs --check` |
+| The website (E3, D-153): the landing page in `site/`, the docs rendered as HTML by `scripts/site.mjs`, and Clara's board under `board/`, deployed together by `pages.yml`; no script on any page, and a policy that allows none | built, Pages not yet run on GitHub | `test/unit/docs/site.test.ts`, `test/unit/github/workflows.test.ts` |
+| The recording (E3, D-153): `npm run demo:record` drives `clara demo` in a browser and writes `docs/media/demo.gif` and `demo.mp4` | done, run once on this machine | `scripts/record-demo.mjs`; `docs/media/` |
+| Launch drafts (E3): Show HN, r/ClaudeAI and a short thread, each claim from this file | done | `docs/LAUNCH-POSTS.md` |
 
 The operations run through the library and the command line. Each declares the doors it
 will be reachable through (CLI, MCP, REST, SDK); the CLI, MCP and REST doors exist, the
@@ -118,7 +123,6 @@ and `clara` answers it as an unknown command or flag.
 | Area | Commands and features | Milestone |
 |---|---|---|
 | Hosted | Direct mode (D-140) | after this version |
-| Launch kit | The full README, the docs site, release-please on pushes to main | M11 |
 
 `git.auto_commit` is checked when the board is read and kept as written, and `clara config`
 changes it, but nothing reads it yet. `clara trust` shows `conductor.setup` alongside the checks and asks about both

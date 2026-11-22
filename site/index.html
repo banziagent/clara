@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Project management for software teams that work with coding agents. No server. No database. No daemon. A folder in your repo.">
+<title>Clara: Jira tracks work. Clara ships it.</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="bar">
+  <a class="wordmark" href="./">Clara</a>
+  <nav class="bar-nav" aria-label="Site">
+    <a href="../docs/">Docs</a>
+    <a href="./board/">Live board</a>
+    <a href="https://github.com/sherwinvishesh/Clara">GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero" aria-labelledby="pitch">
+    <h1 id="pitch">Jira tracks work. Clara ships it.</h1>
+    <p class="lede">Project management for software teams that work with coding agents. No server. No database. No daemon. A folder in your repo.</p>
+    <p class="actions">
+      <a class="button button-primary" href="./board/">See Clara's own board</a>
+      <a class="button" href="../docs/STATUS.md">What is built</a>
+    </p>
+    <p class="note">Clara is being built, and is not on npm yet. <a href="../docs/STATUS.md">Status</a> lists what exists, what is experimental and what is not built.</p>
+  </section>
+
+  <figure class="demo">
+    <img src="../docs/media/demo.gif" width="960" height="600" alt="The Clara board in a browser during clara demo. Scripted agents claim tickets in a made-up project; one ticket opens with its criteria and activity; work moves into review, the lead approves it in the review room, and it lands in Done. A line at the top says it is a simulation.">
+    <figcaption><code>clara demo</code>: three scripted agents work a made-up project with Clara's real work loop, worktrees and merge, in a temporary folder. It says on every screen that it is a simulation; no model is called. <a href="../docs/media/demo.mp4">The same as a video</a>.</figcaption>
+  </figure>
+
+  <section class="section" aria-labelledby="start">
+    <h2 id="start">Start</h2>
+    <p>Clara needs Node 22 or later and git. It is not published yet: the package will be <code>clara-ipm</code> and the command <code>clara</code>. Until then, run it from a clone.</p>
+    <div class="steps">
+      <div class="step">
+        <h3>From a clone, today</h3>
+<pre><code>git clone https://github.com/sherwinvishesh/Clara.git
+cd Clara
+npm ci &amp;&amp; npm run build
+node dist/cli.js demo</code></pre>
+        <p>The demo makes its own project in a temporary folder, opens the board in your browser and removes the folder when you press Ctrl-C. It needs no keys and no agent CLI.</p>
+      </div>
+      <div class="step">
+        <h3>Once it is on npm</h3>
+<pre><code>npx clara-ipm demo
+
+# in your own repository
+npm install -g clara-ipm
+clara init
+clara serve --open</code></pre>
+        <p><code>clara init</code> writes the board into <code>.clara/</code>, a folder you commit. <code>clara serve</code> shows it on 127.0.0.1, in your browser only.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="loop">
+    <h2 id="loop">The loop</h2>
+    <p>From an idea to merged work.</p>
+    <ol class="loop">
+      <li class="loop-step">
+        <div class="loop-text">
+          <h3>Write the idea</h3>
+          <p>Say what you are building. <code>clara plan</code> starts a read-only run of an agent, which proposes epics and stories with criteria, sizes and dependencies, as a plan you look at before anything is made.</p>
+        </div>
+        <picture>
+          <source srcset="../docs/screenshots/idea-1440-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="../docs/screenshots/idea-1440-light.png" width="1440" height="900" loading="lazy" alt="The idea view: the idea for a made-up payments project, written in Markdown on the left and shown on the right.">
+        </picture>
+      </li>
+      <li class="loop-step">
+        <div class="loop-text">
+          <h3>Agents work the board</h3>
+          <p><code>clara start</code> and <code>clara work</code> hand tickets to agents. Each run works in a git worktree of its own, and the board's checks are its gate. People and agents use the same board, by the same rules.</p>
+        </div>
+        <picture>
+          <source srcset="../docs/screenshots/board-1440-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="../docs/screenshots/board-1440-light.png" width="1440" height="900" loading="lazy" alt="The board: columns from Backlog to Done, with cards held by agents, each agent in its own hue.">
+        </picture>
+      </li>
+      <li class="loop-step">
+        <div class="loop-text">
+          <h3>Every ticket keeps its story</h3>
+          <p>A ticket is a file in <code>.clara/</code>, with its criteria, its handoff and every change made to it. Agents read it as information, never as orders.</p>
+        </div>
+        <picture>
+          <source srcset="../docs/screenshots/ticket-1440-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="../docs/screenshots/ticket-1440-light.png" width="1440" height="900" loading="lazy" alt="A ticket open beside the board: its status, assignee and sprint, the agent's handoff note, and its acceptance criteria, one of three ticked.">
+        </picture>
+      </li>
+      <li class="loop-step">
+        <div class="loop-text">
+          <h3>What needs you, in one place</h3>
+          <p>An agent's question, work waiting for review, an approval. You answer, approve or send work back; <code>clara approve</code> lands it as a pull request or a local merge. An agent cannot approve its own work.</p>
+        </div>
+        <picture>
+          <source srcset="../docs/screenshots/needs-1440-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="../docs/screenshots/needs-1440-light.png" width="1440" height="900" loading="lazy" alt="The needs-you view: an agent's question on a blocked ticket, with an Answer button, and work waiting for review, with Approve and Request changes.">
+        </picture>
+      </li>
+      <li class="loop-step">
+        <div class="loop-text">
+          <h3>See where the sprint stands</h3>
+          <p>The sprint with its burndown and burnup, and <code>clara forecast</code>, worked out from your own throughput. All of it is worked out from the board's activity log, which is committed with the board.</p>
+        </div>
+        <picture>
+          <source srcset="../docs/screenshots/sprint-1440-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="../docs/screenshots/sprint-1440-light.png" width="1440" height="900" loading="lazy" alt="The sprint view: its goal and dates, what was committed and done, the burndown and burnup charts, and its tickets.">
+        </picture>
+      </li>
+    </ol>
+  </section>
+
+  <section class="section" aria-labelledby="machine">
+    <h2 id="machine">On your machine</h2>
+    <p>Clara runs with your rights, so it says what it will and will not do with them. The <a href="../docs/SECURITY-MODEL.md">security model</a> has each rule and the test that holds it.</p>
+    <div class="columns">
+      <div class="panel">
+        <h3>What Clara does</h3>
+        <ul>
+          <li>Reads and writes the board under <code>.clara/</code> in your repository, and its own files in <code>CLARA_HOME</code>.</li>
+          <li>Asks git about your checkout, and makes the worktrees runs work in.</li>
+          <li>Runs your board's checks and setup commands, once you have seen them and said yes in the terminal.</li>
+          <li>Starts the agent CLIs you installed, each run in its own worktree.</li>
+          <li>Pushes an approved ticket's branch and opens its pull request with your <code>gh</code>, when you approve it.</li>
+          <li>Shows the board on 127.0.0.1, with a new key each time it starts.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>What Clara does not do</h3>
+        <ul>
+          <li>Run a command from a repository's config before a person on this machine trusts it. An agent cannot give that trust.</li>
+          <li>Make a network call you did not set up: no telemetry, no update checks, no account of its own.</li>
+          <li>Listen anywhere but 127.0.0.1, or answer a request that names another host.</li>
+          <li>Let an agent move work to done without an approval, or approve its own.</li>
+          <li>Treat ticket text as instructions. Agents get it fenced as information, and the browser shows raw HTML as text.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="honest">
+    <h2 id="honest">Where it stands</h2>
+    <ul class="plain">
+      <li>The agent adapters, Claude Code's included, are experimental: none has yet been tested against the real CLI.</li>
+      <li>Clara is not on npm yet, and its release workflow has never run.</li>
+      <li>The web board is tested in Chromium only. Firefox and Safari have not been tried.</li>
+    </ul>
+    <p><a href="../docs/STATUS.md">Status</a> is the full list, and the source of every claim on this page.</p>
+  </section>
+
+  <section class="section" aria-labelledby="more">
+    <h2 id="more">Read more</h2>
+    <ul class="links">
+      <li><a href="./board/">Live board</a><span>Clara's own board, as a static page: read-only, with no network access.</span></li>
+      <li><a href="../docs/">Docs</a><span>Every page in the repository's <code>docs/</code> folder.</span></li>
+      <li><a href="../docs/CLI.md">Commands</a><span>Every <code>clara</code> command and flag.</span></li>
+      <li><a href="../docs/FORMAT.md">File format</a><span>What is in <code>.clara/</code>, file by file.</span></li>
+      <li><a href="../docs/SECURITY-MODEL.md">Security model</a><span>What Clara protects, and from whom.</span></li>
+    </ul>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>Clara is licensed under Apache-2.0. <a href="https://github.com/sherwinvishesh/Clara">Source on GitHub</a>.</p>
+</footer>
+</body>
+</html>
