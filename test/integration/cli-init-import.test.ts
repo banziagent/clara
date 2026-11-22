@@ -5,10 +5,12 @@
  */
 import { cpSync, existsSync, mkdirSync, readdirSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { cliSession } from '../helpers/cli.js';
 
-const fixtures = new URL('../fixtures/import/', import.meta.url).pathname;
+// A path, not a URL's: on Windows `pathname` is `/D:/a/...`, which `join` makes `D:\D:\a\...`.
+const fixtures = fileURLToPath(new URL('../fixtures/import/', import.meta.url));
 
 function withBeads(dir: string): void {
   mkdirSync(join(dir, '.beads'));
