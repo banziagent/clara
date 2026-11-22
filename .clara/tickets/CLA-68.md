@@ -2,14 +2,15 @@
 id: CLA-68
 title: "Merge means done: clara sync"
 type: story
-status: todo
+status: done
 priority: p1
 labels: [m7, github]
 epic: CLA-26
 depends_on: [CLA-67]
 rank: i0ex
 created: 2026-11-20T01:28:58Z
-updated: 2026-11-20T01:29:06Z
+updated: 2026-11-25T09:22:53Z
+completed: 2026-11-25T09:22:53Z
 ---
 
 D12's merge rule and the sync command: a closing keyword in what lands on the base branch marks the ticket done, credited to whoever merged.

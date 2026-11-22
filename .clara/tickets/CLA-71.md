@@ -2,13 +2,14 @@
 id: CLA-71
 title: "The static board: clara export --static"
 type: story
-status: todo
+status: done
 priority: p1
 labels: [m7, github]
 epic: CLA-26
 rank: i0fl
 created: 2026-11-20T01:28:58Z
-updated: 2026-11-20T01:29:07Z
+updated: 2026-11-25T09:22:55Z
+completed: 2026-11-25T09:22:55Z
 ---
 
 A self-contained, read-only site with a snapshot of the board, for a public roadmap on GitHub Pages.
