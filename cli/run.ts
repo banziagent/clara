@@ -31,7 +31,7 @@ import { COMMANDS, type CommandSpec, findCommand, PARENTS } from './commands.js'
 import { CUSTOM, type Custom } from './custom.js';
 import { commandFlags } from './flags.js';
 import { commandHelp, groupHelp, mainHelp, synopsis } from './help.js';
-import { type Notifier, notifier } from './notify.js';
+import type { Notifier, NotifierOptions } from './notify.js';
 import { readable } from './output.js';
 import type { Printer } from './print.js';
 import { type BoardPlace, findBoard, noBoard } from './where.js';
@@ -193,6 +193,42 @@ function machineLogin(): string | undefined {
   }
 }
 
+/**
+ * The board's webhooks, with `./notify.js` loaded only when a committed change has a webhook to
+ * meet: most commands commit nothing, and most boards have none, so `clara list` does not load
+ * the webhooks' code and what it brings (D-071's budget). Changes reach the notifier in the
+ * order they were committed, and `settle` waits for the load as well as the sending.
+ */
+function lazyNotifier(options: NotifierOptions): Notifier {
+  let loaded: Promise<Notifier> | undefined;
+  let queue: Promise<void> = Promise.resolve();
+  let said = false;
+  const report = (text: string): void => {
+    if (said) return;
+    said = true;
+    options.report(text);
+  };
+  return {
+    committed(change) {
+      if (change.config.notify.length === 0) return;
+      loaded ??= import('./notify.js').then(({ notifier }) => notifier(options));
+      const ready = loaded;
+      queue = queue
+        .then(() => ready)
+        .then(
+          (sending) => sending.committed(change),
+          () => report('The webhooks were not sent: their code could not be loaded.'),
+        )
+        // As the engine does with any listener: the change is saved whatever this does.
+        .catch(() => {});
+    },
+    async settle() {
+      await queue;
+      await (await loaded?.catch(() => undefined))?.settle();
+    },
+  };
+}
+
 function makeContext(io: CliIO, globals: Globals): Context {
   const place = findBoard(globals.dir === undefined ? io.cwd : resolve(io.cwd, globals.dir));
   const on = wantsColour(io.env, io.isTTY, globals.colour);
@@ -216,7 +252,7 @@ function makeContext(io: CliIO, globals: Globals): Context {
       kept = openCache(io.env, place.dir);
       // The board's webhooks, sent after each change any command here commits, `clara serve`'s
       // included; a problem with one is a warning, said once however many changes meet it.
-      sending = notifier({
+      sending = lazyNotifier({
         root: place.root,
         home: claraHome(io.env),
         env: io.env,

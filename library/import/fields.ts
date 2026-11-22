@@ -15,18 +15,13 @@ import {
 } from '../model/schemas.js';
 import type { Priority, Status, TicketType } from '../model/types.js';
 import { unique } from '../model/values.js';
-import type { ImportItem, ImportRead, ImportSkip, ImportSource } from './types.js';
-
-/** The names people know the sources by, for messages. */
-export const SOURCE_NAMES: Record<ImportSource, string> = {
-  github: 'GitHub Issues',
-  'backlog-md': 'Backlog.md',
-  'vibe-kanban': 'Vibe Kanban',
-  beads: 'Beads',
-  jira: 'Jira',
-  linear: 'Linear',
-  trello: 'Trello',
-};
+import {
+  type ImportItem,
+  type ImportRead,
+  type ImportSkip,
+  type ImportSource,
+  SOURCE_NAMES,
+} from './types.js';
 
 /** The limits the ticket operations hold a new ticket to (`ops/tickets.ts`). */
 const TITLE_LIMIT = 200;

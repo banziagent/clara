@@ -12,7 +12,7 @@
  */
 import { z } from 'zod';
 import { addCriteria } from '../format/body.js';
-import { IMPORT_SOURCES, type ImportItem, readImport, SOURCE_NAMES } from '../import/index.js';
+import { IMPORT_SOURCES, type ImportItem, SOURCE_NAMES } from '../import/types.js';
 import type { Ticket } from '../model/types.js';
 import { unique } from '../model/values.js';
 import { findDependencyCycle, findParentCycle } from '../rules/deps.js';
@@ -123,6 +123,9 @@ export const boardImport = defineOperation({
   doors: ['cli', 'sdk'],
   readOnly: false,
   async run(tx, input) {
+    // The readers are loaded here, not with the registry, so a command that imports nothing,
+    // such as `clara list`, does not load seven importers (D-071's budget).
+    const { readImport } = await import('../import/index.js');
     const read = readImport(input.source, input.files);
     const warnings = [...read.warnings];
     const before = importedBefore(tx, input.source);

@@ -16,6 +16,17 @@ export const IMPORT_SOURCES = [
 ] as const;
 export type ImportSource = (typeof IMPORT_SOURCES)[number];
 
+/** The names people know the sources by, for messages. */
+export const SOURCE_NAMES: Record<ImportSource, string> = {
+  github: 'GitHub Issues',
+  'backlog-md': 'Backlog.md',
+  'vibe-kanban': 'Vibe Kanban',
+  beads: 'Beads',
+  jira: 'Jira',
+  linear: 'Linear',
+  trello: 'Trello',
+};
+
 /**
  * One item of another tool, mapped onto a ticket's fields. Every value already passes the
  * ticket schemas: what could not be made valid was dropped, and a warning says so.

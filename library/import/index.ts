@@ -22,9 +22,8 @@ import { IMPORT_SOURCES, type ImportRead, type ImportSource } from './types.js';
 import { readVibeKanban } from './vibe-kanban.js';
 
 export { CsvTable, parseCsv } from './csv.js';
-export { SOURCE_NAMES } from './fields.js';
 export type { ImportItem, ImportRead, ImportSkip, ImportSource } from './types.js';
-export { IMPORT_SOURCES } from './types.js';
+export { IMPORT_SOURCES, SOURCE_NAMES } from './types.js';
 
 const READERS: Record<ImportSource, (files: Record<string, string>, out: Collector) => void> = {
   github: readGithub,
