@@ -42,8 +42,31 @@ function fakeClaudeOnPath(): string {
     );
     return bin;
   }
+  // What `clara agents` asks is answered by the script itself, as the fake agent answers it,
+  // since starting node twice more can outlast detection's ten seconds while the whole suite
+  // runs under coverage, and the smoke then finds no Claude Code. Runs start the fake agent.
+  const auth = JSON.stringify({
+    authMethod: 'claude.ai',
+    email: 'ada@example.com',
+    orgName: "Ada's Org",
+  })
+    .slice(1)
+    // An apostrophe inside sh's single quotes is written '\'': close, a quoted one, reopen.
+    .replaceAll("'", "'\\''");
   const shim = join(bin, 'claude');
-  writeFileSync(shim, `#!/bin/sh\nexec "${process.execPath}" "${FAKE_AGENT}" "$@"\n`);
+  writeFileSync(
+    shim,
+    [
+      '#!/bin/sh',
+      'if [ "$1" = "--version" ]; then echo "9.9.9-fake (Claude Code)"; exit 0; fi',
+      'if [ "$1" = "auth" ] && [ "$2" = "status" ]; then',
+      `  if [ -n "\${FAKE_AGENT_SIGNED_OUT+set}" ]; then echo '{"loggedIn":false,${auth}'; exit 1; fi`,
+      `  echo '{"loggedIn":true,${auth}'; exit 0`,
+      'fi',
+      `exec "${process.execPath}" "${FAKE_AGENT}" "$@"`,
+      '',
+    ].join('\n'),
+  );
   chmodSync(shim, 0o755);
   return bin;
 }

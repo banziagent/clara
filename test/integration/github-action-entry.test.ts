@@ -128,7 +128,10 @@ describe.skipIf(process.platform === 'win32')("the composite action's script", (
     ]);
   });
 
-  it('runs the agents with no token, and lands their work with it', () => {
+  // Two jobs' worth of processes, each starting node: a minute, as other tests that start the
+  // CLI many times have, since under the whole suite with coverage it took over twenty seconds
+  // where alone it takes two.
+  it('runs the agents with no token, and lands their work with it', { timeout: 60_000 }, () => {
     const work = runAction({ mode: 'work', max: '3' });
     expect(work.calls[0]?.slice(3)).toEqual([
       'github',
