@@ -18,6 +18,7 @@ in their own git worktrees and hand their work in for review.
 [![MCP: 18 tools](https://img.shields.io/badge/MCP-18%20tools-18181b)](docs/MCP.md)
 [![Telemetry: none](https://img.shields.io/badge/telemetry-none-2fbf71)](#what-clara-can-and-cannot-do-on-your-machine)
 
+**[Website](https://sherwinvishesh.github.io/Clara/)** ·
 **[Try the demo](#try-it-in-ten-seconds)** ·
 **[Getting started](docs/GETTING-STARTED.md)** ·
 **[Commands](docs/CLI.md)** ·
