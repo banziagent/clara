@@ -87,7 +87,7 @@ allows several trusted publishers on one package; Clara needs two, one per workf
 
 Clara keeps its own board with its own Action: `.github/workflows/clara.yml` (validate on pull
 requests, sync by hand) and `.github/workflows/pages.yml` (the website, by hand: the landing
-page from `site/`, the docs under `docs/` and Clara's own board under `board/`). Both
+page from `website/`, the docs under `docs/` and Clara's own board under `board/`). Both
 build the Action from the checkout, so they work before anything is published. The workflows
 `clara github setup` writes for other repositories run `npx clara-ipm@<version>`, so they wait
 for step 1.
