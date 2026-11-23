@@ -100,7 +100,7 @@ export function checkClaim(
     throw fail(
       'CLAIM_BACKLOG',
       `${id} is still in the backlog.`,
-      'Agents take work from todo. A person moves a ticket there when it is ready to start.',
+      `Agents take work from todo. When it is ready to start, move it there with \`clara move ${id} todo\` and claim it again.`,
       details,
     );
   }

@@ -55,6 +55,10 @@ describe('rule 3: claiming', () => {
     expect(error.code).toBe('CLAIM_BACKLOG');
     expect(error.message).toBe('GEN-1 is still in the backlog.');
     expect(error.exitCode).toBe(3);
+    // An agent may move backlog to todo (SPEC D2), so the hint names that move rather than
+    // sending the agent to ask a person for it.
+    expect(error.hint).toContain('clara move GEN-1 todo');
+    expect(error.hint).not.toMatch(/a person/i);
   });
 
   it('refuses a ticket someone else holds', () => {
