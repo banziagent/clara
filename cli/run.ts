@@ -113,6 +113,12 @@ export interface Context {
   session(creating?: boolean): Session;
   /** Who is running the command. Looking it up may ask git, so it is a promise. */
   actor(): Promise<string>;
+  /**
+   * The person at this machine, from git's user name or the login, whoever `--as` or
+   * `CLARA_ACTOR` names: for the one thing an agent starts on a person's behalf, the board's
+   * page in their browser (D-156).
+   */
+  person(): Promise<string>;
   /** Runs an operation and prints its warnings. */
   call<O>(op: AnyOperation, input: unknown, options?: CallOptions): Promise<Result<O>>;
   /** Prints a warning to stderr, once per command however many operations give it. */
@@ -288,6 +294,14 @@ function makeContext(io: CliIO, globals: Globals): Context {
         () => undefined,
       );
       return actor;
+    },
+    async person() {
+      const name = io.gitName !== undefined ? io.gitName() : await gitUserName(place.root);
+      return resolveActor({
+        env: {},
+        gitName: () => name,
+        loginName: io.loginName ?? machineLogin,
+      });
     },
     async call<O>(op: AnyOperation, input: unknown, options: CallOptions = {}): Promise<Result<O>> {
       const opened = context.session(options.creating === true);

@@ -977,12 +977,12 @@ Open the board in a browser, from this machine only.
 clara serve [flags]
 ```
 
-Starts the board’s web app on 127.0.0.1, port 25272 or the next free one, and prints a link that carries a fresh key. The browser that opens the link can read and change the board as you; any other program or user on this machine, and every other website, is refused. The page follows the board as it changes, from the commands, an agent or a `git pull`, without reloading. It runs until Ctrl-C. An agent cannot start it: the page acts for a person. docs/SECURITY-MODEL.md says what it guards against.
+Starts the board’s web app on 127.0.0.1, port 25272 or the next free one, and prints a link that carries a fresh key. The browser that opens the link can read and change the board as you; any other program or user on this machine, and every other website, is refused. The page follows the board as it changes, from the commands, an agent or a `git pull`, without reloading. It runs until Ctrl-C. An agent may start it only with --open: the page then acts for the person at this machine, and the link with the key goes to their browser alone, never to the agent. docs/SECURITY-MODEL.md says what it guards against.
 
 | Flag | What it does |
 | --- | --- |
 | `--port <n>` | The port to listen on, or 0 for any free one. Default: 25272, or the next free. |
-| `--open` | Open the board in your browser as well, through a file only you can read, so the key never appears in its arguments. |
+| `--open` | Open the board in your browser as well, through a file only you can read, so the key never appears in its arguments. The one way an agent may start the board: for you, and without the link. |
 
 ```sh
 clara serve

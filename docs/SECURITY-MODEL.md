@@ -660,8 +660,15 @@ board, in this order:
 - **Only the app's own files.** The built web app is read into memory when the server starts.
   A request path is looked up among those files, and is never joined to a folder, so no
   spelling of a path reaches another file.
-- **Who it acts as.** It acts as the person who started it, as their commands do. An agent
-  cannot start it (`PERSON_ONLY`), since the page may do what only a person may. It offers the
+- **Who it acts as.** It acts as the person who started it, as their commands do. The page may
+  do what only a person may, so an agent never sees its key. An agent may start it only with
+  `--open` (else `PERSON_ONLY`): it then acts for the person at this machine, named by git or
+  the login whatever `--as` or `CLARA_ACTOR` says, the link goes to the browser through the
+  file above and nowhere else, and the agent is told the address alone, which opens nothing.
+  If no browser opens, the server closes, since nobody holds the link (D-156). This keeps the
+  key out of what the agent reads; it is not a wall against code the agent runs as the
+  person, which could read that file in its minute, or run `clara` without `--as`, as
+  [Agents](#agents) says of checks. It offers the
   operations of the REST door. Those are everything a person can do at the command line except
   `init`, `migrate` and recording a verification, which only `clara verify` does after running
   the checks. Nothing it offers can grant trust to a board's commands (D8). That takes

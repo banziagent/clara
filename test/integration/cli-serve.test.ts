@@ -130,7 +130,7 @@ describe('clara serve', () => {
     expect(links[0]).not.toBe(links[1]);
   });
 
-  it('refuses an agent: the page acts for a person', async () => {
+  it('refuses an agent that would see the link: the page acts for a person', async () => {
     const s = await board();
     let ran = false;
     const result = await s.clara(['serve', '--port', '0', '--as', 'agent:claude'], {
@@ -140,6 +140,90 @@ describe('clara serve', () => {
     });
     expect(result.code).toBe(3);
     expect(result.err).toContain('acts for the person who starts it');
+    expect(result.err).toContain('clara serve --open');
+    expect(ran).toBe(false);
+  });
+
+  // D-156: an agent may put the board in front of the person, but never holds its key.
+  it('lets an agent open the board in the person’s browser, acting for the person, never showing it the key', async () => {
+    const s = await board();
+    // board() made its ticket as the person at this machine.
+    const before = JSON.parse(await s.ok(['log', '--json']));
+    const person = before.events.find((event: { kind: string }) => event.kind === 'created').actor;
+    expect(person).not.toMatch(/^agent:/);
+    for (const format of [['--json'], ['--quiet'], []]) {
+      const browsed: string[] = [];
+      let printed = '';
+      let opener = '';
+      const result = await s.clara(
+        ['serve', '--port', '0', '--open', ...format, '--as', 'agent:claude'],
+        {
+          browsed,
+          until: async (out) => {
+            printed = out();
+            opener = readFileSync(browsed[0] as string, 'utf8');
+          },
+        },
+      );
+      expect(result.code, result.err).toBe(0);
+      const link = /url=(http:\/\/127\.0\.0\.1:\d+\/#key=([\w-]+))/.exec(opener);
+      expect(link).not.toBeNull();
+      // The key reached the browser's file, and nothing the agent reads.
+      expect(printed).not.toContain('#key=');
+      expect(printed).not.toContain(link?.[2]);
+      expect(result.err).not.toContain(link?.[2]);
+      expect(printed).toContain(new URL(link?.[1] as string).origin);
+      if (format[0] === '--json') {
+        const said = JSON.parse(printed);
+        expect(said).toEqual({ url: said.url, port: said.port, actor: person, opened: true });
+      }
+      if (format.length === 0)
+        expect(printed).toContain(`for ${person}, the person at this machine`);
+    }
+    // The page it opened acts as the person, as theirs always does.
+    let started: { url: string } | undefined;
+    const browsed: string[] = [];
+    const result = await s.clara(
+      ['serve', '--port', '0', '--open', '--json', '--as', 'agent:claude'],
+      {
+        browsed,
+        until: async (out) => {
+          started = JSON.parse(out());
+          const opener = readFileSync(browsed[0] as string, 'utf8');
+          const key = /#key=([\w-]+)/.exec(opener)?.[1] as string;
+          const host = new URL(started?.url as string).host;
+          const made = await fetch(`${started?.url}api/ops/ticket.create`, {
+            method: 'POST',
+            body: JSON.stringify({ title: 'Made from the page' }),
+            headers: {
+              origin: `http://${host}`,
+              'content-type': 'application/json',
+              [KEY_HEADER]: key,
+            },
+          }).then((response) => response.json());
+          expect(made.ok).toBe(true);
+        },
+      },
+    );
+    expect(result.code, result.err).toBe(0);
+    const log = JSON.parse(await s.ok(['log', '--json']));
+    const made = log.events.filter((event: { kind: string }) => event.kind === 'created');
+    expect(made.at(-1).actor).toBe(person);
+  });
+
+  it('closes the board again when no browser opens for an agent, since nobody else has the link', async () => {
+    const s = await board();
+    let ran = false;
+    const result = await s.clara(['serve', '--port', '0', '--open', '--as', 'agent:claude'], {
+      browserFails: 'no display',
+      until: async () => {
+        ran = true;
+      },
+    });
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('No browser opened (no display)');
+    expect(result.err).toContain('A person opens it with `clara serve`');
+    expect(result.out).not.toContain('#key=');
     expect(ran).toBe(false);
   });
 

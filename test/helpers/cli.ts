@@ -42,6 +42,8 @@ export interface CliOptions {
   until?: (printed: () => string) => Promise<void>;
   /** Links `clara serve --open` asked a browser to open. */
   browsed?: string[];
+  /** A browser that fails to start, with this message, for `clara serve --open`. */
+  browserFails?: string;
   /** What standard input holds, for a command that reads it, like `clara idea --from -`. */
   stdin?: string;
   /**
@@ -147,6 +149,13 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
         : {
             browse: async (url: string) => {
               opts.browsed?.push(url);
+            },
+          }),
+      ...(opts.browserFails === undefined
+        ? {}
+        : {
+            browse: async () => {
+              throw new Error(opts.browserFails);
             },
           }),
     };

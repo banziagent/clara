@@ -3,8 +3,10 @@
  * since it brings the HTTP server with it.
  *
  * The server acts for the person who starts it, so its page may do what only a person may,
- * such as planning a sprint (D2). An agent therefore cannot start one. Nothing it serves can
- * grant trust to a board's commands: that is `clara trust`, at a terminal (D8).
+ * such as planning a sprint (D2). An agent may start one only to open it in the person's
+ * browser, and then it acts for the person at this machine, and the link with the key goes to
+ * the browser alone, never to the agent's output (D-156). Nothing it serves can grant trust
+ * to a board's commands: that is `clara trust`, at a terminal (D8).
  * It prints a link that carries a fresh key; the page that opens it keeps the key and sends
  * it with every request, and every other request to the board, from another user or program
  * on this machine, is refused (docs/SECURITY-MODEL.md). `--open` hands the system's browser a
@@ -78,14 +80,17 @@ export function openInBrowser(url: string): Promise<void> {
 }
 
 export async function runServe(context: Context, input: Record<string, unknown>): Promise<number> {
-  const actor = await context.actor();
-  if (isAgentActor(actor)) {
+  const asker = await context.actor();
+  // An agent may put the board in front of the person, never hold the key that acts as them.
+  const forAgent = isAgentActor(asker);
+  if (forAgent && input.open !== true) {
     throw fail(
       'PERSON_ONLY',
-      `${actor} is an agent, and \`clara serve\` acts for the person who starts it.`,
-      'A person starts the board’s server. An agent works through `clara mcp` or the commands.',
+      `${asker} is an agent, and the link \`clara serve\` prints acts for the person who starts it.`,
+      'Open the board in the person’s browser with `clara serve --open`: the link goes to the browser alone.',
     );
   }
+  const actor = forAgent ? await context.person() : asker;
   const port = input.port as number | undefined;
   if (port !== undefined && (!Number.isInteger(port) || port < 0 || port > PORT_LIMIT)) {
     throw fail(
@@ -129,7 +134,20 @@ export async function runServe(context: Context, input: Record<string, unknown>)
   });
   let opener: ReturnType<typeof writeOpener> | undefined;
   try {
-    if (context.globals.json) {
+    if (forAgent) {
+      // The address alone: without the key in the link, it opens nothing.
+      if (context.globals.json) {
+        context.json({ url: running.url, port: running.port, actor, opened: true });
+      } else if (context.globals.quiet) {
+        context.out([running.url]);
+      } else {
+        context.out([
+          `Serving the board at ${running.url} for ${actor}, the person at this machine.`,
+          'It opens in their browser. The link with the key goes there alone, so it is not shown here.',
+          'It runs until this command is stopped.',
+        ]);
+      }
+    } else if (context.globals.json) {
       context.json({ url: running.url, link: running.link, port: running.port, actor });
     } else if (context.globals.quiet) {
       context.out([running.link]);
@@ -148,9 +166,19 @@ export async function runServe(context: Context, input: Record<string, unknown>)
       const timer = setTimeout(() => opener?.remove(), OPENER_TTL_MS);
       timer.unref();
       const browse = context.io.browse ?? openInBrowser;
-      await browse(opener.path).catch((error: Error) =>
-        context.warn(`No browser opened (${error.message}). Open the link above yourself.`),
+      const opened = await browse(opener.path).then(
+        () => true,
+        (error: Error) => {
+          context.warn(
+            forAgent
+              ? `No browser opened (${error.message}), so the board is closed again. A person opens it with \`clara serve\`.`
+              : `No browser opened (${error.message}). Open the link above yourself.`,
+          );
+          return false;
+        },
       );
+      // Nobody else has the link, so a server no browser reached serves no one.
+      if (forAgent && !opened) return 1;
     }
     await until();
   } finally {
