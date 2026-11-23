@@ -93,4 +93,31 @@ describe('the text Clara shows', () => {
     }
     expect(wrong).toEqual([]);
   });
+
+  // Help, hints, tool descriptions and the skill send people and agents to docs files by path,
+  // and an agent reads them from the installed package. Regression: the package shipped no
+  // docs, so `clara help mcp` pointed at a docs/MCP.md that was not there.
+  it('names only docs files the package ships', () => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { files: string[] };
+    const shipped = new Set(pkg.files);
+    const named = new Map<string, string>();
+    const code = ['cli', 'library', 'mcp', 'server'].flatMap((dir) => sourceFiles(join(ROOT, dir)));
+    const skill = readdirSync(join(ROOT, 'plugin/skills/clara')).map((name) =>
+      join(ROOT, 'plugin/skills/clara', name),
+    );
+    for (const file of [...code, ...skill]) {
+      for (const line of readFileSync(file, 'utf8').split('\n')) {
+        // A comment is read by whoever reads the source, in the repository.
+        if (file.endsWith('.ts') && /^\s*(\*|\/\/|\/\*)/.test(line)) continue;
+        for (const [doc] of line.matchAll(/docs\/[A-Z][A-Z-]*\.md/g)) {
+          named.set(doc, file.slice(ROOT.length + 1));
+        }
+      }
+    }
+    expect(named.size).toBeGreaterThan(0);
+    const missing = [...named].filter(([doc]) => !shipped.has(doc)).map(([d, f]) => `${f}: ${d}`);
+    expect(missing).toEqual([]);
+    // The two references a person or an agent looks for first.
+    expect(shipped.has('docs/CLI.md') && shipped.has('docs/MCP.md')).toBe(true);
+  });
 });

@@ -61,7 +61,17 @@
     "plugin",
     "templates",
     ".claude-plugin",
-    "NOTICE"
+    "NOTICE",
+    "docs/CLI.md",
+    "docs/FORMAT.md",
+    "docs/HOSTED.md",
+    "docs/MCP.md",
+    "docs/NOTIFICATIONS.md",
+    "docs/QUERY.md",
+    "docs/REST.md",
+    "docs/SECURITY-MODEL.md",
+    "docs/SPEC.md",
+    "docs/STATUS.md"
   ],
   "scripts": {
     "build": "node scripts/build.mjs && node scripts/build-web.mjs",
