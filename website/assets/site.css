@@ -766,12 +766,19 @@ p {
   background: var(--border-strong);
 }
 
+/* The demo is a 960 by 600 recording: shown no wider than that, so it is never scaled up. */
 .demo {
-  margin-top: 48px;
+  max-width: 962px;
+  margin: 48px auto 0;
 }
 
 .demo img {
   width: 100%;
+}
+
+.demo + .caption {
+  max-width: 962px;
+  margin-inline: auto;
 }
 
 /* Start */
