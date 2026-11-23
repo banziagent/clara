@@ -697,19 +697,21 @@ describe('the lock of the disk adapter', () => {
   it.each(['', '{"pid":', 'null', '{}'])(
     'takes over a lock file that reads %j only once it is old',
     async (text) => {
-      const { storage, lock } = board({ lockTimeoutMs: 80 });
+      const { dir, storage, lock } = board({ lockTimeoutMs: 80 });
       lockAs(lock, text);
       // Its owner may still be writing it.
       expect(await codeOf(() => storage.commit([write('a.md')], 'add'))).toBe('LOCKED');
 
       age(lock, 5_000);
-      await storage.commit([write('a.md')], 'add');
+      // Taking over waits as a real commit does: on Windows a lock file just removed can stay
+      // busy for longer than the 80 ms above while something else has it open.
+      await diskStorage(dir).commit([write('a.md')], 'add');
       expect(fs.existsSync(lock)).toBe(false);
     },
   );
 
   it('lets only the holder of the steal marker remove a stale lock', async () => {
-    const { storage, lock, steal } = board({ lockTimeoutMs: 80 });
+    const { dir, storage, lock, steal } = board({ lockTimeoutMs: 80 });
     const stale = lockAs(lock, { pid: deadPid() });
     // Another process is taking the lock over at this moment.
     fs.writeFileSync(steal, '');
@@ -719,7 +721,7 @@ describe('the lock of the disk adapter', () => {
 
     // A marker this old was left by a process that died while taking over.
     age(steal, 10_000);
-    await storage.commit([write('a.md')], 'add');
+    await diskStorage(dir).commit([write('a.md')], 'add');
     expect(fs.existsSync(steal)).toBe(false);
     expect(fs.existsSync(lock)).toBe(false);
   });
