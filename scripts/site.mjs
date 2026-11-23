@@ -1,6 +1,6 @@
 // Builds Clara's website (SPEC E2 `pages`, E3 "Landing page") into a folder: the landing page
-// from site/ at its root, and every page of docs/ rendered to HTML under docs/, with the
-// pictures and the recording beside them. The Pages workflow writes Clara's own board into
+// from website/ at its root with its assets/, and every page of docs/ rendered to HTML under
+// docs/, with the pictures and the recording beside them. The Pages workflow writes Clara's own board into
 // board/ of the same folder first, with `clara export --static`; this leaves board/ alone.
 //
 //   node scripts/site.mjs            into _site/
@@ -110,8 +110,8 @@ function renderer(docs, from, repository) {
   });
 }
 
-/** The page every doc is shown in, sharing the landing page's styles. */
-function docPage({ title, body, up }) {
+/** The page every doc is shown in, sharing the landing page's styles and header. */
+function docPage({ title, body, up, home }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -119,16 +119,23 @@ function docPage({ title, body, up }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${POLICY}">
 <meta name="color-scheme" content="light dark">
-<title>${escapeHtml(title)} · Clara</title>
-<link rel="stylesheet" href="${up}style.css">
+<title>${escapeHtml(title)}: Clara</title>
+<link rel="icon" href="${up}assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="${up}assets/site.css">
 </head>
-<body class="doc-body">
-<header class="bar">
-  <a class="wordmark" href="${up}index.html">Clara</a>
-  <nav class="bar-nav" aria-label="Site">
-    <a href="${up}docs/index.html">Docs</a>
-    <a href="${up}board/">Live board</a>
-  </nav>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="${up}index.html" aria-label="Clara, home">
+      <img class="brand-mark" src="${up}assets/icon.svg" width="28" height="28" alt="">
+      <span>Clara</span>
+    </a>
+    <nav class="top-nav top-nav-docs" aria-label="Site">
+      <a href="${up}docs/index.html">Docs</a>
+      <a href="${up}board/">Live board</a>
+      <a href="${escapeHtml(home)}">GitHub</a>
+    </nav>
+  </div>
 </header>
 <main class="doc">
 ${body}</main>
@@ -153,7 +160,7 @@ function summary(text) {
   return { title: title.replace(/`/g, ''), about: sentence };
 }
 
-/** The landing page, as written in site/, with its links into the repository made the site's. */
+/** The landing page, as written in website/, with its links into the repository made the site's. */
 function landing(text) {
   return text
     .replace(/(href|src|srcset)="\.\.\/docs\/([^"]*?)\.md(#[^"]*)?"/g, '$1="docs/$2.html$3"')
@@ -165,16 +172,17 @@ function landing(text) {
 export function buildSite({ root = here, out }) {
   const docs = join(root, 'docs');
   const repository = repositoryUrl(root);
+  const home = repository.replace(/\/blob\/main\/$/, '');
   const written = [];
   mkdirSync(out, { recursive: true });
 
   for (const name of ['index.html', 'style.css']) rmSync(join(out, name), { force: true });
-  rmSync(join(out, 'docs'), { recursive: true, force: true });
+  for (const name of ['docs', 'assets']) rmSync(join(out, name), { recursive: true, force: true });
   writeFileSync(
     join(out, 'index.html'),
-    landing(readFileSync(join(root, 'site', 'index.html'), 'utf8')),
+    landing(readFileSync(join(root, 'website', 'index.html'), 'utf8')),
   );
-  cpSync(join(root, 'site', 'style.css'), join(out, 'style.css'));
+  cpSync(join(root, 'website', 'assets'), join(out, 'assets'), { recursive: true });
   written.push('index.html');
 
   // The pictures, the recording and anything else the docs show, as they are.
@@ -191,7 +199,7 @@ export function buildSite({ root = here, out }) {
     const up = '../'.repeat(path.split('/').length);
     const body = renderer(docs, path, repository).parse(text);
     mkdirSync(dirname(join(out, 'docs', html)), { recursive: true });
-    writeFileSync(join(out, 'docs', html), docPage({ title, body, up }));
+    writeFileSync(join(out, 'docs', html), docPage({ title, body, up, home }));
     written.push(`docs/${html}`);
     entries.push({ html, title, about, nested: path.includes('/') });
   }
@@ -213,7 +221,7 @@ export function buildSite({ root = here, out }) {
   ].join('\n');
   writeFileSync(
     join(out, 'docs', 'index.html'),
-    docPage({ title: 'Docs', body: index, up: '../' }),
+    docPage({ title: 'Docs', body: index, up: '../', home }),
   );
   written.push('docs/index.html');
   return written;
@@ -221,8 +229,8 @@ export function buildSite({ root = here, out }) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const out = resolve(process.argv[2] ?? join(here, '_site'));
-  if (!existsSync(join(here, 'site', 'index.html'))) {
-    console.error('site/index.html is missing.');
+  if (!existsSync(join(here, 'website', 'index.html'))) {
+    console.error('website/index.html is missing.');
     process.exit(1);
   }
   const pages = buildSite({ out });

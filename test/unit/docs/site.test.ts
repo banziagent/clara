@@ -1,5 +1,5 @@
 /**
- * The website (SPEC E2 `pages`, E3 "Landing page"): site/ and the docs rendered by
+ * The website (SPEC E2 `pages`, E3 "Landing page"): website/ and the docs rendered by
  * scripts/site.mjs. Every page is static and loads nothing from the network, its claims are
  * the README's, and every link and picture on it leads somewhere on the site, except the board
  * the Pages workflow writes beside it.
@@ -14,8 +14,8 @@ import { removeDir, sharedTempDir, tempDir } from '../../helpers/tmp.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const read = (path: string): string => readFileSync(join(root, path), 'utf8');
-const landing = read('site/index.html');
-const styles = read('site/style.css');
+const landing = read('website/index.html');
+const styles = read('website/assets/site.css');
 const REPOSITORY = 'https://github.com/sherwinvishesh/Clara/blob/main/';
 
 /** Every `href`, `src` and `srcset` in a page, in the order they appear. */
@@ -32,7 +32,7 @@ function files(dir: string): string[] {
     .filter((path) => statSync(join(dir, path)).isFile());
 }
 
-describe('site/index.html', () => {
+describe('website/index.html', () => {
   it('carries the pitch and the line under it as the README has them', () => {
     const readme = read('README.md');
     expect(readme).toContain('**Jira tracks work. Clara ships it.**');
@@ -103,7 +103,7 @@ describe('site/index.html', () => {
     for (const ref of references(landing)) {
       if (external(ref) || ref.startsWith('#') || ref.startsWith('./')) continue;
       const path = ref.split('#')[0] ?? '';
-      expect(existsSync(join(root, 'site', path)), ref).toBe(true);
+      expect(existsSync(join(root, 'website', path)), ref).toBe(true);
     }
   });
 });
@@ -213,6 +213,17 @@ describe('scripts/site.mjs', () => {
       expect(html).not.toMatch(/href="docs\/[^"]*\.md/);
       expect(html).toContain('href="docs/STATUS.html"');
       expect(html).toContain('src="docs/media/demo.gif"');
+    });
+
+    it('publishes the assets of the landing page, and gives every doc its styles and mark', () => {
+      expect(files(join(out, 'assets')).sort()).toEqual(
+        files(join(root, 'website', 'assets')).sort(),
+      );
+      const doc = readFileSync(join(out, 'docs', 'EVIDENCE', 'M7.html'), 'utf8');
+      expect(doc).toContain('<link rel="stylesheet" href="../../assets/site.css">');
+      expect(doc).toContain('<link rel="icon" href="../../assets/icon.svg" type="image/svg+xml">');
+      expect(doc).toContain('href="https://github.com/sherwinvishesh/Clara"');
+      expect(existsSync(join(out, 'style.css'))).toBe(false);
     });
   });
 });

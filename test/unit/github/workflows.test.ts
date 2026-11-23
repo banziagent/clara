@@ -517,6 +517,7 @@ describe("pages.yml, Clara's website", () => {
 
   it('builds what it uploads, and the folder is never committed', () => {
     expect(readFileSync(join(root, '.gitignore'), 'utf8').split('\n')).toContain('_site/');
-    expect(readdirSync(join(root, 'site')).sort()).toEqual(['index.html', 'style.css']);
+    expect(readdirSync(join(root, 'website')).sort()).toEqual(['assets', 'index.html']);
+    expect(readdirSync(join(root, 'website', 'assets')).sort()).toEqual(['icon.svg', 'site.css']);
   });
 });

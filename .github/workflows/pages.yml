@@ -3,7 +3,7 @@ name: Pages
 # Builds Clara's website and deploys it to GitHub Pages when Pages is on with GitHub Actions as
 # its source (SPEC E2). Until then the site is built, not deployed, and the run passes.
 #
-#   /          the landing page, from site/
+#   /          the landing page, from website/
 #   /docs/     every page of docs/, rendered by scripts/site.mjs
 #   /board/    Clara's own board, read-only, with its badge, from the Action's publish mode
 #
