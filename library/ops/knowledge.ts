@@ -22,7 +22,6 @@ import { defineOperation } from './define.js';
 import type { Transaction } from './tx.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
-const PEOPLE = ['person'] as const;
 const EVERY_DOOR = ['cli', 'mcp', 'rest', 'sdk'] as const;
 const NO_MCP = ['cli', 'rest', 'sdk'] as const;
 
@@ -227,10 +226,11 @@ export const knowledgeAccept = defineOperation({
     'Accepts a draft note, so it reaches the context packs of the agents it bears on. Accepting a note already accepted changes nothing.',
   input: z.strictObject({ kind: kindIn, name: nameIn }),
   output: z.object({ note: noteSummaryOut, changed: z.boolean() }),
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   async run(tx, input) {
+    tx.refuseInRun('accept notes that reach every agent');
     const { note, tag } = await readNote(tx, input.kind, input.name);
     if (note.status === 'accepted') return { note: summaryOf(note), changed: false };
     const accepted: Note = { ...note, status: 'accepted', accepted: tx.ts, accepted_by: tx.actor };
@@ -258,7 +258,7 @@ export const knowledgeReject = defineOperation({
       .optional(),
   }),
   output: z.object({ note: noteSummaryOut }),
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   async run(tx, input) {

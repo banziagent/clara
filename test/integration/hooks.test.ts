@@ -282,13 +282,11 @@ describe('clara hooks', { timeout: 60_000 }, () => {
     expect(await s.ok(['hooks', 'remove'])).toContain('nothing to remove');
   });
 
-  it('is for a person: an agent may not change what git runs', async () => {
+  it('is open to an agent setting the repository up for a person (D-157)', async () => {
     const s = await repo();
-    const refused = await s.clara(['hooks', 'install', '--as', 'agent:claude', '--json']);
-    expect(refused.code).toBe(3);
-    expect(JSON.parse(refused.err).error.code).toBe('PERSON_ONLY');
-    expect(refused.err).toContain('`clara hooks install` changes what git runs');
-    expect(existsSync(join(s.dir, HOOKS_DIR, 'post-commit'))).toBe(false);
+    const installed = await s.clara(['hooks', 'install', '--as', 'agent:claude']);
+    expect(installed.code).toBe(0);
+    expect(existsSync(join(s.dir, HOOKS_DIR, 'post-commit'))).toBe(true);
   });
 
   it('serves every worktree of the repository from one hooks folder', async () => {

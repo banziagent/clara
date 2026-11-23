@@ -583,6 +583,20 @@ describe('checks, trust and verify', () => {
     return s;
   }
 
+  it('keeps trust and who approves work a person’s, whatever else an agent may do (D-157)', async () => {
+    const s = await boardWithChecks(true);
+    const agent = await s.clara(['trust', '--yes', '--as', 'agent:claude']);
+    expect(agent.code).toBe(3);
+    expect(agent.err).toContain('Only a person can trust');
+    expect(await s.ok(['trust'])).toContain('Not trusted on this machine yet.');
+
+    const gates = await boardWithChecks(true);
+    await gates.ok(['config', 'review.mode', 'gates']);
+    const reviewed = await gates.clara(['config', 'review.mode', 'human', '--as', 'agent:claude']);
+    expect(reviewed.code).toBe(3);
+    expect(reviewed.err).toContain('Only a person changes `review`');
+  });
+
   it('runs nothing until the commands are trusted, then records a pass for the commit', async () => {
     const s = await boardWithChecks(true);
     const head = s.git('rev-parse', 'HEAD').trim();

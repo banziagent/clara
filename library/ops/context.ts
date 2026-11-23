@@ -29,7 +29,6 @@ import { readNotes } from './knowledge.js';
 import type { Transaction } from './tx.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
-const PEOPLE = ['person'] as const;
 const EVERY_DOOR = ['cli', 'mcp', 'rest', 'sdk'] as const;
 
 // -----------------------------------------------------------------------------------------
@@ -74,7 +73,7 @@ export const ideaUpdate = defineOperation({
       ),
   }),
   output: z.object({ text: z.string(), exists: z.boolean(), changed: z.boolean() }),
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   // Agents read the idea and propose plans from it; the idea is the people's to write.
   doors: ['cli', 'rest', 'sdk'],
   readOnly: false,

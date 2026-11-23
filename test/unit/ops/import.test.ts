@@ -135,13 +135,12 @@ describe('board.import', () => {
     expect((await board.ticket('GEN-2')).started).toBeUndefined();
   });
 
-  it('is for people only', async () => {
+  it('is open to an agent moving a person’s tickets over (D-157)', async () => {
     const board = testBoard();
-    const refused = await board.refuse(boardImport, AGENT, {
+    await board.run(boardImport, AGENT, {
       source: 'beads',
       files: beads({ id: 'bd-1', title: 'One' }),
     });
-    expect(refused.code).toBe('PERSON_ONLY');
   });
 });
 

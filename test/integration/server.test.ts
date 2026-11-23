@@ -114,11 +114,13 @@ describe('the HTTP API', () => {
   it('may do what only a person may, since it acts for one', async () => {
     const board = testBoard();
     const server = testServer(board);
-    const { status, body } = await server.op('sprint.create', { name: 'Sign-in', goal: 'Links' });
+    const { status, body } = await server.op('config.set', { key: 'review.mode', value: 'agent' });
     expect(status).toBe(200);
     expect(body.ok).toBe(true);
     const agent = testServer(board, { actor: AGENT });
-    const refused = await agent.op('sprint.create', { name: 'Mine', goal: 'Agents plan' });
+    const sprint = await agent.op('sprint.create', { name: 'Mine', goal: 'Agents plan' });
+    expect(sprint.status).toBe(200);
+    const refused = await agent.op('config.set', { key: 'review.mode', value: 'human' });
     expect(refused.status).toBe(403);
     expect(refused.body.error?.code).toBe('PERSON_ONLY');
   });

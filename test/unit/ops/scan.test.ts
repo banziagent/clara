@@ -63,9 +63,9 @@ describe('board.scan', () => {
     expect((await board.board()).tickets.size).toBe(2);
   });
 
-  it('is for people only, and refuses a path that leads out of the repository', async () => {
+  it('is open to agents, and refuses a path that leads out of the repository', async () => {
     const board = testBoard();
-    expect((await board.refuse(boardScan, AGENT, { comments: COMMENTS })).code).toBe('PERSON_ONLY');
+    await board.run(boardScan, AGENT, { comments: COMMENTS });
     for (const path of ['../secret.ts', '/etc/passwd', 'src/../../x.ts', 'C:/x.ts']) {
       const refused = await board.refuse(boardScan, PERSON, {
         comments: [{ path, line: 1, marker: 'TODO', text: 'x' }],
@@ -76,6 +76,6 @@ describe('board.scan', () => {
 
   it('is offered at the command line and in the SDK, never to agents over MCP', () => {
     expect(boardScan.doors).toEqual(['cli', 'sdk']);
-    expect(boardScan.callers).toEqual(['person']);
+    expect(boardScan.callers).toEqual(['person', 'agent']);
   });
 });

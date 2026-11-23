@@ -60,9 +60,8 @@ describe('project.migrate', () => {
     expect(result.changed).toBe(false);
   });
 
-  it('is for people, from the command line or the SDK', async () => {
-    const board = testBoard();
-    expect((await board.refuse(projectMigrate, AGENT, {})).code).toBe('PERSON_ONLY');
+  it('is for people and agents, from the command line or the SDK', async () => {
+    expect(projectMigrate.callers).toEqual(['person', 'agent']);
     expect(projectMigrate.doors).toEqual(['cli', 'sdk']);
   });
 });
@@ -83,6 +82,28 @@ describe('config.get and config.set', () => {
       data: { setting: 'review.mode', old_value: 'human', new_value: 'agent' },
     });
     expect(board.storage.snapshot()['config.json']).toContain('"mode": "agent"');
+  });
+
+  it('lets an agent change settings, but not who approves work (D-157)', async () => {
+    const board = testBoard();
+    await board.run(configSet, AGENT, { key: 'wip_limits.in_progress', value: 2 });
+    for (const key of ['review.mode', 'review.reviewer']) {
+      const refused = await board.refuse(configSet, AGENT, { key, value: 'agent' });
+      expect(refused.code, key).toBe('PERSON_ONLY');
+    }
+    const whole = await board.refuse(configSet, AGENT, { key: 'review', unset: true });
+    expect(whole.code).toBe('PERSON_ONLY');
+    expect(board.storage.snapshot()['config.json']).not.toContain('"mode": "agent"');
+  });
+
+  it('lets an agent change the checks, unless they approve work (D-157)', async () => {
+    const checks = [{ name: 'test', run: 'npm test' }];
+    await testBoard().run(configSet, AGENT, { key: 'checks', value: checks });
+    const gates = testBoard({ review: { mode: 'gates', reviewer: null } });
+    const refused = await gates.refuse(configSet, AGENT, { key: 'checks', value: checks });
+    expect(refused.code).toBe('PERSON_ONLY');
+    expect(refused.message).toContain('review.mode: gates');
+    await gates.run(configSet, PERSON, { key: 'checks', value: checks });
   });
 
   it('creates and removes nested settings', async () => {

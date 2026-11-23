@@ -143,11 +143,19 @@ describe('knowledge.accept', () => {
     expect(kinds.filter((kind) => kind === 'knowledge_accepted')).toHaveLength(1);
   });
 
-  it('is a person’s to do', async () => {
+  it('is open to an agent the person asked to accept it (D-157)', async () => {
     const board = testBoard();
     const { name } = await propose(board);
+    await board.run(knowledgeAccept, AGENT, { kind: 'playbook', name });
+  });
+
+  it('is not open to an agent working in a run Clara started (D-157)', async () => {
+    const board = testBoard();
+    const { name } = await propose(board);
+    board.session.run = '01JAAAAAAAAAAAAAAAAAAAAAAA';
     const refused = await board.refuse(knowledgeAccept, AGENT, { kind: 'playbook', name });
     expect(refused.code).toBe('PERSON_ONLY');
+    await board.run(knowledgeAccept, PERSON, { kind: 'playbook', name });
   });
 
   it('names the nearest note when the one asked for is not there', async () => {

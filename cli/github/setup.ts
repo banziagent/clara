@@ -12,7 +12,6 @@
 import { lstat, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative } from 'node:path';
 import { fail } from '../../library/errors.js';
-import { isAgentActor } from '../../library/model/ids.js';
 import { loadBoard } from '../../library/ops/load.js';
 import { PACKAGE_NAME, VERSION } from '../../library/version.js';
 import { plural } from '../print.js';
@@ -102,14 +101,6 @@ async function readIfThere(path: string): Promise<string | null> {
 type Custom = (context: Context, input: Record<string, unknown>) => Promise<number>;
 
 export const githubSetup: Custom = async (context, input) => {
-  const actor = await context.actor();
-  if (isAgentActor(actor)) {
-    throw fail(
-      'PERSON_ONLY',
-      `${actor} is an agent, and \`clara github setup\` changes what runs on GitHub for everyone.`,
-      'A person sets up the workflows, then reads, commits and pushes them.',
-    );
-  }
   if (!context.place.exists) throw noBoard(context.place);
   const templates = context.io.workflows?.();
   if (templates === undefined) {

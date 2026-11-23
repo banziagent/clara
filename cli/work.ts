@@ -11,7 +11,6 @@ import { builtInAdapters } from '../library/conductor/adapters/index.js';
 import { runStore } from '../library/conductor/runs.js';
 import { planWork, type WorkNotice, type WorkPlan, work } from '../library/conductor/work.js';
 import { fail } from '../library/errors.js';
-import { isAgentActor } from '../library/model/ids.js';
 import { ENDED, outcomeTone } from '../library/model/outcomes.js';
 import type { RunOutcome, RunRecord } from '../library/model/run.js';
 import type { Runtime } from '../library/model/types.js';
@@ -20,6 +19,7 @@ import { loadBoard } from '../library/ops/load.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { answeredLine, askLines } from './asks.js';
 import { boardCommands, ensureTrusted, everything } from './gates.js';
+import { refuseRunStartingRuns } from './nested.js';
 import { dollars, firstLine, plural, table, took } from './print.js';
 import type { Context } from './run.js';
 import { paintOutcome } from './runs.js';
@@ -297,14 +297,7 @@ export async function runWork(context: Context, input: Record<string, unknown>):
   }
 
   const by = await context.actor();
-  if (isAgentActor(by)) {
-    throw fail(
-      'PERSON_ONLY',
-      'Only a person starts agents on the board.',
-      'Ask a person on this machine to run clara work.',
-      { actor: by },
-    );
-  }
+  await refuseRunStartingRuns(context, 'clara work');
   const self = context.io.self;
   if (self === undefined) {
     throw fail(

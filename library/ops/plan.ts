@@ -31,7 +31,6 @@ import { ticketArchive, ticketCreate, ticketUpdate } from './tickets.js';
 import type { Transaction } from './tx.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
-const PEOPLE = ['person'] as const;
 const NO_MCP = ['cli', 'rest', 'sdk'] as const;
 
 // -----------------------------------------------------------------------------------------
@@ -566,7 +565,7 @@ export const planEdit = defineOperation({
     'Changes one item of a plan in review, or leaves it out with `skip`. `null` clears points, the epic, the parent or the sprint. Gives back the plan and what still stops it from being applied, which may be nothing.',
   input: editIn,
   output: planShownOut,
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   async run(tx, input) {
@@ -598,7 +597,7 @@ export const planDiscard = defineOperation({
     'Sets a plan in review aside without applying it. It stays on this machine, so `clara plan list` still shows it. Discarding one already discarded changes nothing.',
   input: z.strictObject({ id: planIdIn.optional() }),
   output: z.object({ plan: planSchema, changed: z.boolean() }),
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   async run(tx, input) {
@@ -648,7 +647,7 @@ export const planApply = defineOperation({
       .describe('False leaves the suggested sprints out, and the stories in no sprint.'),
   }),
   output: appliedOut,
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   async run(tx, input) {

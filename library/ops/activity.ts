@@ -14,7 +14,6 @@ import { defineOperation } from './define.js';
 import { latestUndo, undoOf } from './undo-store.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
-const PEOPLE = ['person'] as const;
 // Agents read the log on the command line; no MCP tool needs it (D-073).
 const NO_MCP = ['cli', 'rest', 'sdk'] as const;
 
@@ -53,7 +52,7 @@ export const activityUndo = defineOperation({
       ),
   }),
   output: z.object({ op: z.string(), events: z.number(), tickets: z.array(z.string()) }),
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   undoable: false,

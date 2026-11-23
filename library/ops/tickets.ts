@@ -6,7 +6,6 @@ import { z } from 'zod';
 import { fail } from '../errors.js';
 import {
   addCriteria,
-  CRITERIA_TITLE,
   getSection,
   HANDOFF_TITLE,
   parseCriteria,
@@ -54,7 +53,6 @@ import { readTemplate, templateIn } from './templates.js';
 import type { Transaction } from './tx.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
-const PEOPLE = ['person'] as const;
 const EVERY_DOOR = ['cli', 'mcp', 'rest', 'sdk'] as const;
 const NO_MCP = ['cli', 'rest', 'sdk'] as const;
 
@@ -199,13 +197,6 @@ export const ticketCreate = defineOperation({
   doors: EVERY_DOOR,
   readOnly: false,
   async run(tx, input) {
-    if (tx.isAgent && input.assignee !== undefined && input.assignee !== tx.actor) {
-      throw fail(
-        'PERSON_ONLY',
-        'Only a person can assign work to someone else.',
-        'Leave `assignee` out; a person or `clara next` hands the ticket out.',
-      );
-    }
     const template =
       input.template === undefined ? undefined : await readTemplate(tx, input.template);
     const id = await tx.nextTicketId();
@@ -413,25 +404,18 @@ function agentMayPoint(
 }
 
 /**
- * An agent rewrites the description of a ticket it holds and is working on, and nothing else
- * of the body: once handed in, the body is what the review judges; the acceptance criteria are what its work is judged by, so a person changes them and the agent
- * ticks them with a checkpoint; the handoff note is what a checkpoint writes.
+ * An agent rewrites the body of a ticket nobody holds, or of one it holds and is working on,
+ * acceptance criteria included (D-157), but not the handoff note, which a checkpoint writes.
+ * Once handed in, the body is what the review judges, so it stays as the person reads it.
  */
 function agentMayRewrite(tx: Transaction, ticket: Ticket, body: string): void {
-  requireHolder(tx, ticket);
+  // A ticket nobody holds is the board's to shape; one under way is its holder's.
+  if (holderOf(ticket) !== undefined) requireHolder(tx, ticket);
   if (ticket.status === 'in_review') {
     throw fail(
       'PERSON_ONLY',
       `${ticket.id} is in review, so only a person changes its body now.`,
       `Comment on it instead with \`clara comment ${ticket.id}\`. If the work changes, the review sends it back.`,
-      { ticket: ticket.id },
-    );
-  }
-  if (getSection(body, CRITERIA_TITLE) !== getSection(ticket.body, CRITERIA_TITLE)) {
-    throw fail(
-      'PERSON_ONLY',
-      `Only a person changes the acceptance criteria of ${ticket.id}.`,
-      `Keep the "${CRITERIA_TITLE}" section as it is. Tick criteria with \`clara checkpoint ${ticket.id}\`, or comment to ask a person for a change.`,
       { ticket: ticket.id },
     );
   }
@@ -449,7 +433,7 @@ export const ticketUpdate = defineOperation({
   name: 'ticket.update',
   title: 'Edit a ticket',
   description:
-    'Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body only of a ticket it holds, and keeps its acceptance criteria and handoff note as they are; it names a branch or pull request only on a ticket it holds and has not handed in, since those say what approving lands. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost.',
+    'Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body of a ticket nobody holds or one it holds, acceptance criteria included, and keeps the handoff note as it is; it names a branch or pull request only on a ticket it holds and has not handed in, since those say what approving lands. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost.',
   input: z.strictObject({
     id: idIn,
     title: titleSchema.optional(),
@@ -559,7 +543,7 @@ export const ticketAssign = defineOperation({
     'Gives a ticket to a person or an agent, or takes it back with `null`. The status does not change.',
   input: z.strictObject({ id: idIn, assignee: assigneeSchema.nullable() }),
   output: ticketResult,
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   run(tx, input) {
@@ -743,7 +727,7 @@ export const ticketArchive = defineOperation({
     'Moves a ticket to `archive/`. It leaves the board and lists but keeps its history. A done ticket still counts as a finished dependency; an unfinished one does not, so the tickets that depend on it keep waiting, and the warning names them. `restore` brings it back.',
   input: z.strictObject({ id: idIn }),
   output: ticketResult,
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   run(tx, input) {
@@ -780,7 +764,7 @@ export const ticketRestore = defineOperation({
   description: 'Brings an archived ticket back to the board, as it was when it was archived.',
   input: z.strictObject({ id: idIn }),
   output: ticketResult,
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   run(tx, input) {

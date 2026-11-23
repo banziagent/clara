@@ -61,12 +61,12 @@ describe('ticket.create', () => {
     expect(value.ticket.body).toContain('People sign in with a link sent by email.');
   });
 
-  it('lets an agent assign itself, but no one else', async () => {
+  it('lets an agent assign itself, or anyone else (D-157)', async () => {
     const board = testBoard();
     const own = await board.run(ticketCreate, AGENT, { title: 'Mine', assignee: AGENT });
     expect(own.value.ticket.assignee).toBe(AGENT);
-    const error = await board.refuse(ticketCreate, AGENT, { title: 'Yours', assignee: PERSON });
-    expect(error.code).toBe('PERSON_ONLY');
+    const yours = await board.run(ticketCreate, AGENT, { title: 'Yours', assignee: PERSON });
+    expect(yours.value.ticket.assignee).toBe(PERSON);
   });
 
   it('checks every reference before writing anything', async () => {
@@ -359,20 +359,20 @@ describe('ticket.update', () => {
     const body = (description: string) =>
       `${description}\n\n## Acceptance criteria\n\n- [ ] A link signs you in\n- [ ] It expires`;
 
-    it('is only for a ticket the agent holds', async () => {
+    it('is for a ticket nobody holds, or one the agent holds, never one another holds', async () => {
       const board = testBoard();
       const id = await board.create('Sign-in', { description: 'Email links.', criteria: CRITERIA });
-      const free = await board.refuse(ticketUpdate, AGENT, { id, body: body('Gone.') });
-      expect(free.code).toBe('NOT_HOLDER');
+      await board.run(ticketUpdate, AGENT, { id, body: body('Email links, in plain text.') });
+      expect((await board.ticket(id)).body).toBe(body('Email links, in plain text.'));
       await board.run(ticketClaim, OTHER_AGENT, { id });
       const held = await board.refuse(ticketUpdate, AGENT, { id, body: body('Gone.') });
       expect(held.code).toBe('NOT_HOLDER');
-      expect((await board.ticket(id)).body).toBe(body('Email links.'));
+      expect((await board.ticket(id)).body).toBe(body('Email links, in plain text.'));
       // Fields other than the body are logged in words and stay open to any agent.
       await board.run(ticketUpdate, AGENT, { id, add_labels: ['auth'] });
     });
 
-    it('rewrites the description and keeps the criteria and the handoff note', async () => {
+    it('rewrites the description and the criteria, and keeps the handoff note', async () => {
       const board = testBoard();
       const id = await board.create('Sign-in', { description: 'Email links.', criteria: CRITERIA });
       await board.run(ticketClaim, AGENT, { id });
@@ -382,19 +382,17 @@ describe('ticket.update', () => {
       const { value } = await board.run(ticketUpdate, AGENT, { id, body: rewritten });
       expect(value.ticket.body).toBe(rewritten);
 
-      const weaker = rewritten.replace('- [ ] It expires', '- [x] It expires');
-      const criteria = await board.refuse(ticketUpdate, AGENT, { id, body: weaker });
-      expect(criteria.code).toBe('PERSON_ONLY');
-      expect(criteria.hint).toContain('clara checkpoint');
-      const dropped = rewritten.slice(0, rewritten.indexOf('## Acceptance criteria'));
-      expect((await board.refuse(ticketUpdate, AGENT, { id, body: dropped })).code).toBe(
-        'PERSON_ONLY',
+      const sharper = rewritten.replace(
+        '- [ ] It expires',
+        '- [ ] It expires after fifteen minutes',
       );
-      const handoff = rewritten.replace('Tokens table exists.', 'Nothing done.');
+      await board.run(ticketUpdate, AGENT, { id, body: sharper });
+      expect((await board.ticket(id)).body).toBe(sharper);
+      const handoff = sharper.replace('Tokens table exists.', 'Nothing done.');
       expect((await board.refuse(ticketUpdate, AGENT, { id, body: handoff })).code).toBe(
         'INVALID_INPUT',
       );
-      expect((await board.ticket(id)).body).toBe(rewritten);
+      expect((await board.ticket(id)).body).toBe(sharper);
     });
 
     it('stops when the work is handed in', async () => {
@@ -445,12 +443,11 @@ describe('ticket.assign', () => {
     );
   });
 
-  it('is for people', async () => {
+  it('is open to an agent sharing out the work (D-157)', async () => {
     const board = testBoard();
     const id = await board.create('Sign-in');
-    expect((await board.refuse(ticketAssign, AGENT, { id, assignee: AGENT })).code).toBe(
-      'PERSON_ONLY',
-    );
+    await board.run(ticketAssign, AGENT, { id, assignee: OTHER_AGENT });
+    expect((await board.ticket(id)).assignee).toBe(OTHER_AGENT);
   });
 });
 
@@ -607,11 +604,12 @@ describe('ticket.archive and ticket.restore', () => {
     expect(ready.map((ticket) => ticket.id)).toContain(login);
   });
 
-  it('is for people, and restore wants an archived ticket', async () => {
+  it('is open to agents, and restore wants an archived ticket', async () => {
     const board = testBoard();
     const id = await board.create('Here');
-    expect((await board.refuse(ticketArchive, AGENT, { id })).code).toBe('PERSON_ONLY');
-    expect((await board.refuse(ticketRestore, PERSON, { id })).code).toBe('INVALID_INPUT');
+    expect((await board.refuse(ticketRestore, AGENT, { id })).code).toBe('INVALID_INPUT');
+    await board.run(ticketArchive, AGENT, { id });
+    await board.run(ticketRestore, AGENT, { id });
   });
 });
 

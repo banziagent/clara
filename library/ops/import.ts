@@ -119,7 +119,7 @@ export const boardImport = defineOperation({
     skipped: z.array(z.object({ original_id: z.string().optional(), reason: z.string() })),
     warnings: z.array(z.string()),
   }),
-  callers: ['person'],
+  callers: ['person', 'agent'],
   doors: ['cli', 'sdk'],
   readOnly: false,
   async run(tx, input) {

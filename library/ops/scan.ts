@@ -97,7 +97,7 @@ export const boardScan = defineOperation({
     existing: z.array(proposed),
     apply: z.boolean(),
   }),
-  callers: ['person'],
+  callers: ['person', 'agent'],
   doors: ['cli', 'sdk'],
   readOnly: false,
   async run(tx, input) {

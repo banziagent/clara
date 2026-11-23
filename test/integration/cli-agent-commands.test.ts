@@ -126,11 +126,14 @@ describe('clara ask', { timeout: 120_000 }, () => {
     expect((await b.json<{ plans: unknown[] }>(['plan', 'list'])).plans).toEqual([]);
   });
 
-  it('refuses an agent, an empty question, a signed-out agent and one that is not read-only', async () => {
+  it('refuses a run’s agent, an empty question, a signed-out agent and one that is not read-only', async () => {
     const b = await board();
-    const agent = await b.clara(['ask', 'Why?', '--as', 'agent:claude']);
-    expect(agent.code).not.toBe(0);
-    expect(agent.err).toContain('Only a person starts an agent to answer a question.');
+    const nested = await b.clara(['ask', 'Why?', '--as', 'agent:claude'], {
+      env: { CLARA_PLAN_RUN: 'plan-1' },
+    });
+    expect(nested.code).not.toBe(0);
+    expect(nested.err).toContain('a run does not start more agents');
+    expect(nested.err).toContain('`clara ask`');
 
     const empty = await b.clara(['ask', '  ']);
     expect(empty.code).not.toBe(0);
@@ -314,11 +317,13 @@ describe('clara do', { timeout: 120_000 }, () => {
     });
   });
 
-  it('is for a person: an agent creates nothing with it', async () => {
+  it('is not for an agent in a run Clara started, which creates nothing with it', async () => {
     const b = await board();
-    const agent = await b.clara(['do', 'Build everything', '--as', 'agent:claude']);
+    const agent = await b.clara(['do', 'Build everything', '--as', 'agent:claude'], {
+      env: { CLARA_RUN: 'run-1' },
+    });
     expect(agent.code).not.toBe(0);
-    expect(agent.err).toContain('Only a person starts an agent on a ticket.');
+    expect(agent.err).toContain('agent:claude is working in a run Clara started (run-1)');
     expect((await b.json<{ count: number }>(['list'])).count).toBe(0);
   });
 });

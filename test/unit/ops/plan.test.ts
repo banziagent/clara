@@ -123,7 +123,7 @@ describe('plan.propose', () => {
       expect(operation.doors, operation.name).not.toContain('mcp');
     }
     for (const operation of [planEdit, planDiscard, planApply]) {
-      expect(operation.callers, operation.name).toEqual(['person']);
+      expect(operation.callers, operation.name).toEqual(['person', 'agent']);
     }
   });
 });
@@ -243,12 +243,10 @@ describe('plan.edit', () => {
     expect(missing.hint).toContain('Its epics and stories are E1, S1, S2, S3');
   });
 
-  it('is for people: an agent proposes a new plan instead', async () => {
+  it('is open to an agent running the board for a person (D-157)', async () => {
     const board = await seeded();
     await proposed(board);
-    expect((await board.refuse(planEdit, AGENT, { item: 'S1', points: 1 })).code).toBe(
-      'PERSON_ONLY',
-    );
+    await board.run(planEdit, AGENT, { item: 'S1', points: 1 });
   });
 });
 

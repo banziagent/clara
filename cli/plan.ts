@@ -7,17 +7,18 @@
  * the terminal first, print the run as it goes, stop it on Ctrl-C, and print what it
  * proposed as a tree, or what it answered.
  */
+
 import { EXPERIMENTAL } from '../library/conductor/adapter.js';
 import { builtInAdapters } from '../library/conductor/adapters/index.js';
 import { type PlanJob, PURPOSE_COMMANDS } from '../library/conductor/plan-jobs.js';
 import { type PlanNotice, type PlanRunResult, planRun } from '../library/conductor/planner.js';
 import { fail } from '../library/errors.js';
-import { isAgentActor } from '../library/model/ids.js';
 import type { PlanRunRecord } from '../library/model/run.js';
 import { claraHome } from '../library/node/home.js';
 import type { PlanShown } from '../library/ops/plan.js';
 import { findOperation } from '../library/ops/registry.js';
 import { boardCommands, ensureTrusted, everything } from './gates.js';
+import { refuseRunStartingRuns } from './nested.js';
 import { planLines } from './plan-print.js';
 import { dollars, firstLine, indent, took } from './print.js';
 import type { Context } from './run.js';
@@ -122,28 +123,8 @@ function emptyLines(context: Context, run: PlanRunRecord, stoppedHere: boolean):
   }
 }
 
-/** Who refuses to start a run from an agent, and what that agent can do instead. */
-const BY_AGENT: Record<PlanJob['purpose'], [string, string]> = {
-  plan: [
-    'Only a person starts an agent to plan.',
-    'Propose the plan yourself with clara_plan_propose, or ask a person to run clara plan.',
-  ],
-  split: [
-    'Only a person starts an agent to split a ticket.',
-    'Propose the split yourself with clara_plan_propose, or ask a person to run clara split.',
-  ],
-  estimate: [
-    'Only a person starts an agent to size tickets.',
-    'Propose the sizes yourself with clara_plan_propose, or ask a person to run clara estimate.',
-  ],
-  ask: [
-    'Only a person starts an agent to answer a question.',
-    'Read the board yourself with clara_get and clara_list.',
-  ],
-};
-
 /**
- * Starts a plan run for `job` as a person in this terminal: refuses an agent, asks for trust in
+ * Starts a plan run for `job` in this terminal: refuses a run starting runs (D-157), asks for trust in
  * the files the agent loads by itself, prints the run as it goes, and stops it on Ctrl-C.
  * Gives back what the run ended with, and whether it was stopped from here.
  */
@@ -153,12 +134,7 @@ export async function startPlanRun(
   input: Record<string, unknown>,
 ): Promise<{ result: PlanRunResult; stoppedHere: boolean }> {
   const by = await context.actor();
-  if (isAgentActor(by)) {
-    // An agent in a session of its own proposes with clara_plan_propose; starting another
-    // agent would step around its limits, and around the person who chose to spend.
-    const [message, hint] = BY_AGENT[job.purpose];
-    throw fail('PERSON_ONLY', message, hint, { actor: by });
-  }
+  await refuseRunStartingRuns(context, PURPOSE_COMMANDS[job.purpose]);
   const self = context.io.self;
   if (self === undefined) {
     throw fail(

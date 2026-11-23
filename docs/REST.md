@@ -185,7 +185,7 @@ It takes an empty object, `{}`.
 
 **Write the idea.** Replaces the text of `idea.md`. With `base`, the text the edit started from, it refuses when someone else has changed the idea since, so neither change is lost. Saving the same text changes nothing.
 
-`POST /api/ops/idea.update`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/idea.update`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -222,7 +222,7 @@ It takes an empty object, `{}`.
 
 **Change a setting.** Sets one setting by its dotted name, such as `review.mode` or `wip_limits.in_progress`, or removes it with `unset`. A name that is not a setting is refused with the one most likely meant; `unset` removes any key. The whole file is checked before it is written.
 
-`POST /api/ops/config.set`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/config.set`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -319,7 +319,7 @@ It takes an empty object, `{}`.
 
 ### ticket.update
 
-**Edit a ticket.** Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body only of a ticket it holds, and keeps its acceptance criteria and handoff note as they are; it names a branch or pull request only on a ticket it holds and has not handed in, since those say what approving lands. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost.
+**Edit a ticket.** Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body of a ticket nobody holds or one it holds, acceptance criteria included, and keeps the handoff note as it is; it names a branch or pull request only on a ticket it holds and has not handed in, since those say what approving lands. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost.
 
 `POST /api/ops/ticket.update`. Changes the board.
 
@@ -347,7 +347,7 @@ It takes an empty object, `{}`.
 
 **Assign a ticket.** Gives a ticket to a person or an agent, or takes it back with `null`. The status does not change.
 
-`POST /api/ops/ticket.assign`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/ticket.assign`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -402,7 +402,7 @@ It takes an empty object, `{}`.
 
 **Answer a blocked ticket.** Answers the question a blocked ticket asks and resumes it: the answer goes on the timeline and the ticket returns to in_progress with the same holder.
 
-`POST /api/ops/ticket.answer`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/ticket.answer`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -485,7 +485,7 @@ It takes an empty object, `{}`.
 
 **Reject work in review.** Turns down the work in review: the ticket goes back to todo with nobody on it, and the note says why.
 
-`POST /api/ops/ticket.reject`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/ticket.reject`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -494,9 +494,9 @@ It takes an empty object, `{}`.
 
 ### run.answer
 
-**Answer a run that asked to use a tool.** Allows or denies what the agent working a ticket asked to do: the oldest question still waiting, or the one named. Only a person may answer, on the machine running the run.
+**Answer a run that asked to use a tool.** Allows or denies what the agent working a ticket asked to do: the oldest question still waiting, or the one named. Answered on the machine running the run, by a person or by an agent working with them, never by the agent the run started (D-157).
 
-`POST /api/ops/run.answer`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/run.answer`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -568,7 +568,7 @@ It takes an empty object, `{}`.
 
 **Archive a ticket.** Moves a ticket to `archive/`. It leaves the board and lists but keeps its history. A done ticket still counts as a finished dependency; an unfinished one does not, so the tickets that depend on it keep waiting, and the warning names them. `restore` brings it back.
 
-`POST /api/ops/ticket.archive`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/ticket.archive`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -578,7 +578,7 @@ It takes an empty object, `{}`.
 
 **Restore an archived ticket.** Brings an archived ticket back to the board, as it was when it was archived.
 
-`POST /api/ops/ticket.restore`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/ticket.restore`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -588,7 +588,7 @@ It takes an empty object, `{}`.
 
 **Plan a sprint.** Adds a planned sprint with the next free number. Add tickets with `clara edit <id> --sprint`.
 
-`POST /api/ops/sprint.create`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/sprint.create`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -601,7 +601,7 @@ It takes an empty object, `{}`.
 
 **Edit a sprint.** Changes a sprint's name, goal or dates. `null` clears the goal or a date.
 
-`POST /api/ops/sprint.update`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/sprint.update`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -616,7 +616,7 @@ It takes an empty object, `{}`.
 
 **Start a sprint.** Makes a planned sprint the active one and records its commitment: the open tickets and points in it right now. Only one sprint is active at a time.
 
-`POST /api/ops/sprint.start`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/sprint.start`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -626,7 +626,7 @@ It takes an empty object, `{}`.
 
 **Close the active sprint.** Ends the active sprint: records what was done, writes a short report into the sprint, and takes unfinished tickets out of it, or carries them into a planned sprint. Their status does not change.
 
-`POST /api/ops/sprint.close`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/sprint.close`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -665,7 +665,7 @@ It takes an empty object, `{}`.
 
 **Plan a release.** Adds a planned release, such as `v0.3.0`. Tickets join it with `clara edit <id> --release`.
 
-`POST /api/ops/release.create`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/release.create`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -677,7 +677,7 @@ It takes an empty object, `{}`.
 
 **Ship a release.** Marks a release as released today and writes its changelog from the done tickets in it. Unfinished tickets stay in it, with a warning.
 
-`POST /api/ops/release.ship`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/release.ship`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -703,7 +703,7 @@ It takes an empty object, `{}`.
 
 **Make the tickets routines are due.** Makes a ticket for each routine whose current occurrence has none, live or archived, and leaves the others alone, so it is safe to run as often as you like. Give `name` for one routine. The ticket is in todo, made by whoever runs it, with the routine in its `origin`.
 
-`POST /api/ops/routine.run`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/routine.run`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -786,7 +786,7 @@ It takes an empty object, `{}`.
 
 **Accept a playbook or decision.** Accepts a draft note, so it reaches the context packs of the agents it bears on. Accepting a note already accepted changes nothing.
 
-`POST /api/ops/knowledge.accept`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/knowledge.accept`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -797,7 +797,7 @@ It takes an empty object, `{}`.
 
 **Reject a draft playbook or decision.** Removes a draft note a person does not want, with the reason in the log. Git history keeps its text. An accepted note is not rejected: edit or delete its file instead.
 
-`POST /api/ops/knowledge.reject`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/knowledge.reject`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -864,7 +864,7 @@ It takes an empty object, `{}`.
 
 **Edit a plan.** Changes one item of a plan in review, or leaves it out with `skip`. `null` clears points, the epic, the parent or the sprint. Gives back the plan and what still stops it from being applied, which may be nothing.
 
-`POST /api/ops/plan.edit`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/plan.edit`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -888,7 +888,7 @@ It takes an empty object, `{}`.
 
 **Apply a plan.** Puts a plan on the board in one commit: the suggested sprints that hold kept stories, then the epics, then the stories in the order of what they wait for, then the changes, then the obsolete tickets archived. Items left out are not applied. New tickets are ready, in todo, unless `status` says backlog. A plan is applied once.
 
-`POST /api/ops/plan.apply`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/plan.apply`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -900,7 +900,7 @@ It takes an empty object, `{}`.
 
 **Discard a plan.** Sets a plan in review aside without applying it. It stays on this machine, so `clara plan list` still shows it. Discarding one already discarded changes nothing.
 
-`POST /api/ops/plan.discard`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/plan.discard`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -918,7 +918,7 @@ It takes an empty object, `{}`.
 
 **Save a view.** Saves a query under a name, for the board and `clara list --view`.
 
-`POST /api/ops/view.save`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/view.save`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -931,7 +931,7 @@ It takes an empty object, `{}`.
 
 **Delete a view.** Removes a saved view. The tickets it showed are not touched.
 
-`POST /api/ops/view.delete`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/view.delete`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -961,7 +961,7 @@ It takes an empty object, `{}`.
 
 **Undo your last change.** Puts back the files your last change on this machine wrote, when nothing has changed them since, and records an `undone` event. Up to 50 changes back. With `change`, it takes back that change instead of the last one.
 
-`POST /api/ops/activity.undo`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/activity.undo`. Changes the board.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
@@ -987,6 +987,6 @@ It takes an empty object, `{}`.
 
 **Fix what the check found.** Fixes what `doctor.check` marks as fixable, in one commit: resolves conflicts in the log and in tickets, renumbers a ticket two branches both made, releases stale claims, moves epics that fell behind, archives a second ticket for one routine occurrence, spaces out ranks, repairs the git files, and records in the log what the files say. Lists what it did and what is left for a person.
 
-`POST /api/ops/doctor.fix`. Changes the board. Only a person may call it, as the local server does.
+`POST /api/ops/doctor.fix`. Changes the board.
 
 It takes an empty object, `{}`.

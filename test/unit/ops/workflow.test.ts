@@ -195,14 +195,14 @@ describe('ticket.block and ticket.answer', () => {
     expect(again.hint).toContain('blocked already');
   });
 
-  it('answers only blocked tickets, and only people answer', async () => {
+  it('answers only blocked tickets, for a person or an agent passing on their answer', async () => {
     const board = testBoard();
     const id = await started(board);
     expect((await board.refuse(ticketAnswer, PERSON, { id, answer: 'Yes.' })).code).toBe(
       'ANSWER_STATUS',
     );
     expect((await board.refuse(ticketAnswer, AGENT, { id, answer: 'Yes.' })).code).toBe(
-      'PERSON_ONLY',
+      'ANSWER_STATUS',
     );
   });
 });

@@ -4,18 +4,19 @@
  * dispatcher does the work (library/conductor/dispatch.ts); this command asks for trust in
  * the terminal first, prints the run as it goes, and stops it on Ctrl-C.
  */
+
 import { EXPERIMENTAL } from '../library/conductor/adapter.js';
 import { builtInAdapters } from '../library/conductor/adapters/index.js';
 import { type DispatchNotice, dispatch } from '../library/conductor/dispatch.js';
 import type { ReviewResult } from '../library/conductor/review.js';
 import type { RouteSource } from '../library/conductor/route.js';
 import { fail } from '../library/errors.js';
-import { isAgentActor } from '../library/model/ids.js';
 import type { AttemptReason, RunRecord } from '../library/model/run.js';
 import type { Config } from '../library/model/types.js';
 import { claraHome } from '../library/node/home.js';
 import { answeredLine, askLines } from './asks.js';
 import { boardCommands, ensureTrusted, everything } from './gates.js';
+import { refuseRunStartingRuns } from './nested.js';
 import { checkLines, dollars, firstLine, indent, plural, took } from './print.js';
 import type { Context } from './run.js';
 
@@ -196,16 +197,7 @@ function endLines(
 export async function runStart(context: Context, input: Record<string, unknown>): Promise<number> {
   const id = String(input.id);
   const by = await context.actor();
-  if (isAgentActor(by)) {
-    // The run's agent works as agent:<name> with its own limits; one agent starting another
-    // would step around them, and around the person who chose to spend.
-    throw fail(
-      'PERSON_ONLY',
-      'Only a person starts an agent on a ticket.',
-      `Ask a person on this machine to run clara start ${id}.`,
-      { actor: by },
-    );
-  }
+  await refuseRunStartingRuns(context, `clara start ${id}`);
   const self = context.io.self;
   if (self === undefined) {
     throw fail(

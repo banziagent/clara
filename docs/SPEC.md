@@ -395,7 +395,7 @@ done        -> (none)
 11. **Sprints** are planned, active or closed, one active per project. Starting records the commitment. Closing records what was done, writes a short report and returns unfinished tickets to the pool. Burndown and burnup come from replaying the log, so scope changes are shown truthfully.
 12. **Work-in-progress limits** warn people and refuse agents.
 13. **Mentions.** `@name` in a comment puts the ticket in that person's "needs you" list.
-14. **Archive** is for people only and can be undone.
+14. **Archive** is for people and the agents working with them (D-157), and can be undone.
 15. **Undo.** The last 50 local operations can be undone from the CLI and the UI.
 
 ## D3. Query language

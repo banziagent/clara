@@ -182,12 +182,23 @@ describe('clara start', { timeout: 120_000 }, () => {
     expect(await b.status()).toBe('in_review');
   });
 
-  it('refuses an agent: only a person starts a run', async () => {
+  it('refuses an agent in a run Clara started: a run does not start more runs', async () => {
     const b = await board();
-    const result = await b.clara(['start', 'APP-1', '--as', 'agent:claude']);
+    const result = await b.clara(['start', 'APP-1', '--as', 'agent:claude'], 'succeed', {
+      env: { CLARA_RUN: 'run-1' },
+    });
     expect(result.code).toBe(3);
-    expect(result.err).toContain('Only a person starts an agent on a ticket.');
+    expect(result.err).toContain('a run does not start more agents');
     expect(await b.status()).toBe('todo');
+  });
+
+  it('starts a run for an agent working with a person (D-157)', async () => {
+    const b = await board();
+    const result = await b.clara(['start', 'APP-1', '--as', 'agent:claude'], 'succeed', {
+      tty: true,
+    });
+    expect(result.code).toBe(0);
+    expect(await b.status()).toBe('in_review');
   });
 
   it('stops the agent on Ctrl-C, interrupting it first, and records the run as stopped', async () => {

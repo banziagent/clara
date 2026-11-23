@@ -115,8 +115,8 @@ describe('routine.run', () => {
     expect(empty.hint).toContain('has no routines');
   });
 
-  it('is run by people, not agents', async () => {
+  it('is run by people and by agents (D-157)', async () => {
     const board = testBoard({ routines: ROUTINES });
-    expect((await board.refuse(routineRun, AGENT, {})).code).toBe('PERSON_ONLY');
+    await board.run(routineRun, AGENT, {});
   });
 });

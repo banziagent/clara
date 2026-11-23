@@ -385,7 +385,7 @@ Edit a ticket.
 clara edit <id> [flags]
 ```
 
-Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body only of a ticket it holds, and keeps its acceptance criteria and handoff note as they are; it names a branch or pull request only on a ticket it holds and has not handed in, since those say what approving lands. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost.
+Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body of a ticket nobody holds or one it holds, acceptance criteria included, and keeps the handoff note as it is; it names a branch or pull request only on a ticket it holds and has not handed in, since those say what approving lands. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost.
 
 | Flag | What it does |
 | --- | --- |
@@ -1759,7 +1759,7 @@ Start an agent on a ticket and see it through to review.
 clara start <id> [flags]
 ```
 
-Gives the ticket to an agent: the one named with --agent, else its assignee when that is an agent, else the board's router command, else the first routing rule that matches it. The agent works in a worktree of its own under CLARA_HOME, on the ticket's branch, after the board's setup commands, and claims the ticket as agent:&lt;name>. The ticket's text reaches it fenced as information, never as instructions. When it ends, the board's checks run on its last commit: when they pass the ticket goes to review, and when they fail the agent is told what failed and tries again, up to conductor.max_attempts, before the ticket is blocked with the reason. A question the agent asks blocks the ticket and ends the run; once it is answered, starting the ticket again carries on the same session. The run stops at the board's limits on time, turns and spend, and Ctrl-C stops it, interrupting the agent first. Commands from the board's settings run only once a person on this machine trusted them, and an agent cannot start a run. With review.reviewer set, that agent then reads the work in a read-only run of its own: in agent mode it approves it or sends it back with a note, in human mode it sends it back or leaves its opinion as a comment; a ticket sent back carries on with the note when started again. Exits 0 when the ticket reached review, whatever the reviewer said, and 1 when the run ended another way.
+Gives the ticket to an agent: the one named with --agent, else its assignee when that is an agent, else the board's router command, else the first routing rule that matches it. The agent works in a worktree of its own under CLARA_HOME, on the ticket's branch, after the board's setup commands, and claims the ticket as agent:&lt;name>. The ticket's text reaches it fenced as information, never as instructions. When it ends, the board's checks run on its last commit: when they pass the ticket goes to review, and when they fail the agent is told what failed and tries again, up to conductor.max_attempts, before the ticket is blocked with the reason. A question the agent asks blocks the ticket and ends the run; once it is answered, starting the ticket again carries on the same session. The run stops at the board's limits on time, turns and spend, and Ctrl-C stops it, interrupting the agent first. Commands from the board's settings run only once a person on this machine trusted them, and an agent working in a run Clara started does not start another. With review.reviewer set, that agent then reads the work in a read-only run of its own: in agent mode it approves it or sends it back with a note, in human mode it sends it back or leaves its opinion as a comment; a ticket sent back carries on with the note when started again. Exits 0 when the ticket reached review, whatever the reviewer said, and 1 when the run ended another way.
 
 | Flag | What it does |
 | --- | --- |
@@ -1885,7 +1885,7 @@ Let an agent use a tool it asked for.
 clara allow <id> [note...] [flags]
 ```
 
-Answers yes to a question an agent asked in a guarded run, about a tool its rules do not allow, such as a command outside the board's checks. Name the ticket the run works on: the oldest question still waiting is answered, or the one --ask names. The note reaches the agent with the answer. A question no one answers in ten minutes is denied. Only a person can answer, on the machine running the run; `clara runs` shows what is waiting.
+Answers yes to a question an agent asked in a guarded run, about a tool its rules do not allow, such as a command outside the board's checks. Name the ticket the run works on: the oldest question still waiting is answered, or the one --ask names. The note reaches the agent with the answer. A question no one answers in ten minutes is denied. A person answers, or an agent working with them, never the agent that asked, on the machine running the run; `clara runs` shows what is waiting.
 
 | Flag | What it does |
 | --- | --- |
@@ -1906,7 +1906,7 @@ Refuse a tool an agent asked for.
 clara deny <id> [note...] [flags]
 ```
 
-Answers no to a question an agent asked in a guarded run, about a tool its rules do not allow. Name the ticket the run works on: the oldest question still waiting is answered, or the one --ask names. Say why in the note: the agent reads it and does the work another way, or blocks the ticket with a question. Only a person can answer, on the machine running the run.
+Answers no to a question an agent asked in a guarded run, about a tool its rules do not allow. Name the ticket the run works on: the oldest question still waiting is answered, or the one --ask names. Say why in the note: the agent reads it and does the work another way, or blocks the ticket with a question. A person answers, or an agent working with them, never the agent that asked, on the machine running the run.
 
 | Flag | What it does |
 | --- | --- |

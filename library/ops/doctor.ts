@@ -651,7 +651,7 @@ export const doctorFix = defineOperation({
     'Fixes what `doctor.check` marks as fixable, in one commit: resolves conflicts in the log and in tickets, renumbers a ticket two branches both made, releases stale claims, moves epics that fell behind, archives a second ticket for one routine occurrence, spaces out ranks, repairs the git files, and records in the log what the files say. Lists what it did and what is left for a person.',
   input: z.strictObject({}),
   output: z.object({ fixed: z.array(fixedOut), left: z.array(findingOut) }),
-  callers: ['person'],
+  callers: ['person', 'agent'],
   doors: ['cli', 'rest', 'sdk'],
   readOnly: false,
   async run(tx) {

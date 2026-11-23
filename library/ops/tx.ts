@@ -61,6 +61,8 @@ export interface TransactionContext {
   cache?: BoardCache;
   local?: LocalStore;
   repo?: RepoReader;
+  /** The run Clara started that the caller works in, if any. */
+  run?: string;
   /** How an operation that waits on something waits. Tests pass one that moves a fake clock. */
   sleep?(ms: number): Promise<void>;
 }
@@ -111,6 +113,8 @@ export class Transaction {
   readonly local: LocalStore | undefined;
   /** The git checkout the board lives in, where there is one. */
   readonly repo: RepoReader | undefined;
+  /** The run Clara started that the caller works in, if any. */
+  readonly run: string | undefined;
   readonly sleep: (ms: number) => Promise<void>;
   /** The moment of the transaction, as a `Date`, an ISO timestamp and a `YYYY-MM-DD` date. */
   readonly now: Date;
@@ -155,6 +159,7 @@ export class Transaction {
     this.cache = context.cache;
     this.local = context.local;
     this.repo = context.repo;
+    this.run = context.run;
     this.sleep = context.sleep ?? wait;
     this.now = context.env.clock.now();
     this.ts = isoSeconds(this.now);
@@ -167,6 +172,20 @@ export class Transaction {
 
   get isAgent(): boolean {
     return this.actorKind === 'agent';
+  }
+
+  /**
+   * Refuses an agent working in a run Clara started: what a run may do is decided outside it,
+   * so it does not widen its own reach (D-157).
+   */
+  refuseInRun(what: string): void {
+    if (!this.isAgent || this.run === undefined) return;
+    throw fail(
+      'PERSON_ONLY',
+      `${this.actor} is working in a run Clara started (${this.run}), so it does not ${what}.`,
+      'Finish the ticket, or block it with a question for the person.',
+      { actor: this.actor, run: this.run },
+    );
   }
 
   /** The config, with any change this transaction made. */

@@ -153,9 +153,10 @@ describe('clara github setup', () => {
     expect(result.err).toContain('validate, sync, routines, work, publish, digest');
   });
 
-  it('is for a person, not an agent', async () => {
+  it('is open to an agent setting the repository up for a person (D-157)', async () => {
     const s = await board();
-    const result = await s.clara(['github', 'setup', '--as', 'agent:claude', '--json']);
-    expect(JSON.parse(result.err).error.code).toBe('PERSON_ONLY');
+    const result = await s.clara(['github', 'setup', '--as', 'agent:claude']);
+    expect(result.code).toBe(0);
+    expect(readdirSync(folder(s)).sort()).toEqual(['clara-sync.yml', 'clara-validate.yml']);
   });
 });

@@ -36,7 +36,6 @@ import { defineOperation } from './define.js';
 import type { Transaction } from './tx.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
-const PEOPLE = ['person'] as const;
 const EVERY_DOOR = ['cli', 'mcp', 'rest', 'sdk'] as const;
 const NO_MCP = ['cli', 'rest', 'sdk'] as const;
 
@@ -200,7 +199,7 @@ export const ticketAnswer = defineOperation({
     'Answers the question a blocked ticket asks and resumes it: the answer goes on the timeline and the ticket returns to in_progress with the same holder.',
   input: z.strictObject({ id: idIn, answer: textIn }),
   output: ticketResult,
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   run(tx, input) {
@@ -503,7 +502,7 @@ export const ticketReject = defineOperation({
     'Turns down the work in review: the ticket goes back to todo with nobody on it, and the note says why.',
   input: z.strictObject({ id: idIn, note: textIn }),
   output: ticketResult,
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   run(tx, input) {

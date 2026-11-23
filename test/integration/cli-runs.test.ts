@@ -198,7 +198,7 @@ describe('clara runs, logs and stop', { timeout: 120_000 }, () => {
     // The agent cannot answer for itself, even from its own shell.
     const own = await b.s.clara(['allow', 'APP-1'], { env: { CLARA_ACTOR: 'agent:claude' } });
     expect(own.code).toBe(3);
-    expect(own.err).toContain('Only a person can answer a run that asked to use a tool.');
+    expect(own.err).toContain('so it cannot answer what its own run asked');
 
     const denied = await b.clara(['deny', 'APP-1', 'Use the fixture in test/data instead']);
     expect(denied).toMatchObject({ code: 0, err: '' });

@@ -21,6 +21,7 @@ import {
   runAnswer,
   runAsk,
 } from '../../../library/ops/asks.js';
+import { ticketClaim } from '../../../library/ops/workflow.js';
 import {
   AGENT,
   OTHER_AGENT,
@@ -346,11 +347,33 @@ describe('run.answer', () => {
     );
   });
 
-  it('is for people, about a ticket on the board with a run on this machine', async () => {
+  it('is never answered by the agent that asked, and another agent may answer (D-157)', async () => {
     const b = await waiting();
-    expect((await b.board.refuse(runAnswer, AGENT, { id: b.ticket, allow: true })).code).toBe(
-      'PERSON_ONLY',
-    );
+    const own = await b.board.refuse(runAnswer, AGENT, { id: b.ticket, allow: true });
+    expect(own.code).toBe('PERSON_ONLY');
+    const { value } = await b.board.run(runAnswer, OTHER_AGENT, { id: b.ticket, allow: false });
+    expect(value.ask.answer?.by).toBe(OTHER_AGENT);
+  });
+
+  it('is never answered by an agent working in a run Clara started (D-157)', async () => {
+    const b = await waiting();
+    b.board.session.run = RUN;
+    const inRun = await b.board.refuse(runAnswer, OTHER_AGENT, { id: b.ticket, allow: true });
+    expect(inRun.code).toBe('PERSON_ONLY');
+    expect(inRun.message).toContain('working in a run Clara started');
+    const { value } = await b.board.run(runAnswer, PERSON, { id: b.ticket, allow: false });
+    expect(value.ask.answer?.by).toBe(PERSON);
+  });
+
+  it('is never answered by the agent holding the ticket', async () => {
+    const b = await waiting();
+    await b.board.run(ticketClaim, OTHER_AGENT, { id: b.ticket });
+    const held = await b.board.refuse(runAnswer, OTHER_AGENT, { id: b.ticket, allow: true });
+    expect(held.code).toBe('PERSON_ONLY');
+  });
+
+  it('is about a ticket on the board with a run on this machine', async () => {
+    const b = await waiting();
     expect(
       (await b.board.refuse(runAnswer, PERSON, { id: b.ticket.replace(/\d+$/, '99'), allow: true }))
         .code,

@@ -270,11 +270,15 @@ describe('clara work', { timeout: 180_000 }, () => {
     expect(await b.status('APP-1')).toBe('done');
   });
 
-  it('refuses an agent, and --watch with --once', async () => {
+  it('refuses an agent in a run Clara started, and --watch with --once', async () => {
     const b = await board();
-    const agent = await b.clara(['work', '--as', 'agent:claude']);
+    const agent = await b.clara(
+      ['work', '--as', 'agent:claude'],
+      {},
+      { env: { CLARA_RUN: 'run-1' } },
+    );
     expect(agent.code).toBe(3);
-    expect(agent.err).toContain('Only a person starts agents on the board.');
+    expect(agent.err).toContain('a run does not start more agents');
     const both = await b.clara(['work', '--watch', '--once']);
     expect(both.code).toBe(2);
     expect(both.err).toContain('--watch and --once ask for opposite things.');

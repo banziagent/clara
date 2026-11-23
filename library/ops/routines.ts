@@ -15,7 +15,7 @@ import { defineOperation } from './define.js';
 import { ticketCreate } from './tickets.js';
 import type { Transaction } from './tx.js';
 
-const PEOPLE = ['person'] as const;
+const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
 const DOORS = ['cli', 'rest', 'sdk'] as const;
 
 type Routine = Config['routines'][number];
@@ -110,7 +110,7 @@ export const routineRun = defineOperation({
     existing: z.array(routineOut),
     dry_run: z.boolean(),
   }),
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: DOORS,
   readOnly: false,
   async run(tx, input) {

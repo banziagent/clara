@@ -273,15 +273,17 @@ describe('clara plan', { timeout: 120_000 }, () => {
     expect(result.out).toContain('You stopped the plan run.');
   });
 
-  it('is for a person, and needs an idea to plan from', async () => {
+  it('is not for an agent in a run, and needs an idea to plan from', async () => {
     const h = await planning('');
     const empty = await h.clara(['plan']);
     expect(empty.code).not.toBe(0);
     expect(empty.err).toContain('The idea is empty, so there is nothing to plan from.');
 
-    const agent = await h.clara(['plan', '--as', 'agent:claude']);
+    const agent = await h.clara(['plan', '--as', 'agent:claude'], 'propose', {
+      env: { CLARA_RUN: 'run-1' },
+    });
     expect(agent.code).not.toBe(0);
-    expect(agent.err).toContain('Only a person starts an agent to plan.');
+    expect(agent.err).toContain('a run does not start more agents');
     expect(h.calls()).toEqual([]);
   });
 

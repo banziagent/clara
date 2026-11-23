@@ -22,11 +22,28 @@ const nothing = z.strictObject({});
 
 describe('who may call an operation', () => {
   it('refuses an agent a person-only operation, and says what to do instead', async () => {
+    const personOnly = defineOperation({
+      name: 'test.person_only',
+      title: 'Sign the release',
+      description: 'An operation only a person may call.',
+      input: nothing,
+      output: z.object({}),
+      callers: ['person'],
+      doors: [],
+      readOnly: true,
+      run: () => ({}),
+    });
     const board = testBoard();
-    const error = await board.refuse(viewSave, AGENT, { name: 'mine', query: 'status:todo' });
+    const error = await board.refuse(personOnly, AGENT);
     expect(error.code).toBe('PERSON_ONLY');
-    expect(error.message).toBe('Only a person can save a view.');
-    expect(error.details).toEqual({ operation: 'view.save' });
+    expect(error.message).toBe('Only a person can sign the release.');
+    expect(error.details).toEqual({ operation: 'test.person_only' });
+  });
+
+  it('lets an agent save a view, as it may do everything but approve (D-157)', async () => {
+    const board = testBoard();
+    const { value } = await board.run(viewSave, AGENT, { name: 'mine', query: 'status:todo' });
+    expect(value).toBeDefined();
   });
 
   it('refuses a person an agent-only operation', async () => {

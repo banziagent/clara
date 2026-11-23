@@ -46,7 +46,6 @@ import { ticketCreate } from './tickets.js';
 import type { Transaction } from './tx.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
-const PEOPLE = ['person'] as const;
 const EVERY_DOOR = ['cli', 'mcp', 'rest', 'sdk'] as const;
 const NO_MCP = ['cli', 'rest', 'sdk'] as const;
 
@@ -257,7 +256,7 @@ export const projectMigrate = defineOperation({
     steps: z.array(z.string()),
     files: z.array(z.string()),
   }),
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: ['cli', 'sdk'],
   readOnly: false,
   undoable: false,
@@ -382,6 +381,24 @@ function container(value: unknown): Json | undefined {
   return value !== null && typeof value === 'object' ? (value as Json) : undefined;
 }
 
+/**
+ * An agent changes any setting but the ones that decide how work is approved (D-157): who
+ * approves is `review`, and while the checks approve (`review.mode: gates`), so do `checks`.
+ * Approving stays a person's, so a person sets those.
+ */
+function agentMaySet(tx: Transaction, first: string | undefined): void {
+  const approves = first === 'review' || (first === 'checks' && tx.config.review.mode === 'gates');
+  if (!approves) return;
+  throw fail(
+    'PERSON_ONLY',
+    first === 'review'
+      ? 'Only a person changes `review`, which decides who approves work.'
+      : 'Only a person changes `checks` while they approve work (`review.mode: gates`).',
+    'Approving work is a person’s. Leave a comment asking for the change, or ask the person you are working with to run the command.',
+    { key: first },
+  );
+}
+
 export const configSet = defineOperation({
   name: 'config.set',
   title: 'Change a setting',
@@ -398,11 +415,12 @@ export const configSet = defineOperation({
       'give a value, or unset, but not both',
     ),
   output: z.object({ config: configOut }),
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   run(tx, input) {
     const parts = settingPath(input.key);
+    if (tx.isAgent) agentMaySet(tx, parts[0]);
     // Removing is always allowed: it is how a mistyped setting already in the file goes.
     const unknown = input.unset ? undefined : unknownSetting(parts);
     if (unknown !== undefined) noSuchSetting(unknown, input.key);
@@ -513,7 +531,7 @@ export const viewSave = defineOperation({
     group_by: z.enum(['epic', 'assignee', 'priority']).optional(),
   }),
   output: z.object({ view: viewOut }),
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   run(tx, input) {
@@ -537,7 +555,7 @@ export const viewDelete = defineOperation({
   description: 'Removes a saved view. The tickets it showed are not touched.',
   input: z.strictObject({ name: slugSchema }),
   output: z.object({ deleted: z.boolean() }),
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   run(tx, input) {

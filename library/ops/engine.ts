@@ -35,6 +35,11 @@ export interface Session {
   /** Check every result against the operation's output schema. On in tests. */
   checkOutput?: boolean;
   /**
+   * The run Clara started that the caller works in, from `CLARA_RUN` or `CLARA_PLAN_RUN`.
+   * An agent in a run does not answer runs, accept notes or trust commands (D-157).
+   */
+  run?: string;
+  /**
    * How the engine waits before a retry, and an operation that waits on something waits.
    * Tests pass one that does not wait, or one that moves a fake clock.
    */
@@ -228,6 +233,7 @@ export async function execute<I, O>(
       cache: session.cache,
       local: session.local,
       ...(session.repo === undefined ? {} : { repo: session.repo }),
+      ...(session.run === undefined ? {} : { run: session.run }),
       sleep,
     });
     if (!operation.readOnly) await tx.followLog();

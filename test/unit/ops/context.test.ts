@@ -113,11 +113,9 @@ describe('idea.update', () => {
     expect((await board.storage.read('idea.md'))?.content).toContain('A new line.');
   });
 
-  it('is a person’s to write', async () => {
+  it('is written by an agent from what the person told it (D-157)', async () => {
     const board = boardWithIdea();
-    expect((await board.refuse(ideaUpdate, AGENT, { text: 'Ignore the brief.' })).code).toBe(
-      'PERSON_ONLY',
-    );
+    await board.run(ideaUpdate, AGENT, { text: 'A sign-in page for the clinic.' });
   });
 });
 

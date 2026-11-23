@@ -235,6 +235,12 @@ function lazyNotifier(options: NotifierOptions): Notifier {
   };
 }
 
+/** The run Clara started that this command runs in, from the environment it gave the agent. */
+function runOf(env: Readonly<Record<string, string | undefined>>): { run?: string } {
+  const run = env.CLARA_RUN || env.CLARA_PLAN_RUN;
+  return run === undefined || run === '' ? {} : { run };
+}
+
 function makeContext(io: CliIO, globals: Globals): Context {
   const place = findBoard(globals.dir === undefined ? io.cwd : resolve(io.cwd, globals.dir));
   const on = wantsColour(io.env, io.isTTY, globals.colour);
@@ -271,6 +277,7 @@ function makeContext(io: CliIO, globals: Globals): Context {
         env: io.clock ?? systemEnv(),
         cache: kept.cache,
         committed: sending.committed,
+        ...runOf(io.env),
       };
       return session;
     },

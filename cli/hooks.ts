@@ -19,7 +19,6 @@ import { chmod, readFile, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { fail } from '../library/errors.js';
 import { gitSaid, runGit } from '../library/git/exec.js';
-import { isAgentActor } from '../library/model/ids.js';
 import type { Context } from './run.js';
 import { noBoard } from './where.js';
 
@@ -109,18 +108,6 @@ async function readText(path: string): Promise<string | null> {
   }
 }
 
-async function forPerson(context: Context, command: 'install' | 'remove'): Promise<void> {
-  const typed = command === 'install' ? 'clara hooks install' : 'clara hooks remove';
-  const actor = await context.actor();
-  if (isAgentActor(actor)) {
-    throw fail(
-      'PERSON_ONLY',
-      `${actor} is an agent, and \`${typed}\` changes what git runs for every person who works in this repository.`,
-      'A person installs or removes the hooks. An agent records what git says with `clara sync`.',
-    );
-  }
-}
-
 /** Where to show a path: from the repository's root when it is inside it. */
 function shown(root: string, path: string): string {
   const inside = relative(root, path);
@@ -128,7 +115,6 @@ function shown(root: string, path: string): string {
 }
 
 export const hooksInstall: Custom = async (context) => {
-  await forPerson(context, 'install');
   if (!context.place.exists) throw noBoard(context.place);
   const root = context.place.root;
   const folder = hooksFolder(root);
@@ -174,7 +160,6 @@ export const hooksInstall: Custom = async (context) => {
 };
 
 export const hooksRemove: Custom = async (context) => {
-  await forPerson(context, 'remove');
   const root = context.place.root;
   const folder = hooksFolder(root);
   const removed: HookName[] = [];

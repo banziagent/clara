@@ -5,11 +5,12 @@
  * and routing checks. When starting is refused, the ticket stays on the board, and the
  * refusal says what stopped it and how to start it once that is fixed.
  */
+
 import type { ClaraError } from '../library/errors.js';
 import { fail, isClaraError } from '../library/errors.js';
-import { isAgentActor } from '../library/model/ids.js';
 import type { Ticket } from '../library/model/types.js';
 import { findOperation } from '../library/ops/registry.js';
+import { refuseRunStartingRuns } from './nested.js';
 import { ticketLine } from './print.js';
 import type { Context } from './run.js';
 import { runStart } from './start.js';
@@ -18,17 +19,8 @@ import { runStart } from './start.js';
 const START_FLAGS = ['agent', 'model'] as const;
 
 export async function runDo(context: Context, input: Record<string, unknown>): Promise<number> {
-  const by = await context.actor();
-  if (isAgentActor(by)) {
-    // Refused before anything is created: an agent may add the ticket, but only a person
-    // starts another agent on it.
-    throw fail(
-      'PERSON_ONLY',
-      'Only a person starts an agent on a ticket.',
-      'Create the ticket with clara add, and ask a person on this machine to start it.',
-      { actor: by },
-    );
-  }
+  // Refused before anything is created.
+  await refuseRunStartingRuns(context, 'clara do');
   if (context.io.self === undefined) {
     throw fail(
       'AGENT_UNAVAILABLE',

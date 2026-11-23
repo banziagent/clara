@@ -183,9 +183,9 @@ describe('project.migrate with a real step (CLA-11)', () => {
     expect(board.storage.snapshot()).toEqual(before);
   });
 
-  it('is for people, at the command line and in code', async () => {
+  it('is open to an agent setting the board up for a person (D-157)', async () => {
     const board = await versionOneBoard();
-    expect((await board.refuse(projectMigrate, AGENT, {})).code).toBe('PERSON_ONLY');
-    expect(board.storage.snapshot()['config.json']).toContain('"version": 1');
+    await board.run(projectMigrate, AGENT, {});
+    expect(board.storage.snapshot()['config.json']).not.toContain('"version": 1');
   });
 });

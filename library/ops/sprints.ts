@@ -1,5 +1,5 @@
 /**
- * Sprints and releases (rule 11). Planning is for people; anyone may read a plan.
+ * Sprints and releases (rule 11). People and the agents working with them plan (D-157); anyone may read a plan.
  */
 import { z } from 'zod';
 import { fail } from '../errors.js';
@@ -24,7 +24,6 @@ import { defineOperation } from './define.js';
 import type { Transaction } from './tx.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
-const PEOPLE = ['person'] as const;
 const EVERY_DOOR = ['cli', 'mcp', 'rest', 'sdk'] as const;
 const NO_MCP = ['cli', 'rest', 'sdk'] as const;
 
@@ -71,7 +70,7 @@ export const sprintCreate = defineOperation({
     end: dateSchema.optional(),
   }),
   output: sprintResultOut,
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   async run(tx, input) {
@@ -106,7 +105,7 @@ export const sprintUpdate = defineOperation({
     notes: z.string().max(100_000).optional(),
   }),
   output: sprintResultOut,
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   run(tx, input) {
@@ -138,7 +137,7 @@ export const sprintStart = defineOperation({
     'Makes a planned sprint the active one and records its commitment: the open tickets and points in it right now. Only one sprint is active at a time.',
   input: z.strictObject({ id: sprintIn }),
   output: sprintResultOut,
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   run(tx, input) {
@@ -173,7 +172,7 @@ export const sprintClose = defineOperation({
     'Ends the active sprint: records what was done, writes a short report into the sprint, and takes unfinished tickets out of it, or carries them into a planned sprint. Their status does not change.',
   input: z.strictObject({ id: sprintIn.optional(), into: sprintIn.optional() }),
   output: sprintResultOut,
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   run(tx, input) {
@@ -331,7 +330,7 @@ export const releaseCreate = defineOperation({
     date: dateSchema.optional(),
   }),
   output: releaseResultOut,
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   run(tx, input) {
@@ -359,7 +358,7 @@ export const releaseShip = defineOperation({
     'Marks a release as released today and writes its changelog from the done tickets in it. Unfinished tickets stay in it, with a warning.',
   input: z.strictObject({ id: slugSchema }),
   output: releaseResultOut,
-  callers: PEOPLE,
+  callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
   run(tx, input) {

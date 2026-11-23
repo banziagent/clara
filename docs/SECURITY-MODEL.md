@@ -44,7 +44,7 @@ accounts of its own, so there is no service to attack.
 | [Content](#content) | Built | `cli/colour.ts`, `web/lib/markdown-html.ts`, `web/lib/markdown.ts`, `server/http.ts`, `server/app.ts` | `test/security/terminal.test.ts`, `test/unit/web/markdown.test.ts`, `test/e2e/markdown.spec.ts`, `test/integration/server-attachments.test.ts`, `test/e2e/attach.spec.ts` |
 | [Secrets in what checks print](#secrets) | Built | `library/conductor/redact.ts` | `test/security/secrets.test.ts` |
 | [Agent settings](#agent-settings) | Built | `cli/setup.ts`, `cli/config-edit.ts`, `mcp/channels.ts` | `test/integration/cli-setup.test.ts`, `test/security/launcher.test.ts` |
-| [Agents](#agents) | Built: the review gate, trust, fencing, MCP identity, what an agent may edit, and a dispatched run's worktree, permissions and limits. The daily ceiling across runs and stopping a run from another terminal. The approval bridge, where only a person answers. | `library/rules/`, `library/ops/`, `library/context/`, `mcp/server.ts`, `cli/gates.ts`, `library/conductor/` | `test/property/ops.property.test.ts`, `test/unit/context/render.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts`, `test/unit/conductor/claude.test.ts`, `test/integration/dispatch.test.ts`, `test/integration/cli-start.test.ts`, `test/integration/work.test.ts`, `test/integration/cli-work.test.ts`, `test/integration/cli-runs.test.ts`, `test/unit/ops/asks.test.ts`, `test/unit/mcp/permission.test.ts`, `test/integration/review-agent.test.ts`, `test/integration/worktree.test.ts` |
+| [Agents](#agents) | Built: the review gate, trust, fencing, MCP identity, what an agent may edit, and a dispatched run's worktree, permissions and limits. The daily ceiling across runs and stopping a run from another terminal. The approval bridge, where the run's own agent never answers. Agents do everything but approve (D-157). | `library/rules/`, `library/ops/`, `library/context/`, `mcp/server.ts`, `cli/gates.ts`, `library/conductor/` | `test/property/ops.property.test.ts`, `test/unit/context/render.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/mcp/tools.test.ts`, `test/integration/mcp.test.ts`, `test/conformance/mcp.ts`, `test/unit/conductor/claude.test.ts`, `test/integration/dispatch.test.ts`, `test/integration/cli-start.test.ts`, `test/integration/work.test.ts`, `test/integration/cli-work.test.ts`, `test/integration/cli-runs.test.ts`, `test/unit/ops/asks.test.ts`, `test/unit/mcp/permission.test.ts`, `test/integration/review-agent.test.ts`, `test/integration/worktree.test.ts` |
 | [The demo](#the-demo) | Built | `library/conductor/demo.ts`, `library/conductor/demo-script.ts`, `cli/demo.ts`, `cli/demo-agent.ts` | `test/integration/demo.test.ts`, `test/integration/cli-demo.test.ts`, `test/security/commands.test.ts`, `test/security/privacy.test.ts`, `test/unit/conductor/demo.test.ts` |
 | [Supply chain](#supply-chain) | Built. Publishing is a person's step. | `package.json`, `package-lock.json`, `.github/workflows/` | `test/security/supply-chain.test.ts`, `scripts/pack-smoke.mjs` |
 | [Privacy](#privacy) | Built | the whole package | `test/security/privacy.test.ts` |
@@ -269,8 +269,18 @@ gets through. Checks should not print secrets.
 
 - **The rules hold.** An agent works through the same operations as a person and cannot
   switch their rules off. Under every review mode, an agent cannot move work to `done`
-  without an approval that mode allows, and an author never approves its own work. Agents
-  cannot give trust to a board's commands (see [Commands](#commands)).
+  without an approval that mode allows, and an author never approves its own work.
+- **An agent does everything but approve.** Working for the person, an agent may do what a
+  person may on the board: change settings, write the idea, answer questions, run sprints
+  and plans, archive, import and start other agents (D-157). What decides approval stays a
+  person's: an agent cannot change `review`, cannot change `checks` while the checks approve
+  (`review.mode: gates`), and cannot move work to `done`. Trust stays a person's too: an
+  agent cannot trust the board's commands in any mode, since trusted commands run outside
+  the agent's own permissions. An agent Clara started for a run cannot start more runs,
+  answer any run's question or accept knowledge, so text a run reads cannot widen what runs
+  may do; no agent answers what its own run asked. This trades a guardrail for speed: an
+  agent misled by ticket text could start work, change settings or answer a question a
+  person would not have, and the person reads the board, not every action.
 - **Ticket text is fenced.** Everything from the board that Clara sends an agent (a ticket,
   its criteria, handoff note and comments, review notes, an epic, the idea, the lists the MCP
   tools print, the note the plugin's hook prints) sits between two marker lines that say it
@@ -287,9 +297,9 @@ gets through. Checks should not print secrets.
   (`claude-code` is Claude), or from the name the connection's first call gave; the `actor`
   argument the model writes is refused when it names anyone else. So one agent cannot act
   under another's name to approve its own work (D-083).
-- **What an agent may write.** An agent rewrites a ticket's body only while it holds the
-  ticket and has not handed it in, and keeps its acceptance criteria and handoff note as they
-  are: a person changes the criteria, and a checkpoint ticks them and writes the note. No
+- **What an agent may write.** An agent rewrites the body of a ticket nobody holds, or of
+  one it holds and has not handed in, acceptance criteria included, and keeps the handoff
+  note as it is, which a checkpoint writes. Work in review stays as it was handed in. No
   tool deletes a ticket, a comment or a line of the log; `clara_update` and
   `clara_checkpoint` write over the text they are given, and are annotated `destructiveHint`
   for the client to ask (D-084).
@@ -310,8 +320,7 @@ gets through. Checks should not print secrets.
   to stop when done. Each run has a limit on minutes, turns and spend; at the time limit the
   agent gets SIGINT, then SIGTERM, then SIGKILL, by process group, and so do the run's checks
   when they are still going. Its output is kept with
-  secrets masked, and only a person on this machine can start a run or trust the commands it
-  runs (D-103).
+  secrets masked. A run's own agent cannot start another run (D-103, D-157).
 - **The checks run the agent's code as the person.** A check such as `npm test` runs what the
   agent wrote, outside any agent's rules, with the person's rights, as CI would. Clara runs it
   as the agent, `CLARA_ACTOR=agent:<name>`, so `clara` called from it cannot approve or trust
@@ -476,8 +485,9 @@ gets through. Checks should not print secrets.
   wants masked for secrets and cut to 4,000 characters. A person answers with `clara allow`
   or `clara deny` on the machine running the run. The run a question belongs to comes from
   the server Clara started (`CLARA_RUN`), never from the model; only that run's agent can
-  ask, and only while the run is going. Only a person can answer, and an agent runs `clara`
-  with `CLARA_ACTOR` naming it, so its own `clara allow` is refused; under `guarded` that
+  ask, and only while the run is going. A person, or an agent working with them, answers;
+  the run's agent runs `clara` with `CLARA_ACTOR` naming it, so its own `clara allow` is
+  refused, as is any `clara allow` from an agent with `CLARA_RUN` set (D-157); under `guarded` that
   command is itself one the bridge would put to a person. A run has at most three questions
   waiting, each waits at most ten minutes and is then denied, and whatever is still waiting
   when the agent stops or the run ends is denied. The question and its answer stay in

@@ -144,11 +144,10 @@ describe('doctor.check', () => {
 // -----------------------------------------------------------------------------------------
 
 describe('doctor.fix', () => {
-  it('is for people, and does nothing to a healthy board', async () => {
+  it('is open to agents, and does nothing to a healthy board', async () => {
     const board = await initialised();
     await board.create('Email links');
-    expect((await board.refuse(doctorFix, AGENT, {})).code).toBe('PERSON_ONLY');
-    const result = await board.run(doctorFix, PERSON, {});
+    const result = await board.run(doctorFix, AGENT, {});
     expect(result.value).toEqual({ fixed: [], left: [] });
     expect(result.changed).toBe(false);
   });

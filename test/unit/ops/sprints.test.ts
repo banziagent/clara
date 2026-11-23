@@ -67,8 +67,9 @@ describe('sprint.create and sprint.update', () => {
     );
   });
 
-  it('is for people', async () => {
-    expect((await testBoard().refuse(sprintCreate, AGENT, {})).code).toBe('PERSON_ONLY');
+  it('is open to an agent planning the work for a person (D-157)', async () => {
+    const { value } = await testBoard().run(sprintCreate, AGENT, {});
+    expect(value).toBeDefined();
   });
 });
 

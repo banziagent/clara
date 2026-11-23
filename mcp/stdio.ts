@@ -54,6 +54,7 @@ export async function serveMcp(options: StdioOptions): Promise<void> {
       env: systemEnv(),
       cache: createBoardCache(),
       committed: sending.committed,
+      ...(inRun === undefined ? {} : { run: inRun }),
     };
     return session;
   };
@@ -70,6 +71,7 @@ export async function serveMcp(options: StdioOptions): Promise<void> {
     ? options.env.CLARA_PLAN_RUN
     : undefined;
   const planPurpose = planRun === undefined ? undefined : options.env.CLARA_PLAN_PURPOSE;
+  const inRun = run ?? planRun;
   const ended = new Promise<void>((resolve) => {
     options.stdin.once('end', resolve);
     options.stdin.once('close', resolve);

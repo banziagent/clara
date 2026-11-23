@@ -152,11 +152,21 @@ export const runAsk = defineOperation({
   },
 });
 
+/** The run asked because its rules do not allow the tool, so its agent does not answer itself. */
+function ownAsk(tx: Transaction, ticket: string): never {
+  throw fail(
+    'PERSON_ONLY',
+    `${tx.actor} works on ${ticket}, so it cannot answer what its own run asked.`,
+    'Wait for the answer. The person, or the agent working with them, answers it.',
+    { ticket },
+  );
+}
+
 export const runAnswer = defineOperation({
   name: 'run.answer',
   title: 'Answer a run that asked to use a tool',
   description:
-    'Allows or denies what the agent working a ticket asked to do: the oldest question still waiting, or the one named. Only a person may answer, on the machine running the run.',
+    'Allows or denies what the agent working a ticket asked to do: the oldest question still waiting, or the one named. Answered on the machine running the run, by a person or by an agent working with them, never by the agent the run started (D-157).',
   input: z.strictObject({
     id: idIn,
     allow: z.boolean(),
@@ -168,11 +178,13 @@ export const runAnswer = defineOperation({
     /** Questions of the run still waiting after this one. */
     waiting: z.number().int().min(0),
   }),
-  callers: ['person'],
+  callers: ['person', 'agent'],
   doors: ['cli', 'rest', 'sdk'],
   readOnly: false,
   async run(tx, input) {
+    tx.refuseInRun('answer what runs ask');
     const ticket = tx.ticket(input.id);
+    if (tx.isAgent && ticket.assignee === tx.actor) ownAsk(tx, ticket.id);
     const store = local(tx);
     const asks = askStore(store);
     const holder = await runStore(store).holder(ticket.id);
@@ -187,6 +199,7 @@ export const runAnswer = defineOperation({
         '`clara runs` shows the runs going on this machine, and what they ask.',
       );
     }
+    if (tx.isAgent && chosen.agent === tx.actor) ownAsk(tx, ticket.id);
     const answer: AskAnswer = {
       allow: input.allow,
       by: tx.actor,
