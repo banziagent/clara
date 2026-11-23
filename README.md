@@ -194,8 +194,6 @@ If one of them is out of date, an issue saying so is welcome.
 | Sprints | Yes, with burndown and forecast | Milestones | Not described in its README | No, by its own README |
 | Static export for Pages | Yes | Yes | Not described in its README | Not described in its README |
 | Licence | Apache-2.0 | MIT | Apache-2.0 | Apache-2.0 with added conditions on hosting and branding |
-| GitHub stars on 2026-11-25 | new | 7,486 | 28,812 | 57,840 |
-| Note | | | Its README says it is sunsetting | |
 
 Jira and Linear are hosted services: the board lives on their servers, not in your repository,
 and neither starts coding agents on your machine.
