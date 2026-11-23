@@ -184,5 +184,7 @@ describe('the docs gate', () => {
     expect(stray.stderr).toContain('Not generated, so remove: plugin/skills/triage/SKILL.md.');
     // Writing does not remove it either: deleting a file is left to a person.
     expect(gate(root).status).toBe(1);
-  }, 30_000);
+    // It runs the docs script four times; on Windows under coverage that takes 21 to 29 s, so
+    // it has the same room as the test above.
+  }, 120_000);
 });
