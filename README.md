@@ -94,6 +94,11 @@ npx clara serve          # the web board on 127.0.0.1
 
 The package is `clara-ipm`; the command it installs is `clara`.
 
+Or leave it to your coding agent. Run `npx clara-ipm setup claude` once (or codex, cursor and
+the others below), then tell it to use Clara. It makes the board, writes down the idea, plans
+the tickets and works them, and `clara serve --open` shows you the board as it moves. Approving
+finished work is the one step it leaves to you.
+
 To run it from a clone instead:
 
 ```sh

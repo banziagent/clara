@@ -1,7 +1,7 @@
 <!-- clara:begin. `clara setup` rewrites what is between these two lines; edit outside them. -->
 ## Clara
 
-Clara is the project board for this repository: tickets, sprints and reviews, kept as Markdown in `.clara/` and shared through git. People own the board: they decide what is ready and approve what is done. You work tickets on it as an agent.
+Clara is the project board for this repository: tickets, sprints and reviews, kept as Markdown in `.clara/` and shared through git. You may run it for the person you work with: set it up, write the plan, make and order the tickets and work them. The one thing that stays theirs is approving what is done. You work on it as an agent.
 
 The working agreement:
 
