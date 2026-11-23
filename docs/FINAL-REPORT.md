@@ -25,7 +25,7 @@ This report covers the build of Clara against [the brief](SPEC.md), from 2026-11
 
 | Measure | Value |
 |---|---|
-| Commits | 667 with this report's own commit |
+| Commits | 668 with the last change to this report |
 | Source | About 76,000 lines of TypeScript outside `test/` |
 | Test files | 279 |
 | Tests | 4,938 passed and 2 skipped (they need a Windows host) in a clean clone at `9480f6a`, plus 75 browser journeys |
@@ -36,7 +36,7 @@ This report covers the build of Clara against [the brief](SPEC.md), from 2026-11
 | `clara --version` cold start | 22 to 53 ms on the hosted runners (budget 100 ms) |
 | Board data for 10,000 tickets, warm | 51 to 211 ms on the hosted runners (budget 500 ms) |
 | `clara list` on 1,000 tickets | 124 to 304 ms on the hosted runners (budget 200 ms; 400 ms on Windows) |
-| Packed tarball | 0.24 MB (budget 3 MB) |
+| Packed tarball | 0.85 MB at the end of M11 (budget 3 MB); it was 0.24 MB in the hosted run of 2026-11-17 that the timings come from |
 
 The timings are from hosted run 44199352044 and are kept in [BENCHMARKS.md](BENCHMARKS.md),
 with this machine's numbers next to them.
