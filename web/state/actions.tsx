@@ -102,6 +102,8 @@ export async function answerTicket(clara: Clara, card: Card, answer: string): Pr
 /** What approving did, in a sentence: done, and how the work landed when it did (D-115). */
 export function approvedSaying(id: string, landed: Landed | undefined): string {
   if (landed?.how === 'merge') return `Approved ${id} and merged it into ${landed.base}.`;
+  if (landed?.how === 'pr-merge')
+    return `Approved ${id} and merged pull request #${landed.number}.`;
   if (landed?.how === 'pr') {
     return landed.existed
       ? `Approved ${id}; its pull request was open already.`
@@ -123,11 +125,14 @@ export async function approveTicket(clara: Clara, card: Card): Promise<boolean> 
   if (isRefusal(result)) return false;
   const landed = result.value.landed;
   // Only a web address opens; anything else gh said stays out of the page.
-  const url = landed?.how === 'pr' && landed.url.startsWith('https://') ? landed.url : undefined;
+  const url =
+    (landed?.how === 'pr' || landed?.how === 'pr-merge') && landed.url.startsWith('https://')
+      ? landed.url
+      : undefined;
   clara.store.notify({
     tone: 'info',
     message: approvedSaying(card.id, landed),
-    ...(landed !== undefined && landed.how !== 'none' && landed.left !== undefined
+    ...(landed !== undefined && 'left' in landed && landed.left !== undefined
       ? { hint: landed.left }
       : {}),
     ...(url !== undefined

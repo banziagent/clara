@@ -70,6 +70,9 @@ function demoLines(context: Context, demo: PreparedDemo, notice: DemoNotice): st
       const { landed } = notice;
       if (landed.how === 'none') return [`${p.bold(notice.ticket)} not merged: ${landed.why}`];
       if (landed.how === 'pr') return [`${p.bold(notice.ticket)} pull request at ${landed.url}`];
+      if (landed.how === 'pr-merge') {
+        return [`${p.bold(notice.ticket)} merged pull request #${landed.number}`];
+      }
       return [
         `${p.bold(notice.ticket)} merged into ${landed.base} ${p.dim(`(${landed.commit.slice(0, 7)})`)}`,
       ];

@@ -18,6 +18,7 @@ import { fail, isClaraError } from '../errors.js';
 import { hasRemote, mergeBranch, mergeConflicts, pushBranch } from '../git/branch.js';
 import { currentBranch, uncommittedFiles } from '../git/repo.js';
 import { baseCommit, branchExists, branchTip, commitsAhead, worktreeAt } from '../git/worktree.js';
+import { mergePullRequest, type PullRequestState, readPullRequest } from '../github/pr.js';
 import { BRANCH } from '../model/values.js';
 import { type TicketReview, ticketReview } from '../ops/context.js';
 import { execute, type Session } from '../ops/engine.js';
@@ -83,7 +84,20 @@ export interface NoLanding {
   expected: boolean;
 }
 
-export type LandingPlan = NoLanding | ({ how: 'pr' } & Landing) | ({ how: 'merge' } & Landing);
+/** The ticket's own pull request, open on GitHub, merged at the commit that was handed in (D-162). */
+interface PullRequestMerge {
+  how: 'pr-merge';
+  id: string;
+  pr: PullRequestState;
+  /** The commit the pull request's branch must still be at. */
+  head: string;
+}
+
+export type LandingPlan =
+  | NoLanding
+  | ({ how: 'pr' } & Landing)
+  | ({ how: 'merge' } & Landing)
+  | PullRequestMerge;
 
 export type Landed =
   | NoLanding
@@ -104,6 +118,11 @@ export type Landed =
       /** Whether Clara deleted the branch: only a branch it made for the ticket. */
       deleted: boolean;
       left?: string;
+    }
+  | {
+      how: 'pr-merge';
+      url: string;
+      number: number;
     };
 
 function blocked(message: string, hint: string, details?: Record<string, unknown>): never {
@@ -132,6 +151,12 @@ export async function planLanding(options: LandOptions): Promise<LandingPlan> {
     };
   }
   if (review.ticket.pr !== undefined) {
+    // In review, the pull request the chat opened is the work: approving merges it, at the
+    // commit that was handed in. Approved already, the pull request is the person's to merge.
+    if (review.ticket.status === 'in_review') {
+      const merge = planPullRequestMerge(options, review.ticket.pr, review.handed_in?.commit, id);
+      if (merge !== undefined) return merge;
+    }
     return {
       how: 'none',
       why: `It has a pull request already: ${review.ticket.pr}`,
@@ -240,11 +265,52 @@ export async function planLanding(options: LandOptions): Promise<LandingPlan> {
 }
 
 /**
+ * How approving merges the ticket's open pull request, or undefined when gh cannot say what it
+ * is. A merged or closed one lands nothing; a branch that moved after the hand-in is refused.
+ */
+function planPullRequestMerge(
+  options: LandOptions,
+  ref: string,
+  handedIn: string | undefined,
+  id: string,
+): LandingPlan | undefined {
+  const pr = readPullRequest(ref, { root: options.root, env: options.env, gh: options.gh ?? GH });
+  if (pr === undefined) return undefined;
+  if (pr.state === 'merged') {
+    return { how: 'none', why: `Its pull request is merged already: ${pr.url}`, expected: true };
+  }
+  if (pr.state === 'closed') {
+    return {
+      how: 'none',
+      why: `Its pull request is closed without merging: ${pr.url}`,
+      expected: true,
+    };
+  }
+  if (handedIn !== undefined && pr.head !== undefined && handedIn !== pr.head) {
+    blocked(
+      `${pr.url} is at ${pr.head.slice(0, 12)} now, not at ${handedIn.slice(0, 12)}, the commit ${id} was handed in on and checked.`,
+      `Send it back with \`clara request-changes ${id} "<note>"\` so the work is checked and handed in again, or merge it yourself on GitHub.`,
+      { pr: pr.url, commit: pr.head, handed_in: handedIn },
+    );
+  }
+  const head = handedIn ?? pr.head;
+  if (head === undefined) {
+    blocked(
+      `gh did not say which commit ${pr.url} is at, so Clara cannot merge only what was checked.`,
+      'Merge it yourself on GitHub; the board approves the ticket when it sees the merge.',
+      { pr: pr.url },
+    );
+  }
+  return { how: 'pr-merge', id, pr, head };
+}
+
+/**
  * Lands the work as planned. Call it once the approval is recorded. Fails with LAND_FAILED,
  * whose hint says that approving again lands it.
  */
 export async function land(options: LandOptions, plan: LandingPlan): Promise<Landed> {
   if (plan.how === 'none') return plan;
+  if (plan.how === 'pr-merge') return mergeOpenPullRequest(options, plan);
   const again = `${plan.id} is approved. Fix what is said above, then run \`clara approve ${plan.id}\` again to land it.`;
   try {
     return plan.how === 'pr'
@@ -256,6 +322,21 @@ export async function land(options: LandOptions, plan: LandingPlan): Promise<Lan
     }
     throw error;
   }
+}
+
+async function mergeOpenPullRequest(options: LandOptions, plan: PullRequestMerge): Promise<Landed> {
+  mergePullRequest(plan.pr, plan.head, {
+    root: options.root,
+    env: options.env,
+    gh: options.gh ?? GH,
+    // Approved already, the ticket lands nothing on a second approval: the merge is the person's.
+    again: `${plan.id} is approved. Fix what is said above, then merge ${plan.pr.url} on GitHub.`,
+  });
+  await execute(ticketComment, options.session, options.by, {
+    id: plan.id,
+    text: `Merged ${plan.pr.url} on GitHub at ${plan.head.slice(0, 12)}.`,
+  });
+  return { how: 'pr-merge', url: plan.pr.url, number: plan.pr.number };
 }
 
 async function openPullRequest(

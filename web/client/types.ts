@@ -44,7 +44,22 @@ export type PlanObsolete = Plan['obsolete'][number];
 export type Landed =
   | { how: 'none'; why: string; expected: boolean }
   | { how: 'pr'; branch: string; url: string; existed: boolean; left?: string }
-  | { how: 'merge'; branch: string; base: string; commit: string; deleted: boolean; left?: string };
+  | { how: 'merge'; branch: string; base: string; commit: string; deleted: boolean; left?: string }
+  | { how: 'pr-merge'; url: string; number: number };
+
+/** What gh last said about a ticket's pull request, as `pr.list` gives it (D-162). */
+export interface KnownPullRequest {
+  ticket: string;
+  ref: string;
+  number: number;
+  url: string;
+  state: 'open' | 'merged' | 'closed';
+  checks: 'none' | 'passing' | 'pending' | 'failing';
+  head?: string;
+  merged_by?: string;
+  merged_at?: string;
+  read: string;
+}
 
 /** What an operation answered, as `POST /api/ops/<name>` gives it (docs/REST.md). */
 export interface Answer<T> {

@@ -307,6 +307,8 @@ function landedLines(context: Context, landed: Landed): string[] {
         `Merged ${landed.branch} into ${landed.base} as ${landed.commit.slice(0, 12)}${landed.deleted ? ', and deleted the branch' : ''}.`,
         ...left(landed.left),
       ];
+    case 'pr-merge':
+      return [`Merged pull request #${landed.number} on GitHub: ${landed.url}`];
     default:
       // Said only when someone might have looked for a pull request or a merge.
       return landed.expected ? [p.dim(`Nothing landed: ${landed.why}`)] : [];
