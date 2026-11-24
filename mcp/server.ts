@@ -57,6 +57,8 @@ export interface ClaraServerOptions {
    * proposes nothing either, so its server offers only the tools that read.
    */
   planPurpose?: string | undefined;
+  /** Told after each tool call, so the chat's record shows what it last did (D-158). */
+  onCall?(tool: string, actor: string, session: Session): Promise<void>;
 }
 
 /** The tools a plan run's server offers. */
@@ -304,6 +306,7 @@ export function createServer(options: ClaraServerOptions): McpServer {
             return result.value;
           };
           const answer = await tool.run(call, input);
+          await options.onCall?.(tool.name, actor, session);
           // A run's tools answer the agent's CLI in JSON, which a warning would break.
           if (tool.inRun === true) return text(answer);
           const notes = warnings.map((warning) => `Warning: ${visible(forAgents(warning))}`);

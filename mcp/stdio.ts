@@ -16,6 +16,7 @@ import { claraHome } from '../library/node/home.js';
 import type { Session } from '../library/ops/engine.js';
 import { createBoardCache } from '../library/ops/load.js';
 import { diskLocalStore, diskStorage } from '../library/storage/fs.js';
+import { chatTracker } from './chats.js';
 import { createServer } from './server.js';
 
 export interface StdioOptions {
@@ -72,6 +73,7 @@ export async function serveMcp(options: StdioOptions): Promise<void> {
     : undefined;
   const planPurpose = planRun === undefined ? undefined : options.env.CLARA_PLAN_PURPOSE;
   const inRun = run ?? planRun;
+  const chats = chatTracker({ env: options.env, cwd: options.cwd, inRun, warn: options.warn });
   const ended = new Promise<void>((resolve) => {
     options.stdin.once('end', resolve);
     options.stdin.once('close', resolve);
@@ -84,6 +86,7 @@ export async function serveMcp(options: StdioOptions): Promise<void> {
         run,
         planRun,
         planPurpose,
+        onCall: chats.called,
         onBug: (error) =>
           options.warn(
             `clara mcp: a bug: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
@@ -95,6 +98,7 @@ export async function serveMcp(options: StdioOptions): Promise<void> {
     },
   );
   await ended;
+  await chats.close();
   await handle.close();
   await sending?.settle();
 }
