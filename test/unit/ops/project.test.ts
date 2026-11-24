@@ -96,6 +96,18 @@ describe('config.get and config.set', () => {
     expect(board.storage.snapshot()['config.json']).not.toContain('"mode": "agent"');
   });
 
+  it('keeps an agent working in a run Clara started from changing settings (D-157)', async () => {
+    const board = testBoard();
+    board.session.run = '01JAAAAAAAAAAAAAAAAAAAAAAA';
+    const refused = await board.refuse(configSet, AGENT, {
+      key: 'conductor.max_turns',
+      value: 500,
+    });
+    expect(refused.code).toBe('PERSON_ONLY');
+    expect(refused.message).toContain('working in a run Clara started');
+    await board.run(configSet, PERSON, { key: 'wip_limits.in_progress', value: 2 });
+  });
+
   it('lets an agent change the checks, unless they approve work (D-157)', async () => {
     const checks = [{ name: 'test', run: 'npm test' }];
     await testBoard().run(configSet, AGENT, { key: 'checks', value: checks });

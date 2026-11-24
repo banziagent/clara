@@ -420,6 +420,7 @@ export const configSet = defineOperation({
   readOnly: false,
   run(tx, input) {
     const parts = settingPath(input.key);
+    tx.refuseInRun('change the settings later runs work under');
     if (tx.isAgent) agentMaySet(tx, parts[0]);
     // Removing is always allowed: it is how a mistyped setting already in the file goes.
     const unknown = input.unset ? undefined : unknownSetting(parts);

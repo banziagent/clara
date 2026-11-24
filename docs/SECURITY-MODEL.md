@@ -277,7 +277,7 @@ gets through. Checks should not print secrets.
   (`review.mode: gates`), and cannot move work to `done`. Trust stays a person's too: an
   agent cannot trust the board's commands in any mode, since trusted commands run outside
   the agent's own permissions. An agent Clara started for a run cannot start more runs,
-  answer any run's question or accept knowledge, so text a run reads cannot widen what runs
+  change settings, answer any run's question or accept knowledge, so text a run reads cannot widen what runs
   may do; no agent answers what its own run asked. This trades a guardrail for speed: an
   agent misled by ticket text could start work, change settings or answer a question a
   person would not have, and the person reads the board, not every action.
