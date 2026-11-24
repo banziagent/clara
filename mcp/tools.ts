@@ -177,6 +177,7 @@ const project: ToolSpec = {
         ? 'Nothing else is ready for you.'
         : `${count(next.ready, 'ticket')} ${next.ready === 1 ? 'is' : 'are'} ready for you: \`clara_next\` suggests the best.`,
     );
+    if (next.raw > 0) lines.push(rawLine(next.raw));
     if (board.problems.length > 0) {
       lines.push(
         '',
@@ -187,24 +188,35 @@ const project: ToolSpec = {
   },
 };
 
+/** How many tickets a person wrote that nobody has refined, and what to do about them (D-160). */
+function rawLine(raw: number): string {
+  return `${count(raw, 'ticket')} ${raw === 1 ? 'was' : 'were'} written by hand and ${raw === 1 ? 'is' : 'are'} not refined yet (\`is:raw\`). When you plan or before you start one, refine it with \`clara_update\` and \`refine: true\`: a clear title, a description and acceptance criteria. What the person wrote is kept.`;
+}
+
 const next = plain(
   'clara_next',
   ticketNext,
   (value) => {
+    const lines: string[] = [];
     if (value.tickets.length === 0) {
-      return 'Nothing is ready for you. See what is in progress or blocked with `clara_list`, or ask a person.';
+      lines.push(
+        'Nothing is ready for you. See what is in progress or blocked with `clara_list`, or ask a person.',
+      );
+    } else {
+      const shown =
+        value.tickets.length === 1 ? 'The best:' : `The best ${value.tickets.length}, best first:`;
+      lines.push(
+        `${count(value.ready, 'ticket')} ${value.ready === 1 ? 'is' : 'are'} ready for you. ${value.ready === 1 ? 'It is:' : shown}`,
+        listed('ready tickets', value.tickets),
+        'Claim one with `clara_claim`, then read it with `clara_context`.',
+      );
     }
-    const shown =
-      value.tickets.length === 1 ? 'The best:' : `The best ${value.tickets.length}, best first:`;
-    return [
-      `${count(value.ready, 'ticket')} ${value.ready === 1 ? 'is' : 'are'} ready for you. ${value.ready === 1 ? 'It is:' : shown}`,
-      listed('ready tickets', value.tickets),
-      'Claim one with `clara_claim`, then read it with `clara_context`.',
-    ].join('\n');
+    if (value.raw > 0) lines.push(rawLine(value.raw));
+    return lines.join('\n');
   },
   {
     description:
-      'The best ready ticket for you: in todo, every dependency done, free or already yours; the active sprint first, then priority, then rank. It does not claim it.',
+      'The best ready ticket for you: in todo, every dependency done, free or already yours; the active sprint first, then priority, then rank. It does not claim it. It also says how many tickets a person wrote are not refined yet.',
   },
 );
 
@@ -269,7 +281,7 @@ const update = plain(
   (value) => `Updated ${ticketLine(value.ticket)}`,
   {
     description:
-      'Changes the fields given and leaves the rest. `null` clears a field. Claiming, blocking and completing have their own tools, so the log says what happened in words. You rewrite the body only of a ticket you hold, and keep its acceptance criteria and handoff note as they are; you name a branch or pull request only on a ticket you hold and have not handed in.',
+      'Changes the fields given and leaves the rest. `null` clears a field. Claiming, blocking and completing have their own tools, so the log says what happened in words. You rewrite the body of a ticket nobody holds or one you hold, and keep its handoff note and its "Original" section as they are; you name a branch or pull request only on a ticket you hold and have not handed in. Set `refine: true` when you improve a ticket a person wrote: a clear title, a description, acceptance criteria that can be checked, and the model and effort it needs; what they wrote is kept. Put the reason the person gave in `why`, and ask for one before moving a ticket to another sprint or changing its points or priority when none was given.',
     replaces: 'the value of each field it is given',
   },
 );

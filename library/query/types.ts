@@ -20,6 +20,7 @@ export const QUERY_FLAGS = [
   'overdue',
   'unassigned',
   'epic',
+  'raw',
 ] as const;
 export type QueryFlag = (typeof QUERY_FLAGS)[number];
 

@@ -82,7 +82,7 @@ reverses the key), then by rank, cut to the first 20.
 | `started` | `:` `<` `<=` `>` `>=` | a date, a date and time, a duration, `today` | When work on the ticket began. | `started>=2026-11-01` |
 | `completed` | `:` `<` `<=` `>` `>=` | a date, a date and time, a duration, `today` | When the ticket was finished. | `completed<1w` |
 | `due` | `:` `<` `<=` `>` `>=` | a date, a date and time, a duration, `today` | The day the ticket is due. A duration counts the time left. | `due<2026-12-01` |
-| `is` | `:` | `ready`, `blocked`, `stale`, `mine`, `open`, `done`, `overdue`, `unassigned`, `epic` | A named condition. | `is:ready` |
+| `is` | `:` | `ready`, `blocked`, `stale`, `mine`, `open`, `done`, `overdue`, `unassigned`, `epic`, `raw` | A named condition. | `is:ready` |
 | `has` | `:` | `assignee`, `points`, `labels`, `epic`, `parent`, `sprint`, `release`, `deps`, `due`, `branch`, `pr`, `links` | The ticket has this optional part. | `has:deps` |
 | `no` | `:` | `assignee`, `points`, `labels`, `epic`, `parent`, `sprint`, `release`, `deps`, `due`, `branch`, `pr`, `links` | The ticket does not have this optional part. | `no:assignee` |
 | `sort` | `:` | `priority`, `rank`, `created`, `updated`, `started`, `completed`, `due`, `points`, `id`, `title`, `status`, `type`, `assignee`, `sprint` | The order of the result. A leading `-` reverses a key. | `sort:-priority,rank` |
@@ -189,6 +189,7 @@ terms.
 | `is:overdue` | is not done and whose due day has ended |
 | `is:unassigned` | has no assignee; the same as `no:assignee` |
 | `is:epic` | has the type `epic` |
+| `is:raw` | was written by hand and not yet refined: no `refined` time, no acceptance criteria, not an epic and not done |
 
 The rules for ready and stale are not part of the query language. Whatever runs the query
 supplies them, along with the current time, who is asking and which sprint is running.

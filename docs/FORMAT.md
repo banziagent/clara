@@ -638,7 +638,7 @@ In the order Clara writes them:
 | `updated` | timestamp | `created` | When the file last changed. Clara always writes it. |
 | `started` | timestamp | none | When the ticket first moved to `in_progress`. |
 | `completed` | timestamp | none | When the ticket moved to `done`. |
-| `refined` | timestamp | none | When the ticket's text was last refined (`ticket.refine`). A ticket without it is raw: its text is as a person first wrote it. |
+| `refined` | timestamp | none | When the ticket's text was last refined: `ticket.update` with `refine: true`, or an agent rewording a raw ticket. A ticket without it, which is not an epic, not done and has no acceptance criteria, is raw (`is:raw`): its text is as a person first wrote it. |
 | `origin` | a source and an id, such as `jira:ABC-12` or `routine:deps-audit/2026-11-23`, at most 300 characters | none | Where the ticket came from when Clara made it from something else: a routine's occurrence, an imported item, or a TODO or FIXME comment `clara scan` found (`scan:<path>#<hash>`, the path with `/` and any character outside printable ASCII as `%XX`, and a hash of the comment's words, with `.2`, `.3` for the same words again in one file). Clara reads it so it never makes the same one twice. |
 
 Clara keeps some fields in step with the status. `started` is set the first time a ticket
@@ -728,7 +728,7 @@ people reordering different cards never conflict.
 
 ### The body
 
-Everything after the front matter is the body, in Markdown. Clara reads two sections of it and
+Everything after the front matter is the body, in Markdown. Clara reads three sections of it and
 passes the rest through untouched.
 
 - The text before the first heading is the ticket's description.
@@ -742,6 +742,12 @@ passes the rest through untouched.
 - **Handoff.** The section titled `Handoff`. It says what is done, what is next and what to
   watch out for, so someone else can carry on. `ticket.checkpoint` replaces its text, and adds
   `## Handoff` at the end of the body when there is none.
+- **Original.** The section titled `Original`: what a person first wrote, kept when the ticket
+  is refined (D-160). The first refinement that changes the title or the description writes it
+  above `## Handoff`, as one line naming who refined it and when, then the old title in bold
+  and the old body as a quote, so its headings and checklist items are text, not structure.
+  Once written, no edit through Clara changes or removes it, by a person or an agent; an edit
+  that tries is refused with `INVALID_INPUT`. A person can still change the file by hand.
 
 A section runs to the next heading of the same or a higher level. Headings and checklist items
 inside fenced code blocks (three or more backticks or tildes) are text, not structure. When
@@ -1104,8 +1110,9 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | --- | --- | --- | --- |
 | `board_created` | `project.init` | no | `key`, `name`; `template`, the project template, when one was used |
 | `created` | `ticket.create` | yes | `title`, `type`, `status`, `priority`; `assignee`, `sprint`, `points` and `epic` when set; `template` when the ticket was made from one |
-| `updated` | `ticket.update` | yes | `fields`: the names of the changed fields; `sprint` and `points` (the new value or `null`) when they changed; `title` when it changed |
-| `moved` | `ticket.move`; Clara (`system`) and `doctor.fix` when an epic follows its tickets; `sync.apply`, as the person who merged, when a closing commit lands on the base branch | yes | `from`, `to`; `assignee` when a person moved an unassigned ticket into `in_progress`, `blocked` or `in_review` and took it; `via: "epic"` for an epic; `via: "merge"` and `commit`, the closing commit, for a merge, with `merge`, the commit that brought it onto the base branch, when that is another one |
+| `updated` | `ticket.update` | yes | `fields`: the names of the changed fields; `sprint` and `points` (the new value or `null`) when they changed; `title` when it changed; `from` and `to`, the old and new values (`null` for none) of the changed fields among `title`, `type`, `priority`, `points`, `sprint`, `epic`, `release`, `due`, `model` and `effort`, when any changed; `why` when given (D-161) |
+| `refined` | `ticket.update` with `refine: true`, or by an agent rewording a raw ticket | yes | the same as `updated`; `first: true` when this refinement wrote the `Original` section |
+| `moved` | `ticket.move`; Clara (`system`) and `doctor.fix` when an epic follows its tickets; `sync.apply`, as the person who merged, when a closing commit lands on the base branch | yes | `from`, `to`; `why` when given; `assignee` when a person moved an unassigned ticket into `in_progress`, `blocked` or `in_review` and took it; `via: "epic"` for an epic; `via: "merge"` and `commit`, the closing commit, for a merge, with `merge`, the commit that brought it onto the base branch, when that is another one |
 | `assigned` | `ticket.assign` | yes | `assignee` (or `null`); `was` when it had one |
 | `claimed` | `ticket.claim`; `ticket.move` by an agent from `todo` to `in_progress` | yes | `from`, `to: "in_progress"`, `assignee` |
 | `released` | `ticket.release`; `ticket.move` by an agent back to `todo`; `doctor.fix` for a stale claim | yes | `from` and `to: "todo"` when the ticket was `in_progress` or `blocked`; `assignee: null`; `was` when it had one; `note` when given |
@@ -1125,7 +1132,7 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `archived` | `ticket.archive` | yes | `status` |
 | `restored` | `ticket.restore` | yes | none |
 | `sprint_created` | `sprint.create` | no | `sprint`, `name` |
-| `sprint_updated` | `sprint.update` | no | `sprint`, `fields` |
+| `sprint_updated` | `sprint.update` | no | `sprint`, `fields`; `from` and `to`, the old and new values of the changed fields among `name`, `goal`, `start` and `end`, when any changed; `why` when given |
 | `sprint_started` | `sprint.start` | no | `sprint`, `tickets`, `total_points`: the commitment |
 | `sprint_closed` | `sprint.close` | no | `sprint`, `done`, `returned`, `total_points` (of the done tickets); `into` when given |
 | `release_created` | `release.create` | no | `release` |

@@ -3,6 +3,7 @@
  * worked out here: patterns are lower-cased, `me`, `today` and the active sprint are looked
  * up, and each term becomes one small function. Testing a ticket then only runs functions.
  */
+import { isRaw } from '../format/body.js';
 import { ticketNumber } from '../model/ids.js';
 import { PRIORITIES, STATUSES, TICKET_TYPES, type Ticket } from '../model/types.js';
 import { matchesWhole, matchesWithin } from './glob.js';
@@ -148,6 +149,7 @@ const FLAGS: Record<QueryFlag, (env: Env) => Test> = {
     ticket.status !== 'done' && Date.parse(ticket.due ?? '') + DAY <= env.now,
   unassigned: () => (ticket) => ticket.assignee === undefined,
   epic: () => (ticket) => ticket.type === 'epic',
+  raw: () => isRaw,
 };
 
 /** A test that passes when any of `tests` passes. */

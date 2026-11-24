@@ -142,6 +142,30 @@ describe('clara mcp over stdio', () => {
     expect(await mcp.close()).toBe(0);
   });
 
+  it('tells a chat how many tickets wait to be refined, and refines one with clara_update (D-160)', async () => {
+    const s = await genesis();
+    const mcp = await stdioClient({ cwd: s.dir, env: { CLARA_ACTOR: 'agent:claude' } });
+    const c = mcp.client;
+    const raw = '3 tickets were written by hand and are not refined yet (`is:raw`).';
+    expect((await call(c, 'clara_project')).text).toContain(raw);
+    expect((await call(c, 'clara_next')).text).toContain(raw);
+
+    const refined = await call(c, 'clara_update', {
+      id: 'GEN-3',
+      refine: true,
+      title: 'Write the onboarding guide for new contributors',
+      body: 'A page a new contributor reads first.\n\n## Acceptance criteria\n\n- [ ] It says how to run the tests\n',
+      why: 'The person asked for a guide new people can follow.',
+    });
+    expect(refined.isError).toBe(false);
+    const after = '2 tickets were written by hand and are not refined yet (`is:raw`).';
+    expect((await call(c, 'clara_next')).text).toContain(after);
+    const context = await call(c, 'clara_context', { id: 'GEN-3' });
+    expect(context.text).toContain('## Original');
+    expect(context.text).toContain('**Write the onboarding guide**');
+    await mcp.close();
+  });
+
   it('refuses as a tool error that names the code and says what to do with its tools', async () => {
     const s = await genesis();
     const mcp = await stdioClient({ cwd: s.dir, env: { CLARA_ACTOR: 'agent:claude' } });

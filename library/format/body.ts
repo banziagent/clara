@@ -8,6 +8,8 @@ import type { Criterion } from '../model/types.js';
 
 export const CRITERIA_TITLE = 'Acceptance criteria';
 export const HANDOFF_TITLE = 'Handoff';
+/** What a person first wrote, kept when the ticket is refined (D-160). */
+export const ORIGINAL_TITLE = 'Original';
 
 /** Titles people use for the criteria section. The first is what Clara writes. */
 const CRITERIA_TITLES = [CRITERIA_TITLE, 'Acceptance', 'Criteria'];
@@ -279,5 +281,41 @@ export function addCriteria(body: string, texts: readonly string[]): string {
     span ? span.heading.title : CRITERIA_TITLE,
     joinParts([closeFences(current), added.join('\n')]),
     { before: HANDOFF_TITLE },
+  );
+}
+
+/**
+ * The `## Original` section for a ticket refined for the first time: who refined it and when,
+ * then the title and text as they were, quoted. Quoting keeps the old text's headings and
+ * checklist out of the ticket's structure, so its acceptance criteria are the new ones.
+ */
+export function originalSection(title: string, body: string, by: string, date: string): string {
+  const old = setSection(body, HANDOFF_TITLE, '').trim();
+  const lines = [
+    `**${title.replace(/\s+/g, ' ').trim()}**`,
+    ...(old === '' ? [] : ['', ...old.split('\n')]),
+  ];
+  return [
+    `As it was written, before ${by} refined it on ${date}.`,
+    '',
+    ...lines.map((line) => (line.trim() === '' ? '>' : `> ${line}`)),
+  ].join('\n');
+}
+
+/**
+ * A ticket a person wrote that nobody has refined yet (D-160): no `refined` time, no
+ * acceptance criteria, not an epic, and not done.
+ */
+export function isRaw(ticket: {
+  refined?: string;
+  type: string;
+  status: string;
+  body: string;
+}): boolean {
+  return (
+    ticket.refined === undefined &&
+    ticket.type !== 'epic' &&
+    ticket.status !== 'done' &&
+    parseCriteria(ticket.body).length === 0
   );
 }

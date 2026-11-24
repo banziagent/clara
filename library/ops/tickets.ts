@@ -8,8 +8,13 @@ import {
   addCriteria,
   getSection,
   HANDOFF_TITLE,
+  isRaw,
+  ORIGINAL_TITLE,
+  originalSection,
   parseCriteria,
+  preamble,
   setPreamble,
+  setSection,
 } from '../format/body.js';
 import { activeSprintOf } from '../model/board.js';
 import { isAgentActor, ticketNumber } from '../model/ids.js';
@@ -24,6 +29,7 @@ import {
   pullRequestSchema,
   slugSchema,
   titleSchema,
+  whySchema,
 } from '../model/schemas.js';
 import type { Ticket } from '../model/types.js';
 import { PRIORITIES, STATUSES, TICKET_TYPES } from '../model/types.js';
@@ -340,9 +346,9 @@ export const ticketNext = defineOperation({
   name: 'ticket.next',
   title: 'Find the next ticket to work on',
   description:
-    'The best ready ticket for whoever asks: in todo, every dependency done, free or already theirs; the active sprint first, then priority, then rank. It does not claim it.',
+    'The best ready ticket for whoever asks: in todo, every dependency done, free or already theirs; the active sprint first, then priority, then rank. It does not claim it. `raw` counts the tickets written by hand that nobody has refined yet.',
   input: z.strictObject({ limit: z.number().int().min(1).max(50).default(1) }),
-  output: z.object({ tickets: z.array(ticketOut), ready: z.number() }),
+  output: z.object({ tickets: z.array(ticketOut), ready: z.number(), raw: z.number() }),
   callers: PEOPLE_AND_AGENTS,
   doors: EVERY_DOOR,
   readOnly: true,
@@ -352,13 +358,28 @@ export const ticketNext = defineOperation({
       asker: tx.actor,
       activeSprint: activeSprintOf(tx.sprints().values())?.id,
     });
-    return { tickets: ready.slice(0, input.limit), ready: ready.length };
+    const raw = [...tx.liveTickets().values()].filter(isRaw).length;
+    return { tickets: ready.slice(0, input.limit), ready: ready.length, raw };
   },
 });
 
 // -----------------------------------------------------------------------------------------
 // Edit
 // -----------------------------------------------------------------------------------------
+
+/** The fields whose old and new values an edit records (D-161). */
+const REMEMBERED = [
+  'title',
+  'type',
+  'priority',
+  'points',
+  'sprint',
+  'epic',
+  'release',
+  'due',
+  'model',
+  'effort',
+] as const;
 
 const FIELDS = [
   'title',
@@ -441,7 +462,7 @@ export const ticketUpdate = defineOperation({
   name: 'ticket.update',
   title: 'Edit a ticket',
   description:
-    'Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body of a ticket nobody holds or one it holds, acceptance criteria included, and keeps the handoff note as it is; it names a branch or pull request only on a ticket it holds and has not handed in, since those say what approving lands. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost.',
+    'Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body of a ticket nobody holds or one it holds, acceptance criteria included, and keeps the handoff note as it is; it names a branch or pull request only on a ticket it holds and has not handed in, since those say what approving lands. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost. With `refine`, or when an agent rewrites the title or description of a raw ticket, the first wording is kept in the ticket\'s "Original" section, which no edit changes. The event records the old and new value of each field that changed, and `why`, the reason given.',
   input: z.strictObject({
     id: idIn,
     title: titleSchema.optional(),
@@ -466,6 +487,13 @@ export const ticketUpdate = defineOperation({
       .describe(
         'The body the edit started from. When the body is no longer this, nothing is saved.',
       ),
+    refine: z
+      .boolean()
+      .default(false)
+      .describe(
+        'True when this edit refines the ticket: the first time, the title and text as they were are kept in its "Original" section, and it is no longer raw.',
+      ),
+    why: whySchema.optional(),
   }),
   output: ticketResult,
   callers: PEOPLE_AND_AGENTS,
@@ -515,9 +543,32 @@ export const ticketUpdate = defineOperation({
     set('model', input.model);
     set('effort', input.effort);
     if (input.body !== undefined && input.body !== ticket.body) {
+      if (getSection(input.body, ORIGINAL_TITLE) !== getSection(ticket.body, ORIGINAL_TITLE)) {
+        throw fail(
+          'INVALID_INPUT',
+          `An edit cannot change what was first written on ${ticket.id}.`,
+          `Keep the "${ORIGINAL_TITLE}" section as it is; it holds the ticket as a person wrote it.`,
+          { ticket: ticket.id },
+        );
+      }
       if (tx.isAgent) agentMayRewrite(tx, ticket, input.body);
       next.body = input.body;
     }
+    // An agent that rewrites a raw ticket refines it, whether or not it says so, so what a
+    // person wrote is never lost (D-160).
+    const rewords = next.title !== ticket.title || preamble(next.body) !== preamble(ticket.body);
+    const refining = input.refine || (tx.isAgent && rewords && isRaw(ticket));
+    let first = false;
+    if (refining && getSection(ticket.body, ORIGINAL_TITLE) === undefined && rewords) {
+      next.body = setSection(
+        next.body,
+        ORIGINAL_TITLE,
+        originalSection(ticket.title, ticket.body, tx.actor, tx.today),
+        { before: HANDOFF_TITLE },
+      );
+      first = true;
+    }
+    if (refining) next.refined = tx.ts;
     let labels = input.labels ?? ticket.labels;
     labels = [...labels, ...input.add_labels].filter(
       (label) => !input.remove_labels.includes(label),
@@ -543,7 +594,15 @@ export const ticketUpdate = defineOperation({
     if (changed.includes('sprint')) data.sprint = next.sprint ?? null;
     if (changed.includes('points')) data.points = next.points ?? null;
     if (changed.includes('title')) data.title = next.title;
-    tx.emit('updated', { ticket: ticket.id, data });
+    // What each field was and became, so the history can say what changed (D-161).
+    const kept = REMEMBERED.filter((key) => changed.includes(key));
+    if (kept.length > 0) {
+      data.from = Object.fromEntries(kept.map((key) => [key, ticket[key] ?? null]));
+      data.to = Object.fromEntries(kept.map((key) => [key, next[key] ?? null]));
+    }
+    if (input.why !== undefined) data.why = input.why;
+    if (refining) data.first = first;
+    tx.emit(refining ? 'refined' : 'updated', { ticket: ticket.id, data });
     return { ticket: next };
   },
 });

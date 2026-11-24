@@ -132,6 +132,14 @@ export const effortSchema = z.enum(EFFORTS);
 /** Free text kept in front matter: a blocker's reason, a sprint goal. */
 export const noteSchema = z.string().max(4000, 'must be at most 4000 characters');
 
+/** The reason a person gave for a change, kept in its event (D-161). */
+export const whySchema = z
+  .string()
+  .trim()
+  .min(1, 'must not be empty')
+  .max(500, 'must be at most 500 characters')
+  .describe('Why the change was made, in the words of the person who asked for it.');
+
 // ---------------------------------------------------------------------------------------
 // Tickets
 // ---------------------------------------------------------------------------------------

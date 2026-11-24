@@ -246,6 +246,121 @@ describe('ticket.update', () => {
       fields: ['title', 'points', 'labels'],
       points: null,
       title: 'Email sign-in',
+      // What each field was and became (D-161).
+      from: { title: 'Sign-in', points: 5 },
+      to: { title: 'Email sign-in', points: null },
+    });
+  });
+
+  it('records the reason given, in the words given (D-161)', async () => {
+    const board = testBoard();
+    const id = await board.create('Sign-in', { priority: 'p2' });
+    await board.run(ticketUpdate, PERSON, { id, priority: 'p0', why: '  The launch needs it.  ' });
+    expect((await board.events()).at(-1)?.data).toMatchObject({
+      fields: ['priority'],
+      from: { priority: 'p2' },
+      to: { priority: 'p0' },
+      why: 'The launch needs it.',
+    });
+    expect((await board.refuse(ticketUpdate, PERSON, { id, why: 'x'.repeat(501) })).code).toBe(
+      'INVALID_INPUT',
+    );
+  });
+
+  describe('refining a ticket (D-160)', () => {
+    it('keeps the title and text a person wrote in its Original section', async () => {
+      const board = testBoard();
+      const id = await board.create('fix login thing', { description: 'it breaks sometimes' });
+      expect((await board.run(ticketList, PERSON, { query: 'is:raw' })).value.count).toBe(1);
+      const { value } = await board.run(ticketUpdate, PERSON, {
+        id,
+        refine: true,
+        title: 'Keep people signed in across restarts',
+        body: 'The session cookie is lost on restart.\n\n## Acceptance criteria\n\n- [ ] A restart keeps the session',
+        model: 'sonnet',
+        effort: 'high',
+        why: 'Clearer for the chat that does it',
+      });
+      expect(value.ticket.refined).toBeDefined();
+      expect(value.ticket.body).toContain('## Original');
+      expect(value.ticket.body).toContain('> **fix login thing**');
+      expect(value.ticket.body).toContain('> it breaks sometimes');
+      expect(value.ticket.body).toContain(`before ${PERSON} refined it on `);
+      // The quoted original adds no criteria of its own.
+      expect((await board.run(ticketGet, PERSON, { id })).value.criteria).toEqual([
+        { text: 'A restart keeps the session', done: false },
+      ]);
+      expect((await board.run(ticketList, PERSON, { query: 'is:raw' })).value.count).toBe(0);
+      const refined = (await board.events()).at(-1);
+      expect(refined).toMatchObject({
+        kind: 'refined',
+        data: {
+          first: true,
+          from: { title: 'fix login thing', model: null, effort: null },
+          to: { title: 'Keep people signed in across restarts', model: 'sonnet', effort: 'high' },
+          why: 'Clearer for the chat that does it',
+        },
+      });
+
+      // A second refinement leaves the original as it was.
+      const before = value.ticket.body;
+      const original = before.slice(before.indexOf('## Original'));
+      const again = await board.run(ticketUpdate, PERSON, {
+        id,
+        refine: true,
+        title: 'Keep people signed in after a restart',
+      });
+      expect(again.value.ticket.body.slice(again.value.ticket.body.indexOf('## Original'))).toBe(
+        original,
+      );
+      expect((await board.events()).at(-1)).toMatchObject({
+        kind: 'refined',
+        data: { first: false },
+      });
+    });
+
+    it('is what an agent rewriting a raw ticket does, said or not', async () => {
+      const board = testBoard();
+      const id = await board.create('make it faster', { description: 'the board is slow' });
+      await board.run(ticketUpdate, AGENT, {
+        id,
+        title: 'Load the board in under a second',
+        body: 'Cache parsed files between requests.',
+      });
+      const ticket = await board.ticket(id);
+      expect(ticket.refined).toBeDefined();
+      expect(ticket.body).toContain('> **make it faster**');
+      expect(ticket.body).toContain('> the board is slow');
+      expect((await board.events()).at(-1)?.kind).toBe('refined');
+    });
+
+    it('lets nobody change or drop the Original section by editing', async () => {
+      const board = testBoard();
+      const id = await board.create('rough idea', { description: 'first words' });
+      await board.run(ticketUpdate, PERSON, { id, refine: true, body: 'Sharper words.' });
+      const body = (await board.ticket(id)).body;
+      for (const actor of [PERSON, AGENT]) {
+        const forged = await board.refuse(ticketUpdate, actor, {
+          id,
+          body: body.replace('first words', 'other words'),
+        });
+        expect(forged.code).toBe('INVALID_INPUT');
+        expect(forged.message).toContain('what was first written');
+        const dropped = await board.refuse(ticketUpdate, actor, { id, body: 'Sharper words.' });
+        expect(dropped.code).toBe('INVALID_INPUT');
+      }
+      expect((await board.ticket(id)).body).toBe(body);
+    });
+
+    it('does not count an epic, a done ticket or one with criteria as raw', async () => {
+      const board = testBoard();
+      await board.create('Auth', { type: 'epic' });
+      await board.create('Has criteria', { criteria: ['It works'] });
+      const done = await board.create('Finished');
+      await board.run(ticketMove, PERSON, { id: done, to: 'done' });
+      const raw = await board.create('Just an idea');
+      const listed = await board.run(ticketList, PERSON, { query: 'is:raw' });
+      expect(listed.value.tickets.map((ticket) => ticket.id)).toEqual([raw]);
     });
   });
 
@@ -280,8 +395,8 @@ describe('ticket.update', () => {
     await board.run(ticketUpdate, PERSON, { id, sprint: null });
     const data = (await board.events()).slice(-2).map((event) => event.data);
     expect(data).toEqual([
-      { fields: ['sprint'], sprint: 'S1' },
-      { fields: ['sprint'], sprint: null },
+      { fields: ['sprint'], sprint: 'S1', from: { sprint: null }, to: { sprint: 'S1' } },
+      { fields: ['sprint'], sprint: null, from: { sprint: 'S1' }, to: { sprint: null } },
     ]);
   });
 
