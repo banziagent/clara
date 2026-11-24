@@ -7,7 +7,7 @@ import { setSection } from '../format/body.js';
 import { sprintDays } from '../insights/burndown.js';
 import { activeSprintOf } from '../model/board.js';
 import { sprintNumber } from '../model/ids.js';
-import { dateSchema, noteSchema, slugSchema, titleSchema } from '../model/schemas.js';
+import { dateSchema, noteSchema, slugSchema, titleSchema, whySchema } from '../model/schemas.js';
 import type { Release, Sprint, Ticket } from '../model/types.js';
 import { compareRank } from '../rules/rank.js';
 import {
@@ -95,7 +95,8 @@ export const sprintCreate = defineOperation({
 export const sprintUpdate = defineOperation({
   name: 'sprint.update',
   title: 'Edit a sprint',
-  description: "Changes a sprint's name, goal or dates. `null` clears the goal or a date.",
+  description:
+    "Changes a sprint's name, goal or dates. `null` clears the goal or a date. The event records the old and new name, goal and dates, and `why`, the reason given.",
   input: z.strictObject({
     id: sprintIn,
     name: titleSchema.optional(),
@@ -103,6 +104,7 @@ export const sprintUpdate = defineOperation({
     start: dateSchema.nullable().optional(),
     end: dateSchema.nullable().optional(),
     notes: z.string().max(100_000).optional(),
+    why: whySchema.optional(),
   }),
   output: sprintResultOut,
   callers: PEOPLE_AND_AGENTS,
@@ -125,7 +127,14 @@ export const sprintUpdate = defineOperation({
     );
     if (fields.length === 0) return { sprint };
     tx.saveSprint(next);
-    tx.emit('sprint_updated', { data: { sprint: sprint.id, fields } });
+    const data: Record<string, unknown> = { sprint: sprint.id, fields };
+    const kept = (['name', 'goal', 'start', 'end'] as const).filter((key) => fields.includes(key));
+    if (kept.length > 0) {
+      data.from = Object.fromEntries(kept.map((key) => [key, sprint[key] ?? null]));
+      data.to = Object.fromEntries(kept.map((key) => [key, next[key] ?? null]));
+    }
+    if (input.why !== undefined) data.why = input.why;
+    tx.emit('sprint_updated', { data });
     return { sprint: next };
   },
 });

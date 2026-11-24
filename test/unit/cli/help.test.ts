@@ -155,7 +155,9 @@ describe('groupHelp', () => {
 describe('synopsis', () => {
   it('writes required, optional and rest arguments, then [flags] when there are flags', () => {
     expect(synopsis(spec('add'))).toBe('clara add <title...> [flags]');
-    expect(synopsis(spec('move'))).toBe('clara move <id> <to>');
+    // Moving takes a reason now (D-161), so link stands for required arguments with no flags.
+    expect(synopsis(spec('move'))).toBe('clara move <id> <to> [flags]');
+    expect(synopsis(spec('link'))).toBe('clara link <id> <kind> <target>');
     expect(synopsis(spec('checkpoint'))).toBe('clara checkpoint <id> [handoff...] [flags]');
     expect(synopsis(spec('sprint close'))).toBe('clara sprint close [id] [flags]');
     expect(synopsis(spec('inbox'))).toBe('clara inbox');

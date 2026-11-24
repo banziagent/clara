@@ -302,6 +302,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       'clara edit 12 --title "Send sign-in links"',
       'clara edit 12 -p p1 --add-labels auth',
       'clara edit 12 --sprint none',
+      'clara edit 12 --sprint S2 --why "Waiting on the design review"',
     ],
   },
   {
@@ -309,7 +310,11 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Tickets',
     op: 'ticket.move',
     args: [id, { key: 'to' }],
-    examples: ['clara move 12 todo', 'clara move 12 in_review'],
+    examples: [
+      'clara move 12 todo',
+      'clara move 12 in_review',
+      'clara move 12 backlog --why "Not needed for the launch"',
+    ],
   },
   {
     name: 'assign',

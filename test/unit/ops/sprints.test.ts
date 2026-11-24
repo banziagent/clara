@@ -61,6 +61,9 @@ describe('sprint.create and sprint.update', () => {
     expect((await board.events()).at(-1)?.data).toEqual({
       sprint: 'S1',
       fields: ['name', 'goal', 'body'],
+      // The old and new values, so the history says what changed (D-161).
+      from: { name: 'Sprint 1', goal: 'Ship sign-in.' },
+      to: { name: 'Sign-in', goal: null },
     });
     expect((await board.run(sprintUpdate, PERSON, { id: 'S1', name: 'Sign-in' })).changed).toBe(
       false,

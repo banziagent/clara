@@ -14,7 +14,7 @@ import {
   setSection,
 } from '../format/body.js';
 import { isAgentActor } from '../model/ids.js';
-import { branchSchema, noteSchema, pullRequestSchema } from '../model/schemas.js';
+import { branchSchema, noteSchema, pullRequestSchema, whySchema } from '../model/schemas.js';
 import type { Event, Status, Ticket } from '../model/types.js';
 import { STATUSES } from '../model/types.js';
 import { isBranchName } from '../model/values.js';
@@ -534,7 +534,7 @@ export const ticketReject = defineOperation({
 // Move
 // -----------------------------------------------------------------------------------------
 
-function agentMove(tx: Transaction, ticket: Ticket, to: Status): Ticket {
+function agentMove(tx: Transaction, ticket: Ticket, to: Status, why?: string): Ticket {
   assertAgentMove(ticket.id, ticket.status, to);
   const from = ticket.status;
   if (from === 'todo' && to === 'in_progress') return claim(tx, ticket);
@@ -552,16 +552,22 @@ function agentMove(tx: Transaction, ticket: Ticket, to: Status): Ticket {
   if (to === 'todo' && from !== 'backlog') return release(tx, ticket);
   if (to === 'in_progress') checkWip(tx, ticket, to);
   const next = tx.saveTicket(enter(ticket, to, tx.ts));
-  tx.emit('moved', { ticket: ticket.id, data: { from, to } });
+  tx.emit('moved', { ticket: ticket.id, data: { from, to, ...(why !== undefined && { why }) } });
   return next;
 }
 
-async function personMove(tx: Transaction, ticket: Ticket, to: Status): Promise<Ticket> {
+async function personMove(
+  tx: Transaction,
+  ticket: Ticket,
+  to: Status,
+  why?: string,
+): Promise<Ticket> {
   const from = ticket.status;
   if (from === 'in_review' && to === 'done') return approve(tx, ticket);
   checkWip(tx, ticket, to);
   const next = enter(ticket, to, tx.ts);
   const data: Record<string, unknown> = { from, to };
+  if (why !== undefined) data.why = why;
   if (HELD_STATUSES.includes(to) && next.assignee === undefined && ticket.type !== 'epic') {
     next.assignee = tx.actor;
     data.assignee = tx.actor;
@@ -579,7 +585,7 @@ export const ticketMove = defineOperation({
   title: 'Move a ticket',
   description:
     "Changes a ticket's status. People may make any move. Agents follow the table in docs/SPEC.md (D2): a move to in_progress claims, a move back to todo releases, and review is reached only through complete.",
-  input: z.strictObject({ id: idIn, to: z.enum(STATUSES) }),
+  input: z.strictObject({ id: idIn, to: z.enum(STATUSES), why: whySchema.optional() }),
   output: ticketResult,
   callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
@@ -588,8 +594,8 @@ export const ticketMove = defineOperation({
     const ticket = tx.ticket(input.id);
     if (ticket.status === input.to) return { ticket };
     const next = tx.isAgent
-      ? agentMove(tx, ticket, input.to)
-      : await personMove(tx, ticket, input.to);
+      ? agentMove(tx, ticket, input.to, input.why)
+      : await personMove(tx, ticket, input.to, input.why);
     return { ticket: next };
   },
 });
