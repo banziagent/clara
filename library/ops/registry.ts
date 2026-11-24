@@ -33,6 +33,7 @@ import {
   viewList,
   viewSave,
 } from './project.js';
+import { prList, ticketMerged } from './prs.js';
 import { routineList, routineRun } from './routines.js';
 import { runGet, runList } from './run-reads.js';
 import { runFinish, runStart } from './runs.js';
@@ -113,6 +114,7 @@ export const OPERATIONS: readonly AnyOperation[] = [
   ticketComplete,
   verifyRecord,
   ticketApprove,
+  ticketMerged,
   ticketRequestChanges,
   ticketReject,
   syncApply,
@@ -125,6 +127,7 @@ export const OPERATIONS: readonly AnyOperation[] = [
   sessionList,
   sessionBegin,
   sessionEnd,
+  prList,
   ticketLink,
   ticketUnlink,
   ticketRank,

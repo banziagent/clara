@@ -12,7 +12,7 @@ export function defaultConfig(key: string, name: string, people: readonly string
     key,
     name,
     people: [...people],
-    review: { mode: 'human', reviewer: null },
+    review: { mode: 'human', reviewer: null, merged_pr_approves: true },
     checks: [],
     conductor: {
       max_parallel: 3,

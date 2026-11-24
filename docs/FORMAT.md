@@ -155,6 +155,8 @@ the board.
 | `.local/live/<ticket id>` | The run working that ticket on this machine, so two never start at once; `live/plan` is the plan run going. |
 | `.local/asks/<run id>/<ask id>.json` | A question a guarded run asked before using a tool, and the answer a person gave (D-107). |
 | `.local/plans/<plan id>.json` | A plan an agent proposed, kept for a person to review, edit and apply (D-120). |
+| `.local/sessions/<id>.json` | A Claude Code chat that works on the board from this machine (D-158): `role` (`ticket` or `board`), its `ticket`, `actor`, `model`, `effort`, Claude Code's own `claude_session`, the folder and branch it works in, the process that keeps it open, its `state` (`working`, `waiting` or `ended`), when it started, was last seen and last said it runs, the last of Clara's tools it called and how many. Local state with a version `v`, not a published format. |
+| `.local/prs.json` | What GitHub's `gh` last said about the pull request of each ticket in progress or in review: `prs`, a list with `ticket`, `ref` (the ticket's `pr` it answers for), `read` (when gh was asked), `number`, `url`, `state` (`open`, `merged` or `closed`), `head`, `checks` (`passing`, `failing`, `pending` or `none`), and `merged_by` and `merged_at` once merged (D-162). |
 
 A commit on disk takes the lock, writes a journal of every change, applies it, moves the
 version on and removes the journal. If a process stops half way, the next process that takes
@@ -243,7 +245,8 @@ follow a link to a workspace its checkout does not have.
   ],
   "review": {
     "mode": "human",
-    "reviewer": null
+    "reviewer": null,
+    "merged_pr_approves": true
   },
   "checks": [
     {
@@ -347,6 +350,7 @@ only `project.migrate` changes the version.
 | --- | --- | --- | --- |
 | `mode` | `human`, `agent` or `gates` | `human` | Who approves work in review. A person may approve in every mode. With `agent`, an agent may approve too, never its own work. With `gates`, passing checks approve. |
 | `reviewer` | agent name, or `null` | `null` | With `mode` set to `agent`, the only agent that may approve. `null` lets any agent approve. |
+| `merged_pr_approves` | boolean | `true` | A ticket in review whose pull request `clara serve` or `clara sync` finds merged on GitHub is approved, as `system` with `via: "pr"` (D-162). `false` leaves approving to a person. |
 
 With `mode` set to `gates` and at least one check, Clara approves a ticket in review by itself
 once the newest `verified` event for it ran on the commit its newest `completed` event named,
@@ -1123,7 +1127,7 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `checkpointed` | `ticket.checkpoint` | yes | `handoff: true` when the Handoff changed; `ticked` and `unticked`, the criteria numbers, when given |
 | `completed` | `ticket.complete` | yes | `from: "in_progress"`, `to: "in_review"`, `summary`; `commit` and `pr` when given; `files`, the paths the ticket's branch changed against `conductor.base_branch` (at most 300), when Clara could read them |
 | `verified` | `verify.record` | yes | `commit`, `passed`, `results`: one `{name, passed, exit_code, duration_ms, tail}` per check, where `tail` is the last 4000 characters of a failing check's output, with secrets hidden as `[hidden]`, and empty for a passing check (D-059) |
-| `approved` | `ticket.approve`; `ticket.move` by a person from `in_review` to `done`; Clara (`system`) when checks pass in `gates` mode | yes | `from: "in_review"`, `to: "done"`; `self: true` when a person approved their own work; `note` when given; `via: "gates"` when the checks approved it |
+| `approved` | `ticket.approve`; `ticket.move` by a person from `in_review` to `done`; Clara (`system`) when checks pass in `gates` mode, or when the ticket's pull request was merged on GitHub (`ticket.merged`) | yes | `from: "in_review"`, `to: "done"`; `self: true` when a person approved their own work; `note` when given; `via: "gates"` when the checks approved it; `via: "pr"`, `pr` (its address) and `merged_by` (a GitHub login) when a merged pull request did |
 | `changes_requested` | `ticket.request_changes` | yes | `from: "in_review"`, `to: "in_progress"`, `note` |
 | `rejected` | `ticket.reject` | yes | `from: "in_review"`, `to: "todo"`, `assignee: null`, `note`; `was` when it had an assignee |
 | `linked` | `ticket.link` | yes | `kind` (`depends_on`, `relates` or `duplicates`), `target` |
