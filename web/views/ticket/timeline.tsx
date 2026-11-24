@@ -27,6 +27,10 @@ const SPOKEN = new Set([
   'approved',
   'rejected',
   'changes_requested',
+  // The reason a person gave for a change (D-161).
+  'updated',
+  'refined',
+  'moved',
 ]);
 
 function Entry({ event }: { event: Event }) {

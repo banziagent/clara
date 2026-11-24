@@ -256,6 +256,50 @@ describe('eventParts', () => {
     expect(synced({})).toBe('followed git on [CLA-12]');
   });
 
+  it('says what an edit changed from and to, and the reason given (D-161)', () => {
+    const moved = event('updated', {
+      fields: ['sprint', 'points', 'body'],
+      from: { sprint: 'SPR-1', points: null },
+      to: { sprint: 'SPR-2', points: 5 },
+      why: 'The API is late.',
+    });
+    expect(eventText(moved)).toBe(
+      'edited sprint “SPR-1” to “SPR-2”, points none to 5, body, because “The API is late.”',
+    );
+    expect(line(moved)).toBe(
+      'edited [CLA-12]: sprint “SPR-1” to “SPR-2”, points none to 5, body, because “The API is late.”',
+    );
+    // The timeline shows the reason in full below, so the line leaves it out.
+    expect(eventText(moved, 80, false)).toBe(
+      'edited sprint “SPR-1” to “SPR-2”, points none to 5, body',
+    );
+    expect(eventNote(moved)).toBe('The API is late.');
+    expect(eventText(event('moved', { from: 'todo', to: 'backlog', why: 'Not this month' }))).toBe(
+      'moved to Backlog, because “Not this month”',
+    );
+    expect(
+      eventText(
+        event('sprint_updated', {
+          sprint: 'SPR-2',
+          fields: ['end'],
+          from: { end: '2026-12-01' },
+          to: { end: '2026-12-08' },
+        }),
+      ),
+    ).toBe('updated sprint SPR-2: end “2026-12-01” to “2026-12-08”');
+    expect(
+      eventText(
+        event('refined', {
+          fields: ['title', 'body'],
+          first: true,
+          from: { title: 'fix login' },
+          to: { title: 'Sign-in keeps the session' },
+        }),
+      ),
+    ).toBe('refined it, keeping the original: title “fix login” to “Sign-in keeps the session”');
+    expect(eventSentence(event('refined', { fields: ['body'] }))).toBe('claude refined CLA-12');
+  });
+
   it('names the fields edited, and where a sentence says it or its', () => {
     expect(line(event('updated', { fields: ['title'] }))).toBe('edited the title of [CLA-12]');
     expect(line(event('updated', { fields: ['title', 'points', 'blocked_reason'] }))).toBe(

@@ -6,6 +6,19 @@ import type { Card, Event } from '../client/types.js';
 import { actorName, plural, statusLabel } from './format.js';
 import { duration } from './runs.js';
 
+function record(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+/** A field's old or new value in a sentence: `none` when it was unset, text quoted. */
+function shown(value: unknown, max: number): string {
+  if (value === null || value === undefined || value === '') return 'none';
+  if (typeof value === 'number') return String(value);
+  return `“${firstLine(String(value), Math.min(max, 40))}”`;
+}
+
 function firstLine(text: string, max: number): string {
   const line = text.split(/\r\n|\r|\n/, 1)[0] ?? '';
   return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
@@ -32,11 +45,31 @@ export function eventText(event: Event, max = 80, quote = true): string {
   const data = (event.data ?? {}) as Record<string, unknown>;
   const text = (key: string) => (typeof data[key] === 'string' ? (data[key] as string) : '');
   const quoted = (value: string) => (value === '' || !quote ? '' : `: “${firstLine(value, max)}”`);
+  // The reason given for a change, when the words are not shown in full below (D-161).
+  const because = () => {
+    const why = text('why').trim();
+    return why === '' || !quote ? '' : `, because “${firstLine(why, max)}”`;
+  };
+  // "sprint SPR-1 to SPR-2", from the old and new values an edit records; older events
+  // carry only the names of the fields.
+  const changes = (fields: readonly string[]) => {
+    const from = record(data.from);
+    const to = record(data.to);
+    return fields
+      .map((field) => {
+        const name = field.replaceAll('_', ' ');
+        if (from === undefined || to === undefined || !(field in from) || !(field in to)) {
+          return name;
+        }
+        return `${name} ${shown(from[field], max)} to ${shown(to[field], max)}`;
+      })
+      .join(', ');
+  };
   switch (event.kind) {
     case 'created':
       return `created${quoted(text('title'))}`;
     case 'moved':
-      return `moved to ${statusLabel(text('to'))}${data.via === 'merge' ? ' with a merge' : ''}`;
+      return `moved to ${statusLabel(text('to'))}${data.via === 'merge' ? ' with a merge' : ''}${because()}`;
     case 'synced':
       return syncedText(data);
     case 'commented':
@@ -78,7 +111,7 @@ export function eventText(event: Event, max = 80, quote = true): string {
         : 'unassigned';
     case 'updated': {
       const fields = Array.isArray(data.fields) ? (data.fields as string[]) : [];
-      return fields.length === 0 ? 'edited' : `edited ${fields.join(', ').replaceAll('_', ' ')}`;
+      return `${fields.length === 0 ? 'edited' : `edited ${changes(fields)}`}${because()}`;
     }
     case 'linked':
     case 'unlinked': {
@@ -112,8 +145,13 @@ export function eventText(event: Event, max = 80, quote = true): string {
       return typeof data.duration_s === 'number'
         ? `closed a chat after ${duration(data.duration_s * 1000)}`
         : 'closed a chat';
-    case 'refined':
-      return 'refined it';
+    case 'refined': {
+      const fields = (Array.isArray(data.fields) ? (data.fields as string[]) : []).filter(
+        (field) => field !== 'body',
+      );
+      const what = fields.length === 0 ? '' : `: ${changes(fields)}`;
+      return `${data.first === true ? 'refined it, keeping the original' : 'refined it'}${what}${because()}`;
+    }
     case 'ranked':
       return 'reordered it';
     case 'archived':
@@ -122,8 +160,12 @@ export function eventText(event: Event, max = 80, quote = true): string {
       return 'restored it';
     case 'renumbered':
       return text('old_id') === '' ? 'renumbered' : `renumbered from ${text('old_id')}`;
+    case 'sprint_updated': {
+      const fields = Array.isArray(data.fields) ? (data.fields as string[]) : [];
+      const what = fields.length === 0 ? '' : `: ${changes(fields)}`;
+      return `updated sprint ${text('sprint')}${what}${because()}`.trimEnd();
+    }
     case 'sprint_created':
-    case 'sprint_updated':
     case 'sprint_started':
     case 'sprint_closed':
       return `${event.kind.slice('sprint_'.length)} sprint ${text('sprint')}`.trimEnd();
@@ -188,6 +230,11 @@ export function eventNote(event: Event): string | undefined {
       return text('note');
     case 'knowledge_rejected':
       return text('reason');
+    case 'updated':
+    case 'refined':
+    case 'moved':
+    case 'sprint_updated':
+      return text('why');
     default:
       return undefined;
   }
@@ -301,6 +348,10 @@ export function eventParts(event: Event, max = 80): { before: string; after: str
       const fields = Array.isArray(data.fields)
         ? (data.fields as unknown[]).filter((field): field is string => typeof field === 'string')
         : [];
+      // An edit that recorded its values or a reason says them after the ticket (D-161).
+      if (record(data.from) !== undefined || typeof data.why === 'string') {
+        return { before: 'edited', after: `: ${rest('edited ')}` };
+      }
       return fields.length === 0
         ? { before: 'edited', after: '' }
         : { before: `edited the ${listed(fields).replaceAll('_', ' ')} of`, after: '' };
