@@ -387,7 +387,7 @@ Edit a ticket.
 clara edit <id> [flags]
 ```
 
-Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body of a ticket nobody holds or one it holds, acceptance criteria included, and keeps the handoff note as it is; it names a branch or pull request only on a ticket it holds and has not handed in, since those say what approving lands. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost.
+Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body of a ticket nobody holds or one it holds, acceptance criteria included, and keeps the handoff note as it is; it names a branch or pull request only on a ticket it holds and has not handed in, since those say what approving lands. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost. With `refine`, or when an agent rewrites the title or description of a raw ticket, the first wording is kept in the ticket's "Original" section, which no edit changes. The event records the old and new value of each field that changed, and `why`, the reason given.
 
 | Flag | What it does |
 | --- | --- |
@@ -409,11 +409,14 @@ Changes the fields given and leaves the rest. `null` clears a field. Status, ass
 | `--effort <effort>` | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. none clears it. |
 | `--body <text>` | The whole Markdown body of the ticket, replacing what is there. |
 | `--base <text>` | The body the edit started from. When the body is no longer this, nothing is saved. |
+| `--refine` | True when this edit refines the ticket: the first time, the title and text as they were are kept in its "Original" section, and it is no longer raw. |
+| `--why <text>` | Why the change was made, in the words of the person who asked for it. |
 
 ```sh
 clara edit 12 --title "Send sign-in links"
 clara edit 12 -p p1 --add-labels auth
 clara edit 12 --sprint none
+clara edit 12 --sprint S2 --why "Waiting on the design review"
 ```
 
 Runs `ticket.update`.
@@ -423,14 +426,19 @@ Runs `ticket.update`.
 Move a ticket.
 
 ```
-clara move <id> <to>
+clara move <id> <to> [flags]
 ```
 
 Changes a ticket's status. People may make any move. Agents follow the table in docs/SPEC.md (D2): a move to in_progress claims, a move back to todo releases, and review is reached only through complete.
 
+| Flag | What it does |
+| --- | --- |
+| `--why <text>` | Why the change was made, in the words of the person who asked for it. |
+
 ```sh
 clara move 12 todo
 clara move 12 in_review
+clara move 12 backlog --why "Not needed for the launch"
 ```
 
 Runs `ticket.move`.
@@ -821,7 +829,7 @@ Find the next ticket to work on.
 clara next [flags]
 ```
 
-The best ready ticket for whoever asks: in todo, every dependency done, free or already theirs; the active sprint first, then priority, then rank. It does not claim it.
+The best ready ticket for whoever asks: in todo, every dependency done, free or already theirs; the active sprint first, then priority, then rank. It does not claim it. `raw` counts the tickets written by hand that nobody has refined yet.
 
 | Flag | What it does |
 | --- | --- |
@@ -1132,6 +1140,8 @@ Changes one item of a plan in review, or leaves it out with `skip`. `null` clear
 | `--parent <text>` | The ticket on the board the story is part of; null makes it stand alone. none clears it. |
 | `--depends-on <a,b,...>` | What it waits for, replacing what is there: refs in the plan, or tickets on the board. Separate them with commas. |
 | `--sprint <n>` | The suggested sprint it goes in, by its number in the plan, from 1. none clears it. |
+| `--model <text>` | The model the agent was told to use. none clears it. |
+| `--effort <effort>` | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. none clears it. |
 | `--reason <text>` | Why the ticket changes, or is no longer needed. |
 
 ```sh
@@ -1432,7 +1442,7 @@ Edit a sprint.
 clara sprint edit <id> [flags]
 ```
 
-Changes a sprint's name, goal or dates. `null` clears the goal or a date.
+Changes a sprint's name, goal or dates. `null` clears the goal or a date. The event records the old and new name, goal and dates, and `why`, the reason given.
 
 | Flag | What it does |
 | --- | --- |
@@ -1441,6 +1451,7 @@ Changes a sprint's name, goal or dates. `null` clears the goal or a date.
 | `--start <text>` | The first day, YYYY-MM-DD. none clears it. |
 | `--end <text>` | The last day, YYYY-MM-DD. none clears it. |
 | `--notes <text>` | Notes on the sprint, in Markdown. |
+| `--why <text>` | Why the change was made, in the words of the person who asked for it. |
 
 ```sh
 clara sprint edit 3 --goal "People can sign in and out"

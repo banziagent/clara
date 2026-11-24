@@ -312,7 +312,7 @@ It takes an empty object, `{}`.
 
 ### ticket.next
 
-**Find the next ticket to work on.** The best ready ticket for whoever asks: in todo, every dependency done, free or already theirs; the active sprint first, then priority, then rank. It does not claim it.
+**Find the next ticket to work on.** The best ready ticket for whoever asks: in todo, every dependency done, free or already theirs; the active sprint first, then priority, then rank. It does not claim it. `raw` counts the tickets written by hand that nobody has refined yet.
 
 `POST /api/ops/ticket.next`. Reads only.
 
@@ -322,7 +322,7 @@ It takes an empty object, `{}`.
 
 ### ticket.update
 
-**Edit a ticket.** Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body of a ticket nobody holds or one it holds, acceptance criteria included, and keeps the handoff note as it is; it names a branch or pull request only on a ticket it holds and has not handed in, since those say what approving lands. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost.
+**Edit a ticket.** Changes the fields given and leaves the rest. `null` clears a field. Status, assignee and links have their own operations, so the log says what happened in words. An agent rewrites the body of a ticket nobody holds or one it holds, acceptance criteria included, and keeps the handoff note as it is; it names a branch or pull request only on a ticket it holds and has not handed in, since those say what approving lands. With `base`, the body the edit started from, it refuses when someone has changed the body since, so neither change is lost. With `refine`, or when an agent rewrites the title or description of a raw ticket, the first wording is kept in the ticket's "Original" section, which no edit changes. The event records the old and new value of each field that changed, and `why`, the reason given.
 
 `POST /api/ops/ticket.update`. Changes the board.
 
@@ -347,6 +347,8 @@ It takes an empty object, `{}`.
 | `effort` | one of `low`, `medium`, `high`, `xhigh`, `max`, or `null` |  | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
 | `body` | string, up to 100000 characters |  | The whole Markdown body of the ticket, replacing what is there. |
 | `base` | string, up to 100000 characters |  | The body the edit started from. When the body is no longer this, nothing is saved. |
+| `refine` | true or false |  | True when this edit refines the ticket: the first time, the title and text as they were are kept in its "Original" section, and it is no longer raw. |
+| `why` | string, up to 500 characters |  | Why the change was made, in the words of the person who asked for it. |
 
 ### ticket.assign
 
@@ -369,6 +371,7 @@ It takes an empty object, `{}`.
 | --- | --- | --- | --- |
 | `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
 | `to` | one of `backlog`, `todo`, `in_progress`, `blocked`, `in_review`, `done` | yes | The status: backlog, todo, in_progress, blocked, in_review or done. |
+| `why` | string, up to 500 characters |  | Why the change was made, in the words of the person who asked for it. |
 
 ### ticket.claim
 
@@ -616,7 +619,7 @@ It takes an empty object, `{}`.
 
 ### sprint.update
 
-**Edit a sprint.** Changes a sprint's name, goal or dates. `null` clears the goal or a date.
+**Edit a sprint.** Changes a sprint's name, goal or dates. `null` clears the goal or a date. The event records the old and new name, goal and dates, and `why`, the reason given.
 
 `POST /api/ops/sprint.update`. Changes the board.
 
@@ -628,6 +631,7 @@ It takes an empty object, `{}`.
 | `start` | string, or `null` |  | The first day, YYYY-MM-DD. |
 | `end` | string, or `null` |  | The last day, YYYY-MM-DD. |
 | `notes` | string, up to 100000 characters |  | Notes on the sprint, in Markdown. |
+| `why` | string, up to 500 characters |  | Why the change was made, in the words of the person who asked for it. |
 
 ### sprint.start
 
@@ -899,6 +903,8 @@ It takes an empty object, `{}`.
 | `parent` | string, up to 40 characters, or `null` |  | The ticket on the board the story is part of; null makes it stand alone. |
 | `depends_on` | list of strings, up to 40 characters; up to 50 |  | What it waits for, replacing what is there: refs in the plan, or tickets on the board. |
 | `sprint` | whole number from 1 to 9007199254740991, or `null` |  | The suggested sprint it goes in, by its number in the plan, from 1. |
+| `model` | string, or `null` |  | The model the agent was told to use. |
+| `effort` | one of `low`, `medium`, `high`, `xhigh`, `max`, or `null` |  | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
 | `reason` | string, up to 1000 characters |  | Why the ticket changes, or is no longer needed. |
 
 ### plan.apply

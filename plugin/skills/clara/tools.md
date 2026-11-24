@@ -16,7 +16,7 @@ Runs `project.show`, `idea.get`, `ticket.list`, `ticket.next`.
 
 ## clara_next
 
-The best ready ticket for you: in todo, every dependency done, free or already yours; the active sprint first, then priority, then rank. It does not claim it.
+The best ready ticket for you: in todo, every dependency done, free or already yours; the active sprint first, then priority, then rank. It does not claim it. It also says how many tickets a person wrote are not refined yet.
 
 Reads only: annotated `readOnlyHint`.
 
@@ -95,7 +95,7 @@ Runs `ticket.create`.
 
 ## clara_update
 
-Changes the fields given and leaves the rest. `null` clears a field. Claiming, blocking and completing have their own tools, so the log says what happened in words. You rewrite the body only of a ticket you hold, and keep its acceptance criteria and handoff note as they are; you name a branch or pull request only on a ticket you hold and have not handed in.
+Changes the fields given and leaves the rest. `null` clears a field. Claiming, blocking and completing have their own tools, so the log says what happened in words. You rewrite the body of a ticket nobody holds or one you hold, and keep its handoff note and its "Original" section as they are; you name a branch or pull request only on a ticket you hold and have not handed in. Set `refine: true` when you improve a ticket a person wrote: a clear title, a description, acceptance criteria that can be checked, and the model and effort it needs; what they wrote is kept. Put the reason the person gave in `why`, and ask for one before moving a ticket to another sprint or changing its points or priority when none was given.
 
 Changes the board and writes over the value of each field it is given: annotated `destructiveHint`. It deletes no ticket, comment or event.
 
@@ -120,6 +120,8 @@ Changes the board and writes over the value of each field it is given: annotated
 | `effort` | one of `low`, `medium`, `high`, `xhigh`, `max`, or `null` |  | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
 | `body` | string, up to 100000 characters |  | The whole Markdown body of the ticket, replacing what is there. |
 | `base` | string, up to 100000 characters |  | The body the edit started from. When the body is no longer this, nothing is saved. |
+| `refine` | true or false |  | True when this edit refines the ticket: the first time, the title and text as they were are kept in its "Original" section, and it is no longer raw. Default `false`. |
+| `why` | string, up to 500 characters |  | Why the change was made, in the words of the person who asked for it. |
 
 Runs `ticket.update`.
 
