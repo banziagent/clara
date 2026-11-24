@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. A [hosted board](HOSTED.md) adds `account`: `{ "repo", "signedIn" }`. |
-| `POST /api/ops/<name>` | Runs one of the 74 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 75 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 | `GET /api/attachments/<id>/<name>` | An attachment's bytes, such as `/api/attachments/GEN-12/shot.png`: `Content-Type` is the type read from the bytes (PNG, JPEG, GIF or WebP), with `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. A name that is not an attachment's is `400`, and a file that is missing or not one of those images is `404`. |
 
@@ -112,6 +112,7 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`run.answer`](#runanswer) | Answer a run that asked to use a tool |  |
 | [`run.list`](#runlist) | List the agent runs on this machine | yes |
 | [`run.get`](#runget) | Show what an agent did in a run | yes |
+| [`session.list`](#sessionlist) | List the Claude Code chats on this machine | yes |
 | [`ticket.link`](#ticketlink) | Link two tickets |  |
 | [`ticket.unlink`](#ticketunlink) | Remove a link between two tickets |  |
 | [`ticket.rank`](#ticketrank) | Reorder a ticket |  |
@@ -252,6 +253,8 @@ It takes an empty object, `{}`.
 | `release` | string |  | The release, such as v0.3.0. |
 | `depends_on` | list of strings, up to 40 characters; up to 100 |  | Tickets that must be done first. |
 | `due` | string |  | The due date, YYYY-MM-DD. |
+| `model` | string |  | The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it. |
+| `effort` | one of `low`, `medium`, `high`, `xhigh`, `max` |  | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
 | `description` | string, up to 100000 characters |  | What the work is and why, in Markdown. With a template, it replaces the template's opening text and keeps its sections. |
 | `criteria` | list of strings, up to 500 characters; up to 100 |  | Acceptance criteria, one sentence each. |
 
@@ -340,6 +343,8 @@ It takes an empty object, `{}`.
 | `due` | string, or `null` |  | The due date, YYYY-MM-DD. |
 | `branch` | string, or `null` |  | The git branch with the work. |
 | `pr` | string, or `null` |  | The pull request: a number or a URL. |
+| `model` | string, or `null` |  | The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it. |
+| `effort` | one of `low`, `medium`, `high`, `xhigh`, `max`, or `null` |  | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
 | `body` | string, up to 100000 characters |  | The whole Markdown body of the ticket, replacing what is there. |
 | `base` | string, up to 100000 characters |  | The body the edit started from. When the body is no longer this, nothing is saved. |
 
@@ -526,6 +531,18 @@ It takes an empty object, `{}`.
 | --- | --- | --- | --- |
 | `run` | string | yes | The run: its id, a ULID. |
 | `from` | whole number from 0 to 9007199254740991 |  | The first event to show, counted from 0: the next of the last answer. Default 0. |
+
+### session.list
+
+**List the Claude Code chats on this machine.** The chats that work on this board from this machine, newest first: the ones open now first, each with its ticket, model, effort, branch, what it is doing (working, or waiting for the person), when it was last heard from and the last of Clara's tools it called. `clara start` makes a chat for a ticket; a chat that reaches Clara's MCP server any other way, such as the one planning the project, shows as a board chat. Name a ticket for its chats only. Chats are kept in .clara/.local, which is never committed, so each checkout sees its own; a board with no local folder, as in the hosted app, has none.
+
+`POST /api/ops/session.list`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `ticket` | string, up to 40 characters |  | Only the chats on this ticket. |
+| `live` | true or false |  | Only the chats open now. |
+| `limit` | whole number from 1 to 500 |  | At most this many chats. |
 
 ### ticket.link
 

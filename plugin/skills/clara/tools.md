@@ -86,6 +86,8 @@ Changes the board; deletes nothing.
 | `release` | string |  | The release, such as v0.3.0. |
 | `depends_on` | list of strings, up to 40 characters; up to 100 |  | Tickets that must be done first. |
 | `due` | string |  | The due date, YYYY-MM-DD. |
+| `model` | string |  | The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it. |
+| `effort` | one of `low`, `medium`, `high`, `xhigh`, `max` |  | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
 | `description` | string, up to 100000 characters |  | What the work is and why, in Markdown. With a template, it replaces the template's opening text and keeps its sections. |
 | `criteria` | list of strings, up to 500 characters; up to 100 |  | Acceptance criteria, one sentence each. |
 
@@ -114,6 +116,8 @@ Changes the board and writes over the value of each field it is given: annotated
 | `due` | string, or `null` |  | The due date, YYYY-MM-DD. |
 | `branch` | string, or `null` |  | The git branch with the work. |
 | `pr` | string, or `null` |  | The pull request: a number or a URL. |
+| `model` | string, or `null` |  | The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it. |
+| `effort` | one of `low`, `medium`, `high`, `xhigh`, `max`, or `null` |  | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
 | `body` | string, up to 100000 characters |  | The whole Markdown body of the ticket, replacing what is there. |
 | `base` | string, up to 100000 characters |  | The body the edit started from. When the body is no longer this, nothing is saved. |
 

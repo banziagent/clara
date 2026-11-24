@@ -26,6 +26,7 @@ import { VERSION } from '../library/version.js';
 import { namedActor, resolveActor } from './actor.js';
 import { flagName, type Positional, placePositionals, type TakenFlag, tokenize } from './args.js';
 import { type KeptCache, openCache, saveCache } from './cache.js';
+import type { ChatSpawn } from './chat.js';
 import { forTerminal, jsonForTerminal, paint, wantsColour } from './colour.js';
 import { COMMANDS, type CommandSpec, findCommand, PARENTS } from './commands.js';
 import { CUSTOM, type Custom } from './custom.js';
@@ -53,6 +54,11 @@ export interface CliIO {
   loginName?: () => string | undefined;
   /** Runs a program with the terminal attached and returns its exit code, for `clara open`. */
   launch?: (command: string, args: string[]) => number;
+  /**
+   * Runs Claude Code in this terminal for `clara start` and resolves with its exit code. Tests
+   * pass their own. Default: the program itself, with the terminal attached.
+   */
+  chat?: (spec: ChatSpawn) => Promise<number>;
   /**
    * Asks the person a question and returns the line they type, or nothing when input has
    * ended. Only set when both input and output are a terminal; without it Clara never asks.

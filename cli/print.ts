@@ -113,7 +113,11 @@ export function ticketLine(pr: Printer, ticket: TicketLike): string {
  */
 export function took(run: { started: string; ended: string | null }, now = new Date()): string {
   const ended = run.ended === null ? now.getTime() : Date.parse(run.ended);
-  const total = Math.max(0, Math.round((ended - Date.parse(run.started)) / 1000));
+  return span(Math.max(0, Math.round((ended - Date.parse(run.started)) / 1000)));
+}
+
+/** A length of time in seconds as a person reads it: `42 s`, `7 min`, `2 h 5 min`. */
+export function span(total: number): string {
   if (total < 60) return `${total} s`;
   const minutes = Math.round(total / 60);
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
@@ -178,6 +182,14 @@ export function eventText(event: Event): string {
       return `${data.resumes === true ? 'resumed' : 'started'} a run${text('agent') === '' ? '' : ` of ${text('agent')}`}`;
     case 'run_finished':
       return `run${text('agent') === '' ? '' : ` of ${text('agent')}`} ${text('outcome') === '' ? 'finished' : `ended: ${text('outcome')}`}`;
+    case 'chat_started': {
+      const on = [text('model'), text('effort')].filter((word) => word !== '').join(', ');
+      return `${data.resumes === true ? 'went back to' : 'started'} a chat${on === '' ? '' : ` (${on})`}`;
+    }
+    case 'chat_ended': {
+      const total = typeof data.duration_s === 'number' ? data.duration_s : undefined;
+      return total === undefined ? 'chat ended' : `chat ended after ${span(total)}`;
+    }
     // Board-wide events have no ticket column, so they name what they changed.
     case 'sprint_created':
     case 'sprint_updated':

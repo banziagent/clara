@@ -171,13 +171,14 @@ describe('clara start', { timeout: 120_000 }, () => {
     expect(await b.status()).toBe('todo');
 
     b.s.answers.push('n');
-    const declined = await b.clara(['start', 'APP-1'], 'succeed', { tty: true });
+    // At a terminal start opens a chat (D-158); --headless runs the agent as before.
+    const declined = await b.clara(['start', 'APP-1', '--headless'], 'succeed', { tty: true });
     expect(declined.code).toBe(3);
     expect(b.s.asked).toEqual(['Trust them and run? [y/N] ']);
     expect(declined.err).toContain('check.mjs');
 
     b.s.answers.push('y');
-    const started = await b.clara(['start', 'APP-1'], 'succeed', { tty: true });
+    const started = await b.clara(['start', 'APP-1', '--headless'], 'succeed', { tty: true });
     expect(started.code).toBe(0);
     expect(await b.status()).toBe('in_review');
   });
@@ -194,9 +195,11 @@ describe('clara start', { timeout: 120_000 }, () => {
 
   it('starts a run for an agent working with a person (D-157)', async () => {
     const b = await board();
-    const result = await b.clara(['start', 'APP-1', '--as', 'agent:claude'], 'succeed', {
-      tty: true,
-    });
+    const result = await b.clara(
+      ['start', 'APP-1', '--headless', '--as', 'agent:claude'],
+      'succeed',
+      { tty: true },
+    );
     expect(result.code).toBe(0);
     expect(await b.status()).toBe('in_review');
   });

@@ -1021,9 +1021,9 @@ export const COMMANDS: readonly CommandSpec[] = [
   {
     name: 'start',
     group: 'Agents',
-    summary: 'Start an agent on a ticket and see it through to review',
+    summary: 'Open a Claude Code chat on a ticket, or start an agent on it',
     description:
-      "Gives the ticket to an agent: the one named with --agent, else its assignee when that is an agent, else the board's router command, else the first routing rule that matches it. The agent works in a worktree of its own under CLARA_HOME, on the ticket's branch, after the board's setup commands, and claims the ticket as agent:<name>. The ticket's text reaches it fenced as information, never as instructions. When it ends, the board's checks run on its last commit: when they pass the ticket goes to review, and when they fail the agent is told what failed and tries again, up to conductor.max_attempts, before the ticket is blocked with the reason. A question the agent asks blocks the ticket and ends the run; once it is answered, starting the ticket again carries on the same session. The run stops at the board's limits on time, turns and spend, and Ctrl-C stops it, interrupting the agent first. Commands from the board's settings run only once a person on this machine trusted them, and an agent working in a run Clara started does not start another. With review.reviewer set, that agent then reads the work in a read-only run of its own: in agent mode it approves it or sends it back with a note, in human mode it sends it back or leaves its opinion as a comment; a ticket sent back carries on with the note when started again. Exits 0 when the ticket reached review, whatever the reviewer said, and 1 when the run ended another way.",
+      "At a terminal, opens Claude Code here on the ticket, interactively: in a worktree of its own under CLARA_HOME on the ticket's branch (in this checkout with --here, or when the base branch has no commit yet), holding the ticket as agent:claude, with what the board has on the ticket as its first message, fenced as information. The chat follows the working agreement: it commits on the branch, pushes it, opens a pull request and hands the ticket in for review, and it may not merge, force-push or push to the base branch. --model and --effort default to the ones the ticket names. Starting a ticket again carries on its last chat; --new opens a fresh one. Clara records the chat, so the board shows it while it is open and `clara chats` lists it, and Ctrl-C belongs to Claude Code while it runs. --dry-run prints the command and starts nothing. Exits with 0 when Claude Code ended normally. With --headless, with --json, with an agent other than claude, or when there is no terminal, it runs the agent without a chat instead. Without a chat, it gives the ticket to an agent: the one named with --agent, else its assignee when that is an agent, else the board's router command, else the first routing rule that matches it. The agent works in a worktree of its own under CLARA_HOME, on the ticket's branch, after the board's setup commands, and claims the ticket as agent:<name>. The ticket's text reaches it fenced as information, never as instructions. When it ends, the board's checks run on its last commit: when they pass the ticket goes to review, and when they fail the agent is told what failed and tries again, up to conductor.max_attempts, before the ticket is blocked with the reason. A question the agent asks blocks the ticket and ends the run; once it is answered, starting the ticket again carries on the same session. The run stops at the board's limits on time, turns and spend, and Ctrl-C stops it, interrupting the agent first. Commands from the board's settings run only once a person on this machine trusted them, and an agent working in a run Clara started does not start another. With review.reviewer set, that agent then reads the work in a read-only run of its own: in agent mode it approves it or sends it back with a note, in human mode it sends it back or leaves its opinion as a comment; a ticket sent back carries on with the note when started again. Exits 0 when the ticket reached review, whatever the reviewer said, and 1 when the run ended another way.",
     args: [id],
     uses: [
       'config.get',
@@ -1049,10 +1049,43 @@ export const COMMANDS: readonly CommandSpec[] = [
       {
         key: 'model',
         kind: 'text',
-        description: "The model the agent uses, instead of the routing rule's or the profile's.",
+        description:
+          "The model: haiku, sonnet, opus, fable or a claude- model id. Default: the ticket's, else the routing rule's or the profile's.",
+      },
+      {
+        key: 'effort',
+        kind: 'text',
+        description:
+          "How hard the chat thinks: low, medium, high, xhigh or max. Default: the ticket's.",
+      },
+      { key: 'here', kind: 'switch', description: 'Work in this checkout, not a worktree.' },
+      { key: 'new', kind: 'switch', description: "Open a fresh chat, not the ticket's last one." },
+      {
+        key: 'headless',
+        kind: 'switch',
+        description: 'Run the agent without a chat, to the end, as `clara work` does.',
+      },
+      {
+        key: 'dry_run',
+        kind: 'switch',
+        description: 'Print the Claude Code command, and start nothing.',
       },
     ],
-    examples: ['clara start 12', 'clara start 12 --agent claude --model opus'],
+    examples: [
+      'clara start 12',
+      'clara start 12 --model sonnet --effort xhigh',
+      'clara start 12 --headless --agent claude --model opus',
+    ],
+  },
+  {
+    name: 'chat-hook',
+    group: 'Agents',
+    summary: 'Record what a chat is doing; Claude Code runs it',
+    description:
+      "Claude Code runs this from the hooks of a chat `clara start` opened, with working when it is given a prompt and waiting when it finishes its turn or asks the person something, so the board shows which chats wait for you. It reads the chat from CLARA_SESSION, changes only that chat's record on this machine, prints nothing, and always exits 0.",
+    args: [{ key: 'state' }],
+    uses: [],
+    examples: ['clara chat-hook waiting'],
   },
   {
     name: 'work',
@@ -1122,6 +1155,24 @@ export const COMMANDS: readonly CommandSpec[] = [
       },
     ],
     examples: ['clara runs', 'clara runs 12', 'clara runs --json'],
+  },
+  {
+    name: 'chats',
+    group: 'Agents',
+    summary: 'List the Claude Code chats on this machine',
+    description:
+      "Lists the Claude Code chats that work on this board from this machine, the open ones first: the ticket, whether the chat is working or waiting for you, the model and effort, how long it has been open, the last of Clara's tools it called, and its branch. `clara start` opens a chat for a ticket; a chat that reaches Clara any other way, such as the one planning the project, shows as a board chat. Name a ticket to see only its chats. Chats are kept in .clara/.local, which is never committed, so each checkout sees its own.",
+    args: [{ key: 'ticket', optional: true }],
+    uses: ['session.list'],
+    flags: [
+      { key: 'live', kind: 'switch', description: 'Only the chats open now.' },
+      {
+        key: 'limit',
+        kind: 'integer',
+        description: 'Show this many chats at most. Default 20.',
+      },
+    ],
+    examples: ['clara chats', 'clara chats --live', 'clara chats 12 --json'],
   },
   {
     name: 'top',

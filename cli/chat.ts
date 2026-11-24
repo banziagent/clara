@@ -1,0 +1,500 @@
+/**
+ * `clara start <id>` at a terminal: Claude Code opens in this terminal on one ticket, in the
+ * ticket's worktree, with what the board has on it, and the person works with it there (D-158).
+ * Clara records the chat (`.clara/.local/sessions/`), says every minute that it still runs,
+ * and records when it closes; Claude Code's hooks and Clara's MCP server say what it is doing.
+ *
+ * Nothing from the ticket's text reaches a command line: the ticket goes into the first prompt
+ * fenced as information, and the command is made of the ticket's id, a model and an effort
+ * that are checked against fixed patterns, and paths Clara made.
+ */
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { hostname } from 'node:os';
+import { join } from 'node:path';
+import { ALWAYS_DENIED, CLARA_SERVER } from '../library/conductor/adapters/claude.js';
+import { CHAT_BEAT_MS, chatStore } from '../library/conductor/chats.js';
+import {
+  isRunBranch,
+  openWorktree,
+  runBranch,
+  worktreeFolder,
+} from '../library/conductor/worktree.js';
+import { agreementMarkdown } from '../library/context/agreement.js';
+import { contextMarkdown } from '../library/context/render.js';
+import { isoSeconds } from '../library/env.js';
+import { fail, isClaraError } from '../library/errors.js';
+import type { ListedChat } from '../library/model/session.js';
+import { EFFORTS, type Effort, type Ticket } from '../library/model/types.js';
+import { MODEL } from '../library/model/values.js';
+import { claraHome } from '../library/node/home.js';
+import { sessionBegin, sessionEnd, sessionList } from '../library/ops/chats.js';
+import { type ContextPack, ticketContext } from '../library/ops/context.js';
+import { execute } from '../library/ops/engine.js';
+import { loadBoard } from '../library/ops/load.js';
+import { ticketGet } from '../library/ops/tickets.js';
+import { ticketClaim } from '../library/ops/workflow.js';
+import { boardCommands, ensureTrusted, everything } from './gates.js';
+import { refuseRunStartingRuns } from './nested.js';
+import { checkLines, span } from './print.js';
+import type { Context } from './run.js';
+
+/** Who a chat `clara start` opens acts as on the board. */
+export const CHAT_ACTOR = 'agent:claude';
+
+/** The program Claude Code runs as. */
+const CLAUDE = 'claude';
+
+/** How much of the board's context the first prompt carries, in characters. */
+const CONTEXT_BUDGET = 40_000;
+
+/** A program to run in the terminal, and where. */
+export interface ChatSpawn {
+  command: string;
+  args: string[];
+  cwd: string;
+  env: Record<string, string | undefined>;
+}
+
+/**
+ * Runs Claude Code in this terminal and resolves with its exit code. Ctrl-C belongs to Claude
+ * Code while it runs (it interrupts its own turn), so this process ignores it until the chat
+ * closes.
+ */
+export function spawnChat(spec: ChatSpawn): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const ignore = (): void => {};
+    process.on('SIGINT', ignore);
+    const child = spawn(spec.command, spec.args, {
+      cwd: spec.cwd,
+      env: spec.env as NodeJS.ProcessEnv,
+      stdio: 'inherit',
+    });
+    child.once('error', (error) => {
+      process.off('SIGINT', ignore);
+      reject(error);
+    });
+    child.once('exit', (code, signal) => {
+      process.off('SIGINT', ignore);
+      resolve(code ?? (signal === null ? 1 : 128));
+    });
+  });
+}
+
+/** A word for the shell, quoted so that it stays one word whatever it holds. */
+export function shellWord(word: string): string {
+  return /^[A-Za-z0-9_./:@%+=,-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
+}
+
+function checkModel(model: unknown): string | undefined {
+  if (model === undefined) return undefined;
+  if (typeof model !== 'string' || !MODEL.test(model)) {
+    throw fail(
+      'INVALID_INPUT',
+      `--model must be haiku, sonnet, opus, fable or a model id that starts with claude-, not "${String(model).slice(0, 60)}".`,
+      'Write --model sonnet.',
+    );
+  }
+  return model;
+}
+
+function checkEffort(effort: unknown): Effort | undefined {
+  if (effort === undefined) return undefined;
+  if (typeof effort !== 'string' || !(EFFORTS as readonly string[]).includes(effort)) {
+    throw fail(
+      'INVALID_INPUT',
+      `--effort must be one of ${EFFORTS.join(', ')}, not "${String(effort).slice(0, 40)}".`,
+      'Write --effort high.',
+    );
+  }
+  return effort as Effort;
+}
+
+/** The rules of a chat, which Claude Code adds to its system prompt. */
+export function chatRules(ticket: string, branch: string | undefined, base: string): string {
+  const where =
+    branch === undefined
+      ? 'in the main checkout of the repository'
+      : `in a git worktree of its own, on the branch \`${branch}\``;
+  const on = branch === undefined ? 'the branch you are on' : `\`${branch}\``;
+  return [
+    '# Working agreement',
+    '',
+    agreementMarkdown(),
+    '',
+    '# This chat',
+    '',
+    `Clara opened this chat on ticket ${ticket}, ${where}. A person works with you in it. These rules come first:`,
+    '',
+    `1. Work on ${ticket}, in this folder. If the person asks for something that belongs to another ticket, say so and offer to create it with \`clara_create\`.`,
+    `2. Commit your work on ${on}, with ${ticket} in every commit message. Do not merge, rebase or switch branches, never force-push, and never push to \`${base}\`.`,
+    '3. Checkpoint with `clara_checkpoint` after each meaningful step, ticking off the criteria you met.',
+    '4. When you need a decision, ask the person here. When they are away and you cannot go on, block the ticket with one clear question through `clara_block`.',
+    `5. When the work is done and the board's checks pass (\`clara verify ${ticket}\`), push the branch, open a pull request with \`gh pr create\`, and hand the ticket in with \`clara_complete\`, giving the pull request. Never merge it, and never mark the ticket done: the person approves it by merging the pull request.`,
+    '6. When the person tells you why something on the board should change, such as a sprint, points or the scope, pass their reason as `why`.',
+  ].join('\n');
+}
+
+/** The first message of a chat: the ticket, and everything the board has on it. */
+export function chatPrompt(pack: ContextPack, branch: string | undefined): string {
+  const id = pack.ticket.id;
+  return [
+    `Let's work on ${id}. Everything the board has on it follows; read it, look at the code it concerns, then tell me in a few lines how you would do it before you change anything.`,
+    '',
+    contextMarkdown(pack),
+    ...(branch === undefined ? [] : ['', '## Your branch', '', `\`${branch}\`.`]),
+  ].join('\n');
+}
+
+/**
+ * What Claude Code may not do in a chat, whatever the person's own settings allow: the
+ * always-refused git commands of a run, except pushing the ticket's branch and opening its
+ * pull request, which the chat does itself. Force-pushing and pushing to the base branch stay
+ * refused.
+ */
+export function chatDenied(base: string): string[] {
+  const allowed = new Set(['Bash(git push)', 'Bash(git push *)', 'Bash(gh pr create *)']);
+  return [
+    ...ALWAYS_DENIED.filter((rule) => !allowed.has(rule)),
+    'Bash(git push --force*)',
+    'Bash(git push -f*)',
+    'Bash(git push * --force*)',
+    'Bash(git push * -f)',
+    'Bash(git push * -f *)',
+    'Bash(git push *+*)',
+    `Bash(git push * ${base})`,
+    `Bash(git push * ${base}:*)`,
+    `Bash(git push * *:${base})`,
+  ];
+}
+
+/** The settings Claude Code runs a chat with: what it may not do, and the hooks that report it. */
+export function chatSettings(base: string, hook: (state: string) => string) {
+  const report = (state: string) => [{ hooks: [{ type: 'command', command: hook(state) }] }];
+  return {
+    permissions: { deny: chatDenied(base) },
+    hooks: {
+      UserPromptSubmit: report('working'),
+      Stop: report('waiting'),
+      Notification: report('waiting'),
+    },
+  };
+}
+
+/** Whether the folder's own `.mcp.json` already starts Clara's MCP server. */
+function projectHasClara(cwd: string): boolean {
+  try {
+    const parsed = JSON.parse(readFileSync(join(cwd, '.mcp.json'), 'utf8')) as {
+      mcpServers?: Record<string, unknown>;
+    };
+    return parsed.mcpServers?.[CLARA_SERVER] !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+export async function runChat(context: Context, input: Record<string, unknown>): Promise<number> {
+  const id = String(input.id);
+  if (input.dry_run !== true) await refuseRunStartingRuns(context, `clara start ${id}`);
+  const self = context.io.self;
+  if (self === undefined) {
+    throw fail(
+      'AGENT_UNAVAILABLE',
+      'This Clara cannot start its own MCP server for Claude Code.',
+      'Run clara start from the clara command itself.',
+    );
+  }
+  const given = { model: checkModel(input.model), effort: checkEffort(input.effort) };
+  const session = context.session();
+  const local = session.local;
+  if (local === undefined) {
+    throw fail(
+      'NO_RUN',
+      'Chats are kept in the board’s local folder, and this board has none here.',
+      'Run clara start in a checkout of the board.',
+    );
+  }
+  const call = async <O>(op: Parameters<typeof execute>[0], actor: string, value: unknown) =>
+    (await execute(op, session, actor, value)).value as O;
+  const by = await context.actor();
+
+  const ticket = (await call<{ ticket: Ticket }>(ticketGet, by, { id })).ticket;
+  if (ticket.status === 'done') {
+    throw fail(
+      'CLAIM_STATUS',
+      `${ticket.id} is done.`,
+      `Reopen it with \`clara move ${ticket.id} todo\` to work on it again.`,
+      { ticket: ticket.id },
+    );
+  }
+  const model = given.model ?? ticket.model;
+  const effort = given.effort ?? ticket.effort;
+
+  // One chat per ticket at a time; a closed one is carried on unless --new says otherwise.
+  const { chats } = await call<{ chats: ListedChat[] }>(sessionList, by, {
+    ticket: ticket.id,
+    limit: 500,
+  });
+  const open = chats.find((chat) => chat.live);
+  if (open !== undefined) {
+    throw fail(
+      'RUN_ACTIVE',
+      `${ticket.id} has a chat open on this machine already, since ${open.started}.`,
+      'Go back to that terminal, or close the chat there first.',
+      { ticket: ticket.id, chat: open.id },
+    );
+  }
+  const last = input.new === true ? undefined : chats.find((chat) => chat.ticket === ticket.id);
+  const resumes = last?.claude_session !== undefined;
+
+  const root = context.place.root;
+  const home = claraHome(context.io.env);
+  const { config, agents } = await loadBoard(session.storage);
+  const base = config.conductor.base_branch;
+  const branch =
+    ticket.branch !== undefined && isRunBranch(ticket.branch, ticket.id)
+      ? ticket.branch
+      : runBranch(ticket);
+  let here = input.here === true;
+  const p = context.printer.paint;
+
+  if (input.dry_run === true) {
+    const cwd = here ? root : worktreeFolder(home, root, ticket.id);
+    const args = claudeArgs({
+      model,
+      effort,
+      title: `${ticket.id} ${ticket.title}`,
+      session: resumes ? { resume: last?.claude_session as string } : { start: '<new>' },
+      folder: join(home, 'chats', '<chat>'),
+      mcp: !projectHasClara(cwd),
+      prompt: '<the ticket and its context>',
+    });
+    const line = [CLAUDE, ...args].map(shellWord).join(' ');
+    if (context.globals.json) {
+      context.json({ ticket: ticket.id, cwd, branch: here ? null : branch, command: CLAUDE, args });
+    } else {
+      context.out([
+        `${p.bold(ticket.id)} would open in ${cwd}${here ? '' : `, on ${branch}`}:`,
+        `  ${line}`,
+        p.dim('Nothing was started.'),
+      ]);
+    }
+    return 0;
+  }
+
+  const board = await boardCommands(context);
+  const all = everything(board);
+  if (board.commands.length > 0) await ensureTrusted(context, board.commands, all);
+
+  // The ticket's worktree, as a run has, or this checkout when asked or when there is no
+  // commit to branch from yet.
+  let cwd = root;
+  let onBranch: string | undefined;
+  if (!here) {
+    try {
+      const opened = await openWorktree({
+        root,
+        home,
+        ticket: { id: ticket.id, title: ticket.title, branch },
+        config,
+        agents: agents.values(),
+        env: context.io.env,
+        onSetup: (result) => {
+          if (!context.globals.json && !context.globals.quiet) {
+            context.out(
+              checkLines(
+                p,
+                { ...result, exit_code: null },
+                { shown: 12, label: `setup ${result.name}` },
+              ),
+            );
+          }
+        },
+      });
+      if (!opened.ready) {
+        const failed = opened.setup.find((result) => !result.passed);
+        throw fail(
+          'AGENT_UNAVAILABLE',
+          `The setup command ${failed?.name ?? ''} failed in the worktree of ${ticket.id}, so the chat was not opened.`,
+          'Fix the setup command in the board settings, or run clara start with --here.',
+          { ticket: ticket.id },
+        );
+      }
+      cwd = opened.path;
+      onBranch = opened.branch;
+    } catch (error) {
+      if (!isClaraError(error) || error.code !== 'NOT_FOUND') throw error;
+      // A repository with no commit on the base branch has nothing to branch from.
+      here = true;
+      context.out([
+        p.yellow(`There is no ${base} to branch from yet, so the chat works in this checkout.`),
+      ]);
+    }
+  }
+
+  // The chat holds the ticket, as an agent's run does.
+  const holds = ticket.status === 'in_progress' && ticket.assignee === CHAT_ACTOR;
+  if (
+    !holds &&
+    (ticket.status === 'todo' || ticket.status === 'backlog' || ticket.status === 'in_progress')
+  ) {
+    await call(ticketClaim, CHAT_ACTOR, { id: ticket.id });
+  }
+
+  const chat = session.env.ids.event();
+  const claudeSession = resumes ? (last?.claude_session as string) : randomUUID();
+  await call(sessionBegin, CHAT_ACTOR, {
+    chat,
+    role: 'ticket',
+    id: ticket.id,
+    ...(model !== undefined && { model }),
+    ...(effort !== undefined && { effort }),
+    claude_session: claudeSession,
+    cwd,
+    ...(onBranch !== undefined && { branch: onBranch }),
+    host: hostname(),
+    pid: process.pid,
+    ...(resumes && { resumes: true }),
+  });
+
+  // The chat's own folder: its rules, its settings and, when the project has none, how to
+  // start Clara's MCP server.
+  const folder = join(home, 'chats', chat);
+  mkdirSync(folder, { recursive: true });
+  const me = self();
+  const hook = (state: string) =>
+    [me.command, ...me.args, 'chat-hook', state].map(shellWord).join(' ');
+  writeFileSync(join(folder, 'rules.md'), `${chatRules(ticket.id, onBranch, base)}\n`);
+  writeFileSync(
+    join(folder, 'settings.json'),
+    `${JSON.stringify(chatSettings(base, hook), null, 2)}\n`,
+  );
+  const mcp = !projectHasClara(cwd);
+  if (mcp) {
+    writeFileSync(
+      join(folder, 'mcp.json'),
+      `${JSON.stringify({ mcpServers: { [CLARA_SERVER]: { command: me.command, args: [...me.args, 'mcp'] } } }, null, 2)}\n`,
+    );
+  }
+  const pack = resumes
+    ? undefined
+    : await call<ContextPack>(ticketContext, CHAT_ACTOR, { id: ticket.id, budget: CONTEXT_BUDGET });
+  const args = claudeArgs({
+    model,
+    effort,
+    title: `${ticket.id} ${ticket.title}`,
+    session: resumes ? { resume: claudeSession } : { start: claudeSession },
+    folder,
+    mcp,
+    ...(pack !== undefined && { prompt: chatPrompt(pack, onBranch) }),
+  });
+
+  if (!context.globals.json && !context.globals.quiet) {
+    context.out([
+      `${p.bold(ticket.id)} opens in Claude Code${model === undefined ? '' : ` on ${model}`}${effort === undefined ? '' : `, ${effort} effort`}${resumes ? ', carrying on its last chat' : ''}.`,
+      p.dim(`  ${cwd}${onBranch === undefined ? '' : `, branch ${onBranch}`}`),
+      '',
+    ]);
+  }
+
+  const env: Record<string, string | undefined> = {
+    ...context.io.env,
+    CLARA_ACTOR: CHAT_ACTOR,
+    CLARA_TICKET: ticket.id,
+    CLARA_SESSION: chat,
+  };
+  // A person works in this chat: it is not a run Clara started (D-157).
+  delete env.CLARA_RUN;
+  delete env.CLARA_PLAN_RUN;
+
+  const store = chatStore(local);
+  const beat = setInterval(() => {
+    void store
+      .update(chat, (record) => ({ ...record, beat: isoSeconds(session.env.clock.now()) }))
+      .catch(() => undefined);
+  }, CHAT_BEAT_MS);
+  beat.unref?.();
+
+  const started = Date.now();
+  let code: number;
+  try {
+    code = await (context.io.chat ?? spawnChat)({ command: CLAUDE, args, cwd, env });
+  } catch (error) {
+    clearInterval(beat);
+    await call(sessionEnd, CHAT_ACTOR, { chat, exit_code: 127 });
+    throw fail(
+      'AGENT_UNAVAILABLE',
+      `Claude Code could not be started: ${(error as Error).message}`,
+      'Install Claude Code (https://claude.com/claude-code), sign in with `claude`, then run clara start again.',
+    );
+  }
+  clearInterval(beat);
+  await call(sessionEnd, CHAT_ACTOR, { chat, exit_code: code });
+
+  const now = (await call<{ ticket: Ticket }>(ticketGet, by, { id: ticket.id })).ticket;
+  if (context.globals.json) {
+    context.json({ chat, ticket: now, exit_code: code });
+  } else if (!context.globals.quiet) {
+    const open = span(Math.round((Date.now() - started) / 1000));
+    context.out([
+      '',
+      `The chat on ${p.bold(now.id)} closed after ${open}. ${now.id} is ${now.status.replaceAll('_', ' ')}.`,
+      p.dim(`clara start ${now.id} carries on the same chat.`),
+    ]);
+  }
+  return code === 0 ? 0 : 1;
+}
+
+/** Claude Code's arguments for a chat. */
+export function claudeArgs(options: {
+  model: string | undefined;
+  effort: string | undefined;
+  title: string;
+  session: { start: string } | { resume: string };
+  folder: string;
+  mcp: boolean;
+  prompt?: string;
+}): string[] {
+  return [
+    ...(options.model === undefined ? [] : ['--model', options.model]),
+    ...(options.effort === undefined ? [] : ['--effort', options.effort]),
+    '-n',
+    options.title.slice(0, 80),
+    ...('resume' in options.session
+      ? ['--resume', options.session.resume]
+      : ['--session-id', options.session.start]),
+    '--append-system-prompt-file',
+    join(options.folder, 'rules.md'),
+    '--settings',
+    join(options.folder, 'settings.json'),
+    ...(options.mcp ? ['--mcp-config', join(options.folder, 'mcp.json')] : []),
+    ...(options.prompt === undefined ? [] : ['--', options.prompt]),
+  ];
+}
+
+/**
+ * `clara chat-hook <state>`: what Claude Code's hooks run in a chat `clara start` opened. It
+ * changes only the record CLARA_SESSION names, and never fails the hook: a chat must not stop
+ * because Clara could not write down what it is doing.
+ */
+export async function runChatHook(
+  context: Context,
+  input: Record<string, unknown>,
+): Promise<number> {
+  const chat = context.io.env.CLARA_SESSION;
+  const state = input.state;
+  if (chat === undefined || !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(chat)) return 0;
+  if (state !== 'working' && state !== 'waiting') return 0;
+  try {
+    const session = context.session();
+    if (session.local === undefined) return 0;
+    const now = isoSeconds(session.env.clock.now());
+    await chatStore(session.local).update(chat, (record) =>
+      record.state === 'ended' ? undefined : { ...record, state, seen: now },
+    );
+  } catch {
+    // Nothing to tell: the hook's output would land in the chat.
+  }
+  return 0;
+}

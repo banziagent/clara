@@ -102,9 +102,11 @@ Agents
   agents                Show the agents this board names and whether each can start here
   ask <question...>     Ask an agent a question about the project, and print its answer
   do <title...>         Create a ticket and start an agent on it, in one step
-  start <id>            Start an agent on a ticket and see it through to review
+  start <id>            Open a Claude Code chat on a ticket, or start an agent on it
+  chat-hook <state>     Record what a chat is doing; Claude Code runs it
   work                  Let agents work every ready ticket, several at once, in dependency order
   runs [ticket]         List the agent runs on this machine, newest first
+  chats [ticket]        List the Claude Code chats on this machine
   top                   Watch the agent runs on this machine as they go
   logs <run>            Show what an agent did in a run, and follow it with -f
   stop <run>            Stop a run going on this machine, from any terminal

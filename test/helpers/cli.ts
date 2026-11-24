@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
+import type { ChatSpawn } from '../../cli/chat.js';
 import { type CliIO, run } from '../../cli/run.js';
 import type { AgentAdapter } from '../../library/conductor/adapter.js';
 import { customAdapter } from '../../library/conductor/adapters/custom.js';
@@ -56,6 +57,11 @@ export interface CliOptions {
    * of an agent that differs from those, such as one that loads files of the checkout itself.
    */
   agents?: () => AgentAdapter[];
+  /**
+   * Stands in for Claude Code when `clara start` opens a chat. Default: records the chat in
+   * `chats` and exits 0 at once, so no test starts the real program.
+   */
+  chat?: (spec: ChatSpawn) => Promise<number>;
 }
 
 export interface CliSession {
@@ -68,6 +74,8 @@ export interface CliSession {
   asked: string[];
   /** Programs `clara open` started. */
   launched: { command: string; args: string[] }[];
+  /** Chats `clara start` opened, when the test gave no stand-in of its own. */
+  chats: ChatSpawn[];
   clara(args: readonly string[], options?: CliOptions): Promise<CliResult>;
   /** Runs Clara and fails the test unless it exits 0. Returns what it printed. */
   ok(args: readonly string[], options?: CliOptions): Promise<string>;
@@ -89,6 +97,7 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
   const answers: string[] = [];
   const asked: string[] = [];
   const launched: { command: string; args: string[] }[] = [];
+  const chats: ChatSpawn[] = [];
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   if (options.git === true) {
@@ -126,6 +135,12 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
         launched.push({ command, args: launchArgs });
         return 0;
       },
+      chat:
+        opts.chat ??
+        (async (spec) => {
+          chats.push(spec);
+          return 0;
+        }),
       ask: tty
         ? async (question) => {
             asked.push(question);
@@ -169,6 +184,7 @@ export function cliSession(options: CliSessionOptions = {}): CliSession {
     answers,
     asked,
     launched,
+    chats,
     clara,
     async ok(args, opts) {
       const result = await clara(args, opts);

@@ -983,9 +983,36 @@ const mcp: Custom = async (context) => {
 };
 
 const start: Custom = async (context, input) => {
+  // At a terminal the ticket becomes a Claude Code chat (D-158); anywhere else, or when asked,
+  // an agent runs it to the end without one.
+  const agent = input.agent;
+  const chat =
+    input.dry_run === true ||
+    (input.headless !== true &&
+      !context.globals.json &&
+      context.io.ask !== undefined &&
+      (agent === undefined || agent === 'claude'));
+  if (chat) {
+    const { runChat } = await import('./chat.js');
+    return runChat(context, input);
+  }
+  for (const flag of ['effort', 'here', 'new', 'dry_run'] as const) {
+    if (input[flag] !== undefined && input[flag] !== false) {
+      throw fail(
+        'INVALID_INPUT',
+        `--${flag.replace('_', '-')} is for a chat, and this start runs the agent without one.`,
+        'Leave it out, or run clara start at a terminal without --headless or --json.',
+      );
+    }
+  }
   // Loaded when used: it carries the conductor, which no other command here needs.
   const { runStart } = await import('./start.js');
   return runStart(context, input);
+};
+
+const chatHook: Custom = async (context, input) => {
+  const { runChatHook } = await import('./chat.js');
+  return runChatHook(context, input);
 };
 
 const agents: Custom = async (context) => {
@@ -997,6 +1024,11 @@ const agents: Custom = async (context) => {
 const runs: Custom = async (context, input) => {
   const { runRuns } = await import('./runs.js');
   return runRuns(context, input);
+};
+
+const chats: Custom = async (context, input) => {
+  const { runChats } = await import('./chats.js');
+  return runChats(context, input);
 };
 
 const top: Custom = async (context) => {
@@ -1369,8 +1401,10 @@ export const CUSTOM: Record<string, Custom> = {
   ask,
   do: doTask,
   start,
+  'chat-hook': chatHook,
   work,
   runs,
+  chats,
   top,
   logs,
   stop,

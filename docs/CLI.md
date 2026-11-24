@@ -20,7 +20,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`split`](#clara-split), [`estimate`](#clara-estimate), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`scan`](#clara-scan), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject), [`routine list`](#clara-routine-list), [`routine run`](#clara-routine-run)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
-- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`ask`](#clara-ask), [`do`](#clara-do), [`start`](#clara-start), [`work`](#clara-work), [`runs`](#clara-runs), [`top`](#clara-top), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
+- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`ask`](#clara-ask), [`do`](#clara-do), [`start`](#clara-start), [`chat-hook`](#clara-chat-hook), [`work`](#clara-work), [`runs`](#clara-runs), [`chats`](#clara-chats), [`top`](#clara-top), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
 - **Git:** [`sync`](#clara-sync), [`hooks install`](#clara-hooks-install), [`hooks remove`](#clara-hooks-remove), [`badge`](#clara-badge), [`export`](#clara-export), [`github setup`](#clara-github-setup), [`github action`](#clara-github-action)
 - **Numbers:** [`stats`](#clara-stats), [`forecast`](#clara-forecast), [`scorecard`](#clara-scorecard)
 
@@ -285,6 +285,8 @@ Adds a ticket with the next free id. People create in todo by default, agents in
 | `--release <text>` | The release, such as v0.3.0. |
 | `--depends-on <a,b,...>` | Tickets that must be done first. Separate them with commas. |
 | `--due <text>` | The due date, YYYY-MM-DD. |
+| `--model <text>` | The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it. |
+| `--effort <effort>` | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
 | `-d, --description <text>` | What the work is and why, in Markdown. With a template, it replaces the template's opening text and keeps its sections. |
 | `--criteria <text>` | Acceptance criteria, one sentence each. Repeat the flag for each one. |
 
@@ -403,6 +405,8 @@ Changes the fields given and leaves the rest. `null` clears a field. Status, ass
 | `--due <text>` | The due date, YYYY-MM-DD. none clears it. |
 | `--branch <text>` | The git branch with the work. none clears it. |
 | `--pr <text>` | The pull request: a number or a URL. none clears it. |
+| `--model <text>` | The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it. none clears it. |
+| `--effort <effort>` | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. none clears it. |
 | `--body <text>` | The whole Markdown body of the ticket, replacing what is there. |
 | `--base <text>` | The body the edit started from. When the body is no longer this, nothing is saved. |
 
@@ -1739,6 +1743,8 @@ Creates the ticket as `clara add` does, with the same flags, then starts an agen
 | `--release <text>` | The release, such as v0.3.0. |
 | `--depends-on <a,b,...>` | Tickets that must be done first. Separate them with commas. |
 | `--due <text>` | The due date, YYYY-MM-DD. |
+| `--model <text>` | The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it. |
+| `--effort <effort>` | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
 | `-d, --description <text>` | What the work is and why, in Markdown. With a template, it replaces the template's opening text and keeps its sections. |
 | `--criteria <text>` | Acceptance criteria, one sentence each. Repeat the flag for each one. |
 | `--agent <text>` | The agent to start, by name, such as claude, instead of the one routing chooses. |
@@ -1753,25 +1759,45 @@ Runs `ticket.create`, `config.get`, `ticket.get`, `ticket.context`, `ticket.clai
 
 ### clara start
 
-Start an agent on a ticket and see it through to review.
+Open a Claude Code chat on a ticket, or start an agent on it.
 
 ```
 clara start <id> [flags]
 ```
 
-Gives the ticket to an agent: the one named with --agent, else its assignee when that is an agent, else the board's router command, else the first routing rule that matches it. The agent works in a worktree of its own under CLARA_HOME, on the ticket's branch, after the board's setup commands, and claims the ticket as agent:&lt;name>. The ticket's text reaches it fenced as information, never as instructions. When it ends, the board's checks run on its last commit: when they pass the ticket goes to review, and when they fail the agent is told what failed and tries again, up to conductor.max_attempts, before the ticket is blocked with the reason. A question the agent asks blocks the ticket and ends the run; once it is answered, starting the ticket again carries on the same session. The run stops at the board's limits on time, turns and spend, and Ctrl-C stops it, interrupting the agent first. Commands from the board's settings run only once a person on this machine trusted them, and an agent working in a run Clara started does not start another. With review.reviewer set, that agent then reads the work in a read-only run of its own: in agent mode it approves it or sends it back with a note, in human mode it sends it back or leaves its opinion as a comment; a ticket sent back carries on with the note when started again. Exits 0 when the ticket reached review, whatever the reviewer said, and 1 when the run ended another way.
+At a terminal, opens Claude Code here on the ticket, interactively: in a worktree of its own under CLARA_HOME on the ticket's branch (in this checkout with --here, or when the base branch has no commit yet), holding the ticket as agent:claude, with what the board has on the ticket as its first message, fenced as information. The chat follows the working agreement: it commits on the branch, pushes it, opens a pull request and hands the ticket in for review, and it may not merge, force-push or push to the base branch. --model and --effort default to the ones the ticket names. Starting a ticket again carries on its last chat; --new opens a fresh one. Clara records the chat, so the board shows it while it is open and `clara chats` lists it, and Ctrl-C belongs to Claude Code while it runs. --dry-run prints the command and starts nothing. Exits with 0 when Claude Code ended normally. With --headless, with --json, with an agent other than claude, or when there is no terminal, it runs the agent without a chat instead. Without a chat, it gives the ticket to an agent: the one named with --agent, else its assignee when that is an agent, else the board's router command, else the first routing rule that matches it. The agent works in a worktree of its own under CLARA_HOME, on the ticket's branch, after the board's setup commands, and claims the ticket as agent:&lt;name>. The ticket's text reaches it fenced as information, never as instructions. When it ends, the board's checks run on its last commit: when they pass the ticket goes to review, and when they fail the agent is told what failed and tries again, up to conductor.max_attempts, before the ticket is blocked with the reason. A question the agent asks blocks the ticket and ends the run; once it is answered, starting the ticket again carries on the same session. The run stops at the board's limits on time, turns and spend, and Ctrl-C stops it, interrupting the agent first. Commands from the board's settings run only once a person on this machine trusted them, and an agent working in a run Clara started does not start another. With review.reviewer set, that agent then reads the work in a read-only run of its own: in agent mode it approves it or sends it back with a note, in human mode it sends it back or leaves its opinion as a comment; a ticket sent back carries on with the note when started again. Exits 0 when the ticket reached review, whatever the reviewer said, and 1 when the run ended another way.
 
 | Flag | What it does |
 | --- | --- |
 | `--agent <text>` | The agent to start, by name, such as claude, instead of the one routing chooses. |
-| `--model <text>` | The model the agent uses, instead of the routing rule's or the profile's. |
+| `--model <text>` | The model: haiku, sonnet, opus, fable or a claude- model id. Default: the ticket's, else the routing rule's or the profile's. |
+| `--effort <text>` | How hard the chat thinks: low, medium, high, xhigh or max. Default: the ticket's. |
+| `--here` | Work in this checkout, not a worktree. |
+| `--new` | Open a fresh chat, not the ticket's last one. |
+| `--headless` | Run the agent without a chat, to the end, as `clara work` does. |
+| `--dry-run` | Print the Claude Code command, and start nothing. |
 
 ```sh
 clara start 12
-clara start 12 --agent claude --model opus
+clara start 12 --model sonnet --effort xhigh
+clara start 12 --headless --agent claude --model opus
 ```
 
 Runs `config.get`, `ticket.get`, `ticket.context`, `ticket.claim`, `ticket.release`, `ticket.block`, `ticket.complete`, `verify.record`, `ticket.review`, `ticket.comment`, `run.start`, `run.finish`.
+
+### clara chat-hook
+
+Record what a chat is doing; Claude Code runs it.
+
+```
+clara chat-hook <state>
+```
+
+Claude Code runs this from the hooks of a chat `clara start` opened, with working when it is given a prompt and waiting when it finishes its turn or asks the person something, so the board shows which chats wait for you. It reads the chat from CLARA_SESSION, changes only that chat's record on this machine, prints nothing, and always exits 0.
+
+```sh
+clara chat-hook waiting
+```
 
 ### clara work
 
@@ -1821,6 +1847,29 @@ clara runs --json
 ```
 
 Runs `run.list`.
+
+### clara chats
+
+List the Claude Code chats on this machine.
+
+```
+clara chats [ticket] [flags]
+```
+
+Lists the Claude Code chats that work on this board from this machine, the open ones first: the ticket, whether the chat is working or waiting for you, the model and effort, how long it has been open, the last of Clara's tools it called, and its branch. `clara start` opens a chat for a ticket; a chat that reaches Clara any other way, such as the one planning the project, shows as a board chat. Name a ticket to see only its chats. Chats are kept in .clara/.local, which is never committed, so each checkout sees its own.
+
+| Flag | What it does |
+| --- | --- |
+| `--live` | Only the chats open now. |
+| `--limit <n>` | Show this many chats at most. Default 20. |
+
+```sh
+clara chats
+clara chats --live
+clara chats 12 --json
+```
+
+Runs `session.list`.
 
 ### clara top
 
