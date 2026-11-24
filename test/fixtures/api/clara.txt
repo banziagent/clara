@@ -190,6 +190,9 @@ serializeSprint
 serializeTemplate
 serializeTicket
 serializeView
+sessionBegin
+sessionEnd
+sessionList
 setCriteria
 setSection
 slugify

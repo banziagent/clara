@@ -24,6 +24,7 @@ import type {
   View,
 } from './types.js';
 import {
+  EFFORTS,
   NOTE_STATUSES,
   NOTIFY_FORMATS,
   ON_APPROVE,
@@ -41,6 +42,7 @@ import {
   DATE,
   isTimestamp,
   LABEL,
+  MODEL,
   PROTOTYPE_KEYS,
   PULL_REQUEST,
   SINGLE_LINE,
@@ -121,6 +123,12 @@ export const pullRequestSchema = z
   .string()
   .regex(PULL_REQUEST, 'must be a pull request number or its https address');
 
+export const modelSchema = z
+  .string()
+  .regex(MODEL, 'must be haiku, sonnet, opus, fable or a claude- model id');
+
+export const effortSchema = z.enum(EFFORTS);
+
 /** Free text kept in front matter: a blocker's reason, a sprint goal. */
 export const noteSchema = z.string().max(4000, 'must be at most 4000 characters');
 
@@ -162,6 +170,8 @@ const ticketShape = {
   rank: rankSchema.default(''),
   branch: branchSchema.optional(),
   pr: pullRequestSchema.optional(),
+  model: modelSchema.optional(),
+  effort: effortSchema.optional(),
   blocked_reason: noteSchema.optional(),
   blocked_question: noteSchema.optional(),
   origin: originSchema.optional(),
@@ -169,6 +179,7 @@ const ticketShape = {
   updated: timestampSchema.optional(),
   started: timestampSchema.optional(),
   completed: timestampSchema.optional(),
+  refined: timestampSchema.optional(),
 };
 
 /** The front matter of a ticket file. */

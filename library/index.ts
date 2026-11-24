@@ -219,6 +219,7 @@ export { activityInbox, activityList, activityUndo } from './ops/activity.js';
 export { runAnswer, runAsk } from './ops/asks.js';
 export { attachmentAdd } from './ops/attachments.js';
 export { boardGet, type Card, cardOf } from './ops/board.js';
+export { sessionBegin, sessionEnd, sessionList } from './ops/chats.js';
 export type { ContextPack } from './ops/context.js';
 export {
   DEFAULT_CONTEXT_BUDGET,

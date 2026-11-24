@@ -17,7 +17,9 @@ import {
   assigneeSchema,
   branchSchema,
   dateSchema,
+  effortSchema,
   labelSchema,
+  modelSchema,
   pointsSchema,
   pullRequestSchema,
   slugSchema,
@@ -189,6 +191,8 @@ export const ticketCreate = defineOperation({
     release: slugSchema.optional(),
     depends_on: z.array(idIn).max(100).default([]),
     due: dateSchema.optional(),
+    model: modelSchema.optional(),
+    effort: effortSchema.optional(),
     description: descriptionIn.default(''),
     criteria: z.array(criterionIn).max(100).default([]),
   }),
@@ -233,6 +237,8 @@ export const ticketCreate = defineOperation({
     if (input.sprint !== undefined) ticket.sprint = sprintFor(tx, input.sprint);
     if (release !== undefined) ticket.release = releaseFor(tx, release);
     if (input.due !== undefined) ticket.due = input.due;
+    if (input.model !== undefined) ticket.model = input.model;
+    if (input.effort !== undefined) ticket.effort = input.effort;
     checkWip(tx, { ...ticket, status: 'backlog' }, ticket.status);
 
     tx.saveTicket(ticket);
@@ -367,6 +373,8 @@ const FIELDS = [
   'due',
   'branch',
   'pr',
+  'model',
+  'effort',
   'body',
 ] as const;
 
@@ -450,6 +458,8 @@ export const ticketUpdate = defineOperation({
     due: dateSchema.nullable().optional(),
     branch: branchSchema.nullable().optional(),
     pr: pullRequestSchema.nullable().optional(),
+    model: modelSchema.nullable().optional(),
+    effort: effortSchema.nullable().optional(),
     body: descriptionIn.optional(),
     base: descriptionIn
       .optional()
@@ -502,6 +512,8 @@ export const ticketUpdate = defineOperation({
     }
     set('branch', input.branch);
     set('pr', input.pr);
+    set('model', input.model);
+    set('effort', input.effort);
     if (input.body !== undefined && input.body !== ticket.body) {
       if (tx.isAgent) agentMayRewrite(tx, ticket, input.body);
       next.body = input.body;

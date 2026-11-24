@@ -15,6 +15,13 @@ export type TicketType = (typeof TICKET_TYPES)[number];
 export const PRIORITIES = ['p0', 'p1', 'p2', 'p3'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
+/** How hard Claude Code thinks, as its `--effort` flag takes it (D-158). */
+export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+export type Effort = (typeof EFFORTS)[number];
+
+/** The short model names Claude Code's `--model` flag takes. A full `claude-…` id works too. */
+export const MODEL_ALIASES = ['haiku', 'sonnet', 'opus', 'fable'] as const;
+
 export const SPRINT_STATUSES = ['planned', 'active', 'closed'] as const;
 export type SprintStatus = (typeof SPRINT_STATUSES)[number];
 
@@ -77,12 +84,18 @@ export interface Ticket {
   rank: string;
   branch?: string;
   pr?: string;
+  /** The Claude model a chat on this ticket starts with: an alias or a `claude-…` id (D-158). */
+  model?: string;
+  /** How hard that chat thinks (D-158). */
+  effort?: Effort;
   blocked_reason?: string;
   blocked_question?: string;
   created: string;
   updated: string;
   started?: string;
   completed?: string;
+  /** When an agent first rewrote the ticket; the person's words are kept in `## Original` (D-160). */
+  refined?: string;
   /** Where the ticket came from: `routine:<name>/<date>` or `<source>:<id>` (see `originSchema`). */
   origin?: string;
   /** Markdown after the front matter, including the criteria and handoff sections. */
@@ -338,6 +351,9 @@ export const EVENT_KINDS = [
   'run_started',
   'run_finished',
   'undone',
+  'refined',
+  'chat_started',
+  'chat_ended',
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 

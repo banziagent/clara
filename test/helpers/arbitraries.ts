@@ -2,7 +2,7 @@
 import { isAgentName, isPersonName, isSlug } from '../../library/model/ids.js';
 import { TICKET_KEYS } from '../../library/model/schemas.js';
 import type { Ticket } from '../../library/model/types.js';
-import { PRIORITIES, STATUSES, TICKET_TYPES } from '../../library/model/types.js';
+import { EFFORTS, PRIORITIES, STATUSES, TICKET_TYPES } from '../../library/model/types.js';
 import { isBranchName, isLabel, isSingleLine } from '../../library/model/values.js';
 import { fc } from './property.js';
 
@@ -243,12 +243,18 @@ export const ticket: fc.Arbitrary<Ticket> = fc.record(
     rank,
     branch,
     pr: pullRequest,
+    model: fc.oneof(
+      fc.constantFrom('haiku', 'sonnet', 'opus', 'fable'),
+      fc.stringMatching(/^claude-[a-z0-9][a-z0-9.-]{0,20}$/),
+    ),
+    effort: fc.constantFrom(...EFFORTS),
     blocked_reason: anyText,
     blocked_question: anyText,
     created: timestamp,
     updated: timestamp,
     started: timestamp,
     completed: timestamp,
+    refined: timestamp,
     body,
     extra,
   },

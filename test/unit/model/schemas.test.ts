@@ -71,7 +71,13 @@ describe('ticket schema', () => {
 
   it('lists its keys in the order they are written', () => {
     expect(TICKET_KEYS.slice(0, 5)).toEqual(['id', 'title', 'type', 'status', 'priority']);
-    expect(TICKET_KEYS.slice(-4)).toEqual(['created', 'updated', 'started', 'completed']);
+    expect(TICKET_KEYS.slice(-5)).toEqual([
+      'created',
+      'updated',
+      'started',
+      'completed',
+      'refined',
+    ]);
   });
 });
 

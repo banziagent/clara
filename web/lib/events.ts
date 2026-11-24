@@ -4,6 +4,7 @@
  */
 import type { Card, Event } from '../client/types.js';
 import { actorName, plural, statusLabel } from './format.js';
+import { duration } from './runs.js';
 
 function firstLine(text: string, max: number): string {
   const line = text.split(/\r\n|\r|\n/, 1)[0] ?? '';
@@ -103,6 +104,16 @@ export function eventText(event: Event, max = 80, quote = true): string {
       const outcome = OUTCOME_WORDS[text('outcome')];
       return outcome === undefined ? `ran ${agent}` : `ran ${agent}: ${outcome}`;
     }
+    case 'chat_started': {
+      const on = [text('model'), text('effort')].filter((word) => word !== '').join(', ');
+      return `${data.resumes === true ? 'went back to' : 'opened'} a chat${on === '' ? '' : ` (${on})`}`;
+    }
+    case 'chat_ended':
+      return typeof data.duration_s === 'number'
+        ? `closed a chat after ${duration(data.duration_s * 1000)}`
+        : 'closed a chat';
+    case 'refined':
+      return 'refined it';
     case 'ranked':
       return 'reordered it';
     case 'archived':

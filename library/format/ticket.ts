@@ -38,10 +38,13 @@ export function parseTicket(text: string): Ticket {
   if (front.due !== undefined) ticket.due = front.due;
   if (front.branch !== undefined) ticket.branch = front.branch;
   if (front.pr !== undefined) ticket.pr = front.pr;
+  if (front.model !== undefined) ticket.model = front.model;
+  if (front.effort !== undefined) ticket.effort = front.effort;
   if (front.blocked_reason !== undefined) ticket.blocked_reason = front.blocked_reason;
   if (front.blocked_question !== undefined) ticket.blocked_question = front.blocked_question;
   if (front.started !== undefined) ticket.started = stamp(front.started);
   if (front.completed !== undefined) ticket.completed = stamp(front.completed);
+  if (front.refined !== undefined) ticket.refined = stamp(front.refined);
   if (front.origin !== undefined) ticket.origin = front.origin;
   if (extra) ticket.extra = extra;
   return ticket;

@@ -44,6 +44,8 @@ export const LABEL = /^[\p{L}\p{N}](?:[\p{L}\p{N} ._/+#:-]{0,47}[\p{L}\p{N}._/+#
  */
 export const BRANCH =
   /^(?!.*\.\.)(?!.*\/\/)(?!.*(?:\/|\.|\.lock)$)[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/u;
+/** A model Claude Code takes: one of its aliases, or a full id such as `claude-sonnet-5-5`. */
+export const MODEL = /^(?:haiku|sonnet|opus|fable|claude-[a-z0-9][a-z0-9.-]{0,63})$/u;
 export const PULL_REQUEST = /^(?:[1-9][0-9]{0,8}|https:\/\/[^\s<>"'`\\]{1,300})$/u;
 /** One line with no control characters and no space at either end, as `trim` sees space. */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is refused

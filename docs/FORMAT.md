@@ -447,7 +447,7 @@ A name in `on` is one of these:
   `sprint_closed`, `release_created`, `release_shipped`, `config_changed`, `agent_saved`,
   `view_saved`, `view_deleted`, `doc_saved`, `knowledge_proposed`, `knowledge_accepted`,
   `knowledge_rejected`, `plan_applied`, `imported`, `renumbered`, `repaired`, `migrated`,
-  `synced`, `run_started`, `run_finished`, `attached` or `undone`;
+  `synced`, `run_started`, `run_finished`, `attached`, `undone`, `refined`, `chat_started` or `chat_ended`;
 - a status, for a ticket that moves into it however it got there: `backlog`, `todo`,
   `in_progress`, `blocked`, `in_review` or `done`;
 - `run_failed`, for a run that failed, crashed or stopped at a limit;
@@ -630,12 +630,15 @@ In the order Clara writes them:
 | `rank` | rank | `""` | The ticket's place in the board's order. See [Rank](#rank). |
 | `branch` | branch name | none | The git branch for the work. |
 | `pr` | pull request | none | A pull request number or its address. |
+| `model` | `haiku`, `sonnet`, `opus`, `fable`, or a model id that starts with `claude-` | none | The Claude model suggested for the work. `clara start` and the board's Start button use it when no other is given. |
+| `effort` | `low`, `medium`, `high`, `xhigh` or `max` | none | How hard Claude Code should think on the work, as its `--effort` flag takes it. Used like `model`. |
 | `blocked_reason` | note | none | Why the ticket is blocked. |
 | `blocked_question` | note | none | What someone has to answer to unblock it. |
 | `created` | timestamp | required | When the ticket was created. |
 | `updated` | timestamp | `created` | When the file last changed. Clara always writes it. |
 | `started` | timestamp | none | When the ticket first moved to `in_progress`. |
 | `completed` | timestamp | none | When the ticket moved to `done`. |
+| `refined` | timestamp | none | When the ticket's text was last refined (`ticket.refine`). A ticket without it is raw: its text is as a person first wrote it. |
 | `origin` | a source and an id, such as `jira:ABC-12` or `routine:deps-audit/2026-11-23`, at most 300 characters | none | Where the ticket came from when Clara made it from something else: a routine's occurrence, an imported item, or a TODO or FIXME comment `clara scan` found (`scan:<path>#<hash>`, the path with `/` and any character outside printable ASCII as `%XX`, and a hash of the comment's words, with `.2`, `.3` for the same words again in one file). Clara reads it so it never makes the same one twice. |
 
 Clara keeps some fields in step with the status. `started` is set the first time a ticket
@@ -1141,6 +1144,8 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `migrated` | `project.migrate` | no | `from_version`, `to_version`, `steps`: one sentence per step, `files`: the files written |
 | `run_started` | the conductor (`run.start`), as the person or agent who started the run | yes | `run`: the run's id, `agent` (`agent:<name>`), `adapter`, `branch`; `model` when one was chosen; `resumes: true` when the run carries on the session of the ticket's last run; `purpose: "review"` when the run is a reviewer agent's second opinion on work handed in |
 | `run_finished` | the conductor (`run.finish`) | yes | `run`, `agent`, `outcome` (a work run: `review` or `blocked`; a review run: `approved`, `changes` or `commented`; either: `failed`, `limit`, `stopped` or `crashed`), `duration_s`, `cost_usd` (what the agent reported spending, `0` when it reports nothing), `attempts`; `reason`, with secrets hidden, when the run ended another way than its purpose meant: a work run not handed in, a review run without a verdict |
+| `chat_started` | `clara start`, through `session.begin`, as the chat's actor | yes | `chat`: the chat's id; `model`, `effort` and `branch` when known; `resumes: true` when the chat carries on the ticket's last one |
+| `chat_ended` | `clara start`, through `session.end`, when Claude Code exits | yes | `chat`, `duration_s` (how long it was open), `calls` (how many of Clara's tools it called); `model` and `effort` when known |
 | `undone` | `activity.undo` | no | `events`: the cancelled ids, `op`: the operation undone; `tickets`, sorted, when the cancelled events named any |
 | `synced` | `sync.apply`, as Clara (`system`) | yes | what git said about the ticket that no earlier `synced` event recorded, each key when it has any: `commits`, the commits whose message names the ticket, newest first, at most 200, each `{sha, subject, at, author}` (the first line of its message, cut at 200 characters, and its author's name as git has it); `branches`, the names of the branches whose name holds its id, without a remote's name; `landed`, the commits on the base branch whose message closes it (D-129) |
 

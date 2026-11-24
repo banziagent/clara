@@ -32,6 +32,7 @@ const FIELDS: Record<string, string> = {
   body: 'The whole Markdown body of the ticket, replacing what is there.',
   branch: 'The git branch with the work.',
   pr: 'The pull request: a number or a URL.',
+  effort: 'How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it.',
   commit: 'The commit with the work.',
   to: 'The status: backlog, todo, in_progress, blocked, in_review or done.',
   note: 'A note for the log, in a sentence or two.',
@@ -92,6 +93,27 @@ const FIELDS: Record<string, string> = {
 
 /** Where an operation means something narrower than the shared wording. */
 const OVERRIDES: Record<string, string> = {
+  'ticket.create.model':
+    'The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it.',
+  'ticket.update.model':
+    'The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it.',
+  'session.list.ticket': 'Only the chats on this ticket.',
+  'session.list.live': 'Only the chats open now.',
+  'session.list.limit': 'At most this many chats.',
+  'session.begin.chat': 'The chat: its id, a ULID.',
+  'session.begin.role': 'ticket for a chat started on one ticket; board for any other.',
+  'session.begin.id': 'The ticket the chat works on.',
+  'session.begin.model':
+    'The model the chat runs on: haiku, sonnet, opus, fable or a claude- model id.',
+  'session.begin.effort': 'How hard the chat thinks: low, medium, high, xhigh or max.',
+  'session.begin.claude_session': "Claude Code's session id, a UUID, which it resumes by.",
+  'session.begin.cwd': 'The folder the chat works in.',
+  'session.begin.branch': 'The git branch the chat works on.',
+  'session.begin.host': 'The machine the chat runs on.',
+  'session.begin.pid': 'The process that keeps the chat open.',
+  'session.begin.resumes': "True when the chat carries on the ticket's last chat.",
+  'session.end.chat': 'The chat: its id, a ULID.',
+  'session.end.exit_code': 'How the process that kept the chat open exited.',
   'project.init.key': 'The ticket prefix, 2 to 8 letters or digits: GEN makes GEN-1.',
   'project.init.name': 'The project name.',
   'project.init.template':

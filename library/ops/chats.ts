@@ -1,0 +1,184 @@
+/**
+ * The Claude Code chats that work on the board (D-158). A chat's record lives on the machine it
+ * runs on, in `.clara/.local/sessions/`; the board keeps a `chat_started` and a `chat_ended`
+ * event for a ticket's chat, so its history and the numbers see it. `clara start` writes them
+ * through `session.begin` and `session.end`, which no door offers.
+ */
+import { z } from 'zod';
+import { chatIsLive, chatStore } from '../conductor/chats.js';
+import { ULID } from '../env.js';
+import { fail } from '../errors.js';
+import { branchSchema, effortSchema, modelSchema } from '../model/schemas.js';
+import { CHAT_ROLES, CLAUDE_SESSION, chatSchema, listedChatSchema } from '../model/session.js';
+import { idIn } from './common.js';
+import { defineOperation } from './define.js';
+import type { Transaction } from './tx.js';
+
+const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
+
+const chatIdIn = z.string().regex(ULID, 'must be a chat id, a ULID');
+
+function chatsHere(tx: Transaction) {
+  return tx.local === undefined ? undefined : chatStore(tx.local);
+}
+
+export const sessionList = defineOperation({
+  name: 'session.list',
+  title: 'List the Claude Code chats on this machine',
+  description:
+    "The chats that work on this board from this machine, newest first: the ones open now first, each with its ticket, model, effort, branch, what it is doing (working, or waiting for the person), when it was last heard from and the last of Clara's tools it called. `clara start` makes a chat for a ticket; a chat that reaches Clara's MCP server any other way, such as the one planning the project, shows as a board chat. Name a ticket for its chats only. Chats are kept in .clara/.local, which is never committed, so each checkout sees its own; a board with no local folder, as in the hosted app, has none.",
+  input: z.strictObject({
+    ticket: z.string().trim().min(1).max(40).optional(),
+    /** Only the chats open now. */
+    live: z.boolean().default(false),
+    limit: z.number().int().min(1).max(500).default(50),
+  }),
+  output: z.strictObject({
+    chats: z.array(listedChatSchema),
+    /** How many chats are open now, whatever the filter. */
+    live: z.number().int().min(0),
+    /** How many of those wait for the person. */
+    waiting: z.number().int().min(0),
+  }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: ['cli', 'rest', 'sdk'],
+  readOnly: true,
+  async run(tx, input) {
+    const store = chatsHere(tx);
+    if (store === undefined) return { chats: [], live: 0, waiting: 0 };
+    const { chats: all, unreadable } = await store.list();
+    for (const key of unreadable) {
+      tx.warn(`The chat record ${key} could not be read; it was left alone.`);
+    }
+    const listed = all.map((chat) => ({ ...chat, live: chatIsLive(chat, tx.now) }));
+    const open = listed.filter((chat) => chat.live);
+    const ticket = input.ticket === undefined ? undefined : tx.ticketId(input.ticket);
+    const chosen = listed
+      .filter((chat) => ticket === undefined || chat.ticket === ticket)
+      .filter((chat) => !input.live || chat.live)
+      // The open ones first, each group newest first.
+      .sort((a, b) => Number(b.live) - Number(a.live));
+    return {
+      chats: chosen.slice(0, input.limit),
+      live: open.length,
+      waiting: open.filter((chat) => chat.state === 'waiting').length,
+    };
+  },
+});
+
+export const sessionBegin = defineOperation({
+  name: 'session.begin',
+  title: 'Record that a chat started',
+  description:
+    "Records a Claude Code chat on this machine and, for a ticket's chat, a `chat_started` event on the ticket.",
+  input: z.strictObject({
+    chat: chatIdIn,
+    role: z.enum(CHAT_ROLES),
+    id: idIn.optional(),
+    model: modelSchema.optional(),
+    effort: effortSchema.optional(),
+    claude_session: z.string().regex(CLAUDE_SESSION).optional(),
+    cwd: z.string().min(1).max(4096),
+    branch: branchSchema.optional(),
+    host: z.string().min(1).max(255),
+    pid: z.number().int().min(1),
+    /** True when the chat carries on an earlier one of the ticket's. */
+    resumes: z.boolean().optional(),
+  }),
+  output: z.strictObject({ chat: chatSchema }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: [],
+  readOnly: false,
+  async run(tx, input) {
+    const store = chatsHere(tx);
+    if (store === undefined) {
+      throw fail(
+        'NO_RUN',
+        'Chats are kept on the machine they run on, and this board has no local folder here.',
+        'Start a chat from a checkout of the board, with `clara start`.',
+      );
+    }
+    const ticket = input.id === undefined ? undefined : tx.ticket(input.id);
+    const chat = chatSchema.parse({
+      v: 1,
+      id: input.chat,
+      role: input.role,
+      ...(ticket !== undefined && { ticket: ticket.id }),
+      actor: tx.actor,
+      ...(input.model !== undefined && { model: input.model }),
+      ...(input.effort !== undefined && { effort: input.effort }),
+      ...(input.claude_session !== undefined && { claude_session: input.claude_session }),
+      cwd: input.cwd,
+      ...(input.branch !== undefined && { branch: input.branch }),
+      host: input.host,
+      pid: input.pid,
+      state: 'working',
+      started: tx.ts,
+      seen: tx.ts,
+      beat: tx.ts,
+      calls: 0,
+    });
+    if (ticket !== undefined) {
+      tx.emit('chat_started', {
+        ticket: ticket.id,
+        data: {
+          chat: chat.id,
+          ...(chat.model !== undefined && { model: chat.model }),
+          ...(chat.effort !== undefined && { effort: chat.effort }),
+          ...(chat.branch !== undefined && { branch: chat.branch }),
+          ...(input.resumes === true && { resumes: true }),
+        },
+      });
+    }
+    // A ticket's chat is written once its event is, so the board never shows a chat its log
+    // does not have. Any other chat has no event, and nothing to commit.
+    if (ticket === undefined) await store.save(chat);
+    else tx.afterCommit(() => store.save(chat));
+    return { chat };
+  },
+});
+
+export const sessionEnd = defineOperation({
+  name: 'session.end',
+  title: 'Record that a chat ended',
+  description:
+    "Marks a Claude Code chat as ended and, for a ticket's chat, records a `chat_ended` event with how long it was open.",
+  input: z.strictObject({
+    chat: chatIdIn,
+    exit_code: z.number().int().optional(),
+  }),
+  output: z.strictObject({ chat: chatSchema.optional() }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: [],
+  readOnly: false,
+  async run(tx, input) {
+    const store = chatsHere(tx);
+    const chat = store === undefined ? undefined : await store.get(input.chat);
+    if (store === undefined || chat === undefined) return {};
+    const ended = {
+      ...chat,
+      state: 'ended' as const,
+      ended: tx.ts,
+      beat: tx.ts,
+      ...(input.exit_code !== undefined && { exit_code: input.exit_code }),
+    };
+    if (chat.ticket !== undefined && tx.findTicket(chat.ticket) !== undefined) {
+      tx.emit('chat_ended', {
+        ticket: chat.ticket,
+        data: {
+          chat: chat.id,
+          duration_s: Math.max(0, Math.round((tx.now.getTime() - Date.parse(chat.started)) / 1000)),
+          calls: chat.calls,
+          ...(chat.model !== undefined && { model: chat.model }),
+          ...(chat.effort !== undefined && { effort: chat.effort }),
+        },
+      });
+    }
+    const write = async () => {
+      await store.update(chat.id, () => ended);
+    };
+    if (tx.events.length === 0) await write();
+    else tx.afterCommit(write);
+    return { chat: ended };
+  },
+});

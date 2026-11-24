@@ -4,6 +4,7 @@ import * as activity from '../../../library/ops/activity.js';
 import * as asks from '../../../library/ops/asks.js';
 import * as attachments from '../../../library/ops/attachments.js';
 import * as board from '../../../library/ops/board.js';
+import * as chats from '../../../library/ops/chats.js';
 import * as context from '../../../library/ops/context.js';
 import { DOORS } from '../../../library/ops/define.js';
 import * as doctor from '../../../library/ops/doctor.js';
@@ -34,6 +35,7 @@ describe('the operations registry', () => {
       asks,
       attachments,
       board,
+      chats,
       context,
       doctor,
       insights,
@@ -91,10 +93,18 @@ describe('the operations registry', () => {
     // report `passed: true` for checks that never ran (D-033). run.start and run.finish
     // record runs the conductor made, with the spend it measured (D-103). sync.apply reads
     // the git history of the checkout it runs in, so only `clara sync` and the git hooks that
-    // call it run it there (D-129, D-130).
+    // call it run it there (D-129, D-130). session.begin and session.end record the chats
+    // `clara start` opens and closes (D-158).
     expect(
       OPERATIONS.filter((operation) => operation.doors.length === 0).map((op) => op.name),
-    ).toEqual(['verify.record', 'sync.apply', 'run.start', 'run.finish']);
+    ).toEqual([
+      'verify.record',
+      'sync.apply',
+      'run.start',
+      'run.finish',
+      'session.begin',
+      'session.end',
+    ]);
   });
 
   it('describes every input and output as JSON Schema, for MCP, REST and the docs', () => {
@@ -109,10 +119,10 @@ describe('the operations registry', () => {
   it('finds an operation by name, and lists what each door offers', () => {
     expect(findOperation('ticket.claim')?.title).toBe('Claim a ticket');
     expect(findOperation('ticket.delete')).toBeUndefined();
-    // Every operation but the four the library keeps to itself, and run.ask, which only an
+    // Every operation but the six the library keeps to itself, and run.ask, which only an
     // agent's CLI calls, inside a run (D-107).
     const sdk = operationsFor('sdk');
-    expect(sdk).toHaveLength(OPERATIONS.length - 5);
+    expect(sdk).toHaveLength(OPERATIONS.length - 7);
     expect(OPERATIONS.filter((op) => op.doors.join() === 'mcp').map((op) => op.name)).toEqual([
       'run.ask',
     ]);
