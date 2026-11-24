@@ -22,7 +22,13 @@ import {
   serializePlan,
   storyOrder,
 } from '../model/plan.js';
-import { labelSchema, pointsSchema, titleSchema } from '../model/schemas.js';
+import {
+  effortSchema,
+  labelSchema,
+  modelSchema,
+  pointsSchema,
+  titleSchema,
+} from '../model/schemas.js';
 import { type Event, PRIORITIES } from '../model/types.js';
 import type { LocalStore } from '../storage/types.js';
 import { defineOperation } from './define.js';
@@ -444,6 +450,8 @@ const EDIT_FIELDS = {
     'parent',
     'depends_on',
     'sprint',
+    'model',
+    'effort',
   ],
   change: ['skip', 'title', 'description', 'criteria', 'labels', 'points', 'reason'],
   obsolete: ['skip', 'reason'],
@@ -481,6 +489,8 @@ const editIn = z.strictObject({
     .describe('The ticket on the board the story is part of; null makes it stand alone.'),
   depends_on: z.array(z.string().trim().min(1).max(40)).max(50).optional(),
   sprint: z.number().int().min(1).nullable().optional(),
+  model: modelSchema.nullable().optional(),
+  effort: effortSchema.nullable().optional(),
   reason: z.string().trim().min(1).max(1000).optional(),
 });
 type EditIn = z.output<typeof editIn>;
@@ -718,6 +728,8 @@ export const planApply = defineOperation({
           criteria: story.criteria,
           depends_on: story.depends_on.map(idOf),
           ...(story.points !== undefined && { points: story.points }),
+          ...(story.model !== undefined && { model: story.model }),
+          ...(story.effort !== undefined && { effort: story.effort }),
           ...(story.epic !== undefined && { epic: idOf(story.epic) }),
           ...(story.parent !== undefined && { parent: idOf(story.parent) }),
           ...(sprint !== undefined && { sprint }),

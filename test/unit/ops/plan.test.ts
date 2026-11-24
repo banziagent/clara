@@ -363,6 +363,26 @@ describe('plan.apply', () => {
     }
   });
 
+  it('gives each new ticket the model and effort the planner suggested, as edited (D-158)', async () => {
+    const board = await seeded();
+    const stories = ACCOUNTS.stories.map((story) =>
+      story.ref === 'S1' ? { ...story, model: 'sonnet', effort: 'xhigh' } : story,
+    );
+    await proposed(board, { stories });
+    await board.run(planEdit, PERSON, { item: 'S2', model: 'haiku', effort: 'low' });
+    await board.run(planEdit, PERSON, { item: 'S1', effort: null });
+    const { value } = await board.run(planApply, PERSON, {});
+    const made = await Promise.all(value.created.map((id) => board.ticket(id)));
+    const byTitle = new Map(made.map((ticket) => [ticket.title, ticket]));
+    expect(byTitle.get('Change the email on the account')).toMatchObject({ model: 'sonnet' });
+    expect(byTitle.get('Change the email on the account')?.effort).toBeUndefined();
+    expect(byTitle.get('Show the account page')).toMatchObject({ model: 'haiku', effort: 'low' });
+    expect(byTitle.get('Sign in with a passkey')?.model).toBeUndefined();
+    expect((await board.refuse(planEdit, PERSON, { item: 'S3', effort: 'huge' })).code).toBe(
+      'INVALID_INPUT',
+    );
+  });
+
   it('leaves out what a person left out', async () => {
     const board = await seeded();
     await proposed(board);

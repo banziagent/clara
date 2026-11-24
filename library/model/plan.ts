@@ -19,7 +19,9 @@ import { ULID } from '../env.js';
 import { isTicketId } from './ids.js';
 import {
   actorSchema,
+  effortSchema,
   labelSchema,
+  modelSchema,
   pointsSchema,
   ticketIdSchema,
   timestampSchema,
@@ -110,6 +112,9 @@ export const planStorySchema = z.strictObject({
   depends_on: z.array(pointerSchema).max(50).default([]),
   /** The suggested sprint it goes in, counting from 1. */
   sprint: z.number().int().min(1).max(PLAN_LIMITS.sprints).optional(),
+  /** The Claude model and effort the planner suggests for the chat that does it (D-158). */
+  model: modelSchema.optional(),
+  effort: effortSchema.optional(),
   skip: skipSchema,
 });
 
