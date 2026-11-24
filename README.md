@@ -34,7 +34,7 @@ in their own git worktrees and hand their work in for review.
 </div>
 
 > [!NOTE]
-> Clara is version 0.1.0, on npm as `clara-ipm`. Everything below is built and tested unless
+> Clara is version 0.2.0, on npm as `clara-ipm`. Everything below is built and tested unless
 > it says otherwise; [`docs/STATUS.md`](docs/STATUS.md) lists what exists, what is
 > experimental and what is not built.
 

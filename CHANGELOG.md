@@ -4,6 +4,29 @@ All notable changes to Clara. The format follows [Keep a Changelog](https://keep
 and versions follow [Semantic Versioning](https://semver.org). Once releases begin, this file
 is written by release-please from the commit history.
 
+## 0.2.0 (2026-11-25)
+
+### Changed
+
+- Agents run the board for the person they work with (D-157). An agent may now do everything
+  a person does except approve: make the board, write the idea, plan, create, assign, edit
+  and archive tickets, plan sprints, change settings, answer a blocked ticket, install the
+  git hooks and the GitHub workflows, and start runs. Work in review still reaches done only
+  when a person approves it, or, in `review.mode: gates`, when the checks they trusted pass.
+  An agent may not change `review`, may not change the checks while they approve work, and
+  still cannot trust the board's commands. An agent in a run Clara started does not start
+  more runs, change settings, answer runs' questions or accept knowledge.
+- The skill and the MCP instructions tell an agent to set the board up and run it itself
+  rather than hand the person commands to paste.
+- `clara serve --open` lets an agent open the board in the person's browser without ever
+  seeing its key (D-156).
+
+### Fixed
+
+- The installed package carries the docs that help, hints and tool descriptions point to
+  (D-155).
+- Refusing an agent's claim of a backlog ticket names the move the agent may make.
+
 ## 0.1.0 (2026-11-25)
 
 ### Added

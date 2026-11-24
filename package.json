@@ -1,6 +1,6 @@
 {
   "name": "clara-ipm",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Project management for software teams that work with coding agents. No server. No database. No daemon. A folder in your repo.",
   "keywords": [
     "project-management",
