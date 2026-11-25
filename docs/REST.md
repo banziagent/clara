@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. A [hosted board](HOSTED.md) adds `account`: `{ "repo", "signedIn" }`. |
-| `POST /api/ops/<name>` | Runs one of the 77 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 82 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 | `GET /api/attachments/<id>/<name>` | An attachment's bytes, such as `/api/attachments/GEN-12/shot.png`: `Content-Type` is the type read from the bytes (PNG, JPEG, GIF or WebP), with `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. A name that is not an attachment's is `400`, and a file that is missing or not one of those images is `404`. |
 
@@ -142,6 +142,11 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`knowledge.reject`](#knowledgereject) | Reject a draft playbook or decision |  |
 | [`knowledge.pages`](#knowledgepages) | List the conventions, specs and other pages | yes |
 | [`knowledge.page`](#knowledgepage) | Read the conventions, a spec or another page | yes |
+| [`brain.map`](#brainmap) | Map the second brain | yes |
+| [`brain.read`](#brainread) | Read a note | yes |
+| [`brain.search`](#brainsearch) | Search the second brain | yes |
+| [`brain.write`](#brainwrite) | Write a note |  |
+| [`brain.init`](#braininit) | Start the second brain |  |
 | [`plan.propose`](#planpropose) | Propose a plan |  |
 | [`plan.list`](#planlist) | List plans | yes |
 | [`plan.show`](#planshow) | Show a plan | yes |
@@ -257,6 +262,7 @@ It takes an empty object, `{}`.
 | `due` | string |  | The due date, YYYY-MM-DD. |
 | `model` | string |  | The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it. |
 | `effort` | one of `low`, `medium`, `high`, `xhigh`, `max` |  | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
+| `repos` | list of strings, up to 300 characters; up to 20 |  | The repositories its work is in, by name such as acme/api or https address. |
 | `description` | string, up to 100000 characters |  | What the work is and why, in Markdown. With a template, it replaces the template's opening text and keeps its sections. |
 | `criteria` | list of strings, up to 500 characters; up to 100 |  | Acceptance criteria, one sentence each. |
 
@@ -347,6 +353,7 @@ It takes an empty object, `{}`.
 | `pr` | string, or `null` |  | The pull request: a number or a URL. |
 | `model` | string, or `null` |  | The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it. |
 | `effort` | one of `low`, `medium`, `high`, `xhigh`, `max`, or `null` |  | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
+| `repos` | list of strings, up to 300 characters; up to 20, or `null` |  | The repositories its work is in; an empty list or null clears them. |
 | `body` | string, up to 100000 characters |  | The whole Markdown body of the ticket, replacing what is there. |
 | `base` | string, up to 100000 characters |  | The body the edit started from. When the body is no longer this, nothing is saved. |
 | `refine` | true or false |  | True when this edit refines the ticket: the first time, the title and text as they were are kept in its "Original" section, and it is no longer raw. |
@@ -865,6 +872,55 @@ It takes an empty object, `{}`.
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
 | `name` | string | yes | The name. |
+
+### brain.map
+
+**Map the second brain.** Every note in .clara, from tickets to people, phases and conversations, with what each links to: the graph and the file tree of the project’s second brain.
+
+`POST /api/ops/brain.map`. Reads only.
+
+It takes an empty object, `{}`.
+
+### brain.read
+
+**Read a note.** One note of the second brain with its whole text, the notes it links to and the notes that link to it. Its `version` is what an edit passes back, so two people editing one note never overwrite each other.
+
+`POST /api/ops/brain.read`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `path` | string, up to 512 characters | yes | The note’s path in .clara, such as `people/ada.md` or `phases/Phase 1.md`. |
+
+### brain.search
+
+**Search the second brain.** Finds notes by their words, the best first, each with a line around the first match. Every word must be in the note. `in:people` keeps to a folder, `kind:decision` to a kind of note, and `tag:auth` to a tag; an empty query lists the notes.
+
+`POST /api/ops/brain.search`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `query` | string, up to 500 characters |  | Words to find, with in:, kind: or tag:. |
+| `limit` | whole number from 1 to 100 |  | At most this many. |
+
+### brain.write
+
+**Write a note.** Writes a note of the second brain, whole: a new one, or an edit of one you read, with the `version` that read gave, so nothing someone else wrote since is lost. Link other notes with [[wikilinks]] and name tickets by id. Tickets, sprints and releases change through their own commands; an agent proposes playbooks and decisions as drafts instead.
+
+`POST /api/ops/brain.write`. Changes the board.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `path` | string, up to 512 characters | yes | The note’s path in .clara, such as `people/ada.md` or `phases/Phase 1.md`. |
+| `text` | string, up to 200000 characters | yes | The whole text of the note, in Markdown. |
+| `version` | string, up to 200 characters |  | The version `brain.read` gave. Leave it out only for a note that is new. |
+
+### brain.init
+
+**Start the second brain.** Lays down the first notes of the second brain, only where nothing is yet: Home, the map of the project; docs/status.md; and a note for each person the board names. Running it again changes nothing that is there.
+
+`POST /api/ops/brain.init`. Changes the board.
+
+It takes an empty object, `{}`.
 
 ### plan.propose
 

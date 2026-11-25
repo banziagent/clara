@@ -199,6 +199,7 @@ function showTicket(pr: Printer, value: Value): string[] {
     ['Due', t.due],
     ['Branch', t.branch],
     ['PR', t.pr],
+    ['Repositories', t.repos === undefined ? undefined : t.repos.join(', ')],
     ['Waiting for', (value.waiting_for as string[]).join(', ') || undefined],
     ['Blocks', (value.blocks as string[]).join(', ') || undefined],
   ];
@@ -653,6 +654,77 @@ function groupOutput(
         '',
         ...underTitle(page.body, page.title).split('\n'),
       ];
+    }
+    case 'brain': {
+      const notes = value.notes as { path: string; kind: string; links: string[] }[];
+      const folders = value.folders as { folder: string; holds: string }[];
+      const project = value.project as { name: string };
+      if (notes.length === 0) {
+        return [
+          `${project.name} has no notes yet.`,
+          ...hint('Start its second brain with: clara brain init'),
+        ];
+      }
+      const linked = new Set(notes.flatMap((note) => note.links));
+      const alone = notes.filter((note) => note.links.length === 0 && !linked.has(note.path));
+      const rows: string[][] = [];
+      const top = notes.filter((note) => !note.path.includes('/'));
+      if (top.length > 0)
+        rows.push([p.bold('.'), String(top.length), 'Home, the brief and loose notes']);
+      for (const folder of folders) {
+        const count = notes.filter(
+          (note) =>
+            note.path.startsWith(`${folder.folder}/`) &&
+            !folders.some(
+              (other) =>
+                other.folder.length > folder.folder.length &&
+                other.folder.startsWith(`${folder.folder}/`) &&
+                note.path.startsWith(`${other.folder}/`),
+            ),
+        ).length;
+        if (count > 0) rows.push([p.bold(folder.folder), String(count), folder.holds]);
+      }
+      return [
+        `${p.bold(project.name)}: ${notes.length} notes, ${linked.size} linked to.`,
+        ...table(rows, pr.columns, 2),
+        ...(alone.length === 0
+          ? []
+          : [p.dim(`${alone.length} link to nothing and nothing links to them.`)]),
+      ];
+    }
+    case 'brain init': {
+      const written = value.written as string[];
+      if (written.length === 0) return ['The second brain is already started. Nothing changed.'];
+      return [
+        ...written.map((path) => `Wrote .clara/${path}`),
+        ...hint('Open it with `clara serve`, or open .clara as a vault in Obsidian.'),
+      ];
+    }
+    case 'brain search': {
+      const hits = value.hits as { path: string; title: string; snippet: string }[];
+      if (hits.length === 0) return ['No note matches.'];
+      return hits.flatMap((hit) => [
+        `${p.bold(hit.path)}  ${hit.title}`,
+        p.dim(`  ${hit.snippet}`),
+      ]);
+    }
+    case 'brain read': {
+      const note = value.note as { path: string };
+      const named = (links: { path: string }[]) =>
+        links.map((link) => link.path).join(', ') || 'none';
+      return [
+        p.dim(`.clara/${note.path}  version ${value.version as string}`),
+        p.dim(`Links to: ${named(value.links as { path: string }[])}`),
+        p.dim(`Linked from: ${named(value.backlinks as { path: string }[])}`),
+        '',
+        ...(value.text as string).replace(/\n$/, '').split('\n'),
+      ];
+    }
+    case 'brain write': {
+      if (quiet) return [value.path as string];
+      if (value.changed !== true)
+        return [`.clara/${value.path as string} already says that. Nothing changed.`];
+      return [`${value.created === true ? 'Wrote' : 'Saved'} .clara/${value.path as string}`];
     }
     case 'docs propose': {
       const note = value.note as NoteSummary;

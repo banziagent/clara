@@ -76,6 +76,11 @@ Planning
   docs propose <kind> <title...>  Propose a playbook or decision
   docs accept <kind> <name>       Accept a playbook or decision
   docs reject <kind> <name>       Reject a draft playbook or decision
+  brain                           Count the notes in the project's second brain, by folder
+  brain init                      Start the second brain
+  brain search [query...]         Search the second brain
+  brain read <path...>            Read a note
+  brain write <path>              Write a note
   routine list                    List the routines
   routine run [name]              Make the tickets routines are due
 

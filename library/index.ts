@@ -15,6 +15,8 @@
  * Import `clara-ipm/node` for the storage that reads and writes a `.clara` folder on disk.
  */
 
+export type { SearchHit, VaultKind, VaultNote } from './brain/vault.js';
+export { buildVault, VAULT_FOLDERS, VAULT_KINDS } from './brain/vault.js';
 // Context for agents: the working agreement, and board text fenced as information.
 export { agreementMarkdown, WORKING_AGREEMENT } from './context/agreement.js';
 export { fence } from './context/fence.js';
@@ -219,6 +221,7 @@ export { activityInbox, activityList, activityUndo } from './ops/activity.js';
 export { runAnswer, runAsk } from './ops/asks.js';
 export { attachmentAdd } from './ops/attachments.js';
 export { boardGet, type Card, cardOf } from './ops/board.js';
+export { brainInit, brainMap, brainRead, brainSearch, brainWrite } from './ops/brain.js';
 export { sessionBegin, sessionEnd, sessionList, sessionOpen } from './ops/chats.js';
 export type { ContextPack } from './ops/context.js';
 export {

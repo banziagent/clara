@@ -4,6 +4,7 @@ import * as activity from '../../../library/ops/activity.js';
 import * as asks from '../../../library/ops/asks.js';
 import * as attachments from '../../../library/ops/attachments.js';
 import * as board from '../../../library/ops/board.js';
+import * as brain from '../../../library/ops/brain.js';
 import * as chats from '../../../library/ops/chats.js';
 import * as context from '../../../library/ops/context.js';
 import { DOORS } from '../../../library/ops/define.js';
@@ -36,6 +37,7 @@ describe('the operations registry', () => {
       asks,
       attachments,
       board,
+      brain,
       chats,
       context,
       doctor,

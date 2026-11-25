@@ -798,6 +798,47 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara docs reject playbook run-migrations --reason "The README already says this"'],
   },
   {
+    name: 'brain',
+    group: 'Planning',
+    op: 'brain.map',
+    summary: "Count the notes in the project's second brain, by folder",
+    examples: ['clara brain', 'clara brain --json'],
+  },
+  {
+    name: 'brain init',
+    group: 'Planning',
+    op: 'brain.init',
+    examples: ['clara brain init'],
+  },
+  {
+    name: 'brain search',
+    group: 'Planning',
+    op: 'brain.search',
+    args: [{ key: 'query', rest: true, optional: true }],
+    examples: [
+      'clara brain search sign-in tokens',
+      'clara brain search in:people',
+      'clara brain search kind:decision cache',
+    ],
+  },
+  {
+    name: 'brain read',
+    group: 'Planning',
+    op: 'brain.read',
+    args: [{ key: 'path', rest: true }],
+    examples: ['clara brain read docs/status.md', 'clara brain read phases/Phase 1'],
+  },
+  {
+    name: 'brain write',
+    group: 'Planning',
+    op: 'brain.write',
+    args: [{ key: 'path' }],
+    examples: [
+      'clara brain write people/ada.md --text "# Ada\n\nOwns [[sign-in]]."',
+      'clara brain write docs/status.md --text "..." --version <the version brain read gave>',
+    ],
+  },
+  {
     name: 'routine list',
     group: 'Planning',
     op: 'routine.list',

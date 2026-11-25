@@ -21,6 +21,7 @@ import { fail } from '../library/errors.js';
 import { parseCriteria } from '../library/format/body.js';
 import { STATUSES, type Ticket } from '../library/model/types.js';
 import { runAsk } from '../library/ops/asks.js';
+import { brainMap, brainRead, brainSearch, brainWrite } from '../library/ops/brain.js';
 import { cutText, ideaGet, ideaOpening, ticketContext } from '../library/ops/context.js';
 import type { Operation } from '../library/ops/define.js';
 import { knowledgePropose } from '../library/ops/knowledge.js';
@@ -490,6 +491,118 @@ const standup = plain('clara_standup', projectStandup, (value) => {
 });
 
 /** Every tool, in the order an agent meets them. */
+/** How many notes the map lists before it says how many more there are. */
+const MAP_LIMIT = 200;
+
+const brainInput: JsonSchemaObject = {
+  type: 'object',
+  properties: {
+    action: {
+      type: 'string',
+      enum: ['search', 'read', 'write', 'map'],
+      description:
+        'search finds notes by words; read gives one note whole, with its links and backlinks; write saves a note whole; map lists every note by folder.',
+    },
+    query: {
+      type: 'string',
+      maxLength: 500,
+      description:
+        'For search: the words to find. `in:people` keeps to a folder, `kind:decision` to a kind of note, `tag:auth` to a tag.',
+    },
+    path: {
+      type: 'string',
+      minLength: 1,
+      maxLength: 512,
+      description:
+        'For read and write: the note’s path in .clara, such as docs/status.md, people/ada.md or phases/Phase 1.md.',
+    },
+    text: {
+      type: 'string',
+      maxLength: 200_000,
+      description:
+        'For write: the whole new text, in Markdown. Link notes with [[their name]] and name tickets by id.',
+    },
+    version: {
+      type: 'string',
+      maxLength: 200,
+      description: 'For write: the version read gave. Leave it out only for a new note.',
+    },
+  },
+  required: ['action'],
+  additionalProperties: false,
+};
+
+const brain: ToolSpec = {
+  name: 'clara_brain',
+  title: 'The project’s second brain',
+  description:
+    'The notes in .clara: the brief, status, phases, people, conversations, decisions, repositories and every ticket, linked to each other. Search it before you decide something the team may already have decided, read a note whole with what links to it, and write what the next person or chat should know: a conversation note when a chat settles something, a person’s note, the status when work lands. Read a note before you change it and pass back its version.',
+  operations: [brainSearch, brainRead, brainWrite, brainMap],
+  input: brainInput,
+  // Each action builds its operation's input itself, so every field is the tool's own.
+  own: ['action', 'query', 'path', 'text', 'version'],
+  replaces: 'the note at path, whole',
+  async run(call, args) {
+    const { action, ...rest } = args;
+    if (action === 'search') {
+      const value = await call(brainSearch, { query: rest.query ?? '', limit: 20 });
+      if (value.hits.length === 0) return 'No note matches. `map` lists them all.';
+      const lines = value.hits.map(
+        (hit) => `${hit.path} (${hit.kind}): ${oneLine(hit.title)}\n  ${oneLine(hit.snippet)}`,
+      );
+      const more =
+        value.total > value.hits.length
+          ? `\n${value.total - value.hits.length} more match; add words to narrow it.`
+          : '';
+      return `${count(value.total, 'note')} found.\n${fence('notes', lines.join('\n'))}${more}`;
+    }
+    if (action === 'read') {
+      const value = await call(brainRead, { path: rest.path });
+      const named = (links: { path: string }[]) =>
+        links.length === 0 ? 'none' : links.map((link) => link.path).join(', ');
+      return [
+        `${value.note.path} (${value.note.kind}), version ${value.version}.`,
+        `Links to: ${named(value.links)}.`,
+        `Linked from: ${named(value.backlinks)}.`,
+        fence('note', value.text),
+      ].join('\n');
+    }
+    if (action === 'write') {
+      const value = await call(brainWrite, {
+        path: rest.path,
+        text: rest.text,
+        ...(rest.version === undefined ? {} : { version: rest.version }),
+      });
+      if (!value.changed) return `${value.path} already says exactly that. Nothing changed.`;
+      return `${value.created ? 'Wrote' : 'Saved'} .clara/${value.path}. People see it in the brain on the board.`;
+    }
+    if (action === 'map') {
+      const value = await call(brainMap, {});
+      const notes = value.notes.filter((note) => note.kind !== 'ticket');
+      const tickets = value.notes.length - notes.length;
+      const lines = notes.slice(0, MAP_LIMIT).map((note) => `${note.path}: ${oneLine(note.title)}`);
+      const cut =
+        notes.length > MAP_LIMIT ? `\n${notes.length - MAP_LIMIT} more; search to find them.` : '';
+      return (
+        [
+          `${oneLine(value.project.name)}: ${count(notes.length, 'note')} and ${count(tickets, 'ticket')}. Tickets are listed with clara_list.`,
+          fence(
+            'notes',
+            lines.length === 0
+              ? 'No notes yet. Run `npx clara brain init` to start.'
+              : lines.join('\n'),
+          ),
+        ].join('\n') + cut
+      );
+    }
+    throw fail(
+      'INVALID_INPUT',
+      action === undefined ? 'action is required.' : 'action must be search, read, write or map.',
+      'Pass action: "search" with a query, "read" or "write" with a path, or "map".',
+    );
+  },
+};
+
 export const TOOLS: readonly ToolSpec[] = [
   project,
   next,
@@ -509,6 +622,7 @@ export const TOOLS: readonly ToolSpec[] = [
   plan,
   sprint,
   standup,
+  brain,
 ];
 
 /**

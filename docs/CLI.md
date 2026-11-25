@@ -17,7 +17,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Tickets:** [`add`](#clara-add), [`templates`](#clara-templates), [`show`](#clara-show), [`context`](#clara-context), [`list`](#clara-list), [`edit`](#clara-edit), [`move`](#clara-move), [`assign`](#clara-assign), [`claim`](#clara-claim), [`release`](#clara-release), [`block`](#clara-block), [`answer`](#clara-answer), [`comment`](#clara-comment), [`attach`](#clara-attach), [`checkpoint`](#clara-checkpoint), [`complete`](#clara-complete), [`link`](#clara-link), [`unlink`](#clara-unlink), [`rank`](#clara-rank), [`archive`](#clara-archive), [`restore`](#clara-restore), [`undo`](#clara-undo), [`open`](#clara-open)
 - **Review:** [`verify`](#clara-verify), [`review`](#clara-review), [`approve`](#clara-approve), [`request-changes`](#clara-request-changes), [`reject`](#clara-reject)
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`workspace`](#clara-workspace), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
-- **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`split`](#clara-split), [`estimate`](#clara-estimate), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`scan`](#clara-scan), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject), [`routine list`](#clara-routine-list), [`routine run`](#clara-routine-run)
+- **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`split`](#clara-split), [`estimate`](#clara-estimate), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`scan`](#clara-scan), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject), [`brain`](#clara-brain), [`brain init`](#clara-brain-init), [`brain search`](#clara-brain-search), [`brain read`](#clara-brain-read), [`brain write`](#clara-brain-write), [`routine list`](#clara-routine-list), [`routine run`](#clara-routine-run)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
 - **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`ask`](#clara-ask), [`do`](#clara-do), [`start`](#clara-start), [`chat-hook`](#clara-chat-hook), [`work`](#clara-work), [`runs`](#clara-runs), [`chats`](#clara-chats), [`prs`](#clara-prs), [`top`](#clara-top), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
@@ -287,6 +287,7 @@ Adds a ticket with the next free id. People create in todo by default, agents in
 | `--due <text>` | The due date, YYYY-MM-DD. |
 | `--model <text>` | The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it. |
 | `--effort <effort>` | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
+| `--repos <a,b,...>` | The repositories its work is in, by name such as acme/api or https address. Separate them with commas. |
 | `-d, --description <text>` | What the work is and why, in Markdown. With a template, it replaces the template's opening text and keeps its sections. |
 | `--criteria <text>` | Acceptance criteria, one sentence each. Repeat the flag for each one. |
 
@@ -407,6 +408,7 @@ Changes the fields given and leaves the rest. `null` clears a field. Status, ass
 | `--pr <text>` | The pull request: a number or a URL. none clears it. |
 | `--model <text>` | The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it. none clears it. |
 | `--effort <effort>` | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. none clears it. |
+| `--repos <a,b,...>` | The repositories its work is in; an empty list or null clears them. Separate them with commas. none clears it. |
 | `--body <text>` | The whole Markdown body of the ticket, replacing what is there. |
 | `--base <text>` | The body the edit started from. When the body is no longer this, nothing is saved. |
 | `--refine` | True when this edit refines the ticket: the first time, the title and text as they were are kept in its "Original" section, and it is no longer raw. |
@@ -1373,6 +1375,102 @@ clara docs reject playbook run-migrations --reason "The README already says this
 
 Runs `knowledge.reject`.
 
+### clara brain
+
+Count the notes in the project's second brain, by folder.
+
+```
+clara brain
+```
+
+Every note in .clara, from tickets to people, phases and conversations, with what each links to: the graph and the file tree of the project’s second brain.
+
+```sh
+clara brain
+clara brain --json
+```
+
+Runs `brain.map`.
+
+### clara brain init
+
+Start the second brain.
+
+```
+clara brain init
+```
+
+Lays down the first notes of the second brain, only where nothing is yet: Home, the map of the project; docs/status.md; and a note for each person the board names. Running it again changes nothing that is there.
+
+```sh
+clara brain init
+```
+
+Runs `brain.init`.
+
+### clara brain search
+
+Search the second brain.
+
+```
+clara brain search [query...] [flags]
+```
+
+Finds notes by their words, the best first, each with a line around the first match. Every word must be in the note. `in:people` keeps to a folder, `kind:decision` to a kind of note, and `tag:auth` to a tag; an empty query lists the notes.
+
+| Flag | What it does |
+| --- | --- |
+| `--limit <n>` | At most this many. |
+
+```sh
+clara brain search sign-in tokens
+clara brain search in:people
+clara brain search kind:decision cache
+```
+
+Runs `brain.search`.
+
+### clara brain read
+
+Read a note.
+
+```
+clara brain read <path...>
+```
+
+One note of the second brain with its whole text, the notes it links to and the notes that link to it. Its `version` is what an edit passes back, so two people editing one note never overwrite each other.
+
+```sh
+clara brain read docs/status.md
+clara brain read phases/Phase 1
+```
+
+Runs `brain.read`.
+
+### clara brain write
+
+Write a note.
+
+```
+clara brain write <path> --text <text> [flags]
+```
+
+Writes a note of the second brain, whole: a new one, or an edit of one you read, with the `version` that read gave, so nothing someone else wrote since is lost. Link other notes with [[wikilinks]] and name tickets by id. Tickets, sprints and releases change through their own commands; an agent proposes playbooks and decisions as drafts instead.
+
+| Flag | What it does |
+| --- | --- |
+| `--text <text>` | The whole text of the note, in Markdown. Required. |
+| `--version <text>` | The version `brain.read` gave. Leave it out only for a note that is new. |
+
+```sh
+clara brain write people/ada.md --text "# Ada
+
+Owns [[sign-in]]."
+clara brain write docs/status.md --text "..." --version <the version brain read gave>
+```
+
+Runs `brain.write`.
+
 ### clara routine list
 
 List the routines.
@@ -1756,6 +1854,7 @@ Creates the ticket as `clara add` does, with the same flags, then starts an agen
 | `--due <text>` | The due date, YYYY-MM-DD. |
 | `--model <text>` | The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it. |
 | `--effort <effort>` | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
+| `--repos <a,b,...>` | The repositories its work is in, by name such as acme/api or https address. Separate them with commas. |
 | `-d, --description <text>` | What the work is and why, in Markdown. With a template, it replaces the template's opening text and keeps its sections. |
 | `--criteria <text>` | Acceptance criteria, one sentence each. Repeat the flag for each one. |
 | `--agent <text>` | The agent to start, by name, such as claude, instead of the one routing chooses. |

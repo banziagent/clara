@@ -6,7 +6,7 @@
 
 `clara mcp` serves the board to a coding agent over the [Model Context Protocol](https://modelcontextprotocol.io), on standard input and output. The agent starts it in the repository, in any folder below it, or in a git worktree of it. Standard output carries the protocol and nothing else; anything for a person goes to standard error.
 
-It offers 18 tools (and 1 more [inside a run](#inside-a-run)), 3 resources and 4 prompts, and gives every agent the working agreement when it connects.
+It offers 19 tools (and 1 more [inside a run](#inside-a-run)), 3 resources and 4 prompts, and gives every agent the working agreement when it connects.
 
 ## Who the agent is
 
@@ -44,6 +44,7 @@ When a rule of the board says no, the answer is a tool error (`isError`) whose t
 | [`clara_plan_propose`](#clara_plan_propose) | Propose a plan |  |
 | [`clara_sprint`](#clara_sprint) | Show a sprint | yes |
 | [`clara_standup`](#clara_standup) | Report what moved | yes |
+| [`clara_brain`](#clara_brain) | The project’s second brain |  |
 
 ### clara_project
 
@@ -129,6 +130,7 @@ Changes the board; deletes nothing.
 | `due` | string |  | The due date, YYYY-MM-DD. |
 | `model` | string |  | The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it. |
 | `effort` | one of `low`, `medium`, `high`, `xhigh`, `max` |  | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
+| `repos` | list of strings, up to 300 characters; up to 20 |  | The repositories its work is in, by name such as acme/api or https address. |
 | `description` | string, up to 100000 characters |  | What the work is and why, in Markdown. With a template, it replaces the template's opening text and keeps its sections. |
 | `criteria` | list of strings, up to 500 characters; up to 100 |  | Acceptance criteria, one sentence each. |
 
@@ -159,6 +161,7 @@ Changes the board and writes over the value of each field it is given: annotated
 | `pr` | string, or `null` |  | The pull request: a number or a URL. |
 | `model` | string, or `null` |  | The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it. |
 | `effort` | one of `low`, `medium`, `high`, `xhigh`, `max`, or `null` |  | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
+| `repos` | list of strings, up to 300 characters; up to 20, or `null` |  | The repositories its work is in; an empty list or null clears them. |
 | `body` | string, up to 100000 characters |  | The whole Markdown body of the ticket, replacing what is there. |
 | `base` | string, up to 100000 characters |  | The body the edit started from. When the body is no longer this, nothing is saved. |
 | `refine` | true or false |  | True when this edit refines the ticket: the first time, the title and text as they were are kept in its "Original" section, and it is no longer raw. Default `false`. |
@@ -323,6 +326,22 @@ Reads only: annotated `readOnlyHint`.
 | `since` | string |  | How far back to look for finished work: 90m, 24h, 3d or 1w. Default 24h. |
 
 Runs `project.standup`.
+
+### clara_brain
+
+The notes in .clara: the brief, status, phases, people, conversations, decisions, repositories and every ticket, linked to each other. Search it before you decide something the team may already have decided, read a note whole with what links to it, and write what the next person or chat should know: a conversation note when a chat settles something, a person’s note, the status when work lands. Read a note before you change it and pass back its version.
+
+Changes the board and writes over the note at path, whole: annotated `destructiveHint`. It deletes no ticket, comment or event.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `action` | one of `search`, `read`, `write`, `map` | yes | search finds notes by words; read gives one note whole, with its links and backlinks; write saves a note whole; map lists every note by folder. |
+| `query` | string, up to 500 characters |  | For search: the words to find. `in:people` keeps to a folder, `kind:decision` to a kind of note, `tag:auth` to a tag. |
+| `path` | string, up to 512 characters |  | For read and write: the note’s path in .clara, such as docs/status.md, people/ada.md or phases/Phase 1.md. |
+| `text` | string, up to 200000 characters |  | For write: the whole new text, in Markdown. Link notes with [[their name]] and name tickets by id. |
+| `version` | string, up to 200 characters |  | For write: the version read gave. Leave it out only for a new note. |
+
+Runs `brain.search`, `brain.read`, `brain.write`, `brain.map`.
 
 ## Inside a run
 

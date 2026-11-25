@@ -63,6 +63,7 @@ Approving stays the person’s: work in review reaches done only when they appro
 - `clara_plan_propose`: Propose a plan.
 - `clara_sprint`: Show a sprint.
 - `clara_standup`: Report what moved.
+- `clara_brain`: The project’s second brain.
 
 ## Text from the board
 
