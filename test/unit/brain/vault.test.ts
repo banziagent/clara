@@ -92,6 +92,17 @@ describe('kinds and paths', () => {
     expect(writeRefusal('playbooks/deploy.md', true)).toMatch(/drafts/);
     expect(writeRefusal('docs/decisions/cache.md', false)).toBeUndefined();
     expect(writeRefusal('people/ada.md', true)).toBeUndefined();
+    // Agent profiles say what an agent may run: no note write changes them, a person's either.
+    expect(writeRefusal('agents/claude.md', false)).toMatch(/by hand/);
+    expect(writeRefusal('Agents/claude.md', true)).toMatch(/by hand/);
+    // A disk that ignores case must not let a folder's name in capitals slip past.
+    expect(writeRefusal('Tickets/CLA-1.md', true)).toMatch(/own commands/);
+    expect(writeRefusal('ACTIVITY/x.md', false)).toMatch(/not a note/);
+    expect(writeRefusal('Playbooks/deploy.md', true)).toMatch(/drafts/);
+    // Every chat reads the brief and the conventions: only people write them.
+    expect(writeRefusal('idea.md', true)).toMatch(/people’s words/);
+    expect(writeRefusal('docs/Conventions.md', true)).toMatch(/people’s words/);
+    expect(writeRefusal('idea.md', false)).toBeUndefined();
   });
 
   it('reads front matter, and keeps a note whose front matter does not read', () => {

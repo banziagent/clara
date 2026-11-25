@@ -65,25 +65,46 @@ const NOT_NOTES = ['activity/', 'attachments/', 'templates/', 'views/', '.local/
 /** Folders whose files the board writes through its own operations, never as free text. */
 const BOARD_FOLDERS = ['tickets/', 'archive/', 'sprints/', 'releases/'];
 
+/**
+ * Agent profiles say what an agent may run, so only a person changes them, by hand in an editor
+ * (FORMAT.md): never through a note an agent could write.
+ */
+const BY_HAND = ['agents/'];
+
 /** Folders where an agent proposes a draft instead of writing (D10). */
 const DRAFT_FOLDERS = ['playbooks/', 'docs/decisions/'];
+
+/**
+ * Notes every chat reads as the project's own words: the brief and the conventions. Only people
+ * write them, so one chat cannot put words in front of every other.
+ */
+const PEOPLE_ONLY = ['idea.md', 'docs/conventions.md'];
 
 export const HOME_PATH = 'Home.md';
 
 /** Whether a board path is a note of the vault. */
 export function isNotePath(path: string): boolean {
-  return path.toLowerCase().endsWith('.md') && !NOT_NOTES.some((prefix) => path.startsWith(prefix));
+  // A disk that ignores case, as a Mac's does, reads `Activity/` as `activity/`.
+  const lower = path.toLowerCase();
+  return lower.endsWith('.md') && !NOT_NOTES.some((prefix) => lower.startsWith(prefix));
 }
 
 /** Who may write a note at a path as free text, and if not, why. */
 export function writeRefusal(path: string, isAgent: boolean): string | undefined {
   if (!isNotePath(path))
     return 'it is not a note: only Markdown files outside the board’s own data are';
-  if (BOARD_FOLDERS.some((prefix) => path.startsWith(prefix))) {
+  const lower = path.toLowerCase();
+  if (BOARD_FOLDERS.some((prefix) => lower.startsWith(prefix))) {
     return 'tickets, sprints and releases change through their own commands, which keep the log';
   }
-  if (isAgent && DRAFT_FOLDERS.some((prefix) => path.startsWith(prefix))) {
+  if (BY_HAND.some((prefix) => lower.startsWith(prefix))) {
+    return 'agent profiles say what an agent may run, so a person edits them by hand';
+  }
+  if (isAgent && DRAFT_FOLDERS.some((prefix) => lower.startsWith(prefix))) {
     return 'an agent proposes playbooks and decisions as drafts a person accepts';
+  }
+  if (isAgent && PEOPLE_ONLY.includes(lower)) {
+    return 'the brief and the conventions are the people’s words, which every chat reads';
   }
   return undefined;
 }
