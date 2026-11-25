@@ -14,7 +14,7 @@
  * can be listed by other users and the link must not be.
  */
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { landingApprover } from '../library/conductor/approve.js';
@@ -26,8 +26,10 @@ import { isAgentActor } from '../library/model/ids.js';
 import { claraHome } from '../library/node/home.js';
 import { brainPull } from '../library/ops/brain.js';
 import { execute } from '../library/ops/engine.js';
-import { findWebBuild, loadAssets, startServer } from '../server/index.js';
-import type { Context } from './run.js';
+import type { AppOptions } from '../server/app.js';
+import { findWebBuild, loadAssets, type RunningServer, startServer } from '../server/index.js';
+import { markProject } from './cache.js';
+import { type Context, contextIn } from './run.js';
 import { boardPuller } from './sync.js';
 import { boardCheckout } from './where.js';
 
@@ -113,6 +115,99 @@ export async function runServe(context: Context, input: Record<string, unknown>)
       'Run it in a terminal, and press Ctrl-C to stop it.',
     );
   }
+  const running = new Map<string, Promise<ServedBoard>>();
+  const projects = projectsOf(context, actor, running);
+  const here = await serveBoard(context, actor, port, projects);
+  running.set(realBoard(context.place.dir), Promise.resolve(here));
+  const stopAll = async () => {
+    // A project that failed to open has nothing to stop.
+    const served = await Promise.allSettled(running.values());
+    for (const each of served) if (each.status === 'fulfilled') await each.value.stop();
+  };
+  let opener: ReturnType<typeof writeOpener> | undefined;
+  try {
+    if (forAgent) {
+      // The address alone: without the key in the link, it opens nothing.
+      if (context.globals.json) {
+        context.json({ url: here.server.url, port: here.server.port, actor, opened: true });
+      } else if (context.globals.quiet) {
+        context.out([here.server.url]);
+      } else {
+        context.out([
+          `Serving the board at ${here.server.url} for ${actor}, the person at this machine.`,
+          'It opens in their browser. The link with the key goes there alone, so it is not shown here.',
+          'It runs until this command is stopped.',
+        ]);
+      }
+    } else if (context.globals.json) {
+      context.json({ url: here.server.url, link: here.server.link, port: here.server.port, actor });
+    } else if (context.globals.quiet) {
+      context.out([here.server.link]);
+    } else {
+      context.out([
+        `Serving the board at ${here.server.url} as ${actor}.`,
+        'Open it with this link, which carries the key to the board. Keep it to yourself:',
+        '',
+        `  ${here.server.link}`,
+        '',
+        'Press Ctrl-C to stop.',
+      ]);
+    }
+    if (input.open === true) {
+      // `clara projects --open` lands on the list of projects; the page checks the name.
+      opener = writeOpener(
+        input.to === 'projects' ? `${here.server.link}&to=projects` : here.server.link,
+      );
+      const timer = setTimeout(() => opener?.remove(), OPENER_TTL_MS);
+      timer.unref();
+      const browse = context.io.browse ?? openInBrowser;
+      const opened = await browse(opener.path).then(
+        () => true,
+        (error: Error) => {
+          context.warn(
+            forAgent
+              ? `No browser opened (${error.message}), so the board is closed again. A person opens it with \`clara serve\`.`
+              : `No browser opened (${error.message}). Open the link above yourself.`,
+          );
+          return false;
+        },
+      );
+      // Nobody else has the link, so a server no browser reached serves no one.
+      if (forAgent && !opened) return 1;
+    }
+    await until();
+  } finally {
+    opener?.remove();
+    await stopAll();
+  }
+  return 0;
+}
+
+interface ServedBoard {
+  server: RunningServer;
+  stop(): Promise<void>;
+}
+
+const realBoard = (dir: string): string => {
+  try {
+    return realpathSync.native(dir);
+  } catch {
+    return dir;
+  }
+};
+
+/**
+ * Serves the board of `context` as `actor`: the server, with what lands work, opens chats and
+ * pulls, and the watch on its pull requests. Stopping it stops both.
+ */
+async function serveBoard(
+  context: Context,
+  actor: string,
+  port: number | undefined,
+  projects: AppOptions['projects'],
+): Promise<ServedBoard> {
+  // A board served is a board used: it is on the list of projects from now, not once it stops.
+  markProject(context.io.env, context.place.dir);
   const session = context.session();
   const checkout = boardCheckout(context.place);
   const build = findWebBuild();
@@ -121,7 +216,7 @@ export async function runServe(context: Context, input: Record<string, unknown>)
       'The web app is not built here, so the page says so; the API works. Build it with `npm run build`.',
     );
   }
-  const running = await startServer({
+  const server = await startServer({
     session,
     actor,
     ...(port === undefined ? {} : { port }),
@@ -151,6 +246,7 @@ export async function runServe(context: Context, input: Record<string, unknown>)
       },
     }),
     ...(await workspaceHomeOf(context, actor, session.env)),
+    ...(projects !== undefined && { projects }),
     onBug: (error) =>
       context.io.stderr(
         `clara serve hit a bug, and carried on: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
@@ -169,61 +265,54 @@ export async function runServe(context: Context, input: Record<string, unknown>)
         `clara serve could not check the pull requests, and carries on: ${error instanceof Error ? error.message : String(error)}\n`,
       ),
   });
-  let opener: ReturnType<typeof writeOpener> | undefined;
-  try {
-    if (forAgent) {
-      // The address alone: without the key in the link, it opens nothing.
-      if (context.globals.json) {
-        context.json({ url: running.url, port: running.port, actor, opened: true });
-      } else if (context.globals.quiet) {
-        context.out([running.url]);
-      } else {
-        context.out([
-          `Serving the board at ${running.url} for ${actor}, the person at this machine.`,
-          'It opens in their browser. The link with the key goes there alone, so it is not shown here.',
-          'It runs until this command is stopped.',
-        ]);
+  return {
+    server,
+    async stop() {
+      prs.stop();
+      await server.close();
+    },
+  };
+}
+
+/**
+ * Every Clara project on this machine for the page's Projects view, and opening one (D-166).
+ * Only a board in that list opens, matched exactly, and it is served by this same process on a
+ * port of its own, for the same person, with a key of its own, until `clara serve` stops.
+ */
+function projectsOf(
+  context: Context,
+  actor: string,
+  running: Map<string, Promise<ServedBoard>>,
+): AppOptions['projects'] {
+  const env = context.io.env;
+  const projects: NonNullable<AppOptions['projects']> = {
+    async list() {
+      const { projectCards } = await import('./projects.js');
+      const here = realBoard(context.place.dir);
+      const cards = await projectCards(env, actor, context.session().env);
+      return cards.map((card) => ({ ...card, here: card.board === here }));
+    },
+    async open(_caller, board) {
+      const { knownBoards } = await import('./projects.js');
+      const known = knownBoards(env).find((each) => each.board === board);
+      if (known === undefined) {
+        throw fail(
+          'NOT_FOUND',
+          'That is not a Clara project this machine knows.',
+          'Open it from the list of projects, or run `clara serve` in its folder.',
+        );
       }
-    } else if (context.globals.json) {
-      context.json({ url: running.url, link: running.link, port: running.port, actor });
-    } else if (context.globals.quiet) {
-      context.out([running.link]);
-    } else {
-      context.out([
-        `Serving the board at ${running.url} as ${actor}.`,
-        'Open it with this link, which carries the key to the board. Keep it to yourself:',
-        '',
-        `  ${running.link}`,
-        '',
-        'Press Ctrl-C to stop.',
-      ]);
-    }
-    if (input.open === true) {
-      opener = writeOpener(running.link);
-      const timer = setTimeout(() => opener?.remove(), OPENER_TTL_MS);
-      timer.unref();
-      const browse = context.io.browse ?? openInBrowser;
-      const opened = await browse(opener.path).then(
-        () => true,
-        (error: Error) => {
-          context.warn(
-            forAgent
-              ? `No browser opened (${error.message}), so the board is closed again. A person opens it with \`clara serve\`.`
-              : `No browser opened (${error.message}). Open the link above yourself.`,
-          );
-          return false;
-        },
-      );
-      // Nobody else has the link, so a server no browser reached serves no one.
-      if (forAgent && !opened) return 1;
-    }
-    await until();
-  } finally {
-    prs.stop();
-    opener?.remove();
-    await running.close();
-  }
-  return 0;
+      let served = running.get(known.board);
+      if (served === undefined) {
+        const other = contextIn(context, known.root);
+        served = serveBoard(other, actor, 0, projects).finally(() => other.finish());
+        running.set(known.board, served);
+        served.catch(() => running.delete(known.board));
+      }
+      return { link: (await served).server.link };
+    },
+  };
+  return projects;
 }
 
 /** In workspace mode, the home of every project, read afresh for each request (D13, 2). */

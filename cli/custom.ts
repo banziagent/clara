@@ -92,6 +92,7 @@ const home: Custom = async (context) => {
     context.out([
       'There is no Clara board here.',
       `Set one up with ${p.bold('clara init')}, or see every command with ${p.bold('clara help')}.`,
+      `${p.bold('clara projects')} lists every Clara project on this machine.`,
     ]);
     return 0;
   }
@@ -1088,6 +1089,12 @@ const serve: Custom = async (context, input) => {
   return runServe(context, input);
 };
 
+const projects: Custom = async (context, input) => {
+  // Loaded when used: `--open` brings the HTTP server with it.
+  const { runProjects } = await import('./projects.js');
+  return runProjects(context, input);
+};
+
 const demo: Custom = async (context, input) => {
   // Loaded when used: it carries the conductor and the HTTP server.
   const { runDemo } = await import('./demo.js');
@@ -1374,6 +1381,7 @@ export const CUSTOM: Record<string, Custom> = {
   demo,
   init,
   workspace: workspaceView,
+  projects,
   doctor,
   config,
   completion,

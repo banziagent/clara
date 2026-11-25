@@ -536,6 +536,23 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara workspace', 'clara workspace --json'],
   },
   {
+    name: 'projects',
+    group: 'Flow',
+    summary: 'Every Clara project on this machine, newest first',
+    description:
+      'Lists every Clara project a command has read on this machine, the one used last first, each with its tickets by status, its active sprint and what needs you there. It finds them from the cache Clara keeps of each board, so a project shows once any command has run in it, and a folder since deleted is left out. With --open, the board here, or the one used last, opens in your browser at the list of projects, where each one opens on a port of its own, from the same `clara serve`.',
+    uses: ['board.get', 'activity.inbox'],
+    flags: [
+      {
+        key: 'open',
+        kind: 'switch',
+        description:
+          'Open the list in your browser, served as `clara serve --open` serves a board. It runs until Ctrl-C.',
+      },
+    ],
+    examples: ['clara projects', 'clara projects --open', 'clara projects --json'],
+  },
+  {
     name: 'standup',
     group: 'Flow',
     summary: 'What was done, what is in progress and what is stuck',

@@ -150,3 +150,41 @@ export function saveCache(env: Record<string, string | undefined>, kept: KeptCac
     }
   }
 }
+
+/** How often a project's mark is renewed: often enough to sort projects by when they were used. */
+export const MARK_EVERY_MS = 60 * 60 * 1000;
+
+/**
+ * Marks the board in `board` as one this machine uses, for `clara projects` (D-166): a file
+ * under `CLARA_HOME/projects/` naming the board, written when missing and renewed at most once
+ * an hour, so most commands only look at it. Like the cache, it is only a shortcut: a mark that
+ * cannot be written is left alone, and deleting them all only empties the list until each
+ * project's next command.
+ */
+export function markProject(
+  env: Record<string, string | undefined>,
+  board: string,
+  now: number = Date.now(),
+): void {
+  const place = locate(env, board);
+  if (place === undefined) return;
+  const file = join(claraHome(env), 'projects', `${fnv128(place.real)}.json`);
+  try {
+    if (now - fs.statSync(file).mtimeMs < MARK_EVERY_MS) return;
+  } catch (error) {
+    if (!saysNo(error)) throw error;
+  }
+  const temp = `${file}.${process.pid}-${randomHex(4)}.tmp`;
+  try {
+    fs.mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(temp, `${JSON.stringify({ board: place.real })}\n`, { mode: 0o600 });
+    fs.renameSync(temp, file);
+  } catch (error) {
+    if (!saysNo(error)) throw error;
+    try {
+      fs.rmSync(temp, { force: true });
+    } catch (cleanup) {
+      if (!saysNo(cleanup)) throw cleanup;
+    }
+  }
+}

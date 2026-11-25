@@ -74,6 +74,79 @@ describe('the HTTP API', () => {
     expect(await response.json()).toMatchObject({ ok: false, error: { code: 'NO_BOARD' } });
   });
 
+  it("lists this machine's projects and opens only one it knows (D-166)", async () => {
+    const opened: string[] = [];
+    const card = { board: '/w/shop/.clara', root: '/w/shop', name: 'Shop front', here: false };
+    const server = testServer(testBoard(), {
+      projects: {
+        list: async (caller) => [{ ...card, asked: caller.actor }],
+        open: async (_caller, board) => {
+          if (board !== card.board) {
+            throw fail(
+              'NOT_FOUND',
+              'That is not a Clara project this machine knows.',
+              'List them.',
+            );
+          }
+          opened.push(board);
+          return { link: 'http://127.0.0.1:4100/#key=k' };
+        },
+      },
+    });
+    const session = await (await server.request('/api/session')).json();
+    expect(session).toEqual({
+      ok: true,
+      value: { actor: PERSON, version: VERSION, projects: true },
+    });
+    const listed = await server.request('/api/projects');
+    expect(await listed.json()).toEqual({ ok: true, value: [{ ...card, asked: PERSON }] });
+
+    const open = (body: string, headers: Record<string, string | null> = {}) =>
+      server.request('/api/projects/open', { method: 'POST', body, headers });
+    const good = await open(JSON.stringify({ board: card.board }));
+    expect(good.status).toBe(200);
+    expect(await good.json()).toEqual({
+      ok: true,
+      value: { link: 'http://127.0.0.1:4100/#key=k' },
+    });
+    expect(opened).toEqual([card.board]);
+
+    // A folder it does not know, a missing board, a body that is not JSON: each refused.
+    const unknown = await open(JSON.stringify({ board: '/etc' }));
+    expect(await unknown.json()).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    const missing = await open(JSON.stringify({ board: '' }));
+    expect(await missing.json()).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+    expect((await open('{', {})).status).toBe(400);
+    const plain = await open(JSON.stringify({ board: card.board }), {
+      'content-type': 'text/plain',
+    });
+    expect(plain.status).toBe(415);
+    // Like every API route: the key, and for a change, the page's own origin.
+    expect(
+      (await open(JSON.stringify({ board: card.board }), { 'x-clara-key': null })).status,
+    ).toBe(401);
+    const elsewhere = await open(JSON.stringify({ board: card.board }), {
+      origin: 'https://evil.example',
+      'sec-fetch-site': 'cross-site',
+    });
+    expect(elsewhere.status).toBe(403);
+    expect((await server.request('/api/projects/open')).status).toBe(405);
+    expect(opened).toEqual([card.board]);
+    expect(server.bugs).toEqual([]);
+  });
+
+  it('says a board served alone knows of no other project', async () => {
+    const server = testServer(testBoard());
+    const listed = await server.request('/api/projects');
+    expect(listed.status).toBe(404);
+    expect(await listed.json()).toMatchObject({ ok: false, error: { code: 'NOT_AVAILABLE' } });
+    const open = await server.request('/api/projects/open', {
+      method: 'POST',
+      body: JSON.stringify({ board: '/w/shop/.clara' }),
+    });
+    expect(open.status).toBe(404);
+  });
+
   it('names the events a change recorded, and undoes that change by name', async () => {
     // Regression: a page's undo button took back the person's newest change, not its own.
     const board = testBoard();

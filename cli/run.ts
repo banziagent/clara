@@ -25,7 +25,7 @@ import { diskLocalStore, diskStorage } from '../library/storage/fs.js';
 import { VERSION } from '../library/version.js';
 import { namedActor, resolveActor } from './actor.js';
 import { flagName, type Positional, placePositionals, type TakenFlag, tokenize } from './args.js';
-import { type KeptCache, openCache, saveCache } from './cache.js';
+import { type KeptCache, markProject, openCache, saveCache } from './cache.js';
 import type { ChatSpawn } from './chat.js';
 import { forTerminal, jsonForTerminal, paint, wantsColour } from './colour.js';
 import { COMMANDS, type CommandSpec, findCommand, PARENTS } from './commands.js';
@@ -247,6 +247,15 @@ function runOf(env: Readonly<Record<string, string | undefined>>): { run?: strin
   return run === undefined || run === '' ? {} : { run };
 }
 
+/**
+ * A context like `context`, for the board of another folder: for `clara serve`, which serves
+ * another of the person's projects when its page asks (D-166). Its caller finishes it.
+ */
+export function contextIn(context: Context, folder: string): Context {
+  const { dir: _dir, ...globals } = context.globals;
+  return makeContext({ ...context.io, cwd: folder }, globals);
+}
+
 function makeContext(io: CliIO, globals: Globals): Context {
   const place = findBoard(globals.dir === undefined ? io.cwd : resolve(io.cwd, globals.dir));
   const on = wantsColour(io.env, io.isTTY, globals.colour);
@@ -342,7 +351,10 @@ function makeContext(io: CliIO, globals: Globals): Context {
     },
     async finish() {
       await sending?.settle();
-      if (kept !== undefined) saveCache(io.env, kept);
+      if (kept !== undefined) {
+        saveCache(io.env, kept);
+        markProject(io.env, kept.board);
+      }
     },
   };
   return context;

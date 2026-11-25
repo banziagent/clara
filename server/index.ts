@@ -42,6 +42,8 @@ export interface StartOptions {
   pull?: AppOptions['pull'];
   /** In workspace mode, every project of the workspace (AppOptions.home). */
   home?: AppOptions['home'];
+  /** Every Clara project on this machine, and opening one (AppOptions.projects). */
+  projects?: AppOptions['projects'];
   onBug?(error: unknown): void;
 }
 
@@ -73,6 +75,7 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     ...(options.openChat === undefined ? {} : { openChat: options.openChat }),
     ...(options.pull === undefined ? {} : { pull: options.pull }),
     ...(options.home === undefined ? {} : { home: options.home }),
+    ...(options.projects === undefined ? {} : { projects: options.projects }),
     ...(options.onBug === undefined ? {} : { onBug: options.onBug }),
   });
   const server = createAdaptorServer({ fetch: app.fetch });

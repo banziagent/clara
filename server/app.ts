@@ -12,7 +12,7 @@
  */
 import { type Context, Hono } from 'hono';
 import type { ApproveAnswer } from '../library/conductor/approve.js';
-import { isClaraError } from '../library/errors.js';
+import { fail, isClaraError } from '../library/errors.js';
 import { attachmentAdd, readAttachment } from '../library/ops/attachments.js';
 import type { Result, Session } from '../library/ops/engine.js';
 import { execute } from '../library/ops/engine.js';
@@ -86,6 +86,16 @@ export interface AppOptions {
    * the web app's Home view (D13, 2). Left out, the route answers that there is no workspace.
    */
   home?: { name: string; read(caller: Caller): Promise<unknown> };
+  /**
+   * Every Clara project on this machine, for `GET /api/projects` and the Projects view, and
+   * opening one of them, served by the same process, for `POST /api/projects/open` (D-166).
+   * `clara serve` gives it; the hosted and static boards know of no other project.
+   */
+  projects?: {
+    list(caller: Caller): Promise<unknown>;
+    /** The link with the key to the board in `board`, which must be one `list` gives. */
+    open(caller: Caller, board: string): Promise<{ link: string }>;
+  };
   /** Told of anything that escaped an operation and was not a ClaraError: a bug. */
   onBug?(error: unknown): void;
 }
@@ -163,6 +173,7 @@ export function createApp(options: AppOptions): Hono {
         ...(simulation !== undefined && { simulation }),
         ...(options.account !== undefined && { account: options.account(caller) }),
         ...(options.home !== undefined && { workspace: options.home.name }),
+        ...(options.projects !== undefined && { projects: true }),
       },
     });
   });
@@ -184,6 +195,45 @@ export function createApp(options: AppOptions): Hono {
     }
     return c.json({ ok: true, value: await options.home.read(caller) });
   });
+
+  const noProjects = (c: Context) =>
+    c.json(
+      {
+        ok: false,
+        error: {
+          code: 'NOT_AVAILABLE',
+          message: 'This board knows of no other project.',
+          hint: 'Run `clara projects --open` on your machine to see every project there.',
+        },
+      },
+      404,
+    );
+
+  api.get('/projects', async (c) => {
+    if (options.projects === undefined) return noProjects(c);
+    const caller = await options.caller(c.req.raw);
+    return c.json({ ok: true, value: await options.projects.list(caller) });
+  });
+
+  api.post('/projects/open', async (c) => {
+    if (options.projects === undefined) return noProjects(c);
+    if (!isJson(c.req.header('content-type'))) return refuse(c, 'NOT_JSON');
+    const text = await readBody(c.req.raw);
+    if (text === undefined) return refuse(c, 'TOO_LARGE');
+    let input: unknown;
+    try {
+      input = JSON.parse(text);
+    } catch {
+      return refuse(c, 'BAD_JSON');
+    }
+    const board = (input as { board?: unknown } | null)?.board;
+    if (typeof board !== 'string' || board === '') {
+      throw fail('INVALID_INPUT', 'Say which project to open.', 'Send `{"board": <its folder>}`.');
+    }
+    const caller = await options.caller(c.req.raw);
+    return c.json({ ok: true, value: await options.projects.open(caller, board) });
+  });
+  api.all('/projects/open', (c) => refuse(c, 'WRONG_METHOD'));
 
   api.post(
     '/ops/:name',

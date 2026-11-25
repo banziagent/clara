@@ -52,6 +52,7 @@ export function testServer(
     openChat?: AppOptions['openChat'];
     pull?: AppOptions['pull'];
     home?: AppOptions['home'];
+    projects?: AppOptions['projects'];
   } = {},
 ): TestServer {
   const bugs: unknown[] = [];
@@ -68,6 +69,7 @@ export function testServer(
     ...(options.openChat === undefined ? {} : { openChat: options.openChat }),
     ...(options.pull === undefined ? {} : { pull: options.pull }),
     ...(options.home === undefined ? {} : { home: options.home }),
+    ...(options.projects === undefined ? {} : { projects: options.projects }),
   });
   const request: TestServer['request'] = async (path, init = {}) => {
     const method = init.method ?? 'GET';
