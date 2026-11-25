@@ -22,10 +22,12 @@ import {
   PLUGIN_AGENT,
   PLUGIN_DIR,
   PLUGIN_NAME,
+  PLUGIN_REPOSITORY,
   PLUGIN_ROOT,
   personSkills,
   pluginFiles,
   repositoryUrl,
+  SKILLS_DIR,
 } from '../../../mcp/channels.js';
 import { PROMPTS } from '../../../mcp/prompts.js';
 import { guideMarkdown, RESOURCES } from '../../../mcp/resources.js';
@@ -82,6 +84,7 @@ describe('the working agreement in every channel', () => {
     ['the guide resource, clara://guide', guideMarkdown()],
     ['the main skill as generated', skill(MAIN_SKILL)],
     ['the main skill as committed', read(`${PLUGIN_DIR}/skills/${MAIN_SKILL}/SKILL.md`)],
+    ['the main skill for skills.sh', read(`${SKILLS_DIR}/${MAIN_SKILL}/SKILL.md`)],
     ['the AGENTS.md block', agentsBlock()],
   ];
 
@@ -225,6 +228,49 @@ describe('the plugin', () => {
     expect(read(`${PLUGIN_DIR}/${HOOK_SCRIPT}`)).toContain('export function hasBoard');
     // The script gives up on Clara before Claude Code gives up on the script.
     expect(LIMIT_MS).toBeLessThan(HOOK_TIMEOUT_SECONDS * 1000);
+  });
+
+  it('keeps the same main skill for skills.sh, beside the plugin and alone', () => {
+    for (const sibling of mainSkillFiles(queries)) {
+      expect(file(`${SKILLS_DIR}/${MAIN_SKILL}/${sibling.path}`), sibling.path).toBe(
+        file(`${PLUGIN_DIR}/skills/${MAIN_SKILL}/${sibling.path}`),
+      );
+    }
+    // Only the main skill: the four a person starts need the plugin's `/clara:` prefix.
+    expect(files.filter((f) => f.path.startsWith(`${SKILLS_DIR}/`))).toHaveLength(
+      mainSkillFiles(queries).length,
+    );
+  });
+
+  it('tells an agent without the plugin how to install Clara and add its server', () => {
+    const text = skill(MAIN_SKILL);
+    expect(text).toContain(`npm install -g ${pkg.name}`);
+    expect(text).toContain(`npx -y ${pkg.name} <command>`);
+    expect(text).toContain(`claude mcp add clara -- npx -y ${pkg.name} mcp --as ${PLUGIN_AGENT}`);
+    expect(text).toContain(`/plugin marketplace add ${PLUGIN_REPOSITORY}`);
+    expect(text).toContain(`/plugin install ${PLUGIN_NAME}@${PLUGIN_NAME}`);
+    // The marketplace named is this repository, as package.json gives it.
+    expect(`https://github.com/${PLUGIN_REPOSITORY}`).toBe(repositoryUrl(pkg.repository.url));
+    // Installing waits for the person's yes.
+    expect(text).toContain('Install nothing they did not agree to.');
+  });
+
+  it('gives every agent the planning flow and the brain’s conventions', () => {
+    for (const text of [guideMarkdown(), skill(MAIN_SKILL)]) {
+      expect(text).toContain('## Planning the work');
+      expect(text).toContain('## The second brain');
+      for (const folder of [
+        'phases/',
+        'people/',
+        'conversations/',
+        'docs/decisions/',
+        'playbooks/',
+      ])
+        expect(text).toContain(`\`${folder}\``);
+      expect(text).toContain('`refine: true`');
+      expect(text).toContain('`clara start <id>`');
+      expect(text).toContain('`.gitignore` only when the person asks');
+    }
   });
 
   it('writes the web address of the repository from the form npm keeps', () => {

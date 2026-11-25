@@ -70,6 +70,9 @@ export const MAIN_SKILL = 'clara';
 const MAIN_DESCRIPTION =
   "Work this repository's tickets on its Clara board, the .clara folder: find ready work, claim it, read what it needs, checkpoint, block with a question, and hand it in for review, with the clara_* tools. Use it whenever the repository has a .clara folder, or someone mentions tickets, the board, a sprint, a standup, a review, or a ticket id such as GEN-12.";
 
+/** Where the plugin's marketplace is, as Claude Code's `/plugin marketplace add` takes it. */
+export const PLUGIN_REPOSITORY = 'sherwinvishesh/Clara';
+
 /** The note a skill folder `clara setup` writes carries in place of the one above. */
 export const SETUP_NOTE =
   '<!-- Written by `clara setup`, which rewrites this folder each time it runs, so a change made here is lost. -->';
@@ -82,9 +85,13 @@ function mainSkill(packageName: string, note: string): string {
     '',
     guideMarkdown(),
     '',
-    '## When the tools are missing',
+    '## Setting up',
     '',
-    `The \`clara_*\` tools come from Clara's MCP server, \`${packageName} mcp\`. If they are not there, say so to the person rather than editing \`.clara\` yourself. Every tool has a command that does the same in the repository: \`npx -y ${packageName} help\` lists them.`,
+    `Clara is the npm package \`${packageName}\`, and needs Node 22 or later. Check with \`clara --version\`; if that fails, ask the person whether to install it with \`npm install -g ${packageName}\`, or run each command as \`npx -y ${packageName} <command>\` instead. Install nothing they did not agree to.`,
+    '',
+    `The \`clara_*\` tools come from Clara's MCP server. When they are missing, add it for this repository with \`claude mcp add clara -- npx -y ${packageName} mcp --as ${PLUGIN_AGENT}\` and ask the person to restart the session, or ask them to install the plugin, which brings the server, this skill and the \`/clara:\` commands: \`/plugin marketplace add ${PLUGIN_REPOSITORY}\` then \`/plugin install ${PLUGIN_NAME}@${PLUGIN_NAME}\`. Until the tools are there, use the commands, never edit \`.clara\` by hand: \`clara help\` lists them, and each tool has one that does the same.`,
+    '',
+    'With no `.clara` folder yet, `clara init` makes the board, `clara brain init` lays down the home note, the status note and a note per person, and `clara serve --open` opens it in the browser.',
     '',
     '## More',
     '',
@@ -273,8 +280,16 @@ export function pluginFiles(pkg: PackageFacts, queries: string): ChannelFile[] {
       path: `${skills}/${skill.name}/SKILL.md`,
       content: personSkill(skill),
     })),
+    // The same skill where `npx skills add` looks first, for an agent without the plugin.
+    ...mainSkillFiles(queries, pkg.name).map((file) => ({
+      path: `${SKILLS_DIR}/${MAIN_SKILL}/${file.path}`,
+      content: file.content,
+    })),
   ];
 }
+
+/** Where the main skill is kept for skills.sh, whose installer looks in `skills/` first. */
+export const SKILLS_DIR = 'skills';
 
 /** Where Claude Code has put the plugin, as it writes it in the plugin's own files. */
 // biome-ignore lint/suspicious/noTemplateCurlyInString: Claude Code expands it, not JavaScript.
