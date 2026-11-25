@@ -107,6 +107,7 @@ Agents
   work                  Let agents work every ready ticket, several at once, in dependency order
   runs [ticket]         List the agent runs on this machine, newest first
   chats [ticket]        List the Claude Code chats on this machine
+  prs                   Show what GitHub says of the tickets' pull requests
   top                   Watch the agent runs on this machine as they go
   logs <run>            Show what an agent did in a run, and follow it with -f
   stop <run>            Stop a run going on this machine, from any terminal

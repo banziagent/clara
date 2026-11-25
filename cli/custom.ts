@@ -1031,6 +1031,11 @@ const chats: Custom = async (context, input) => {
   return runChats(context, input);
 };
 
+const prs: Custom = async (context) => {
+  const { runPrs } = await import('./prs.js');
+  return runPrs(context);
+};
+
 const top: Custom = async (context) => {
   const { runTop } = await import('./top.js');
   return runTop(context);
@@ -1405,6 +1410,7 @@ export const CUSTOM: Record<string, Custom> = {
   work,
   runs,
   chats,
+  prs,
   top,
   logs,
   stop,

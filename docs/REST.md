@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. A [hosted board](HOSTED.md) adds `account`: `{ "repo", "signedIn" }`. |
-| `POST /api/ops/<name>` | Runs one of the 75 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 76 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 | `GET /api/attachments/<id>/<name>` | An attachment's bytes, such as `/api/attachments/GEN-12/shot.png`: `Content-Type` is the type read from the bytes (PNG, JPEG, GIF or WebP), with `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. A name that is not an attachment's is `400`, and a file that is missing or not one of those images is `404`. |
 
@@ -113,6 +113,7 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`run.list`](#runlist) | List the agent runs on this machine | yes |
 | [`run.get`](#runget) | Show what an agent did in a run | yes |
 | [`session.list`](#sessionlist) | List the Claude Code chats on this machine | yes |
+| [`pr.list`](#prlist) | List the tickets' pull requests | yes |
 | [`ticket.link`](#ticketlink) | Link two tickets |  |
 | [`ticket.unlink`](#ticketunlink) | Remove a link between two tickets |  |
 | [`ticket.rank`](#ticketrank) | Reorder a ticket |  |
@@ -546,6 +547,14 @@ It takes an empty object, `{}`.
 | `ticket` | string, up to 40 characters |  | Only the chats on this ticket. |
 | `live` | true or false |  | Only the chats open now. |
 | `limit` | whole number from 1 to 500 |  | At most this many chats. |
+
+### pr.list
+
+**List the tickets' pull requests.** What GitHub said about the pull request of each ticket that names one, as this machine last asked it: open, merged or closed, its address, and whether its checks pass. `clara serve` asks about tickets in progress and in review about once a minute, and `clara sync` each time it runs; both use GitHub's own `gh`. Kept in .clara/.local, so a board with no local folder, as in the hosted app, has none.
+
+`POST /api/ops/pr.list`. Reads only.
+
+It takes an empty object, `{}`.
 
 ### ticket.link
 

@@ -5,6 +5,7 @@
  * is pushed without `--push`. Git's hooks run as usual, with `CLARA_SYNCING` set, so Clara's own
  * hooks know the commit and the pull are sync's and do not start another.
  */
+import { checkPullRequests } from '../library/conductor/pr-watch.js';
 import { fail } from '../library/errors.js';
 import { type GitRan, gitSaid, runGit } from '../library/git/exec.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
@@ -212,6 +213,24 @@ export async function runSync(
   const before = dryRun ? undefined : await afterPull?.();
   const op = findOperation('sync.apply') as AnyOperation;
   const synced = (await context.call<Synced>(op, dryRun ? { dry_run: true } : {})).value;
+
+  // What GitHub says of the tickets' pull requests, and a merged one approves its ticket
+  // (D-162). Not from the git hooks, which never pull: asking GitHub would slow each commit.
+  if (!dryRun && input.pull !== false) {
+    const checked = await checkPullRequests({
+      root,
+      session: context.session(),
+      actor: await context.person(),
+      env: context.io.env,
+      ...(context.io.gh !== undefined && { gh: context.io.gh() }),
+    });
+    const merged = checked.approved;
+    if (merged.length > 0) {
+      notes.push(
+        `Approved ${merged.join(', ')}: ${merged.length === 1 ? 'its pull request was' : 'their pull requests were'} merged on GitHub.`,
+      );
+    }
+  }
 
   let committed: string | null = null;
   if (!dryRun && own && input.commit !== false) {

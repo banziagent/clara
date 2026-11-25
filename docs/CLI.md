@@ -20,7 +20,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`split`](#clara-split), [`estimate`](#clara-estimate), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`scan`](#clara-scan), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject), [`routine list`](#clara-routine-list), [`routine run`](#clara-routine-run)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
-- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`ask`](#clara-ask), [`do`](#clara-do), [`start`](#clara-start), [`chat-hook`](#clara-chat-hook), [`work`](#clara-work), [`runs`](#clara-runs), [`chats`](#clara-chats), [`top`](#clara-top), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
+- **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`ask`](#clara-ask), [`do`](#clara-do), [`start`](#clara-start), [`chat-hook`](#clara-chat-hook), [`work`](#clara-work), [`runs`](#clara-runs), [`chats`](#clara-chats), [`prs`](#clara-prs), [`top`](#clara-top), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
 - **Git:** [`sync`](#clara-sync), [`hooks install`](#clara-hooks-install), [`hooks remove`](#clara-hooks-remove), [`badge`](#clara-badge), [`export`](#clara-export), [`github setup`](#clara-github-setup), [`github action`](#clara-github-action)
 - **Numbers:** [`stats`](#clara-stats), [`forecast`](#clara-forecast), [`scorecard`](#clara-scorecard)
 
@@ -1882,6 +1882,23 @@ clara chats 12 --json
 
 Runs `session.list`.
 
+### clara prs
+
+Show what GitHub says of the tickets' pull requests.
+
+```
+clara prs
+```
+
+Lists the pull request of each ticket that names one, as GitHub's own gh last described it on this machine: open, merged or closed, whether its checks pass, and its address. `clara sync` asks about the tickets in progress and in review each time it pulls, and `clara serve` about once a minute while it runs; a ticket in review whose pull request is merged is approved then, unless `review.merged_pr_approves` is off. Kept in .clara/.local, which is never committed.
+
+```sh
+clara prs
+clara prs --json
+```
+
+Runs `pr.list`.
+
 ### clara top
 
 Watch the agent runs on this machine as they go.
@@ -2006,7 +2023,7 @@ Let the board follow the repository: link commits, close what merged.
 clara sync [flags]
 ```
 
-Pulls when this branch tracks a remote one, only ever fast-forwarding, and carries the board's waiting changes across the pull when nothing outside .clara has changes; a person's own work is never stashed. Then links each commit and branch that names a ticket to it, and moves a ticket to done when a commit whose message says `closes APP-12`, `fixes APP-12` or `resolves APP-12` is on the base branch, credited to who merged it: the committer of the commit that brought it onto the base branch, or its author when GitHub's website made that commit. A commit message names a ticket as the board writes its id; a branch name may hold it in any case. A commit made before its ticket existed is not linked to it, nor does it close it. Then commits the changes in .clara, and only those, with a message that says what changed, and pushes with --push. Each commit, branch and closing commit is recorded once, so sync can run any number of times, and a ticket reopened by hand is not closed again by the same commit, nor by a revert of it, since a revert closes nothing. In a linked worktree it records on the main checkout's board and leaves committing it to that checkout.
+Pulls when this branch tracks a remote one, only ever fast-forwarding, and carries the board's waiting changes across the pull when nothing outside .clara has changes; a person's own work is never stashed. Then links each commit and branch that names a ticket to it, and moves a ticket to done when a commit whose message says `closes APP-12`, `fixes APP-12` or `resolves APP-12` is on the base branch, credited to who merged it: the committer of the commit that brought it onto the base branch, or its author when GitHub's website made that commit. A commit message names a ticket as the board writes its id; a branch name may hold it in any case. A commit made before its ticket existed is not linked to it, nor does it close it. Then, unless --no-pull is given, asks GitHub's own gh about the pull request of each ticket in progress or in review, and approves a ticket in review whose pull request was merged, unless `review.merged_pr_approves` is off. Then commits the changes in .clara, and only those, with a message that says what changed, and pushes with --push. Each commit, branch and closing commit is recorded once, so sync can run any number of times, and a ticket reopened by hand is not closed again by the same commit, nor by a revert of it, since a revert closes nothing. In a linked worktree it records on the main checkout's board and leaves committing it to that checkout.
 
 | Flag | What it does |
 | --- | --- |

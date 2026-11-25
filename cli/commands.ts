@@ -1180,6 +1180,15 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara chats', 'clara chats --live', 'clara chats 12 --json'],
   },
   {
+    name: 'prs',
+    group: 'Agents',
+    summary: "Show what GitHub says of the tickets' pull requests",
+    description:
+      "Lists the pull request of each ticket that names one, as GitHub's own gh last described it on this machine: open, merged or closed, whether its checks pass, and its address. `clara sync` asks about the tickets in progress and in review each time it pulls, and `clara serve` about once a minute while it runs; a ticket in review whose pull request is merged is approved then, unless `review.merged_pr_approves` is off. Kept in .clara/.local, which is never committed.",
+    uses: ['pr.list'],
+    examples: ['clara prs', 'clara prs --json'],
+  },
+  {
     name: 'top',
     group: 'Agents',
     summary: 'Watch the agent runs on this machine as they go',
@@ -1272,7 +1281,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Git',
     summary: 'Let the board follow the repository: link commits, close what merged',
     description:
-      "Pulls when this branch tracks a remote one, only ever fast-forwarding, and carries the board's waiting changes across the pull when nothing outside .clara has changes; a person's own work is never stashed. Then links each commit and branch that names a ticket to it, and moves a ticket to done when a commit whose message says `closes APP-12`, `fixes APP-12` or `resolves APP-12` is on the base branch, credited to who merged it: the committer of the commit that brought it onto the base branch, or its author when GitHub's website made that commit. A commit message names a ticket as the board writes its id; a branch name may hold it in any case. A commit made before its ticket existed is not linked to it, nor does it close it. Then commits the changes in .clara, and only those, with a message that says what changed, and pushes with --push. Each commit, branch and closing commit is recorded once, so sync can run any number of times, and a ticket reopened by hand is not closed again by the same commit, nor by a revert of it, since a revert closes nothing. In a linked worktree it records on the main checkout's board and leaves committing it to that checkout.",
+      "Pulls when this branch tracks a remote one, only ever fast-forwarding, and carries the board's waiting changes across the pull when nothing outside .clara has changes; a person's own work is never stashed. Then links each commit and branch that names a ticket to it, and moves a ticket to done when a commit whose message says `closes APP-12`, `fixes APP-12` or `resolves APP-12` is on the base branch, credited to who merged it: the committer of the commit that brought it onto the base branch, or its author when GitHub's website made that commit. A commit message names a ticket as the board writes its id; a branch name may hold it in any case. A commit made before its ticket existed is not linked to it, nor does it close it. Then, unless --no-pull is given, asks GitHub's own gh about the pull request of each ticket in progress or in review, and approves a ticket in review whose pull request was merged, unless `review.merged_pr_approves` is off. Then commits the changes in .clara, and only those, with a message that says what changed, and pushes with --push. Each commit, branch and closing commit is recorded once, so sync can run any number of times, and a ticket reopened by hand is not closed again by the same commit, nor by a revert of it, since a revert closes nothing. In a linked worktree it records on the main checkout's board and leaves committing it to that checkout.",
     uses: ['sync.apply'],
     flags: [
       {

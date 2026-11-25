@@ -18,6 +18,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { landingApprover } from '../library/conductor/approve.js';
+import { watchPullRequests } from '../library/conductor/pr-watch.js';
 import type { Env } from '../library/env.js';
 import { fail } from '../library/errors.js';
 import { isAgentActor } from '../library/model/ids.js';
@@ -132,6 +133,19 @@ export async function runServe(context: Context, input: Record<string, unknown>)
         `clara serve hit a bug, and carried on: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
       ),
   });
+  // While it serves, it asks GitHub about the tickets' pull requests, and a merged one approves
+  // its ticket (D-162). A machine without gh simply learns nothing.
+  const prs = watchPullRequests({
+    root: context.place.root,
+    session,
+    actor,
+    env: context.io.env,
+    ...(context.io.gh !== undefined && { gh: context.io.gh() }),
+    onError: (error) =>
+      context.io.stderr(
+        `clara serve could not check the pull requests, and carries on: ${error instanceof Error ? error.message : String(error)}\n`,
+      ),
+  });
   let opener: ReturnType<typeof writeOpener> | undefined;
   try {
     if (forAgent) {
@@ -182,6 +196,7 @@ export async function runServe(context: Context, input: Record<string, unknown>)
     }
     await until();
   } finally {
+    prs.stop();
     opener?.remove();
     await running.close();
   }
