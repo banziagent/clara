@@ -1,0 +1,291 @@
+/**
+ * The project's second brain (D-165): every note in `.clara`, from tickets to people, phases
+ * and conversations, drawn as one graph with the project at its centre, the same notes as a
+ * file tree beside it, and the note picked open on the other side to read or edit.
+ *
+ * The note open is in the address (`#/brain?note=people/ada.md`), so a link opens it. The
+ * graph of what each ticket waits for stays a tab away, under Dependencies.
+ *
+ * Refresh brings in what the team pushed, fast-forward only; a board that cannot pull says how
+ * to do it from the terminal instead.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
+import type { CallError } from '../../client/types.js';
+import { Button, EmptyState } from '../../components/ui.js';
+import { ViewTabs } from '../../components/view-tabs.js';
+import { RefreshIcon, SearchIcon } from '../../icons.js';
+import { plural } from '../../lib/format.js';
+import { canChange, useClara } from '../../state/context.js';
+import { formatRoute } from '../../state/router.js';
+import { isRefusal } from '../../state/store.js';
+import { GraphCanvas } from './canvas.js';
+import {
+  type BrainMap,
+  CENTRE,
+  foldersAbove,
+  GROUPS,
+  type GraphNode,
+  type Group,
+  graphOf,
+  groupOf,
+  matches,
+  newNotePath,
+  treeOf,
+  wikiTargets,
+} from './facts.js';
+import { NotePane } from './note.js';
+import { FileTree } from './tree.js';
+
+export function BrainView() {
+  const clara = useClara();
+  const { store, router } = clara;
+  const version = store.board.value?.version ?? '';
+  const chosen = router.route.value.params.note;
+  const [map, setMap] = useState<BrainMap | CallError>();
+  const [again, setAgain] = useState(0);
+  const [filter, setFilter] = useState('');
+  const [hidden, setHidden] = useState<ReadonlySet<Group>>(new Set());
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [pulling, setPulling] = useState(false);
+  // On a narrow screen the tree folds away behind a button.
+  const [treeShown, setTreeShown] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void store.read<BrainMap>('brain.map', {}).then((answer) => {
+      if (live) setMap(answer);
+    });
+    return () => {
+      live = false;
+    };
+  }, [store, version, again]);
+
+  // The folders above the note open in the tree, so the note shows where it sits.
+  useEffect(() => {
+    if (chosen === undefined) return;
+    setOpen((was) => {
+      const above = foldersAbove(chosen).filter((folder) => !was.has(folder));
+      return above.length === 0 ? was : new Set([...was, ...above]);
+    });
+  }, [chosen]);
+
+  const value = map === undefined || isRefusal(map) ? undefined : map;
+  const shown = useMemo(() => {
+    if (hidden.size === 0) return undefined;
+    const groups = new Set<Group>([...GROUPS.map((entry) => entry.group), 'ghost']);
+    for (const group of hidden) groups.delete(group);
+    return groups;
+  }, [hidden]);
+  const graph = useMemo(
+    () => (value === undefined ? undefined : graphOf(value, shown)),
+    [value, shown],
+  );
+  const tree = useMemo(() => (value === undefined ? [] : treeOf(value.notes)), [value]);
+  const kept = useMemo(() => {
+    if (value === undefined || filter.trim() === '') return undefined;
+    return new Set(value.notes.filter((note) => matches(note, filter)).map((note) => note.path));
+  }, [value, filter]);
+  const wikilink = useMemo(
+    () => wikiTargets(value === undefined ? [] : value.notes.map((note) => note.path)),
+    [value],
+  );
+  const counts = useMemo(() => {
+    const tally = new Map<Group, number>();
+    for (const note of value?.notes ?? []) {
+      const group = groupOf(note.kind);
+      tally.set(group, (tally.get(group) ?? 0) + 1);
+    }
+    return tally;
+  }, [value]);
+
+  const openNote = useCallback(
+    (path: string | undefined) =>
+      router.go({ view: 'brain', params: path === undefined ? {} : { note: path } }),
+    [router],
+  );
+
+  const onOpen = useCallback(
+    (node: GraphNode) => {
+      if (node.id === CENTRE) {
+        const home = value?.notes.find((note) => note.kind === 'home' || note.kind === 'brief');
+        openNote(home?.path);
+      } else openNote(node.path ?? newNotePath(node.label));
+    },
+    [value, openNote],
+  );
+
+  const toggleFolder = (path: string) =>
+    setOpen((was) => {
+      const next = new Set(was);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+
+  const toggleGroup = (group: Group) =>
+    setHidden((was) => {
+      const next = new Set(was);
+      if (next.has(group)) next.delete(group);
+      else next.add(group);
+      return next;
+    });
+
+  const pull = async () => {
+    if (pulling) return;
+    setPulling(true);
+    const result = await store.act<{ pulled: boolean; note: string }>(
+      'brain.pull',
+      {},
+      { quiet: true },
+    );
+    setPulling(false);
+    if (isRefusal(result)) {
+      store.notify({ tone: 'error', message: result.message, hint: result.hint });
+      return;
+    }
+    store.notify({ tone: 'info', message: result.value.note });
+    if (result.value.pulled) setAgain((count) => count + 1);
+  };
+
+  const tabs = (
+    <ViewTabs
+      label="Look at the project as"
+      tabs={[
+        { href: formatRoute({ view: 'brain', params: {} }), title: 'Graph', here: true },
+        { href: formatRoute({ view: 'graph', params: {} }), title: 'Dependencies', here: false },
+      ]}
+    />
+  );
+
+  if (map === undefined) return <div class="brain" aria-busy="true" />;
+  if (isRefusal(map) || value === undefined || graph === undefined) {
+    const refusal = isRefusal(map) ? map : undefined;
+    return (
+      <div class="brain brain-alone">
+        <div class="brain-bar">{tabs}</div>
+        <EmptyState
+          title={refusal?.message ?? 'The brain could not be read.'}
+          action={<Button onClick={() => setAgain((count) => count + 1)}>Try again</Button>}
+        >
+          {refusal?.hint}
+        </EmptyState>
+      </div>
+    );
+  }
+
+  const notes = value.notes.length;
+  const changes = canChange(clara);
+  const label = `The second brain of ${value.project.name}: ${plural(notes, 'note')} and ${plural(graph.edges.length, 'link')}. Every note is in the list of notes.`;
+
+  return (
+    <div
+      class={[
+        'brain',
+        chosen === undefined ? '' : 'brain-with-note',
+        treeShown ? 'brain-tree-shown' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <div class="brain-bar">
+        {tabs}
+        <Button
+          size="sm"
+          class="brain-tree-toggle"
+          aria-expanded={treeShown}
+          onClick={() => setTreeShown((was) => !was)}
+        >
+          Notes
+        </Button>
+        <label class="brain-search">
+          <SearchIcon class="brain-search-icon" />
+          <span class="visually-hidden">Find notes</span>
+          <input
+            type="search"
+            class="brain-search-input"
+            placeholder="Find notes"
+            value={filter}
+            onInput={(event) => setFilter((event.currentTarget as HTMLInputElement).value)}
+          />
+        </label>
+        <span class="brain-count">
+          {kept === undefined ? plural(notes, 'note') : `${kept.size} of ${plural(notes, 'note')}`}
+        </span>
+        {changes ? (
+          <Button
+            size="sm"
+            icon={<RefreshIcon class={pulling ? 'brain-spin' : undefined} />}
+            disabled={pulling}
+            onClick={() => void pull()}
+            title="Bring in what the team pushed, fast-forward only"
+          >
+            Refresh
+          </Button>
+        ) : null}
+      </div>
+      {notes === 0 ? (
+        <EmptyState title="The brain has no notes yet.">
+          Run <code>npx clara brain init</code> in the project to make its folders and first notes.
+        </EmptyState>
+      ) : (
+        <div class="brain-body">
+          <FileTree
+            entries={tree}
+            open={open}
+            selected={chosen}
+            filter={filter}
+            onToggle={toggleFolder}
+            onPick={() => setTreeShown(false)}
+          />
+          <div class="brain-stage">
+            <GraphCanvas
+              graph={graph}
+              selected={chosen}
+              kept={kept}
+              label={label}
+              onOpen={onOpen}
+            />
+            <ul class="brain-legend" aria-label="Kinds of note">
+              {GROUPS.filter((entry) => (counts.get(entry.group) ?? 0) > 0).map((entry) => (
+                <li key={entry.group}>
+                  <button
+                    type="button"
+                    class="brain-legend-item"
+                    title={entry.about}
+                    aria-pressed={!hidden.has(entry.group)}
+                    onClick={() => toggleGroup(entry.group)}
+                  >
+                    <span class={`brain-dot brain-group-${entry.group}`} aria-hidden="true" />
+                    {entry.label}
+                    <span class="brain-legend-count">{counts.get(entry.group)}</span>
+                  </button>
+                </li>
+              ))}
+              {graph.nodes.some((node) => node.group === 'ghost') || hidden.has('ghost') ? (
+                <li>
+                  <button
+                    type="button"
+                    class="brain-legend-item"
+                    aria-pressed={!hidden.has('ghost')}
+                    onClick={() => toggleGroup('ghost')}
+                  >
+                    <span class="brain-dot brain-group-ghost" aria-hidden="true" />
+                    Not written yet
+                  </button>
+                </li>
+              ) : null}
+            </ul>
+          </div>
+          {chosen === undefined ? null : (
+            <NotePane
+              path={chosen}
+              wikilink={wikilink}
+              onSaved={() => setAgain((count) => count + 1)}
+              onClose={() => openNote(undefined)}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

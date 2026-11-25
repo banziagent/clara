@@ -6393,6 +6393,680 @@ a.plan-ref,
   }
 }
 
+/* ---- The second brain (D-165) ---------------------------------------------------------- */
+
+/*
+ * Three panes: the notes as a file tree, the graph, and the note open. The graph takes what
+ * is left; on a narrow screen the tree folds behind a button and the note covers the graph.
+ */
+.brain {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.brain-alone {
+  padding: var(--clara-space-4) var(--clara-space-6);
+  gap: var(--clara-space-6);
+}
+
+.brain-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--clara-space-3);
+  padding: var(--clara-space-3) var(--clara-space-6);
+  border-bottom: 1px solid var(--clara-border);
+}
+
+.brain-tree-toggle {
+  display: none;
+}
+
+.brain-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  color: var(--clara-text-3);
+}
+
+.brain-search-icon {
+  position: absolute;
+  left: var(--clara-space-2);
+  pointer-events: none;
+}
+
+.brain-search-input {
+  width: calc(var(--clara-brain-tree) - var(--clara-space-8));
+  height: var(--clara-space-8);
+  padding: 0 var(--clara-space-2) 0 var(--clara-space-8);
+  font: var(--clara-text-md);
+  color: var(--clara-text);
+  background: var(--clara-surface);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+}
+
+.brain-search-input:focus-visible {
+  outline: var(--clara-ring) solid var(--clara-focus);
+  outline-offset: 1px;
+}
+
+.brain-count {
+  font: var(--clara-text-sm);
+  color: var(--clara-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.brain-body {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: var(--clara-brain-tree) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.brain-with-note .brain-body {
+  grid-template-columns: var(--clara-brain-tree) minmax(0, 1fr) var(--clara-brain-note);
+}
+
+/* The tree, as an editor's side bar. */
+.brain-tree {
+  overflow: auto;
+  padding: var(--clara-space-2) 0 var(--clara-space-8);
+  background: var(--clara-sunken);
+  border-right: 1px solid var(--clara-border);
+}
+
+.brain-tree-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.brain-tree-row {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-1);
+  width: 100%;
+  min-height: var(--clara-space-6);
+  padding: 0 var(--clara-space-3) 0
+    calc(var(--clara-space-3) + var(--brain-depth, 0) * var(--clara-space-3));
+  font: var(--clara-text-md);
+  color: var(--clara-text-2);
+  text-align: left;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  border-left: var(--clara-bar) solid transparent;
+  cursor: pointer;
+}
+
+.brain-tree-row:hover {
+  color: var(--clara-text);
+  background: var(--clara-surface);
+}
+
+.brain-tree-row:focus-visible {
+  outline: var(--clara-ring) solid var(--clara-focus);
+  outline-offset: calc(var(--clara-ring) * -1);
+}
+
+.brain-tree-folder {
+  color: var(--clara-text);
+}
+
+.brain-tree-note {
+  padding-left: calc(
+    var(--clara-space-3) +
+    var(--brain-depth, 0) *
+    var(--clara-space-3) +
+    var(--clara-space-4)
+  );
+}
+
+.brain-tree-here,
+.brain-tree-here:hover {
+  color: var(--clara-text);
+  background: var(--clara-surface);
+  border-left-color: var(--clara-ink);
+}
+
+.brain-tree-chevron {
+  flex: none;
+  color: var(--clara-text-3);
+}
+
+.brain-tree-icon {
+  flex: none;
+}
+
+.brain-tree-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brain-tree-count {
+  margin-left: auto;
+  font: var(--clara-text-xs);
+  color: var(--clara-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The graph. */
+.brain-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--clara-canvas);
+}
+
+.brain-graph {
+  position: absolute;
+  inset: 0;
+}
+
+.brain-canvas {
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  animation: brain-open var(--clara-motion-travel) var(--clara-ease-travel);
+}
+
+.brain-canvas:active {
+  cursor: grabbing;
+}
+
+@keyframes brain-open {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.brain-zoom {
+  position: absolute;
+  top: var(--clara-space-3);
+  right: var(--clara-space-3);
+  display: flex;
+  flex-direction: column;
+  background: var(--clara-surface);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  box-shadow: var(--clara-shadow-float);
+}
+
+.brain-zoom-button {
+  display: grid;
+  place-items: center;
+  width: var(--clara-space-8);
+  height: var(--clara-space-8);
+  color: var(--clara-text-2);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.brain-zoom-button + .brain-zoom-button {
+  border-top: 1px solid var(--clara-border);
+}
+
+.brain-zoom-button:hover {
+  color: var(--clara-text);
+  background: var(--clara-sunken);
+}
+
+.brain-zoom-button:focus-visible {
+  outline: var(--clara-ring) solid var(--clara-focus);
+  outline-offset: calc(var(--clara-ring) * -1);
+}
+
+.brain-legend {
+  position: absolute;
+  bottom: var(--clara-space-3);
+  left: var(--clara-space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clara-space-1);
+  max-width: calc(100% - var(--clara-space-6));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.brain-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--clara-space-2);
+  min-height: var(--clara-space-6);
+  padding: 0 var(--clara-space-2);
+  font: var(--clara-text-sm);
+  color: var(--clara-text-2);
+  background: var(--clara-surface);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-full);
+  cursor: pointer;
+  transition: opacity var(--clara-motion-fast) var(--clara-ease-fast);
+}
+
+.brain-legend-item[aria-pressed="false"] {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+.brain-legend-item:focus-visible {
+  outline: var(--clara-ring) solid var(--clara-focus);
+  outline-offset: 1px;
+}
+
+.brain-legend-count {
+  color: var(--clara-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* What kind of note each dot is: the same hue as its dot in the graph. */
+.brain-dot {
+  flex: none;
+  width: var(--clara-dot);
+  height: var(--clara-dot);
+  background: currentColor;
+  border-radius: var(--clara-radius-full);
+}
+
+.brain-group-tickets,
+.brain-kind-ticket {
+  color: var(--clara-agent-3);
+}
+
+.brain-group-planning,
+.brain-kind-sprint,
+.brain-kind-release,
+.brain-kind-phase {
+  color: var(--clara-agent-1);
+}
+
+.brain-group-people,
+.brain-kind-person,
+.brain-kind-agent {
+  color: var(--clara-agent-6);
+}
+
+.brain-group-knowledge,
+.brain-kind-brief,
+.brain-kind-doc,
+.brain-kind-decision,
+.brain-kind-playbook {
+  color: var(--clara-agent-4);
+}
+
+.brain-group-talk,
+.brain-kind-conversation,
+.brain-kind-daily {
+  color: var(--clara-agent-2);
+}
+
+.brain-group-other,
+.brain-kind-home,
+.brain-kind-repo,
+.brain-kind-note {
+  color: var(--clara-text-3);
+}
+
+.brain-group-ghost {
+  background: none;
+  border: 1px dashed var(--clara-text-3);
+}
+
+/* The note open. */
+.brain-note {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--clara-surface);
+  border-left: 1px solid var(--clara-border);
+  animation: brain-note-in var(--clara-motion-base) var(--clara-ease-base);
+}
+
+@keyframes brain-note-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--clara-space-4));
+  }
+}
+
+.brain-note-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-2);
+  min-height: var(--clara-header);
+  padding: 0 var(--clara-space-3) 0 var(--clara-space-5);
+  border-bottom: 1px solid var(--clara-border);
+}
+
+.brain-note-path {
+  flex: 1;
+  overflow: hidden;
+  font: var(--clara-text-sm);
+  font-family: var(--clara-font-mono);
+  color: var(--clara-text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brain-note-body {
+  flex: 1;
+  overflow: auto;
+  padding: var(--clara-space-5) var(--clara-space-5) var(--clara-space-12);
+}
+
+.brain-note-title {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-2);
+  margin: 0 0 var(--clara-space-4);
+  font: var(--clara-text-xl);
+  color: var(--clara-text);
+  overflow-wrap: anywhere;
+}
+
+.brain-props {
+  display: grid;
+  gap: var(--clara-space-1);
+  margin: 0 0 var(--clara-space-5);
+  padding: var(--clara-space-3);
+  background: var(--clara-sunken);
+  border-radius: var(--clara-radius-md);
+}
+
+.brain-prop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--clara-space-3);
+  font: var(--clara-text-sm);
+}
+
+.brain-prop dt {
+  color: var(--clara-text-3);
+}
+
+.brain-prop dd {
+  margin: 0;
+  color: var(--clara-text);
+  overflow-wrap: anywhere;
+}
+
+.brain-prose {
+  max-width: var(--clara-measure);
+}
+
+.brain-prose .wikilink {
+  color: var(--clara-agent-4);
+  text-decoration: none;
+  border-bottom: 1px solid currentColor;
+}
+
+.brain-prose .wikilink:hover {
+  color: var(--clara-text);
+}
+
+.brain-prose .wikilink-ghost {
+  color: var(--clara-text-3);
+  border-bottom-style: dashed;
+}
+
+.brain-links {
+  margin-top: var(--clara-space-8);
+}
+
+.brain-links-title {
+  margin: 0 0 var(--clara-space-2);
+  font: var(--clara-text-xs);
+  color: var(--clara-text-2);
+}
+
+.brain-links-count {
+  color: var(--clara-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.brain-links-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--clara-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.brain-links-row {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-2);
+  padding: var(--clara-space-1) var(--clara-space-2);
+  color: var(--clara-text);
+  text-decoration: none;
+  border-radius: var(--clara-radius-sm);
+}
+
+.brain-links-row:hover {
+  background: var(--clara-sunken);
+}
+
+.brain-links-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: var(--clara-text-md);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brain-links-path {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+  overflow: hidden;
+  font: var(--clara-text-xs);
+  color: var(--clara-text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brain-note-hint {
+  margin-top: var(--clara-space-6);
+  font: var(--clara-text-sm);
+  color: var(--clara-text-3);
+}
+
+/* Editing: Code and Preview, as a code host shows a file. */
+.brain-edit {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.brain-edit-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--clara-space-3);
+  padding: var(--clara-space-2) var(--clara-space-5) 0;
+  background: var(--clara-sunken);
+  border-bottom: 1px solid var(--clara-border);
+}
+
+.brain-tabs {
+  display: flex;
+  gap: var(--clara-space-1);
+}
+
+.brain-tab {
+  min-height: var(--clara-space-8);
+  margin-bottom: -1px;
+  padding: 0 var(--clara-space-4);
+  font: var(--clara-text-md);
+  color: var(--clara-text-2);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--clara-radius-md) var(--clara-radius-md) 0 0;
+  cursor: pointer;
+}
+
+.brain-tab:hover {
+  color: var(--clara-text);
+}
+
+.brain-tab-here {
+  color: var(--clara-text);
+  background: var(--clara-surface);
+  border-color: var(--clara-border);
+  border-bottom-color: var(--clara-surface);
+}
+
+.brain-tab:focus-visible {
+  outline: var(--clara-ring) solid var(--clara-focus);
+  outline-offset: calc(var(--clara-ring) * -1);
+}
+
+.brain-edit-state {
+  margin-left: auto;
+  padding-bottom: var(--clara-space-2);
+  font: var(--clara-text-sm);
+  color: var(--clara-text-3);
+}
+
+.brain-edit-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.brain-code {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  padding: var(--clara-space-4) var(--clara-space-5);
+  font: var(--clara-text-md);
+  font-family: var(--clara-font-mono);
+  color: var(--clara-text);
+  background: var(--clara-surface);
+  border: 0;
+  resize: none;
+  tab-size: 2;
+}
+
+.brain-code:focus-visible {
+  outline: var(--clara-ring) solid var(--clara-focus);
+  outline-offset: calc(var(--clara-ring) * -1);
+}
+
+.brain-edit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--clara-space-2);
+  padding: var(--clara-space-3) var(--clara-space-5);
+  border-top: 1px solid var(--clara-border);
+}
+
+.brain-edit-key {
+  margin-right: auto;
+  font: var(--clara-text-sm);
+  color: var(--clara-text-3);
+}
+
+.brain-spin {
+  animation: brain-spin 0.8s linear infinite;
+}
+
+@keyframes brain-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (max-width: 1023px) {
+  .brain-bar {
+    padding: var(--clara-space-3) var(--clara-space-4);
+  }
+
+  .brain-tree-toggle {
+    display: inline-flex;
+  }
+
+  .brain-body,
+  .brain-with-note .brain-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .brain-tree {
+    display: none;
+  }
+
+  .brain-tree-shown .brain-tree {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 2;
+    display: block;
+    width: min(var(--clara-brain-tree), 85vw);
+    box-shadow: var(--clara-shadow-float);
+  }
+
+  .brain-note {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-left: 0;
+  }
+
+  .brain-search {
+    margin-left: 0;
+    flex: 1 1 auto;
+  }
+
+  .brain-search-input {
+    width: 100%;
+  }
+}
+
+/* A finger's brain: the zoom, the legend, the search and each row of the tree reach 40 by 40,
+   and the search's text is large enough that a phone does not zoom in on it. */
+@media (pointer: coarse) {
+  .brain-zoom-button {
+    width: var(--clara-touch);
+    height: var(--clara-touch);
+  }
+
+  .brain-legend-item {
+    min-height: var(--clara-touch);
+    padding: 0 var(--clara-space-3);
+  }
+
+  .brain-search-input {
+    height: var(--clara-touch);
+    font: var(--clara-text-touch);
+  }
+
+  .brain-tree-row {
+    min-height: var(--clara-touch);
+  }
+
+  .brain-tab {
+    min-height: var(--clara-touch);
+  }
+
+  .brain-code {
+    font: var(--clara-text-touch);
+    font-family: var(--clara-font-mono);
+  }
+}
+
 /* ---- Reduced motion -------------------------------------------------------------------- */
 
 /*
@@ -6406,7 +7080,10 @@ a.plan-ref,
   .card-live-dot,
   .graph-going-dot,
   .graph-node-dot,
-  .connection-connecting .connection-dot {
+  .connection-connecting .connection-dot,
+  .brain-canvas,
+  .brain-note,
+  .brain-spin {
     animation: none;
   }
 
@@ -6415,7 +7092,8 @@ a.plan-ref,
   .card,
   .column,
   .graph-node,
-  .graph-edge {
+  .graph-edge,
+  .brain-legend-item {
     transition: none;
   }
 }

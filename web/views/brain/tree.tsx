@@ -1,0 +1,88 @@
+/**
+ * The vault as a file tree, as an editor's side bar shows a project (D-165): folders that open
+ * and close, each with how many notes it holds, and every note a link. It is the keyboard's way
+ * to every note the graph draws, so each folder is a button and each note a link in a list.
+ */
+import { ChevronDownIcon, ChevronRightIcon, FolderIcon, NoteIcon } from '../../icons.js';
+import { type MapNote, matches, noteHref, type TreeEntry } from './facts.js';
+
+function count(entry: TreeEntry, filter: string): number {
+  if (entry.note !== undefined) return matches(entry.note, filter) ? 1 : 0;
+  return entry.children.reduce((sum, child) => sum + count(child, filter), 0);
+}
+
+export interface FileTreeProps {
+  entries: TreeEntry[];
+  open: ReadonlySet<string>;
+  selected: string | undefined;
+  filter: string;
+  onToggle(path: string): void;
+  onPick(note: MapNote, event: MouseEvent): void;
+}
+
+function Entries({ entries, depth, ...props }: FileTreeProps & { depth: number }) {
+  const filtering = props.filter.trim() !== '';
+  return (
+    <ul class="brain-tree-list">
+      {entries.map((entry) => {
+        const indent = { '--brain-depth': String(depth) };
+        if (entry.note !== undefined) {
+          if (!matches(entry.note, props.filter)) return null;
+          const here = entry.path === props.selected;
+          const note = entry.note;
+          return (
+            <li key={entry.path}>
+              <a
+                class={
+                  here
+                    ? 'brain-tree-row brain-tree-note brain-tree-here'
+                    : 'brain-tree-row brain-tree-note'
+                }
+                style={indent}
+                href={noteHref(entry.path)}
+                aria-current={here ? 'page' : undefined}
+                title={note.title === entry.name ? entry.path : `${note.title} (${entry.path})`}
+                onClick={(event) => props.onPick(note, event)}
+              >
+                <NoteIcon class={`brain-tree-icon brain-kind-${note.kind}`} />
+                <span class="brain-tree-name">{entry.name}</span>
+              </a>
+            </li>
+          );
+        }
+        const holds = count(entry, props.filter);
+        if (filtering && holds === 0) return null;
+        const expanded = filtering || props.open.has(entry.path);
+        return (
+          <li key={entry.path}>
+            <button
+              type="button"
+              class="brain-tree-row brain-tree-folder"
+              style={indent}
+              aria-expanded={expanded}
+              onClick={() => props.onToggle(entry.path)}
+            >
+              {expanded ? (
+                <ChevronDownIcon class="brain-tree-chevron" />
+              ) : (
+                <ChevronRightIcon class="brain-tree-chevron" />
+              )}
+              <FolderIcon class="brain-tree-icon" />
+              <span class="brain-tree-name">{entry.name}</span>
+              <span class="brain-tree-count">{holds}</span>
+            </button>
+            {expanded ? <Entries {...props} entries={entry.children} depth={depth + 1} /> : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function FileTree(props: FileTreeProps) {
+  return (
+    <nav class="brain-tree" aria-label="Notes">
+      <Entries {...props} depth={0} />
+    </nav>
+  );
+}

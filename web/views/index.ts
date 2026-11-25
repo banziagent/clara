@@ -8,6 +8,7 @@ import {
   ActivityIcon,
   BacklogIcon,
   BoardIcon,
+  BrainIcon,
   DocsIcon,
   GraphIcon,
   HomeIcon,
@@ -41,6 +42,8 @@ const ActivityView = lazy(() => import('./activity/activity.js').then((m) => m.A
 const ProjectView = lazy(() => import('./project/project.js').then((m) => m.ProjectView));
 const IdeaView = lazy(() => import('./idea/idea.js').then((m) => m.IdeaView));
 const PlanView = lazy(() => import('./plan/plan-page.js').then((m) => m.PlanView));
+/** Fetched the first time it is shown: the graph of every note, the tree and the editor. */
+const BrainView = lazy(() => import('./brain/brain.js').then((m) => m.BrainView));
 const SettingsView = lazy(() => import('./settings/settings.js').then((m) => m.SettingsView));
 
 /**
@@ -110,6 +113,14 @@ export const BUILT_VIEWS: readonly ViewEntry[] = [
     title: 'Project',
     icon: IdeaIcon,
     component: ProjectView,
+    filter: false,
+    listed: true,
+  },
+  {
+    name: 'brain',
+    title: 'Brain',
+    icon: BrainIcon,
+    component: BrainView,
     filter: false,
     listed: true,
   },

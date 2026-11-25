@@ -151,6 +151,58 @@ export const PlusIcon: Icon = (p) => (
   </Svg>
 );
 
+export const MinusIcon: Icon = (p) => (
+  <Svg {...p}>
+    <path d="M3 8h10" />
+  </Svg>
+);
+
+/** Fit to the frame: four corners. */
+export const FitIcon: Icon = (p) => (
+  <Svg {...p}>
+    <path d="M2.75 5.75v-3h3M10.25 2.75h3v3M13.25 10.25v3h-3M5.75 13.25h-3v-3" />
+  </Svg>
+);
+
+/** The second brain: notes joined by lines. */
+export const BrainIcon: Icon = (p) => (
+  <Svg {...p}>
+    <circle cx="8" cy="8" r="1.75" />
+    <circle cx="3.25" cy="4" r="1.25" />
+    <circle cx="12.75" cy="3.75" r="1.25" />
+    <circle cx="4" cy="12.5" r="1.25" />
+    <circle cx="12.5" cy="12" r="1.25" />
+    <path d="M4.25 4.85 6.6 7M11.8 4.6 9.3 7M5 11.7l1.75-2.5M11.5 11.2 9.4 9.1" />
+  </Svg>
+);
+
+export const FolderIcon: Icon = (p) => (
+  <Svg {...p}>
+    <path d="M1.75 4.25a1 1 0 0 1 1-1h3.5l1.5 1.5h5.5a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-10.5a1 1 0 0 1-1-1Z" />
+  </Svg>
+);
+
+export const NoteIcon: Icon = (p) => (
+  <Svg {...p}>
+    <path d="M3.75 2.75a1 1 0 0 1 1-1h4.5l3 3v8.5a1 1 0 0 1-1 1h-6.5a1 1 0 0 1-1-1Z" />
+    <path d="M9.25 1.75v3h3" />
+  </Svg>
+);
+
+export const EditIcon: Icon = (p) => (
+  <Svg {...p}>
+    <path d="M10.5 2.75 13.25 5.5 6 12.75l-3.5.75.75-3.5Z" />
+    <path d="M9 4.25 11.75 7" />
+  </Svg>
+);
+
+export const RefreshIcon: Icon = (p) => (
+  <Svg {...p}>
+    <path d="M13.25 8a5.25 5.25 0 1 1-1.54-3.71" />
+    <path d="M13.25 2.5v3h-3" />
+  </Svg>
+);
+
 export const CloseIcon: Icon = (p) => (
   <Svg {...p}>
     <path d="m4 4 8 8M12 4l-8 8" />
