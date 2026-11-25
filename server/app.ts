@@ -14,7 +14,7 @@ import { type Context, Hono } from 'hono';
 import type { ApproveAnswer } from '../library/conductor/approve.js';
 import { isClaraError } from '../library/errors.js';
 import { attachmentAdd, readAttachment } from '../library/ops/attachments.js';
-import type { Session } from '../library/ops/engine.js';
+import type { Result, Session } from '../library/ops/engine.js';
 import { execute } from '../library/ops/engine.js';
 import { findOperation } from '../library/ops/registry.js';
 import { VERSION } from '../library/version.js';
@@ -71,6 +71,11 @@ export interface AppOptions {
    * hosted app, runs nothing, and leaves it out to approve only.
    */
   approve?(caller: Caller, input: unknown): Promise<ApproveAnswer>;
+  /**
+   * Opens a chat on a ticket in a terminal on this machine, in place of the plain operation,
+   * which only gives the command (D-159). `clara serve` gives one on macOS; nothing else does.
+   */
+  openChat?(caller: Caller, input: unknown): Promise<Result<unknown>>;
   /**
    * In workspace mode, the workspace's name and every project in it, for `GET /api/home` and
    * the web app's Home view (D13, 2). Left out, the route answers that there is no workspace.
@@ -201,7 +206,9 @@ export function createApp(options: AppOptions): Hono {
       const result =
         operation.name === 'ticket.approve' && options.approve !== undefined
           ? await options.approve(caller, input)
-          : await execute(operation, caller.session, caller.actor, input);
+          : operation.name === 'session.open' && options.openChat !== undefined
+            ? await options.openChat(caller, input)
+            : await execute(operation, caller.session, caller.actor, input);
       return c.json({
         ok: true,
         value: result.value,

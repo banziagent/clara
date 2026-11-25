@@ -123,12 +123,16 @@ describe('the operations registry', () => {
   it('finds an operation by name, and lists what each door offers', () => {
     expect(findOperation('ticket.claim')?.title).toBe('Claim a ticket');
     expect(findOperation('ticket.delete')).toBeUndefined();
-    // Every operation but the seven the library keeps to itself, and run.ask, which only an
-    // agent's CLI calls, inside a run (D-107).
+    // Every operation but the seven the library keeps to itself, run.ask, which only an
+    // agent's CLI calls, inside a run (D-107), and session.open, which only the board's Start
+    // button asks for (D-159).
     const sdk = operationsFor('sdk');
-    expect(sdk).toHaveLength(OPERATIONS.length - 8);
+    expect(sdk).toHaveLength(OPERATIONS.length - 9);
     expect(OPERATIONS.filter((op) => op.doors.join() === 'mcp').map((op) => op.name)).toEqual([
       'run.ask',
+    ]);
+    expect(OPERATIONS.filter((op) => op.doors.join() === 'rest').map((op) => op.name)).toEqual([
+      'session.open',
     ]);
     expect(operationsFor('mcp').map((operation) => operation.name)).not.toContain('config.set');
   });

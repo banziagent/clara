@@ -239,7 +239,7 @@ describe('what the source can reach (D15)', () => {
     expect(loaders).toEqual([]);
   });
 
-  it('starts programs from thirteen places only, each for a reason a person chose', () => {
+  it('starts programs from sixteen places only, each for a reason a person chose', () => {
     // git answers questions about the checkout (repo.ts), and makes and removes the worktrees
     // runs work in, under CLARA_HOME, through one runner (exec.ts); the editor is VISUAL or EDITOR; the browser
     // opens only on `clara serve --open`; checks are the board's own commands, run only once
@@ -251,9 +251,14 @@ describe('what the source can reach (D15)', () => {
     // `taskkill` stops a process Clara started, with everything it started (process.ts). And
     // `clara demo`, which a person runs, makes its own repository in a temporary folder
     // (demo.ts), where its scripted agent commits and talks to Clara's own MCP server, the one
-    // the run's adapter names (demo-agent.ts).
+    // the run's adapter names (demo-agent.ts). `clara start` in a terminal opens Claude Code
+    // there, for the person sitting at it (chat.ts, D-158); a pull request's state is asked of,
+    // and an approved one merged with, the person's own `gh` (gh.ts, D-162); and the board's
+    // Start button has Terminal run that same `clara start`, with checked words only
+    // (terminal.ts, D-159).
     const starters = source().filter((path) => /['"]node:child_process['"]/.test(text(path)));
     expect(starters.sort()).toEqual([
+      join('cli', 'chat.ts'),
       join('cli', 'custom.ts'),
       join('cli', 'demo-agent.ts'),
       join('cli', 'run.ts'),
@@ -261,10 +266,12 @@ describe('what the source can reach (D15)', () => {
       join('library', 'conductor', 'call.ts'),
       join('library', 'conductor', 'demo.ts'),
       join('library', 'conductor', 'gates.ts'),
+      join('library', 'conductor', 'gh.ts'),
       join('library', 'conductor', 'land.ts'),
       join('library', 'conductor', 'probe.ts'),
       join('library', 'conductor', 'process.ts'),
       join('library', 'conductor', 'route.ts'),
+      join('library', 'conductor', 'terminal.ts'),
       join('library', 'git', 'exec.ts'),
       join('library', 'git', 'repo.ts'),
     ]);

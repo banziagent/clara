@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { landingApprover } from '../library/conductor/approve.js';
 import { watchPullRequests } from '../library/conductor/pr-watch.js';
+import { terminalOpener } from '../library/conductor/terminal.js';
 import type { Env } from '../library/env.js';
 import { fail } from '../library/errors.js';
 import { isAgentActor } from '../library/model/ids.js';
@@ -126,6 +127,14 @@ export async function runServe(context: Context, input: Record<string, unknown>)
       home: claraHome(context.io.env),
       env: context.io.env,
       ...(context.io.gh !== undefined && { gh: context.io.gh() }),
+    }),
+    // The board's Start button opens the chat in a terminal here, on macOS (D-159).
+    ...(context.io.self !== undefined && {
+      openChat: terminalOpener({
+        root: context.place.root,
+        self: context.io.self(),
+        ...(context.io.env.TERM_PROGRAM !== undefined && { terminal: context.io.env.TERM_PROGRAM }),
+      }),
     }),
     ...(await workspaceHomeOf(context, actor, session.env)),
     onBug: (error) =>

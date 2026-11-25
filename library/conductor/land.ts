@@ -18,13 +18,14 @@ import { fail, isClaraError } from '../errors.js';
 import { hasRemote, mergeBranch, mergeConflicts, pushBranch } from '../git/branch.js';
 import { currentBranch, uncommittedFiles } from '../git/repo.js';
 import { baseCommit, branchExists, branchTip, commitsAhead, worktreeAt } from '../git/worktree.js';
-import { mergePullRequest, type PullRequestState, readPullRequest } from '../github/pr.js';
+import type { PullRequestState } from '../github/pr.js';
 import { BRANCH } from '../model/values.js';
 import { type TicketReview, ticketReview } from '../ops/context.js';
 import { execute, type Session } from '../ops/engine.js';
 import { loadBoard } from '../ops/load.js';
 import { ticketUpdate } from '../ops/tickets.js';
 import { ticketComment } from '../ops/workflow.js';
+import { mergePullRequest, readPullRequest } from './gh.js';
 import { redact } from './redact.js';
 import { closeWorktree, isRunBranch, worktreeFolder } from './worktree.js';
 

@@ -49,6 +49,7 @@ export function testServer(
     assets?: Assets;
     simulation?: string;
     approve?: AppOptions['approve'];
+    openChat?: AppOptions['openChat'];
     home?: AppOptions['home'];
   } = {},
 ): TestServer {
@@ -63,6 +64,7 @@ export function testServer(
     ...(options.assets === undefined ? {} : { assets: options.assets }),
     ...(options.simulation === undefined ? {} : { simulation: options.simulation }),
     ...(options.approve === undefined ? {} : { approve: options.approve }),
+    ...(options.openChat === undefined ? {} : { openChat: options.openChat }),
     ...(options.home === undefined ? {} : { home: options.home }),
   });
   const request: TestServer['request'] = async (path, init = {}) => {

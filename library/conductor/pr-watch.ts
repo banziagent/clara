@@ -9,16 +9,11 @@
  * person's sign-in, so Clara holds no token.
  */
 import { isClaraError } from '../errors.js';
-import {
-  type GhProgram,
-  type KnownPullRequest,
-  knownPullRequests,
-  readPullRequest,
-  saveKnownPullRequests,
-} from '../github/pr.js';
+import { type KnownPullRequest, knownPullRequests, saveKnownPullRequests } from '../github/pr.js';
 import { execute, type Session } from '../ops/engine.js';
 import { loadBoard } from '../ops/load.js';
 import { ticketMerged } from '../ops/prs.js';
+import { type GhProgram, readPullRequest } from './gh.js';
 
 /** How often `clara serve` asks: GitHub's limits allow far more, and a minute is soon enough. */
 export const PR_WATCH_MS = 60 * 1000;

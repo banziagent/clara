@@ -6,7 +6,7 @@ import { activityInbox, activityList, activityUndo } from './activity.js';
 import { runAnswer, runAsk } from './asks.js';
 import { attachmentAdd } from './attachments.js';
 import { boardGet } from './board.js';
-import { sessionBegin, sessionEnd, sessionList } from './chats.js';
+import { sessionBegin, sessionEnd, sessionList, sessionOpen } from './chats.js';
 import { ideaGet, ideaUpdate, ticketChanges, ticketContext, ticketReview } from './context.js';
 import type { Door, Operation } from './define.js';
 import { doctorCheck, doctorFix } from './doctor.js';
@@ -125,6 +125,7 @@ export const OPERATIONS: readonly AnyOperation[] = [
   runList,
   runGet,
   sessionList,
+  sessionOpen,
   sessionBegin,
   sessionEnd,
   prList,

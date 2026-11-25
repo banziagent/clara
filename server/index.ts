@@ -36,6 +36,8 @@ export interface StartOptions {
   simulation?: string;
   /** Approves in place of the plain operation, landing the work (AppOptions.approve). */
   approve?: AppOptions['approve'];
+  /** Opens a chat in a terminal in place of the plain operation (AppOptions.openChat). */
+  openChat?: AppOptions['openChat'];
   /** In workspace mode, every project of the workspace (AppOptions.home). */
   home?: AppOptions['home'];
   onBug?(error: unknown): void;
@@ -66,6 +68,7 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     ...(options.assets === undefined ? {} : { assets: options.assets }),
     ...(options.simulation === undefined ? {} : { simulation: options.simulation }),
     ...(options.approve === undefined ? {} : { approve: options.approve }),
+    ...(options.openChat === undefined ? {} : { openChat: options.openChat }),
     ...(options.home === undefined ? {} : { home: options.home }),
     ...(options.onBug === undefined ? {} : { onBug: options.onBug }),
   });

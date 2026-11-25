@@ -182,3 +182,64 @@ export const sessionEnd = defineOperation({
     return { chat: ended };
   },
 });
+
+/**
+ * The command that opens a chat on a ticket, as a person types it. Every word comes from a
+ * checked id, model or effort: nothing a ticket's text says reaches it.
+ */
+export function startCommand(id: string, model?: string, effort?: string): string {
+  return [
+    'npx clara start',
+    id,
+    ...(model === undefined ? [] : ['--model', model]),
+    ...(effort === undefined ? [] : ['--effort', effort]),
+  ].join(' ');
+}
+
+export const sessionOpen = defineOperation({
+  name: 'session.open',
+  title: 'Open a chat on a ticket in a terminal',
+  description:
+    "Opens a terminal on the machine serving the board and runs `clara start` there for the ticket, with the model and effort given or the ticket's own (D-159). Only `clara serve` on macOS opens one; elsewhere, and on the hosted and static boards, the answer gives the command to run instead. The chat itself runs in that terminal, and is stopped there.",
+  input: z.strictObject({
+    id: idIn,
+    model: modelSchema.optional(),
+    effort: effortSchema.optional(),
+  }),
+  output: z.strictObject({
+    id: z.string(),
+    /** The model and effort the chat opens with: the ones asked for, or the ticket's own. */
+    model: modelSchema.optional(),
+    effort: effortSchema.optional(),
+    /** The command a person runs in the project to open the same chat. */
+    command: z.string(),
+    /** True when a terminal was opened on the machine serving the board. */
+    opened: z.boolean(),
+    /** The terminal that was opened, or why none was. */
+    note: z.string().optional(),
+  }),
+  callers: ['person'],
+  doors: ['rest'],
+  readOnly: true,
+  async run(tx, input) {
+    const ticket = tx.ticket(input.id);
+    if (ticket.status === 'done') {
+      throw fail(
+        'CLAIM_STATUS',
+        `${ticket.id} is done; there is nothing to open a chat on.`,
+        `Reopen it first with \`clara move ${ticket.id} todo\`.`,
+        { ticket: ticket.id },
+      );
+    }
+    const model = input.model ?? ticket.model;
+    const effort = input.effort ?? ticket.effort;
+    return {
+      id: ticket.id,
+      ...(model !== undefined && { model }),
+      ...(effort !== undefined && { effort }),
+      command: startCommand(ticket.id, model, effort),
+      opened: false,
+      note: 'This board cannot open a terminal. Run the command in the project instead.',
+    };
+  },
+});
