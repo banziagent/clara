@@ -28,6 +28,11 @@ export interface TerminalOptions {
   root: string;
   /** This machine's own Clara. */
   self: Program;
+  /**
+   * The CLARA_HOME serve runs with, when one is set: a new terminal does not inherit serve's
+   * environment, and the chat must keep its trust and worktrees where serve does.
+   */
+  home?: string;
   /** Default: this machine's. */
   platform?: NodeJS.Platform;
   /** Which terminal serve runs in, from TERM_PROGRAM: iTerm opens in iTerm. */
@@ -78,8 +83,14 @@ function spawnAndWait(command: string, args: readonly string[]): Promise<number>
 }
 
 /** The words of `clara start` for a checked ticket, model and effort, in this machine's Clara. */
-export function startLine(self: Program, id: string, model?: string, effort?: string): string {
-  return [
+export function startLine(
+  self: Program,
+  id: string,
+  model?: string,
+  effort?: string,
+  home?: string,
+): string {
+  const words = [
     self.command,
     ...self.args,
     'start',
@@ -89,6 +100,7 @@ export function startLine(self: Program, id: string, model?: string, effort?: st
   ]
     .map(shellQuote)
     .join(' ');
+  return home === undefined ? words : `CLARA_HOME=${shellQuote(home)} ${words}`;
 }
 
 /** The opener `clara serve` gives its server for `session.open`. */
@@ -111,7 +123,7 @@ export function terminalOpener(options: TerminalOptions) {
       };
     }
     const { id, model, effort } = result.value;
-    const line = startLine(options.self, id, model, effort);
+    const line = startLine(options.self, id, model, effort, options.home);
     const iterm = options.terminal === 'iTerm.app';
     const script = (iterm ? ITERM : TERMINAL).flatMap((part) => ['-e', part]);
     const code = await spawn('osascript', [...script, options.root, line]);

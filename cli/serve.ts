@@ -133,6 +133,7 @@ export async function runServe(context: Context, input: Record<string, unknown>)
       openChat: terminalOpener({
         root: context.place.root,
         self: context.io.self(),
+        ...(context.io.env.CLARA_HOME !== undefined && { home: context.io.env.CLARA_HOME }),
         ...(context.io.env.TERM_PROGRAM !== undefined && { terminal: context.io.env.TERM_PROGRAM }),
       }),
     }),

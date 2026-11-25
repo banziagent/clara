@@ -123,6 +123,22 @@ describe('opening a chat in a terminal', () => {
     expect(script.join('\n')).not.toContain('APP-1');
   });
 
+  it('keeps the CLARA_HOME serve runs with, which a new terminal would not inherit', async () => {
+    const r = await landingRepo();
+    const fake = recorder();
+    const open = terminalOpener({
+      root: r.root,
+      self: SELF,
+      home: "/tmp/a home's/clara",
+      platform: 'darwin',
+      spawn: fake.spawn,
+    });
+    await open({ session: r.session, actor: BY }, { id: 'APP-1' });
+    expect(fake.calls[0]?.args.at(-1)).toBe(
+      "CLARA_HOME='/tmp/a home'\\''s/clara' /usr/local/bin/node /opt/clara/dist/cli/main.js start APP-1",
+    );
+  });
+
   it('opens iTerm when serve runs in iTerm', async () => {
     const r = await landingRepo();
     const fake = recorder();
