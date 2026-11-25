@@ -75,6 +75,51 @@ function upstream(root: string): string | undefined {
   return ran.ok && name !== '' ? name : undefined;
 }
 
+/**
+ * Pulls the checkout from the branch it tracks, fast-forward only (D12). The board's own waiting
+ * changes are carried across; a person's work outside the board is never stashed, and git
+ * refuses the pull when that work is in its way. `clara sync` and the board's Refresh share it.
+ */
+export function fastForward(
+  root: string,
+  board: string,
+  from: string,
+  env: Record<string, string> = {},
+): void {
+  // The board's changes from earlier commands wait uncommitted, and the pulled commits may
+  // change the same files: git stashes them, pulls and puts them back, merging the activity log
+  // line by line.
+  const carry = workOutside(root, board) ? [] : ['--autostash'];
+  const ran = git(root, ['pull', '--ff-only', ...carry, '--quiet'], NETWORK_MS, env);
+  if (!ran.ok) {
+    throw fail(
+      'GIT_ERROR',
+      `Pulling from ${from} failed: ${gitSaid(ran)}`,
+      'Clara only ever fast-forwards. When this branch and its upstream have both moved, merge or rebase as you usually do, then run `clara sync` again; `--no-pull` syncs what is here.',
+    );
+  }
+  const clashes = conflicted(root);
+  if (clashes.length > 0) {
+    throw fail(
+      'GIT_ERROR',
+      `Pulled from ${from}, but the board's waiting changes and the pulled ones both changed ${clashes.slice(0, 5).join(', ')}.`,
+      "Git kept the board's changes in its stash and marked the conflicts in those files. Settle each one, `git add` it, run `git stash drop`, then `clara sync` again.",
+    );
+  }
+}
+
+/** Pulls for the board's Refresh button: what `clara sync` pulls, and nothing else. */
+export function boardPuller(root: string, board = '.clara') {
+  return (): { pulled: boolean; from?: string; note: string } => {
+    const from = upstream(root);
+    if (from === undefined) {
+      return { pulled: false, note: 'Nothing to pull: this branch tracks no remote branch.' };
+    }
+    fastForward(root, board, from);
+    return { pulled: true, from, note: `Pulled from ${from}.` };
+  };
+}
+
 /** One line per ticket, as the commit message's body and the terminal show it. */
 function ticketLine(ticket: Synced['tickets'][number]): string {
   const parts: string[] = [];
@@ -184,27 +229,7 @@ export async function runSync(
     if (from === undefined) {
       notes.push(p.dim('Nothing to pull: this branch tracks no remote branch.'));
     } else {
-      // The board's changes from earlier commands wait uncommitted, and the pulled commits may
-      // change the same files: git stashes them, pulls and puts them back, merging the
-      // activity log line by line. With work of the person's outside the board, nothing is
-      // stashed, and git refuses the pull itself if that work is in its way.
-      const carry = workOutside(root, board) ? [] : ['--autostash'];
-      const ran = git(root, ['pull', '--ff-only', ...carry, '--quiet'], NETWORK_MS, remote);
-      if (!ran.ok) {
-        throw fail(
-          'GIT_ERROR',
-          `Pulling from ${from} failed: ${gitSaid(ran)}`,
-          'Sync only ever fast-forwards. When this branch and its upstream have both moved, merge or rebase as you usually do, then run `clara sync` again; `--no-pull` syncs what is here.',
-        );
-      }
-      const clashes = conflicted(root);
-      if (clashes.length > 0) {
-        throw fail(
-          'GIT_ERROR',
-          `Pulled from ${from}, but the board's waiting changes and the pulled ones both changed ${clashes.slice(0, 5).join(', ')}.`,
-          "Git kept the board's changes in its stash and marked the conflicts in those files. Settle each one, `git add` it, run `git stash drop`, then `clara sync` again.",
-        );
-      }
+      fastForward(root, board, from, remote);
       pulled = from;
       notes.push(`Pulled from ${from}.`);
     }

@@ -221,7 +221,7 @@ export { activityInbox, activityList, activityUndo } from './ops/activity.js';
 export { runAnswer, runAsk } from './ops/asks.js';
 export { attachmentAdd } from './ops/attachments.js';
 export { boardGet, type Card, cardOf } from './ops/board.js';
-export { brainInit, brainMap, brainRead, brainSearch, brainWrite } from './ops/brain.js';
+export { brainInit, brainMap, brainPull, brainRead, brainSearch, brainWrite } from './ops/brain.js';
 export { sessionBegin, sessionEnd, sessionList, sessionOpen } from './ops/chats.js';
 export type { ContextPack } from './ops/context.js';
 export {

@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. A [hosted board](HOSTED.md) adds `account`: `{ "repo", "signedIn" }`. |
-| `POST /api/ops/<name>` | Runs one of the 82 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 83 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 | `GET /api/attachments/<id>/<name>` | An attachment's bytes, such as `/api/attachments/GEN-12/shot.png`: `Content-Type` is the type read from the bytes (PNG, JPEG, GIF or WebP), with `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. A name that is not an attachment's is `400`, and a file that is missing or not one of those images is `404`. |
 
@@ -147,6 +147,7 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`brain.search`](#brainsearch) | Search the second brain | yes |
 | [`brain.write`](#brainwrite) | Write a note |  |
 | [`brain.init`](#braininit) | Start the second brain |  |
+| [`brain.pull`](#brainpull) | Bring in the team’s changes | yes |
 | [`plan.propose`](#planpropose) | Propose a plan |  |
 | [`plan.list`](#planlist) | List plans | yes |
 | [`plan.show`](#planshow) | Show a plan | yes |
@@ -919,6 +920,14 @@ It takes an empty object, `{}`.
 **Start the second brain.** Lays down the first notes of the second brain, only where nothing is yet: Home, the map of the project; docs/status.md; and a note for each person the board names. Running it again changes nothing that is there.
 
 `POST /api/ops/brain.init`. Changes the board.
+
+It takes an empty object, `{}`.
+
+### brain.pull
+
+**Bring in the team’s changes.** Pulls the repository the board is in, fast-forward only, so the notes and tickets others pushed show here (D-165). Only `clara serve` pulls; elsewhere, and on the hosted and static boards, the answer says to run `clara sync` instead.
+
+`POST /api/ops/brain.pull`. Reads only. Only a person may call it, as the local server does.
 
 It takes an empty object, `{}`.
 

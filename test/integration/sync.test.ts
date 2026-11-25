@@ -4,10 +4,16 @@
  * teammate's work pulled and the board pushed; and what it refuses, says and leaves alone.
  */
 import { execFileSync } from 'node:child_process';
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { boardPuller } from '../../cli/sync.js';
+import { systemEnv } from '../../library/env.js';
+import { brainPull } from '../../library/ops/brain.js';
+import { execute, type Session } from '../../library/ops/engine.js';
+import { diskLocalStore, diskStorage } from '../../library/storage/fs.js';
 import { type CliSession, cliSession } from '../helpers/cli.js';
+import { testServer } from '../helpers/server.js';
 import { tempDir } from '../helpers/tmp.js';
 
 interface Person {
@@ -495,5 +501,55 @@ describe('clara sync', { timeout: 60_000 }, () => {
     const result = await s.clara(['sync'], { env });
     expect(result.code).not.toBe(0);
     expect(result.err).toContain('this board is not in a git checkout Clara can read');
+  });
+});
+
+// The brain's Refresh on the board (D-165): the same fast-forward pull, and nothing else.
+describe('the board pulls the team’s changes', { timeout: 60_000 }, () => {
+  it('pulls a teammate’s note, and says when there is nothing to pull from', async () => {
+    const b = await board();
+    expect(boardPuller(b.s.dir)()).toEqual({
+      pulled: false,
+      note: 'Nothing to pull: this branch tracks no remote branch.',
+    });
+    const remote = join(b.home, 'origin.git');
+    gitAs(b.s.dir, ['init', '-q', '--bare', '-b', 'main', remote]);
+    gitAs(b.s.dir, ['remote', 'add', 'origin', remote]);
+    gitAs(b.s.dir, ['push', '-q', '-u', 'origin', 'main']);
+    const theirs = join(b.home, 'theirs');
+    cloneAs(remote, theirs, GRACE);
+    mkdirSync(join(theirs, '.clara', 'people'), { recursive: true });
+    writeFileSync(join(theirs, '.clara', 'people', 'grace.md'), '# Grace\n\nOwns [[APP-2]].\n');
+    gitAs(theirs, ['add', '-A']);
+    gitAs(theirs, ['commit', '-q', '-m', 'A note on Grace'], { author: GRACE, committer: GRACE });
+    gitAs(theirs, ['push', '-q', 'origin', 'main']);
+    // A comment waits uncommitted here, and is carried across the pull.
+    await b.s.ok(['comment', 'APP-1', 'Postmark is wired up'], { env: b.env });
+
+    expect(boardPuller(b.s.dir)()).toEqual({
+      pulled: true,
+      from: 'origin/main',
+      note: 'Pulled from origin/main.',
+    });
+    expect(b.s.file('people/grace.md')).toContain('Owns [[APP-2]]');
+    expect(b.events('commented')).toHaveLength(1);
+
+    // The server answers brain.pull with the puller, for a person only.
+    const pull = async (caller: { session: Session; actor: string }, input: unknown) => {
+      const checked = await execute(brainPull, caller.session, caller.actor, input);
+      return { ...checked, value: boardPuller(b.s.dir)() };
+    };
+    const dir = join(b.s.dir, '.clara');
+    const local = {
+      session: { storage: diskStorage(dir), local: diskLocalStore(dir), env: systemEnv() },
+    };
+    const served = await testServer(local, { pull }).op('brain.pull', {});
+    expect(served.status).toBe(200);
+    expect(served.body.value).toMatchObject({ pulled: true, from: 'origin/main' });
+    const agent = await testServer(local, { actor: 'agent:claude', pull }).op('brain.pull', {});
+    expect(agent.status).toBeGreaterThanOrEqual(400);
+    // Without a puller, as on the hosted board, the answer says what to run instead.
+    const plain = await testServer(local).op('brain.pull', {});
+    expect(plain.body.value).toMatchObject({ pulled: false });
   });
 });

@@ -24,8 +24,12 @@ import type { Env } from '../library/env.js';
 import { fail } from '../library/errors.js';
 import { isAgentActor } from '../library/model/ids.js';
 import { claraHome } from '../library/node/home.js';
+import { brainPull } from '../library/ops/brain.js';
+import { execute } from '../library/ops/engine.js';
 import { findWebBuild, loadAssets, startServer } from '../server/index.js';
 import type { Context } from './run.js';
+import { boardPuller } from './sync.js';
+import { boardCheckout } from './where.js';
 
 const PORT_LIMIT = 65_535;
 
@@ -110,6 +114,7 @@ export async function runServe(context: Context, input: Record<string, unknown>)
     );
   }
   const session = context.session();
+  const checkout = boardCheckout(context.place);
   const build = findWebBuild();
   if (build === undefined) {
     context.warn(
@@ -136,6 +141,14 @@ export async function runServe(context: Context, input: Record<string, unknown>)
         ...(context.io.env.CLARA_HOME !== undefined && { home: context.io.env.CLARA_HOME }),
         ...(context.io.env.TERM_PROGRAM !== undefined && { terminal: context.io.env.TERM_PROGRAM }),
       }),
+    }),
+    // The brain's Refresh pulls the team's changes, fast-forward only, as `clara sync` does
+    // (D-165). A board in no repository has nothing to pull, and the plain operation says so.
+    ...(checkout !== undefined && {
+      pull: async (caller: { session: typeof session; actor: string }, input: unknown) => {
+        const checked = await execute(brainPull, caller.session, caller.actor, input);
+        return { ...checked, value: boardPuller(checkout.root, checkout.board)() };
+      },
     }),
     ...(await workspaceHomeOf(context, actor, session.env)),
     onBug: (error) =>

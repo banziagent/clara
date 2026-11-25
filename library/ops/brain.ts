@@ -381,3 +381,28 @@ export const brainInit = defineOperation({
     return { written, kept };
   },
 });
+
+export const brainPull = defineOperation({
+  name: 'brain.pull',
+  title: 'Bring in the team’s changes',
+  description:
+    'Pulls the repository the board is in, fast-forward only, so the notes and tickets others pushed show here (D-165). Only `clara serve` pulls; elsewhere, and on the hosted and static boards, the answer says to run `clara sync` instead.',
+  input: z.strictObject({}),
+  output: z.object({
+    /** True when git pulled. */
+    pulled: z.boolean(),
+    /** The remote branch pulled from, such as `origin/main`. */
+    from: z.string().optional(),
+    /** What happened, in a sentence. */
+    note: z.string(),
+  }),
+  callers: ['person'],
+  doors: ['rest'],
+  readOnly: true,
+  async run() {
+    return {
+      pulled: false,
+      note: 'This board cannot pull. Run `clara sync` in the project to bring in the team’s changes.',
+    };
+  },
+});

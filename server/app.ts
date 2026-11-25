@@ -77,6 +77,11 @@ export interface AppOptions {
    */
   openChat?(caller: Caller, input: unknown): Promise<Result<unknown>>;
   /**
+   * Pulls the repository the board is in, in place of the plain operation, which only says how
+   * (D-165). `clara serve` gives one; the hosted and static boards do not.
+   */
+  pull?(caller: Caller, input: unknown): Promise<Result<unknown>>;
+  /**
    * In workspace mode, the workspace's name and every project in it, for `GET /api/home` and
    * the web app's Home view (D13, 2). Left out, the route answers that there is no workspace.
    */
@@ -208,7 +213,9 @@ export function createApp(options: AppOptions): Hono {
           ? await options.approve(caller, input)
           : operation.name === 'session.open' && options.openChat !== undefined
             ? await options.openChat(caller, input)
-            : await execute(operation, caller.session, caller.actor, input);
+            : operation.name === 'brain.pull' && options.pull !== undefined
+              ? await options.pull(caller, input)
+              : await execute(operation, caller.session, caller.actor, input);
       return c.json({
         ok: true,
         value: result.value,

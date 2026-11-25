@@ -73,6 +73,7 @@ boardImport
 boardScan
 brainInit
 brainMap
+brainPull
 brainRead
 brainSearch
 brainWrite
