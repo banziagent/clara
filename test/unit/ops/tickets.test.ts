@@ -762,3 +762,22 @@ describe('a ticket whose file cannot be read', () => {
     }
   });
 });
+
+describe('repositories (D-165)', () => {
+  it('keeps each repository once, clears them with an empty list, and refuses what is not one', async () => {
+    const board = testBoard();
+    const id = await board.create('Expire links', {
+      repos: ['acme/api', 'https://github.com/acme/web', 'acme/api'],
+    });
+    expect((await board.ticket(id)).repos).toEqual(['acme/api', 'https://github.com/acme/web']);
+    expect(board.storage.snapshot()[`tickets/${id}.md`]).toContain('repos:');
+
+    await board.run(ticketUpdate, PERSON, { id, repos: [] });
+    expect((await board.ticket(id)).repos).toBeUndefined();
+    expect(board.storage.snapshot()[`tickets/${id}.md`]).not.toContain('repos:');
+
+    for (const repos of [['http://acme.dev/api'], ['../api'], ['a b'], ['acme/api/extra']]) {
+      expect((await board.refuse(ticketUpdate, PERSON, { id, repos })).code).toBe('INVALID_INPUT');
+    }
+  });
+});
