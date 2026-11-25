@@ -12,6 +12,8 @@ const VIEWS = [
   ['backlog', 'Backlog'],
   ['sprint', 'Sprint'],
   ['graph', 'Graph'],
+  ['brain', 'Brain'],
+  ['brain?note=docs/conventions.md', 'Brain'],
   ['activity', 'Activity'],
   ['activity?at=2099-12-31', 'Activity'],
   ['project', 'Project'],

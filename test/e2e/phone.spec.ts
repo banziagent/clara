@@ -100,6 +100,7 @@ const VIEWS = [
   'backlog',
   'sprint',
   'graph',
+  'brain',
   'activity',
   'activity?at=2099-12-31',
   'idea',
