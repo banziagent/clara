@@ -383,7 +383,7 @@ const reviewShape = {
   mode: z.enum(REVIEW_MODES).default('human'),
   reviewer: agentNameSchema.nullable().default(null),
   /** A ticket in review whose pull request is merged on GitHub is approved (D-162). */
-  merged_pr_approves: z.boolean().default(true),
+  merged_pr_approves: z.boolean().optional(),
 };
 
 const conductorShape = {

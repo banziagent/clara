@@ -162,6 +162,7 @@ planPropose
 planSchema
 planShow
 planStore
+prList
 projectInit
 projectMigrate
 projectShow
@@ -193,6 +194,7 @@ serializeView
 sessionBegin
 sessionEnd
 sessionList
+sessionOpen
 setCriteria
 setSection
 slugify
@@ -232,6 +234,7 @@ ticketLines
 ticketLink
 ticketList
 ticketMarkdown
+ticketMerged
 ticketMove
 ticketNext
 ticketNumber

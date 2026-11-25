@@ -203,7 +203,7 @@ describe('config schema', () => {
 
   it('knows the write order of every section', () => {
     expect(CONFIG_KEYS.slice(0, 4)).toEqual(['version', 'key', 'name', 'people']);
-    expect(CONFIG_SECTION_KEYS.review).toEqual(['mode', 'reviewer']);
+    expect(CONFIG_SECTION_KEYS.review).toEqual(['mode', 'reviewer', 'merged_pr_approves']);
     expect(CONFIG_SECTION_KEYS.checks).toEqual(['name', 'run', 'timeout_s']);
     expect(CONFIG_SECTION_KEYS.conductor[0]).toBe('max_parallel');
   });

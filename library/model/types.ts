@@ -246,8 +246,8 @@ export interface ReviewConfig {
   /** The agent that gives the second opinion, by profile name. `null` when there is none. */
   reviewer: string | null;
   /**
-   * Whether a pull request merged on GitHub approves its ticket in review (D-162). The file's
-   * schema fills in `true`; a config built in code without it counts as `true` too.
+   * Whether a pull request merged on GitHub approves its ticket in review (D-162). Absent means
+   * yes, so a config written before it existed stays byte for byte as it was.
    */
   merged_pr_approves?: boolean;
 }

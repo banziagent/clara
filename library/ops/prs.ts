@@ -48,11 +48,9 @@ export const ticketMerged = defineOperation({
     "Approves a ticket in review whose pull request was merged on GitHub: it moves to done, and the log records the approval as Clara's, `via: pr`, with who merged it. Refused when the ticket is not in review, names another pull request, or the board turned this off with `review.merged_pr_approves`.",
   input: z.strictObject({
     id: idIn,
-    /** The pull request, as the ticket names it. */
-    pr: pullRequestSchema,
-    /** The address gh gave for it. */
-    url: z.string().url().max(300),
-    merged_by: loginIn.optional(),
+    pr: pullRequestSchema.describe('The pull request, as the ticket names it.'),
+    url: z.string().url().max(300).describe('The address gh gave for the pull request.'),
+    merged_by: loginIn.optional().describe('The GitHub login of who merged it, when gh says.'),
   }),
   output: ticketResult,
   callers: ['person'],
