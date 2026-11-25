@@ -27,6 +27,7 @@ import {
   type Following,
   type Home,
   type KnownPullRequest,
+  type ProjectCard,
   type Runs,
 } from '../client/types.js';
 import { eventSentence } from '../lib/events.js';
@@ -175,6 +176,8 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
   const account: Signal<Account | undefined> = signal(undefined);
   /** The workspace the board is a project of, when it is one (D13, 2). */
   const workspace: Signal<string | undefined> = signal(undefined);
+  /** Whether the server lists every Clara project on this machine (D-166). */
+  const machine: Signal<boolean> = signal(false);
   const events: Signal<readonly Event[]> = signal([]);
   const toasts: Signal<readonly Toast[]> = signal([]);
   const announcement: Signal<string> = signal('');
@@ -511,6 +514,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
         simulation.value = session.simulation;
         account.value = session.account;
         workspace.value = session.workspace;
+        machine.value = session.projects === true && client.projects !== undefined;
       },
       (error: unknown) => {
         const refusal = asRefusal(error);
@@ -659,6 +663,17 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
       client.home === undefined
         ? Promise.reject(new Error('This board is in no workspace.'))
         : client.home(),
+    machine,
+    /** Every Clara project on this machine; refused by a board that knows of no other. */
+    projects: (): Promise<ProjectCard[]> =>
+      client.projects === undefined
+        ? Promise.reject(new Error('This board knows of no other project.'))
+        : client.projects(),
+    /** The link with the key to another project's board, served by the same `clara serve`. */
+    openProject: (board: string): Promise<{ link: string }> =>
+      client.openProject === undefined
+        ? Promise.reject(new Error('This board knows of no other project.'))
+        : client.openProject(board),
     /** An address to show an attachment from; none on a board that has no server. */
     attachment: client.attachment?.bind(client),
     events,

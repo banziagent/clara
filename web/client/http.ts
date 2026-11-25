@@ -15,6 +15,7 @@ import {
   type Following,
   type Home,
   type Patch,
+  type ProjectCard,
   type Session,
 } from './types.js';
 
@@ -129,6 +130,21 @@ export function httpClient(options: HttpOptions): ClaraClient {
     async home() {
       const body = await request('api/home', { headers: headers(), cache: 'no-store' });
       return body.value as Home;
+    },
+
+    async projects() {
+      const body = await request('api/projects', { headers: headers(), cache: 'no-store' });
+      return body.value as ProjectCard[];
+    },
+
+    async openProject(board: string) {
+      const body = await request('api/projects/open', {
+        method: 'POST',
+        headers: headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ board }),
+        cache: 'no-store',
+      });
+      return body.value as { link: string };
     },
 
     async call<T>(name: string, input: Record<string, unknown> = {}): Promise<Answer<T>> {

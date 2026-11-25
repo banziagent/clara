@@ -95,11 +95,11 @@ function Footer() {
 }
 
 function Project() {
-  const { store } = useClara();
+  const { store, router } = useClara();
   const config = store.board.value?.config;
   const name = config?.name ?? '';
-  return (
-    <div class="project">
+  const inner = (
+    <>
       <span class="project-mark" aria-hidden="true">
         {(config?.key ?? name).slice(0, 1).toUpperCase()}
       </span>
@@ -107,7 +107,21 @@ function Project() {
         <span class="project-name">{name}</span>
         <span class="project-key">{config?.key}</span>
       </span>
-    </div>
+    </>
+  );
+  // From `clara serve`, the project's name leads to every project on this machine (D-166).
+  if (!store.machine.value) return <div class="project">{inner}</div>;
+  const here = router.route.value.view === 'projects';
+  return (
+    <a
+      class="project project-link"
+      href={formatRoute({ view: 'projects', params: {} })}
+      title="All projects on this machine"
+      {...(here && { 'aria-current': 'page' })}
+    >
+      {inner}
+      <span class="visually-hidden">, all projects</span>
+    </a>
   );
 }
 

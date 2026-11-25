@@ -24,6 +24,7 @@ const VIEWS = [
   ['docs?doc=page/conventions', 'Notes'],
   ['insights', 'Insights'],
   ['settings', 'Settings'],
+  ['projects', 'All projects'],
   ['needs', /needs you/i],
   ['review?ticket=PAY-8', 'Review'],
   ['agents', 'Agents'],

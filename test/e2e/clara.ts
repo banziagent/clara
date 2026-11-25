@@ -322,6 +322,11 @@ export interface Board {
    * Returns what `clara plan` printed.
    */
   plan(idea: string): string;
+  /**
+   * Starts another project on the same machine, as `clara init` in a folder of its own beside
+   * the board's, with the same CLARA_HOME. Returns its folder.
+   */
+  another(key: string, name: string): string;
   /** Opens the page from the printed link, then goes to a view (`board`, `ticket/PAY-3`…). */
   open(page: Page, route?: string): Promise<void>;
 }
@@ -437,6 +442,16 @@ export const test = base.extend<{ board: Board }, { seeded: Folder }>({
         return run.ended;
       },
       plan: (idea) => planned(folder, idea),
+      another(key, name) {
+        const dir = join(folder.root, key.toLowerCase());
+        mkdirSync(dir, { recursive: true });
+        execFileSync(process.execPath, [CLI, 'init', '--yes', '--key', key, '--name', name], {
+          cwd: dir,
+          env: environment(folder, ME),
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        return dir;
+      },
       async open(page, route) {
         await page.goto(link);
         // Live means the page has the board and its listeners: Preact attaches them after a

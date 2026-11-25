@@ -44,6 +44,8 @@ const IdeaView = lazy(() => import('./idea/idea.js').then((m) => m.IdeaView));
 const PlanView = lazy(() => import('./plan/plan-page.js').then((m) => m.PlanView));
 /** Fetched the first time it is shown: the graph of every note, the tree and the editor. */
 const BrainView = lazy(() => import('./brain/brain.js').then((m) => m.BrainView));
+/** Fetched the first time it is shown: every Clara project on this machine. */
+const ProjectsView = lazy(() => import('./projects/projects.js').then((m) => m.ProjectsView));
 const SettingsView = lazy(() => import('./settings/settings.js').then((m) => m.SettingsView));
 
 /**
@@ -175,6 +177,15 @@ export const BUILT_VIEWS: readonly ViewEntry[] = [
     filter: false,
     listed: false,
     under: 'project',
+  },
+  {
+    name: 'projects',
+    title: 'All projects',
+    icon: HomeIcon,
+    component: ProjectsView,
+    filter: false,
+    listed: false,
+    machine: true,
   },
   {
     name: 'needs',

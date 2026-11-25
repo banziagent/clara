@@ -23,6 +23,7 @@ export const VIEWS = [
   'needs',
   'home',
   'brain',
+  'projects',
 ] as const;
 export type ViewName = (typeof VIEWS)[number];
 

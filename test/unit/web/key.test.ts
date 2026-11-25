@@ -28,6 +28,17 @@ describe('takeKey', () => {
     expect(store.data.get(KEY_STORE)).toBe(KEY);
   });
 
+  it('opens the view the link names, and only a plain view name', () => {
+    const replaced: string[] = [];
+    const store = memory();
+    const at = (hash: string) =>
+      takeKey({ hash, pathname: '/', search: '' }, (url) => replaced.push(url), store);
+    expect(at(`#key=${KEY}&to=projects`)).toBe(KEY);
+    expect(at(`#key=${KEY}&to=/../evil`)).toBe(KEY);
+    expect(at(`#key=${KEY}&to=projects&x=1`)).toBe(KEY);
+    expect(replaced).toEqual(['/#/projects', '/#/board', '/#/board']);
+  });
+
   it('clears a key that is not well formed and does not keep it', () => {
     const store = memory();
     const replaced: string[] = [];

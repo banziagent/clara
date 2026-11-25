@@ -488,6 +488,18 @@ code {
   color: var(--clara-text-3);
 }
 
+/* From `clara serve`, the project's name leads to every project on this machine (D-166). */
+.project-link {
+  border-radius: var(--clara-radius-md);
+  color: inherit;
+  text-decoration: none;
+}
+
+.project-link:hover,
+.project-link[aria-current="page"] {
+  background: var(--clara-sunken);
+}
+
 .nav {
   flex: 1;
 }
@@ -7266,6 +7278,213 @@ a.home-ticket:hover .home-title {
   border: 1px solid var(--clara-border-strong);
   border-radius: var(--clara-radius-md);
   overflow-wrap: anywhere;
+}
+
+/* Every Clara project on this machine (D-166): one card each, the one used last first. */
+.projects {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-6);
+  width: 100%;
+  max-width: calc(var(--clara-measure) + var(--clara-space-8));
+  min-height: 100%;
+  margin: 0 auto;
+  padding: var(--clara-space-6) var(--clara-space-4);
+}
+
+.projects-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--clara-space-2);
+}
+
+.projects-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--clara-space-2);
+  font: var(--clara-text-lg);
+  font-weight: 600;
+}
+
+.projects-total,
+.projects-note,
+.projects-quiet {
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+  font-weight: 400;
+}
+
+.projects-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.projects-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-3);
+  padding: var(--clara-space-4);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-lg);
+  background: var(--clara-surface);
+}
+
+.projects-top {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-3);
+}
+
+.projects-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--clara-control-md);
+  height: var(--clara-control-md);
+  border-radius: var(--clara-radius-md);
+  background: var(--clara-ink);
+  color: var(--clara-on-ink);
+  font: var(--clara-text-lg);
+  font-weight: 600;
+}
+
+.projects-heading {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--clara-space-2);
+  min-width: 0;
+  font: var(--clara-text-lg);
+  font-weight: 600;
+}
+
+.projects-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.projects-key {
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.projects-here {
+  padding: 0 var(--clara-space-2);
+  border: 1px solid var(--clara-border-strong);
+  border-radius: var(--clara-radius-md);
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+  line-height: var(--clara-control-sm);
+  text-decoration: none;
+}
+
+.projects-here:hover {
+  color: var(--clara-text);
+}
+
+.projects-folder {
+  overflow: hidden;
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+  font-family: var(--clara-font-mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.projects-flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-2);
+}
+
+/* How far the work has moved: one segment per status, in the order it flows. */
+.projects-bar {
+  display: flex;
+  gap: calc(var(--clara-space-1) / 2);
+  height: var(--clara-space-2);
+}
+
+.projects-segment {
+  min-width: var(--clara-space-1);
+  border-radius: var(--clara-radius-sm);
+}
+
+.projects-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clara-space-1) var(--clara-space-4);
+  margin: 0;
+  padding: 0;
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+}
+
+.projects-count {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-1);
+}
+
+.projects-dot {
+  width: var(--clara-dot);
+  height: var(--clara-dot);
+  border-radius: var(--clara-radius-full);
+}
+
+.projects-tone-todo {
+  background: var(--clara-flow-todo);
+}
+
+.projects-tone-progress {
+  background: var(--clara-flow-progress);
+}
+
+.projects-tone-blocked {
+  background: var(--clara-warm);
+}
+
+.projects-tone-review {
+  background: var(--clara-flow-review);
+}
+
+.projects-tone-done {
+  background: var(--clara-flow-done);
+}
+
+.projects-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clara-space-1) var(--clara-space-4);
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+.projects-needs {
+  color: var(--clara-warm);
+  font-weight: 600;
+}
+
+.projects-problem {
+  padding: var(--clara-space-2) var(--clara-space-3);
+  border: 1px solid var(--clara-border-strong);
+  border-radius: var(--clara-radius-md);
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .projects-here {
+    line-height: var(--clara-touch);
+  }
 }
 
 /* A routine: what it makes and when, then the ticket it has made for the time it is due. */

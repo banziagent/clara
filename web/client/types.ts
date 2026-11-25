@@ -149,6 +149,8 @@ export interface Session {
   account?: Account;
   /** Set when the board is one project of a workspace (D13, 2): the workspace's name. */
   workspace?: string;
+  /** Set by `clara serve`: the page can list every Clara project on this machine (D-166). */
+  projects?: boolean;
 }
 
 /** One ticket on the workspace's home. Text from the board, so shown as plain text. */
@@ -177,6 +179,22 @@ export interface Home {
   projects: HomeProject[];
 }
 
+/** One Clara project on this machine, as `GET /api/projects` answers it (D-166). */
+export interface ProjectCard {
+  board: string;
+  root: string;
+  /** When a command last read the board, as an ISO time. */
+  used: string;
+  key: string;
+  name: string;
+  tickets: Record<'backlog' | 'todo' | 'in_progress' | 'blocked' | 'in_review' | 'done', number>;
+  sprint?: string;
+  needs_you: number;
+  /** The board this page shows. */
+  here: boolean;
+  problem?: { code: string; message: string; hint: string };
+}
+
 export interface Account {
   repo?: string;
   signedIn: boolean;
@@ -188,6 +206,9 @@ export interface ClaraClient {
   follow(follower: Follower): Following;
   /** Every project of the workspace; only a served board in a workspace has it. */
   home?(): Promise<Home>;
+  /** Every Clara project on this machine, and opening one; only `clara serve` has them. */
+  projects?(): Promise<ProjectCard[]>;
+  openProject?(board: string): Promise<{ link: string }>;
   /**
    * An address the page can show an attachment from (`attachments/GEN-12/shot.png`), fetched
    * with the key; only a served board has its attachments.

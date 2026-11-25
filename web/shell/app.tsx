@@ -40,9 +40,14 @@ function Shell({ views: all, panel: Panel }: Pick<AppProps, 'views' | 'panel'>) 
   const { store, router } = clara;
   // The workspace's home is offered only on a board that is one project of a workspace.
   const inWorkspace = store.workspace.value !== undefined;
+  // The machine's projects, only from a server that lists them (D-166).
+  const onMachine = store.machine.value;
   const views = useMemo(
-    () => all.filter((view) => view.workspace !== true || inWorkspace),
-    [all, inWorkspace],
+    () =>
+      all.filter(
+        (view) => (view.workspace !== true || inWorkspace) && (view.machine !== true || onMachine),
+      ),
+    [all, inWorkspace, onMachine],
   );
 
   useEffect(() => {

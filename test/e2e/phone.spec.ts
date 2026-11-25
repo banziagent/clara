@@ -109,6 +109,7 @@ const VIEWS = [
   'insights',
   'settings',
   'needs',
+  'projects',
 ] as const;
 
 test('the views are behind the menu, and a ticket opens and changes by touch', async ({

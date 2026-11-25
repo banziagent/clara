@@ -34,7 +34,10 @@ export function takeKey(
     } catch {
       // An escape that does not decode is no key; the link is cleared all the same.
     }
-    replace(`${place.pathname}${place.search}#/board`);
+    // `clara projects --open` adds `&to=projects`: the page opens there, and only a plain
+    // view name is taken, so the link cannot carry anything else into the address.
+    const to = /&to=([a-z]+)$/.exec(place.hash)?.[1] ?? 'board';
+    replace(`${place.pathname}${place.search}#/${to}`);
     if (KEY_PATTERN.test(key)) {
       try {
         store?.setItem(KEY_STORE, key);
