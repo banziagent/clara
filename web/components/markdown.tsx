@@ -43,15 +43,21 @@ export interface MarkdownProps {
   class?: string;
   /** Ticks a box: its place in the text and its new state. True when it was saved. */
   onToggle?: (offset: number, done: boolean) => Promise<boolean>;
+  /** Where a note's `[[wikilink]]` goes on this page; without it a wikilink shows as written. */
+  wikilink?: (target: string) => { href: string; ghost: boolean };
 }
 
-export function Markdown({ text, class: className, onToggle }: MarkdownProps) {
+export function Markdown({ text, class: className, onToggle, wikilink }: MarkdownProps) {
   const module = renderer.value;
   useEffect(() => {
     if (module === undefined) void loadMarkdown();
   }, [module]);
   const live = onToggle !== undefined;
-  const rendered = useMemo(() => module?.renderSafe(text, { tasks: live }), [module, text, live]);
+  const rendered = useMemo(
+    () =>
+      module?.renderSafe(text, { tasks: live, ...(wikilink === undefined ? {} : { wikilink }) }),
+    [module, text, live, wikilink],
+  );
   const holder = useRef<HTMLDivElement>(null);
   const load = useContext(ClaraContext)?.store.attachment;
   useLayoutEffect(() => {

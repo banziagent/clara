@@ -13,6 +13,8 @@
  * - Headings start at `<h3>`, under the panel's own title, so the page's outline holds.
  * - Each task box (`- [ ]`) is numbered in the order the text has them, with its source
  *   position found, so ticking one on the page ticks that one in the text.
+ * - A note's `[[wikilink]]` (D-165) becomes a link only when the page says where it goes, and
+ *   only to a place on this page (`#/…`), never in a new tab; otherwise it stays its words.
  *
  * The page puts the result through DOMPurify as well (`markdown.ts`), in case anything here
  * is ever wrong. This half has no DOM, so it is tested in Node.
@@ -30,9 +32,40 @@ export interface Rendered {
   tasks: number[];
 }
 
+/** Where a `[[wikilink]]` goes on this page, and whether the note it names is not there yet. */
+export interface WikiTarget {
+  href: string;
+  ghost: boolean;
+}
+
 export interface RenderOptions {
   /** Task boxes can be ticked; otherwise they only show. */
   tasks?: boolean;
+  /** Finds where each `[[wikilink]]` goes. Without it, a wikilink is shown as written. */
+  wikilink?: (target: string) => WikiTarget;
+}
+
+interface WikiToken {
+  type: 'wikilink';
+  raw: string;
+  inner: string;
+}
+
+const WIKILINK = /^!?\[\[([^[\]\n]{1,300})\]\]/;
+
+/** A wikilink as a link to a place on this page, or as its words. */
+function wikilinkHtml(inner: string): string {
+  const bar = inner.indexOf('|');
+  const head = bar === -1 ? inner : inner.slice(0, bar);
+  const alias = bar === -1 ? '' : inner.slice(bar + 1).trim();
+  const hash = head.indexOf('#');
+  const target = (hash === -1 ? head : head.slice(0, hash)).trim();
+  const words = escapeHtml(alias !== '' ? alias : head.trim().replace('#', ' › '));
+  const found = target === '' ? undefined : state.wikilink?.(target);
+  // Only a place on this page: a link that leaves it is not a wikilink's to make.
+  if (found === undefined || !found.href.startsWith('#/')) return words;
+  const ghost = found.ghost ? ' wikilink-ghost' : '';
+  return `<a href="${escapeHtml(found.href)}" class="wikilink${ghost}">${words}</a>`;
 }
 
 const SAFE_HREF = /^(?:https?:\/\/|mailto:)/i;
@@ -58,12 +91,39 @@ export function safeHref(href: string): string | undefined {
 }
 
 // The renderer reads what one render needs from here; a render runs start to end in one go.
-const state = { base: 3, depth: 1, next: 0, editable: false, label: '' };
+const state: {
+  base: number;
+  depth: number;
+  next: number;
+  editable: boolean;
+  label: string;
+  wikilink: RenderOptions['wikilink'];
+} = { base: 3, depth: 1, next: 0, editable: false, label: '', wikilink: undefined };
 
 const md = new Marked({
   gfm: true,
   breaks: false,
   async: false,
+  extensions: [
+    {
+      name: 'wikilink',
+      level: 'inline',
+      start(src: string) {
+        if (state.wikilink === undefined) return undefined;
+        const at = src.indexOf('[[');
+        return at === -1 ? undefined : at > 0 && src[at - 1] === '!' ? at - 1 : at;
+      },
+      tokenizer(src: string) {
+        if (state.wikilink === undefined) return undefined;
+        const match = WIKILINK.exec(src);
+        if (match === null) return undefined;
+        return { type: 'wikilink', raw: match[0], inner: match[1] as string };
+      },
+      renderer(token) {
+        return wikilinkHtml((token as unknown as WikiToken).inner);
+      },
+    },
+  ],
   renderer: {
     html({ text }: Tokens.HTML | Tokens.Tag) {
       return escapeHtml(text);
@@ -175,6 +235,7 @@ function shallowest(tokens: Token[]): number {
 /** Ticket text as HTML, with its task boxes placed. */
 export function renderTicketText(source: string, options: RenderOptions = {}): Rendered {
   const text = source.replace(/\r\n?/g, '\n');
+  state.wikilink = options.wikilink;
   const tokens = md.lexer(text);
   const tasks = placeTasks(text, tokens);
   state.depth = shallowest(tokens);
@@ -182,6 +243,7 @@ export function renderTicketText(source: string, options: RenderOptions = {}): R
   state.label = '';
   state.editable = options.tasks === true && tasks.length > 0;
   const html = md.parser(tokens);
+  state.wikilink = undefined;
   return { html, tasks: state.editable ? tasks : [] };
 }
 

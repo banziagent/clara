@@ -150,3 +150,47 @@ describe('task boxes', () => {
     expect(at('```\r\n- [ ] x\r\n```\r\n\r\n- [ ] x')).toEqual([19]);
   });
 });
+
+describe('wikilinks in a note (D-165)', () => {
+  const to = (target: string) => ({
+    href: `#/brain?note=${encodeURIComponent(target)}`,
+    ghost: target === 'Missing',
+  });
+
+  it('shows a wikilink as written when the page gives it nowhere to go', () => {
+    expect(renderTicketText('See [[Phase 1]].').html).toContain('[[Phase 1]]');
+  });
+
+  it('links a wikilink to a place on this page, with its alias and heading', () => {
+    const { html } = renderTicketText('[[Phase 1]], [[Phase 2|the next one]], [[Plan#Exit]]', {
+      wikilink: to,
+    });
+    expect(html).toContain('<a href="#/brain?note=Phase%201" class="wikilink">Phase 1</a>');
+    expect(html).toContain('class="wikilink">the next one</a>');
+    expect(html).toContain('href="#/brain?note=Plan" class="wikilink">Plan › Exit</a>');
+    expect(html).not.toContain('target="_blank"');
+  });
+
+  it('marks a note that is not there yet', () => {
+    expect(renderTicketText('[[Missing]]', { wikilink: to }).html).toContain('wikilink-ghost');
+  });
+
+  it('never makes a link that leaves the page, and escapes the words', () => {
+    const away = () => ({ href: 'https://evil.example/', ghost: false });
+    expect(renderTicketText('[[x]]', { wikilink: away }).html).not.toContain('<a');
+    const quoted = () => ({ href: '#/brain?note="><script>', ghost: false });
+    const { html } = renderTicketText('[[<b>hi</b>]]', { wikilink: quoted });
+    expect(html).not.toContain('<b>');
+    expect(html).not.toContain('"><script>');
+  });
+
+  it('leaves wikilinks in code alone', () => {
+    const { html } = renderTicketText('`[[Phase 1]]`', { wikilink: to });
+    expect(html).toContain('<code>[[Phase 1]]</code>');
+  });
+
+  it('does not carry the finder into the next render', () => {
+    renderTicketText('[[a]]', { wikilink: to });
+    expect(renderTicketText('[[a]]').html).not.toContain('<a');
+  });
+});
