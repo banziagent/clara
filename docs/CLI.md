@@ -22,7 +22,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
 - **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`ask`](#clara-ask), [`do`](#clara-do), [`start`](#clara-start), [`chat-hook`](#clara-chat-hook), [`work`](#clara-work), [`runs`](#clara-runs), [`chats`](#clara-chats), [`prs`](#clara-prs), [`top`](#clara-top), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
 - **Git:** [`sync`](#clara-sync), [`hooks install`](#clara-hooks-install), [`hooks remove`](#clara-hooks-remove), [`badge`](#clara-badge), [`export`](#clara-export), [`github setup`](#clara-github-setup), [`github action`](#clara-github-action)
-- **Numbers:** [`stats`](#clara-stats), [`forecast`](#clara-forecast), [`scorecard`](#clara-scorecard)
+- **Numbers:** [`stats`](#clara-stats), [`forecast`](#clara-forecast), [`retro`](#clara-retro), [`scorecard`](#clara-scorecard)
 
 ## Global flags
 
@@ -2238,7 +2238,7 @@ clara export --format md status:done sprint:3 > sprint-3.md
 clara export --format json "type:bug or label:urgent"
 ```
 
-Runs `board.get`, `ticket.list`, `ticket.get`, `insights.flow`, `insights.forecast`, `insights.scorecard`, `sprint.burndown`, `knowledge.list`, `knowledge.get`, `knowledge.pages`, `knowledge.page`.
+Runs `board.get`, `ticket.list`, `ticket.get`, `insights.flow`, `insights.forecast`, `insights.scorecard`, `insights.work`, `sprint.burndown`, `knowledge.list`, `knowledge.get`, `knowledge.pages`, `knowledge.page`.
 
 ### clara github setup
 
@@ -2289,7 +2289,7 @@ clara github action digest --digest sprint
 clara github action work --max 2
 ```
 
-Runs `doctor.check`, `config.get`, `ticket.context`, `ticket.claim`, `ticket.release`, `ticket.block`, `ticket.complete`, `verify.record`, `ticket.review`, `ticket.comment`, `ticket.update`, `run.start`, `run.finish`, `ticket.get`, `sync.apply`, `project.standup`, `sprint.show`, `board.get`, `ticket.list`, `insights.flow`, `insights.forecast`, `insights.scorecard`, `sprint.burndown`, `knowledge.list`, `knowledge.get`, `knowledge.pages`, `knowledge.page`.
+Runs `doctor.check`, `config.get`, `ticket.context`, `ticket.claim`, `ticket.release`, `ticket.block`, `ticket.complete`, `verify.record`, `ticket.review`, `ticket.comment`, `ticket.update`, `run.start`, `run.finish`, `ticket.get`, `sync.apply`, `project.standup`, `sprint.show`, `board.get`, `ticket.list`, `insights.flow`, `insights.forecast`, `insights.scorecard`, `insights.work`, `sprint.burndown`, `knowledge.list`, `knowledge.get`, `knowledge.pages`, `knowledge.page`.
 
 ## Numbers
 
@@ -2340,6 +2340,28 @@ clara forecast --seed 7 --history-days 14
 ```
 
 Runs `insights.forecast`.
+
+### clara retro
+
+How the work went: rework, time in each status, estimates, sprint scope, chats by model.
+
+```
+clara retro [flags]
+```
+
+How the work itself went over recent days, read from the log: how many tickets done were sent back and how often, how long the tickets done spent in each status on the way (in progress, blocked, in review), how long each size of estimate took from first in progress to done, how far the last closed sprints moved from what they started with and what they handed back, and, for each model and effort the chats ran on, the chats started, the tickets they finished, the share approved the first time and the hours they were open. A chat reports time, not money. Durations are the 50th, 85th and 95th percentile in hours.
+
+| Flag | What it does |
+| --- | --- |
+| `--days <n>` | How many days to look back over, today included. Default 28. |
+
+```sh
+clara retro
+clara retro --days 90
+clara retro --json
+```
+
+Runs `insights.work`.
 
 ### clara scorecard
 

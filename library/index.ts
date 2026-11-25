@@ -239,7 +239,13 @@ export { doctorCheck, doctorFix } from './ops/doctor.js';
 export type { Result, Session } from './ops/engine.js';
 export { execute } from './ops/engine.js';
 export { boardImport, importOrigin } from './ops/import.js';
-export { boardAt, insightsFlow, insightsForecast, insightsScorecard } from './ops/insights.js';
+export {
+  boardAt,
+  insightsFlow,
+  insightsForecast,
+  insightsScorecard,
+  insightsWork,
+} from './ops/insights.js';
 export {
   knowledgeAccept,
   knowledgeGet,

@@ -1255,6 +1255,9 @@ const stats: Custom = async (context, input) =>
   (await import('./insights.js')).stats(context, input);
 const forecast: Custom = async (context, input) =>
   (await import('./insights.js')).forecast(context, input);
+const retro: Custom = async (context, input) =>
+  (await import('./insights.js')).retro(context, input);
+
 const scorecard: Custom = async (context, input) =>
   (await import('./insights.js')).scorecard(context, input);
 
@@ -1391,6 +1394,7 @@ export const CUSTOM: Record<string, Custom> = {
   board,
   standup,
   stats,
+  retro,
   forecast,
   scorecard,
   resume,

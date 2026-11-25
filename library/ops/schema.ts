@@ -158,6 +158,7 @@ const OVERRIDES: Record<string, string> = {
   'project.standup.since':
     'How far back to look for finished work: 90m, 24h, 3d or 1w. Default 24h.',
   'insights.flow.days': 'How many days to look back over, today included. Default 28.',
+  'insights.work.days': 'How many days to look back over, today included. Default 28.',
   'insights.forecast.sprint':
     'The sprint whose work is left: 3 or S3. Default: the active sprint, unless a query is given.',
   'insights.forecast.query':

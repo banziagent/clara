@@ -1,5 +1,5 @@
 /**
- * The commands that read how work goes (D11, D-118): `stats`, `forecast`, `scorecard`, and
+ * The commands that read how work goes (D11, D-118): `stats`, `retro`, `forecast`, `scorecard`, and
  * `board --at`, the board as it stood at a past moment. Each runs one operation and says
  * what it found in sentences and small tables; `--json` gives the operation's value as it is.
  */
@@ -7,6 +7,7 @@ import { fail } from '../library/errors.js';
 import type { FlowReport, Spread } from '../library/insights/flow.js';
 import type { Forecast, ForecastPoint } from '../library/insights/forecast.js';
 import type { Scorecard, ScorecardRow } from '../library/insights/scorecard.js';
+import type { WorkReport } from '../library/insights/work.js';
 import { STATUSES, type Status } from '../library/model/types.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import { jsonForTerminal } from './colour.js';
@@ -115,6 +116,136 @@ export async function stats(context: Context, input: Input): Promise<number> {
         1,
       ),
     );
+  }
+  context.out(lines);
+  return 0;
+}
+
+// ------------------------------------------------------------------------------------------
+// retro
+// ------------------------------------------------------------------------------------------
+
+const WAY_WORDS = {
+  todo: 'To do',
+  in_progress: 'In progress',
+  blocked: 'Blocked',
+  in_review: 'In review',
+} as const;
+
+/** Hours as they read best: hours up to two days, then days, to one decimal. */
+export function took(hours: number): string {
+  if (hours < 48) return `${hours < 10 ? hours : Math.round(hours)}h`;
+  return `${Math.round(hours / 2.4) / 10}d`;
+}
+
+const percent = (rate: number | null) => (rate === null ? '-' : `${Math.round(rate * 100)}%`);
+
+export async function retro(context: Context, input: Input): Promise<number> {
+  const report = await value<WorkReport>(context, 'insights.work', given(input));
+  if (context.globals.json) {
+    context.json(report);
+    return 0;
+  }
+  const p = context.printer.paint;
+  const columns = context.printer.columns;
+  const lines = [
+    p.bold(`How the work went over the last ${days(report.days)}, ${report.from} to ${report.to}`),
+  ];
+  const { rework } = report;
+  if (rework.done === 0) {
+    lines.push(
+      '',
+      `Nothing was done in these ${days(report.days)}.`,
+      p.dim('Look further back with --days 90, or finish a ticket and ask again.'),
+    );
+  } else {
+    lines.push(
+      '',
+      rework.sent_back === 0
+        ? `${plural(rework.done, 'ticket')} done, none sent back.`
+        : `${plural(rework.done, 'ticket')} done; ${rework.sent_back} sent back (${percent(rework.rate)}), ${plural(rework.rounds, 'time')} in all.`,
+    );
+    const cell = (found: number | null) => (found === null ? p.dim('-') : took(found));
+    lines.push('', heading(p, 'Time in each status, for the tickets done'));
+    lines.push(
+      ...table(
+        [
+          ['', p.dim('median'), p.dim('85%'), p.dim('95%'), ''],
+          ...(Object.keys(WAY_WORDS) as (keyof typeof WAY_WORDS)[])
+            .filter((status) => report.status_time[status].count > 0)
+            .map((status) => {
+              const spread = report.status_time[status];
+              return [
+                `  ${WAY_WORDS[status]}`,
+                cell(spread.p50),
+                cell(spread.p85),
+                cell(spread.p95),
+                p.dim(plural(spread.count, 'ticket')),
+              ];
+            }),
+        ],
+        columns,
+        0,
+      ),
+    );
+    if (report.estimates.length > 0) {
+      lines.push('', heading(p, 'Estimates against time, first in progress to done'));
+      lines.push(
+        ...table(
+          [
+            ['', p.dim('median'), p.dim('85%'), ''],
+            ...report.estimates.map((row) => [
+              `  ${plural(row.points, 'point')}`,
+              cell(row.cycle_time.p50),
+              cell(row.cycle_time.p85),
+              p.dim(plural(row.cycle_time.count, 'ticket')),
+            ]),
+          ],
+          columns,
+          0,
+        ),
+      );
+    }
+  }
+  if (report.sprints.length > 0) {
+    lines.push('', heading(p, 'Scope of the last closed sprints'));
+    lines.push(
+      ...table(
+        report.sprints.map((sprint) => {
+          const moved = sprint.at_close - sprint.committed;
+          return [
+            `  ${p.bold(sprint.sprint)}`,
+            sprint.name,
+            `${sprint.committed} to ${plural(sprint.at_close, 'point')}${moved === 0 ? '' : p.dim(` (${moved > 0 ? '+' : ''}${moved})`)}`,
+            `${sprint.done} done`,
+            p.dim(sprint.returned === 0 ? 'nothing handed back' : `${sprint.returned} handed back`),
+          ];
+        }),
+        columns,
+        1,
+      ),
+    );
+  }
+  if (report.chats.length > 0) {
+    lines.push('', heading(p, 'Chats by model and effort'));
+    lines.push(
+      ...table(
+        [
+          ['', '', p.dim('chats'), p.dim('done'), p.dim('first pass'), p.dim('open, median')],
+          ...report.chats.map((row) => [
+            `  ${row.model ?? p.dim('no model')}`,
+            row.effort ?? p.dim('-'),
+            String(row.chats),
+            String(row.done),
+            percent(row.first_pass_rate),
+            row.hours.p50 === null ? p.dim('-') : took(row.hours.p50),
+          ]),
+        ],
+        columns,
+        0,
+      ),
+    );
+    lines.push(p.dim('  A chat reports the time it was open, not what it cost.'));
   }
   context.out(lines);
   return 0;

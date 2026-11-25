@@ -7,10 +7,20 @@
 import type { FlowDay, FlowReport, Spread } from '../../../library/insights/flow.js';
 import type { Forecast } from '../../../library/insights/forecast.js';
 import type { ScorecardRow } from '../../../library/insights/scorecard.js';
+import type { ChatRow, SprintScope, WorkReport } from '../../../library/insights/work.js';
 import { actorName, plural } from '../../lib/format.js';
 import { addDays, dayLabel } from '../sprint/chart.js';
 
-export type { FlowDay, FlowReport, Forecast, ScorecardRow, Spread };
+export type {
+  ChatRow,
+  FlowDay,
+  FlowReport,
+  Forecast,
+  ScorecardRow,
+  Spread,
+  SprintScope,
+  WorkReport,
+};
 
 /** What `insights.forecast` answers: the work it counted, and when it is likely done. */
 export interface ForecastReading {
@@ -337,4 +347,91 @@ export function hoursWord(hours: number | null): string {
 /** A row's agent and model, as the table names them. */
 export function agentWords(row: ScorecardRow): { agent: string; model: string } {
   return { agent: actorName(row.agent), model: row.model ?? 'own session' };
+}
+
+// -----------------------------------------------------------------------------------------
+// How the work went
+// -----------------------------------------------------------------------------------------
+
+/** The statuses work passes through on its way to done, as the retro names them. */
+export const WAY_WORDS = {
+  todo: 'To do',
+  in_progress: 'In progress',
+  blocked: 'Blocked',
+  in_review: 'In review',
+} as const;
+
+/** A time the retro measured in hours: hours up to two days, then days to one decimal. */
+export function tookWord(hours: number | null): string {
+  if (hours === null) return '–';
+  if (hours === 0) return 'none';
+  if (hours < 1) return 'under an hour';
+  if (hours < 48) return plural(Math.round(hours), 'hour');
+  return `${Math.round(hours / 2.4) / 10} days`;
+}
+
+/** A share as a whole percentage, or a dash when there was nothing to take it from. */
+export function percentWord(rate: number | null): string {
+  return rate === null ? '–' : `${Math.round(rate * 100)}%`;
+}
+
+/** The note under a time in a status: how far the slower tickets went, and from how many. */
+function waitNote(spread: Spread, done: number): string {
+  if (spread.count === 0)
+    return done === 0 ? 'Nothing done in the window.' : 'No ticket done waited here.';
+  if (spread.count === 1) return 'From 1 ticket';
+  const time = tookWord(spread.p85);
+  const within = time === 'none' ? 'had none' : time === 'under an hour' ? time : `within ${time}`;
+  return `85% ${within}, of ${spread.count} tickets`;
+}
+
+/**
+ * The headline figures of the retro: how much finished work was sent back, and how long the
+ * work done waited on a person, in review for a verdict and blocked on an answer.
+ */
+export function workFiguresOf(report: WorkReport): Figure[] {
+  const { rework } = report;
+  return [
+    {
+      key: 'sent_back',
+      label: 'Sent back',
+      value: percentWord(rework.rate),
+      note:
+        rework.done === 0
+          ? 'Nothing done in the window.'
+          : rework.sent_back === 0
+            ? `None of ${plural(rework.done, 'ticket')} done`
+            : `${rework.sent_back} of ${rework.done} done, ${plural(rework.rounds, 'time')} in all`,
+    },
+    {
+      key: 'review',
+      label: 'In review, median',
+      value: tookWord(report.status_time.in_review.p50),
+      note: waitNote(report.status_time.in_review, rework.done),
+    },
+    {
+      key: 'blocked',
+      label: 'Blocked, median',
+      value: tookWord(report.status_time.blocked.p50),
+      note: waitNote(report.status_time.blocked, rework.done),
+    },
+  ];
+}
+
+/** How far a closed sprint moved from what it started with: "10 to 13 points, 3 more". */
+export function scopeWord(sprint: SprintScope): string {
+  const moved = sprint.at_close - sprint.committed;
+  const change = moved === 0 ? 'unchanged' : moved > 0 ? `${moved} more` : `${-moved} fewer`;
+  return `${sprint.committed} to ${plural(sprint.at_close, 'point')}, ${change}`;
+}
+
+/** A chat row's model and effort as the table names them. */
+export function chatWords(row: ChatRow): { model: string; effort: string } {
+  return { model: row.model ?? 'no model given', effort: row.effort ?? 'default effort' };
+}
+
+/** "100% (3 of 3)" for chats, or a dash before any of their work was judged. */
+export function chatPassWord(row: ChatRow): string {
+  if (row.first_pass_rate === null) return '–';
+  return `${percentWord(row.first_pass_rate)} (${row.first_pass} of ${row.judged})`;
 }

@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. A [hosted board](HOSTED.md) adds `account`: `{ "repo", "signedIn" }`. |
-| `POST /api/ops/<name>` | Runs one of the 83 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 84 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 | `GET /api/attachments/<id>/<name>` | An attachment's bytes, such as `/api/attachments/GEN-12/shot.png`: `Content-Type` is the type read from the bytes (PNG, JPEG, GIF or WebP), with `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. A name that is not an attachment's is `400`, and a file that is missing or not one of those images is `404`. |
 
@@ -135,6 +135,7 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`insights.flow`](#insightsflow) | Measure how work flows | yes |
 | [`insights.forecast`](#insightsforecast) | Forecast when work will be done | yes |
 | [`insights.scorecard`](#insightsscorecard) | Score each agent and model | yes |
+| [`insights.work`](#insightswork) | Measure how the work went | yes |
 | [`knowledge.list`](#knowledgelist) | List playbooks and decisions | yes |
 | [`knowledge.get`](#knowledgeget) | Read a playbook or decision | yes |
 | [`knowledge.propose`](#knowledgepropose) | Propose a playbook or decision |  |
@@ -794,6 +795,16 @@ It takes an empty object, `{}`.
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
 | `since` | string |  | Only hand-ins and runs this recent: 90m, 24h, 3d or 1w. Default: all of them. |
+
+### insights.work
+
+**Measure how the work went.** How the work itself went over recent days, read from the log: how many tickets done were sent back and how often, how long the tickets done spent in each status on the way (in progress, blocked, in review), how long each size of estimate took from first in progress to done, how far the last closed sprints moved from what they started with and what they handed back, and, for each model and effort the chats ran on, the chats started, the tickets they finished, the share approved the first time and the hours they were open. A chat reports time, not money. Durations are the 50th, 85th and 95th percentile in hours.
+
+`POST /api/ops/insights.work`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `days` | whole number from 1 to 366 |  | How many days to look back over, today included. Default 28. |
 
 ### knowledge.list
 

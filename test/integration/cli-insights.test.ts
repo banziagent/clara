@@ -1,5 +1,5 @@
 /**
- * `clara stats`, `forecast`, `scorecard` and `board --at` as a person types them, over a
+ * `clara stats`, `retro`, `forecast`, `scorecard` and `board --at` as a person types them, over a
  * board whose work spans days: what they print, what `--json` and `--export` give a script,
  * and how they refuse what they cannot do.
  */
@@ -59,6 +59,19 @@ describe('insights at the command line', () => {
     expect(report).toMatchObject({ days: 7, done: 1, points_done: 3, wip: 1 });
     expect(report.flow.at(-1)).toMatchObject({ todo: 1, in_review: 1, done: 1 });
     expect(report.cycle_time.count).toBe(1);
+  });
+
+  it('retro says what was sent back and how long each status and estimate took', async () => {
+    const out = await s.ok(['retro']);
+    expect(out).toContain('How the work went over the last 28 days');
+    expect(out).toContain('1 ticket done, none sent back.');
+    // WEB-1 waited a day in to do and took three hours in progress.
+    expect(out).toMatch(/To do +24h +24h +24h +1 ticket/);
+    expect(out).toMatch(/In progress +3h +3h +3h +1 ticket/);
+    expect(out).toMatch(/3 points +3h +3h +1 ticket/);
+    const report = JSON.parse(await s.ok(['retro', '--days', '7', '--json']));
+    expect(report).toMatchObject({ days: 7, rework: { done: 1, sent_back: 0 }, sprints: [] });
+    expect(report.status_time.in_progress).toEqual({ count: 1, p50: 3, p85: 3, p95: 3 });
   });
 
   it('forecast gives dates for the active sprint and the chance of its end', async () => {
@@ -165,6 +178,7 @@ describe('insights on a new board', () => {
     const s = cliSession();
     await s.ok(['init', '--yes', '--key', 'NEW', '--name', 'New']);
     expect(await s.ok(['stats'])).toContain('Nothing was done in these 28 days.');
+    expect(await s.ok(['retro'])).toContain('Nothing was done in these 28 days.');
     expect(await s.ok(['forecast'])).toContain('Nothing is left to do');
     expect(await s.ok(['scorecard'])).toContain('clara start <id>');
     expect(await s.ok(['scorecard', '--export'])).toBe('');

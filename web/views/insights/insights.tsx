@@ -1,7 +1,8 @@
 /**
  * Insights (SPEC D7, D11; docs/DESIGN.md, "Insights"): how the work flows over a window of
  * days, when what is left is likely done, and how each agent did. Every number is arithmetic
- * the library does over the log (`insights.flow`, `insights.forecast`, `insights.scorecard`);
+ * the library does over the log (`insights.flow`, `insights.forecast`, `insights.work`,
+ * `insights.scorecard`);
  * the page asks again whenever the board changes and keeps the last drawing until the new one
  * arrives, so nothing blinks.
  *
@@ -43,8 +44,10 @@ import {
   type Unit,
   unitOf,
   WINDOWS,
+  type WorkReport,
   windowOf,
 } from './facts.js';
+import { WorkPart } from './work.js';
 
 /** The band drawn at the top of a column first in the key, as the eye meets the stack. */
 const KEY_ORDER = [...BANDS].reverse();
@@ -74,6 +77,8 @@ export function InsightsView() {
     key,
   );
 
+  const work = useReading<WorkReport>(clara, 'work', 'insights.work', { days }, key);
+
   const choose = (value: number) =>
     router.setParams({ days: value === DEFAULT_WINDOW ? '' : String(value) });
 
@@ -101,6 +106,7 @@ export function InsightsView() {
       </div>
       <FlowPart flow={flow} />
       <ForecastPart reading={forecast} today={today} days={days} />
+      <WorkPart reading={work} days={days} />
       <AgentsPart reading={scorecard} days={days} />
     </div>
   );

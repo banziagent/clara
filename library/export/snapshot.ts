@@ -75,6 +75,7 @@ async function questions(
     asked.push(['insights.flow', { days }]);
     asked.push(['insights.forecast', { history_days: days }]);
     asked.push(['insights.scorecard', { since: `${days}d` }]);
+    asked.push(['insights.work', { days }]);
   }
   for (const { id } of board.sprints) {
     asked.push(['sprint.burndown', { id }]);

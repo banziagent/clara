@@ -17,6 +17,8 @@ import {
   basisOf,
   byWord,
   type Column,
+  chatPassWord,
+  chatWords,
   columnsOf,
   dateWord,
   daysWord,
@@ -30,13 +32,18 @@ import {
   inDays,
   MAX_COLUMNS,
   oddsOf,
+  percentWord,
   type ScorecardRow,
   type Spread,
+  scopeWord,
   spanWord,
   spentWord,
   stackOf,
+  tookWord,
   unitOf,
+  type WorkReport,
   windowOf,
+  workFiguresOf,
 } from '../../../web/views/insights/facts.js';
 import { addDays } from '../../../web/views/sprint/chart.js';
 
@@ -330,6 +337,96 @@ describe('the agents', () => {
   it('names the agent without its prefix, and a session with no model as its own', () => {
     expect(agentWords(row())).toEqual({ agent: 'claude', model: 'claude-sonnet-5-5' });
     expect(agentWords(row({ model: null }))).toEqual({ agent: 'claude', model: 'own session' });
+  });
+});
+
+function work(extra: Partial<WorkReport> = {}): WorkReport {
+  return {
+    from: '2026-10-22',
+    to: '2026-11-18',
+    days: 28,
+    rework: { done: 0, sent_back: 0, rounds: 0, rate: null },
+    status_time: { todo: NONE, in_progress: NONE, blocked: NONE, in_review: NONE },
+    estimates: [],
+    sprints: [],
+    chats: [],
+    ...extra,
+  };
+}
+
+describe('how the work went', () => {
+  it('says hours up to two days, then days', () => {
+    expect([null, 0, 0.4, 1, 7.6, 47, 48, 61].map(tookWord)).toEqual([
+      '–',
+      'none',
+      'under an hour',
+      '1 hour',
+      '8 hours',
+      '47 hours',
+      '2 days',
+      '2.5 days',
+    ]);
+    expect([null, 0, 0.33, 1].map(percentWord)).toEqual(['–', '0%', '33%', '100%']);
+  });
+
+  it('gives the share sent back and how long the work done waited on a person', () => {
+    expect(workFiguresOf(work()).map((figure) => [figure.value, figure.note])).toEqual([
+      ['–', 'Nothing done in the window.'],
+      ['–', 'Nothing done in the window.'],
+      ['–', 'Nothing done in the window.'],
+    ]);
+    const figures = workFiguresOf(
+      work({
+        rework: { done: 3, sent_back: 1, rounds: 2, rate: 0.33 },
+        status_time: {
+          todo: NONE,
+          in_progress: NONE,
+          blocked: NONE,
+          in_review: { count: 3, p50: 2, p85: 30, p95: 30 },
+        },
+      }),
+    );
+    expect(figures.map((figure) => [figure.label, figure.value, figure.note])).toEqual([
+      ['Sent back', '33%', '1 of 3 done, 2 times in all'],
+      ['In review, median', '2 hours', '85% within 30 hours, of 3 tickets'],
+      ['Blocked, median', '–', 'No ticket done waited here.'],
+    ]);
+    const quick = { count: 4, p50: 0, p85: 0, p95: 0.2 };
+    const clean = workFiguresOf(
+      work({
+        rework: { done: 4, sent_back: 0, rounds: 0, rate: 0 },
+        status_time: { todo: NONE, in_progress: NONE, blocked: NONE, in_review: quick },
+      }),
+    );
+    expect(clean.slice(0, 2).map((figure) => figure.note)).toEqual([
+      'None of 4 tickets done',
+      '85% had none, of 4 tickets',
+    ]);
+  });
+
+  it('says how far a sprint moved from what it started with', () => {
+    const sprint = { sprint: 'S1', name: 'Refunds', done: 5, returned: 1 };
+    expect(scopeWord({ ...sprint, committed: 10, at_close: 13 })).toBe('10 to 13 points, 3 more');
+    expect(scopeWord({ ...sprint, committed: 10, at_close: 8 })).toBe('10 to 8 points, 2 fewer');
+    expect(scopeWord({ ...sprint, committed: 1, at_close: 1 })).toBe('1 to 1 point, unchanged');
+  });
+
+  it('names a chat row by its model and effort, and its first pass with what it was taken from', () => {
+    const row = {
+      model: null,
+      effort: null,
+      chats: 2,
+      done: 0,
+      judged: 0,
+      first_pass: 0,
+      first_pass_rate: null,
+      hours: NONE,
+    };
+    expect(chatWords(row)).toEqual({ model: 'no model given', effort: 'default effort' });
+    expect(chatPassWord(row)).toBe('–');
+    expect(
+      chatPassWord({ ...row, model: 'opus', judged: 2, first_pass: 1, first_pass_rate: 0.5 }),
+    ).toBe('50% (1 of 2)');
   });
 });
 

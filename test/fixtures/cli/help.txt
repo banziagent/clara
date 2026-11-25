@@ -133,6 +133,7 @@ Git
 Numbers
   stats                How work flowed: done, cycle time, lead time, velocity
   forecast [query...]  Forecast when work will be done
+  retro                How the work went: rework, time in each status, estimates, sprint scope, chats by model
   scorecard            How each agent and model did: finished, first-pass rate, time and spend
 
 Global flags

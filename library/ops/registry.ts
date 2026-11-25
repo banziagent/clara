@@ -12,7 +12,13 @@ import { ideaGet, ideaUpdate, ticketChanges, ticketContext, ticketReview } from 
 import type { Door, Operation } from './define.js';
 import { doctorCheck, doctorFix } from './doctor.js';
 import { boardImport } from './import.js';
-import { boardAt, insightsFlow, insightsForecast, insightsScorecard } from './insights.js';
+import {
+  boardAt,
+  insightsFlow,
+  insightsForecast,
+  insightsScorecard,
+  insightsWork,
+} from './insights.js';
 import {
   knowledgeAccept,
   knowledgeGet,
@@ -151,6 +157,7 @@ export const OPERATIONS: readonly AnyOperation[] = [
   insightsFlow,
   insightsForecast,
   insightsScorecard,
+  insightsWork,
   knowledgeList,
   knowledgeGet,
   knowledgePropose,

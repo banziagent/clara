@@ -15,6 +15,7 @@ import {
 } from '../insights/forecast.js';
 import { ticketHistories } from '../insights/history.js';
 import { type Scorecard, scorecard } from '../insights/scorecard.js';
+import { WAY, workReport } from '../insights/work.js';
 import { boardThen, earlyWarning, momentOf } from '../log/replay.js';
 import { activeSprintOf } from '../model/board.js';
 import { ticketNumber } from '../model/ids.js';
@@ -81,6 +82,73 @@ export const insightsFlow = defineOperation({
   async run(tx, input) {
     const events = await tx.allEvents();
     return flowReport({
+      histories: ticketHistories(events),
+      events,
+      sprints: [...tx.sprints().values()],
+      days: input.days,
+      now: tx.now,
+    });
+  },
+});
+
+// -----------------------------------------------------------------------------------------
+// How the work went
+// -----------------------------------------------------------------------------------------
+
+export const insightsWork = defineOperation({
+  name: 'insights.work',
+  title: 'Measure how the work went',
+  description:
+    'How the work itself went over recent days, read from the log: how many tickets done were sent back and how often, how long the tickets done spent in each status on the way (in progress, blocked, in review), how long each size of estimate took from first in progress to done, how far the last closed sprints moved from what they started with and what they handed back, and, for each model and effort the chats ran on, the chats started, the tickets they finished, the share approved the first time and the hours they were open. A chat reports time, not money. Durations are the 50th, 85th and 95th percentile in hours.',
+  input: z.strictObject({
+    days: z.number().int().min(1).max(MAX_FLOW_DAYS).default(28),
+  }),
+  output: z.object({
+    from: z.string(),
+    to: z.string(),
+    days: z.number(),
+    rework: z.object({
+      done: z.number(),
+      sent_back: z.number(),
+      rounds: z.number(),
+      rate: z.number().nullable(),
+    }),
+    status_time: z.object(
+      Object.fromEntries(WAY.map((status) => [status, spreadOut])) as Record<
+        (typeof WAY)[number],
+        typeof spreadOut
+      >,
+    ),
+    estimates: z.array(z.object({ points: z.number(), cycle_time: spreadOut })),
+    sprints: z.array(
+      z.object({
+        sprint: z.string(),
+        name: z.string(),
+        committed: z.number(),
+        at_close: z.number(),
+        done: z.number(),
+        returned: z.number(),
+      }),
+    ),
+    chats: z.array(
+      z.object({
+        model: z.string().nullable(),
+        effort: z.string().nullable(),
+        chats: z.number(),
+        done: z.number(),
+        judged: z.number(),
+        first_pass: z.number(),
+        first_pass_rate: z.number().nullable(),
+        hours: spreadOut,
+      }),
+    ),
+  }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: NO_MCP,
+  readOnly: true,
+  async run(tx, input) {
+    const events = await tx.allEvents();
+    return workReport({
       histories: ticketHistories(events),
       events,
       sprints: [...tx.sprints().values()],

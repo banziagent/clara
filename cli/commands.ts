@@ -1418,6 +1418,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       'insights.flow',
       'insights.forecast',
       'insights.scorecard',
+      'insights.work',
       'sprint.burndown',
       'knowledge.list',
       'knowledge.get',
@@ -1537,6 +1538,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       'insights.flow',
       'insights.forecast',
       'insights.scorecard',
+      'insights.work',
       'sprint.burndown',
       'knowledge.list',
       'knowledge.get',
@@ -1569,6 +1571,14 @@ export const COMMANDS: readonly CommandSpec[] = [
       'clara forecast epic:GEN-4',
       'clara forecast --seed 7 --history-days 14',
     ],
+  },
+  {
+    name: 'retro',
+    group: 'Numbers',
+    op: 'insights.work',
+    summary:
+      'How the work went: rework, time in each status, estimates, sprint scope, chats by model',
+    examples: ['clara retro', 'clara retro --days 90', 'clara retro --json'],
   },
   {
     name: 'scorecard',

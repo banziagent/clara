@@ -590,6 +590,48 @@
         "hand_ins": []
       }
     },
+    "insights.work {\"days\":14}": {
+      "value": {
+        "from": "2026-11-03",
+        "to": "2026-11-16",
+        "days": 14,
+        "rework": {
+          "done": 1,
+          "sent_back": 0,
+          "rounds": 0,
+          "rate": 0
+        },
+        "status_time": {
+          "todo": {
+            "count": 1,
+            "p50": 0,
+            "p85": 0,
+            "p95": 0
+          },
+          "in_progress": {
+            "count": 0,
+            "p50": null,
+            "p85": null,
+            "p95": null
+          },
+          "blocked": {
+            "count": 0,
+            "p50": null,
+            "p85": null,
+            "p95": null
+          },
+          "in_review": {
+            "count": 0,
+            "p50": null,
+            "p85": null,
+            "p95": null
+          }
+        },
+        "estimates": [],
+        "sprints": [],
+        "chats": []
+      }
+    },
     "insights.flow {\"days\":28}": {
       "value": {
         "from": "2026-10-20",
@@ -944,6 +986,48 @@
         "since": "28d",
         "rows": [],
         "hand_ins": []
+      }
+    },
+    "insights.work {\"days\":28}": {
+      "value": {
+        "from": "2026-10-20",
+        "to": "2026-11-16",
+        "days": 28,
+        "rework": {
+          "done": 1,
+          "sent_back": 0,
+          "rounds": 0,
+          "rate": 0
+        },
+        "status_time": {
+          "todo": {
+            "count": 1,
+            "p50": 0,
+            "p85": 0,
+            "p95": 0
+          },
+          "in_progress": {
+            "count": 0,
+            "p50": null,
+            "p85": null,
+            "p95": null
+          },
+          "blocked": {
+            "count": 0,
+            "p50": null,
+            "p85": null,
+            "p95": null
+          },
+          "in_review": {
+            "count": 0,
+            "p50": null,
+            "p85": null,
+            "p95": null
+          }
+        },
+        "estimates": [],
+        "sprints": [],
+        "chats": []
       }
     },
     "insights.flow {\"days\":90}": {
@@ -1903,6 +1987,48 @@
         "since": "90d",
         "rows": [],
         "hand_ins": []
+      }
+    },
+    "insights.work {\"days\":90}": {
+      "value": {
+        "from": "2026-08-19",
+        "to": "2026-11-16",
+        "days": 90,
+        "rework": {
+          "done": 1,
+          "sent_back": 0,
+          "rounds": 0,
+          "rate": 0
+        },
+        "status_time": {
+          "todo": {
+            "count": 1,
+            "p50": 0,
+            "p85": 0,
+            "p95": 0
+          },
+          "in_progress": {
+            "count": 0,
+            "p50": null,
+            "p85": null,
+            "p95": null
+          },
+          "blocked": {
+            "count": 0,
+            "p50": null,
+            "p85": null,
+            "p95": null
+          },
+          "in_review": {
+            "count": 0,
+            "p50": null,
+            "p85": null,
+            "p95": null
+          }
+        },
+        "estimates": [],
+        "sprints": [],
+        "chats": []
       }
     },
     "sprint.burndown {\"id\":\"S1\"}": {

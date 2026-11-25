@@ -112,6 +112,7 @@ importOrigin
 insightsFlow
 insightsForecast
 insightsScorecard
+insightsWork
 isAgentActor
 isAgentName
 isBranchName
