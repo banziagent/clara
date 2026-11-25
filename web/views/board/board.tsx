@@ -25,6 +25,7 @@ import { BoardCard } from './card.js';
 import { type DragTarget, pressCard } from './drag.js';
 import { followEdges } from './edges.js';
 import { type Spot as FlipSpot, measure, play, reducedMotion } from './flip.js';
+import { BoardLook } from './look.js';
 import {
   carry,
   type Direction,
@@ -375,6 +376,7 @@ export function BoardView() {
       class={`board ${grouping === 'none' ? 'board-flat' : 'board-laned'}${dragging === undefined ? '' : ' board-dragging'}`}
     >
       <div class="board-bar">
+        <BoardLook here="board" />
         <p class="board-count">
           {filter.ids === undefined
             ? plural(all.length, 'ticket')

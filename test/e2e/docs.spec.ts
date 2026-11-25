@@ -25,7 +25,12 @@ test('a draft waits for a person, who accepts it and can take it back', async ({
   await board.open(page, 'board');
   await page.keyboard.press('g');
   await page.keyboard.press('d');
-  await expect(page.locator('#clara-main')).toHaveAccessibleName('Docs');
+  await expect(page.locator('#clara-main')).toHaveAccessibleName('Notes');
+  // Notes are the project's second tab (D-164), and the sidebar marks the project.
+  await expect(page.getByRole('link', { name: 'Notes' })).toHaveAttribute('aria-current', 'page');
+  await expect(
+    page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: 'Project' }),
+  ).toHaveAttribute('aria-current', 'page');
 
   // What is kept, grouped: the draft first, then what is accepted, then the pages.
   await expect(group(page, 'Drafts').getByRole('link')).toHaveText([DRAFT]);

@@ -195,7 +195,7 @@ Send a receipt for every charge.
 
 - Keep a copy of each receipt for a year
 `);
-    await board.open(page, 'idea?side=plan');
+    await board.open(page, 'plan');
     const plan = page.getByRole('region', { name: 'Plan' });
     await expect(plan).toContainText('Waiting for review');
     // With a fold open, so what it holds is measured as well.

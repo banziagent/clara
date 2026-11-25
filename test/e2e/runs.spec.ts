@@ -35,12 +35,17 @@ test('an agent asks, a person allows it from the page, and approves what it hand
   const ended = await run;
   expect(ended.code, ended.out).toBe(0);
 
-  // The runs view has the run, handed in, and its log says what the agent did.
+  // Agents has the run on its second tab, handed in, and its log says what the agent did. An
+  // old link to the runs view opens that tab (D-164).
   await go(page, '#/runs');
+  await expect(page.getByRole('link', { name: 'Headless runs' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
   const row = page.locator('.run-row').filter({ hasText: 'PAY-7' });
   await expect(row).toContainText('Handed in');
   await row.getByRole('link').click();
-  await expect(page).toHaveURL(/#\/runs\?run=/);
+  await expect(page).toHaveURL(/#\/agents\?show=runs&run=/);
   await expect(page.locator('#run-detail-title')).toContainText('Handed in PAY-7');
   const log = page.getByRole('log');
   await expect(log).toContainText('curl -s https://example.com/schema.json');

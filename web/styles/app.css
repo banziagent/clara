@@ -4402,26 +4402,22 @@ code {
   }
 }
 
-/* The side beside the text: its switch stands where the text's caption does, at its height. */
-.idea-side-bar {
-  display: flex;
-  align-items: center;
-  min-height: var(--clara-control-sm);
-}
-
 .idea-pane > .idea-caption {
   display: flex;
   align-items: center;
   min-height: var(--clara-control-sm);
 }
 
-.idea-plan {
-  padding: 0;
-}
-
 /* -------------------------------------------------------------------------------------
- * The plan beside the idea
+ * The plan, on its own page (D-164)
  * ------------------------------------------------------------------------------------- */
+
+.plan-page {
+  width: 100%;
+  max-width: calc(var(--clara-column) * 2);
+  margin: 0 auto;
+  padding: var(--clara-space-4);
+}
 
 .lazy {
   min-height: calc(var(--clara-row) * 4);
@@ -4760,11 +4756,6 @@ a.plan-ref,
 }
 
 @media (max-width: 767px) {
-  /* The switch at the top names all three; the one beside the text would say it twice. */
-  .idea-side-bar {
-    display: none;
-  }
-
   .idea-pane > .idea-caption {
     min-height: 0;
   }
@@ -6612,4 +6603,260 @@ a.home-ticket:hover .home-title {
 .settings-routine-ticket {
   font: var(--clara-text-sm);
   font-family: var(--clara-font-mono);
+}
+
+/* ---- Tabs within a page, as links (D-164) --------------------------------------------- */
+
+.view-tabs {
+  flex: none;
+}
+
+.view-tabs-list {
+  display: flex;
+  gap: var(--clara-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.view-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--clara-control-sm);
+  padding: 0 var(--clara-space-3);
+  border-radius: var(--clara-radius-sm);
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+  text-decoration: none;
+}
+
+.view-tab:hover {
+  background: var(--clara-sunken);
+  color: var(--clara-text);
+}
+
+.view-tab-here {
+  background: var(--clara-sunken);
+  color: var(--clara-text);
+  font-weight: 600;
+}
+
+@media (pointer: coarse) {
+  .view-tab {
+    min-height: var(--clara-touch);
+  }
+}
+
+/* ---- Agents and the project (D-164) ---------------------------------------------------- */
+
+.agents,
+.project-view {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100%;
+}
+
+.agents-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: calc(var(--clara-control-md) + var(--clara-space-4));
+  padding: var(--clara-space-2) var(--clara-space-4);
+}
+
+.agents-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.agents-chats,
+.project-brief,
+.agents-empty {
+  width: 100%;
+  max-width: calc(var(--clara-column) * 2);
+  margin: 0 auto;
+  padding: var(--clara-space-4);
+}
+
+.agents-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.agents-heading {
+  margin: var(--clara-space-4) 0 var(--clara-space-2);
+  font: var(--clara-text-md);
+  font-weight: 600;
+}
+
+.agents-count {
+  color: var(--clara-text-3);
+  font-weight: 400;
+}
+
+.agents-none {
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+.chat-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  list-style: none;
+}
+
+.chat-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--clara-space-3);
+  padding: var(--clara-space-3);
+}
+
+.chat-row + .chat-row {
+  border-top: 1px solid var(--clara-border);
+}
+
+.chat-dot {
+  flex: none;
+  width: var(--clara-dot);
+  height: var(--clara-dot);
+  border-radius: var(--clara-radius-full);
+  background: var(--clara-text-3);
+}
+
+.chat-row-working .chat-dot {
+  background: var(--clara-success);
+}
+
+.chat-row-waiting .chat-dot {
+  background: var(--clara-warm);
+}
+
+.chat-what {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--clara-space-1);
+  min-width: 0;
+}
+
+.chat-ticket {
+  display: flex;
+  gap: var(--clara-space-2);
+  color: var(--clara-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.chat-id {
+  flex: none;
+  color: var(--clara-text-3);
+  font-weight: 400;
+}
+
+.chat-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-words {
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+}
+
+.chat-row-waiting .chat-words {
+  color: var(--clara-warm);
+}
+
+.chat-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clara-space-3);
+  color: var(--clara-text-3);
+  font: var(--clara-text-xs);
+}
+
+.project-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--clara-space-2);
+  margin-bottom: var(--clara-space-3);
+}
+
+.project-text {
+  max-width: var(--clara-column);
+}
+
+/* ---- A project's home (D-164) ---------------------------------------------------------- */
+
+.ph {
+  width: 100%;
+  max-width: calc(var(--clara-column) * 3);
+  margin: 0 auto;
+  padding: var(--clara-space-4);
+}
+
+.ph-plan {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--clara-space-2);
+  margin-bottom: var(--clara-space-4);
+  padding: var(--clara-space-4);
+  border: 1px solid var(--clara-warm);
+  border-radius: var(--clara-radius-md);
+}
+
+.ph-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--clara-space-4);
+}
+
+.ph-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-2);
+}
+
+.ph-heading {
+  margin: 0;
+  font: var(--clara-text-md);
+  font-weight: 600;
+}
+
+.ph-quiet {
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+.ph-when {
+  color: var(--clara-text-2);
+}
+
+.ph-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ph-link {
+  color: var(--clara-text);
+}
+
+.ph-warm {
+  color: var(--clara-warm);
 }

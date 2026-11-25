@@ -13,7 +13,6 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { CallError } from '../../client/types.js';
-import { lazy } from '../../components/lazy.js';
 import { Markdown } from '../../components/markdown.js';
 import { Button, EmptyState, Kbd } from '../../components/ui.js';
 import { isAgent, plural } from '../../lib/format.js';
@@ -27,15 +26,7 @@ interface Idea {
   exists: boolean;
 }
 
-const PlanPane = lazy(() => import('./plan.js').then((module) => module.PlanPane));
-
-type Side = 'read' | 'plan';
-
-const SIDE_WORDS: Readonly<Record<'write' | Side, string>> = {
-  write: 'Write',
-  read: 'Preview',
-  plan: 'Plan',
-};
+const SIDE_WORDS = { write: 'Write', read: 'Preview' } as const;
 
 const DRAFT = 'idea';
 const BASE = 'idea-base';
@@ -55,17 +46,16 @@ export function IdeaView() {
   const [draft, setDraftState] = useState(drafts.get(DRAFT));
   const [base, setBaseState] = useState(drafts.get(BASE));
   const [saving, setSaving] = useState(false);
-  const side: Side = router.route.value.params.side === 'plan' ? 'plan' : 'read';
-  // On a narrow screen: the text, or what is beside it. A link to the plan opens the plan.
-  const [pane, setPane] = useState<'write' | 'side'>(side === 'plan' ? 'side' : 'write');
-  const show = (next: 'write' | Side) => {
-    if (next === 'write') {
-      setPane('write');
-      return;
-    }
-    setPane('side');
-    router.setParams({ side: next === 'plan' ? 'plan' : '' });
-  };
+  // On a narrow screen: the text, or how it reads.
+  const [pane, setPane] = useState<'write' | 'side'>('write');
+  const show = (next: 'write' | 'read') => setPane(next === 'write' ? 'write' : 'side');
+  // The plan has its own page now (D-164): an old link to it beside the idea opens that page.
+  const oldPlanLink = router.route.value.params.side === 'plan';
+  const planId = router.route.value.params.plan;
+  useEffect(() => {
+    if (oldPlanLink)
+      router.go({ view: 'plan', params: planId === undefined ? {} : { plan: planId } });
+  }, [router, oldPlanLink, planId]);
 
   useEffect(() => {
     let live = true;
@@ -199,13 +189,13 @@ export function IdeaView() {
       <div class="idea-bar">
         <fieldset class="segmented idea-switch">
           <legend class="visually-hidden">Show</legend>
-          {(['write', 'read', 'plan'] as const).map((value) => (
+          {(['write', 'read'] as const).map((value) => (
             <label key={value} class="segmented-option">
               <input
                 type="radio"
                 name="idea-pane"
                 value={value}
-                checked={value === 'write' ? pane === 'write' : pane === 'side' && side === value}
+                checked={value === 'write' ? pane === 'write' : pane === 'side'}
                 onChange={() => show(value)}
               />
               <span>{SIDE_WORDS[value]}</span>
@@ -289,42 +279,16 @@ export function IdeaView() {
           class={pane === 'side' ? 'idea-pane' : 'idea-pane idea-pane-off'}
           aria-labelledby="idea-read"
         >
-          <div class="idea-side-bar">
-            <h2 class="visually-hidden" id="idea-read">
-              {SIDE_WORDS[side]}
-            </h2>
-            <fieldset class="segmented">
-              <legend class="visually-hidden">Beside the idea</legend>
-              {(['read', 'plan'] as const).map((value) => (
-                <label key={value} class="segmented-option">
-                  <input
-                    type="radio"
-                    name="idea-side"
-                    value={value}
-                    checked={side === value}
-                    onChange={() => show(value)}
-                    onFocus={value === 'plan' ? () => void PlanPane.preload() : undefined}
-                    onPointerEnter={value === 'plan' ? () => void PlanPane.preload() : undefined}
-                  />
-                  <span>{SIDE_WORDS[value]}</span>
-                </label>
-              ))}
-            </fieldset>
+          <h2 class="idea-caption" id="idea-read">
+            {SIDE_WORDS.read}
+          </h2>
+          <div class="idea-preview">
+            {preview.trim() === '' ? (
+              <p class="idea-empty">How the brief reads shows here as you write it.</p>
+            ) : (
+              <Markdown text={preview} />
+            )}
           </div>
-          {side === 'plan' ? (
-            // Every plan holds something to tab to, which scrolls the side as it goes.
-            <div class="idea-preview idea-plan">
-              <PlanPane />
-            </div>
-          ) : (
-            <div class="idea-preview">
-              {preview.trim() === '' ? (
-                <p class="idea-empty">How the idea reads shows here as you write it.</p>
-              ) : (
-                <Markdown text={preview} />
-              )}
-            </div>
-          )}
         </section>
       </div>
     </div>

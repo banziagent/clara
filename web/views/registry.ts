@@ -17,4 +17,6 @@ export interface ViewEntry {
   listed: boolean;
   /** Offered only when the board is one project of a workspace. */
   workspace?: boolean;
+  /** The listed view the sidebar marks while this unlisted one shows, as Board for the graph. */
+  under?: ViewName;
 }

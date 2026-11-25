@@ -159,9 +159,14 @@ set in capitals.
 
 ## Layout
 
-- **Shell.** A sidebar on the left with the project and the views (board, backlog, sprint,
-  graph, review, runs, activity, idea, docs, insights, settings), and a header over the content with the view's title, its
-  filter, the needs-you counter and a hint for the palette.
+- **Shell.** A sidebar on the left with the project and the views (home, board, backlog,
+  sprint, agents, review, insights, project, activity, settings), and a header over the content
+  with the view's title, its filter, the needs-you counter and a hint for the palette. A page
+  without an entry of its own (the graph, the brief's editor, the notes, the plan) marks the
+  entry it belongs under (D-164).
+- **Tabs in a view.** Two ways of looking at one place sit as tabs at the start of the view's
+  bar: Columns and Graph on the Board, Brief and Notes on Project, Chats and Headless runs on
+  Agents. Each tab is a link with an address of its own, marked with `aria-current`.
 - **Breakpoints.** At 1200 pixels and wider the sidebar is 224 wide with labels. From 768 to
   1199 it is a 56-pixel rail of icons with tooltips. Below 768 there is no sidebar: the header
   holds a menu button that opens the views as a sheet, and board columns scroll sideways one
@@ -169,7 +174,7 @@ set in capitals.
 - **The ticket** opens as a panel on the right, 560 wide, over the view it was opened from,
   so the board stays in sight. Below 1024 pixels it takes the whole screen. Its address is its
   own (`/ticket/CLA-12`), so it can be linked, reloaded and opened in a new tab.
-- **Width.** Text blocks (descriptions, the idea) are at most 72 characters wide.
+- **Width.** Text blocks (descriptions, the brief) are at most 72 characters wide.
 - **A list and what is chosen in it.** The runs, review and docs views are a list on the
   left, 360 wide, and the chosen run, ticket or doc beside it, from 1024 pixels wide. Narrower,
   the chosen one takes the whole view, with a way back to the list. What is chosen is in the
@@ -207,7 +212,26 @@ board is on, else the first epic with work.
   lines. A loop a hand edit left is named above the graph and left out of the drawing.
 - **Size.** The graph scrolls inside its own frame, sideways on a phone; the page never does.
 
-### Runs
+### Home
+
+A board's home (D-164) answers what waits for the person and what is happening, each part a
+link to the page that holds the whole of it. A plan waiting for a yes comes first, with its
+summary and a button to review it. Then three parts side by side, one above another on a
+phone: what waits for you (chats waiting in their terminal, questions, reviews, requests and
+mentions, counted, in the warm colour), the chats working now, and the sprint with its days
+and what is done. A part with nothing in it says so in one quiet line. With several boards
+open, Home is the list of projects instead.
+
+### Agents
+
+The Claude Code chats on this machine (D-158), the open ones first, waiting before working,
+newest first, then up to twenty that ended. A row is a dot for its state (warm when Claude
+waits for the person, green while it works, grey once ended), the ticket's id and title as a
+link, or "The planning chat", what it is doing in words, and its model, effort, start and
+calls to Clara as quiet facts. With no chat yet, the view says the one sentence to say to
+Claude Code, with a button that copies it. Headless runs are the second tab.
+
+### Headless runs
 
 Every agent run on the machine serving the page, newest first (SPEC D7). Above the list, one
 line: what agents spent in the last 24 hours, what runs going hold back, and what is left of
@@ -250,6 +274,14 @@ adds one), then limits and automations, the agent profiles, and the copy-paste s
 each agent. Where a
 command runs only after `clara trust`, a note with a lock says so: the page shows commands
 and never grants trust (D8). On a phone a rule's query and agent stack beside its number.
+
+### Project
+
+The brief, read first, as text through the same sanitising renderer as every other text on
+the board, with Edit the brief and See the plan above it; the editor is a page of its own.
+The notes are the second tab. A board with no brief yet says what one is for and who writes
+it. The plan an agent proposes has its own page, the width of two columns, with the same
+review and Apply as before.
 
 ### Docs
 
@@ -410,10 +442,10 @@ new place with a short fade of its outline, and panels open without sliding.
 | `a` | Assign the focused ticket |
 | `p` | Change its priority |
 | `n` | What needs you |
-| `g` then `b`, `l`, `s`, `g`, `r`, `u`, `a`, `i`, `d`, `n`, `,` | Go to board, backlog, sprint, graph, review, runs, activity, idea, docs, insights, settings |
+| `g` then `h`, `b`, `l`, `s`, `g`, `r`, `u`, `a`, `p`, `o`, `i`, `d`, `n`, `,` | Go home, or to the board, backlog, sprint, graph, review, agents, activity, project, plan, brief editor, notes, insights, settings |
 | Arrows, `Home`, `End`, on the graph | Follow the lines: left to what a ticket waits for, right to what waits for it, up and down its column |
 | Arrows, `Home`, `End`, on the replay's slider | One change earlier or later, the first change, the newest |
-| `Ctrl S` or `⌘ S` | Save the idea, on the idea view |
+| `Ctrl S` or `⌘ S` | Save the brief, while editing it |
 
 **Moving a card by keyboard:** focus the card, `Space` to pick it up, left and right to change
 column, up and down to change place, `Space` to drop, `Escape` to put it back. Each step is

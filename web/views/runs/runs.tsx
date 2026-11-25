@@ -32,7 +32,10 @@ import { isRefusal } from '../../state/store.js';
 export const LOG_MS = 1000;
 
 const runsRoute = (run?: string) =>
-  formatRoute({ view: 'runs', params: run === undefined ? {} : { run } });
+  formatRoute({
+    view: 'agents',
+    params: run === undefined ? { show: 'runs' } : { show: 'runs', run },
+  });
 
 /** The day's spend against the board's ceiling, and what runs going hold back. */
 function Spend({ runs }: { runs: Runs }) {

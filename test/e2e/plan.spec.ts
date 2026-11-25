@@ -1,5 +1,5 @@
 /**
- * The plan beside the idea (D10): a plan proposed with `clara plan` by E1's fake planner, read
+ * The plan, on its own page (D10, D-164): a plan proposed with `clara plan` by E1's fake planner, read
  * as a tree, edited, applied in one change and taken back with Undo; and a plan discarded. What
  * the page did is read back from the CLI, as a teammate in the same folder would see it.
  */
@@ -29,7 +29,7 @@ interface Listed {
 
 test('a proposed plan is edited, applied in one change and taken back', async ({ page, board }) => {
   expect(board.plan(IDEA)).toContain('agent:claude proposed a plan.');
-  await board.open(page, 'idea?side=plan');
+  await board.open(page, 'plan');
   const plan = page.getByRole('region', { name: 'Plan' });
   await expect(plan).toContainText('Waiting for review');
   await expect(plan).toContainText('Builds receipts, then payouts, a story at a time.');
@@ -79,7 +79,7 @@ test('edits that cross are kept apart, and Apply waits for both', async ({ page,
   // Regression: the first edit back cleared "saving" for all, so Apply could go while another
   // was on its way, and a refusal put back the whole plan as it was, undoing the other's box.
   board.plan(IDEA);
-  await board.open(page, 'idea?side=plan');
+  await board.open(page, 'plan');
   const plan = page.getByRole('region', { name: 'Plan' });
   await expect(plan).toContainText('Waiting for review');
 
@@ -135,7 +135,15 @@ test('edits that cross are kept apart, and Apply waits for both', async ({ page,
 });
 
 test('a plan is discarded, and the page says how to get one', async ({ page, board }) => {
-  await board.open(page, 'idea?side=plan');
+  // A link from before D-164, to the plan beside the idea, opens the plan's own page.
+  await board.open(page, 'project');
+  await page.evaluate(() => {
+    location.hash = '#/idea?side=plan';
+  });
+  await expect(page).toHaveURL(/#\/plan$/);
+  await expect(
+    page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: 'Project' }),
+  ).toHaveAttribute('aria-current', 'page');
   const plan = page.getByRole('region', { name: 'Plan' });
   await expect(plan).toContainText('No plan yet.');
   await expect(plan.locator('code')).toHaveText('clara plan');
@@ -156,17 +164,27 @@ test('a plan is discarded, and the page says how to get one', async ({ page, boa
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test('the text, its preview and the plan are one switch apart', async ({ page, board }) => {
+  test('home says a plan waits, and its page fills the screen', async ({ page, board }) => {
     board.plan(IDEA);
-    await board.open(page, 'idea');
-    await expect(page.locator('#idea-text')).toBeVisible();
-    await page.getByRole('radio', { name: 'Plan' }).check();
-    await expect(page.locator('#idea-text')).toBeHidden();
+    await board.open(page, 'home');
+    const notice = page.getByRole('status').filter({ hasText: 'A plan waits for your yes.' });
+    await expect(notice).toContainText('Builds receipts, then payouts, a story at a time.');
+    await notice.getByRole('link', { name: 'Review the plan' }).tap();
+    await expect(page).toHaveURL(/#\/plan\?plan=/);
     const plan = page.getByRole('region', { name: 'Plan' });
     await expect(plan).toContainText('Waiting for review');
-    await expect(page).toHaveURL(/side=plan/);
+    expect(await seriousViolations(page)).toEqual([]);
+  });
+
+  test('the brief and how it reads are one switch apart', async ({ page, board }) => {
+    await board.open(page, 'idea');
+    await page.locator('#idea-text').fill(IDEA);
+    await expect(page.getByRole('radio', { name: 'Plan' })).toHaveCount(0);
     await page.getByRole('radio', { name: 'Preview' }).check();
+    await expect(page.locator('#idea-text')).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Who it is for' })).toBeVisible();
+    await page.getByRole('radio', { name: 'Write' }).check();
+    await expect(page.locator('#idea-text')).toBeVisible();
     expect(await seriousViolations(page)).toEqual([]);
   });
 });

@@ -23,6 +23,17 @@ describe('parseRoute and formatRoute', () => {
     expect(parseRoute('#/ticket/not a ticket')).toEqual({ view: 'board', params: {} });
   });
 
+  it('opens an old link to the runs at Agents, on its runs (D-164)', () => {
+    expect(parseRoute('#/runs')).toEqual({ view: 'agents', params: { show: 'runs' } });
+    expect(parseRoute('#/runs?run=r-1')).toEqual({
+      view: 'agents',
+      params: { show: 'runs', run: 'r-1' },
+    });
+    expect(parseRoute('#/agents')).toEqual({ view: 'agents', params: {} });
+    expect(parseRoute('#/project')).toEqual({ view: 'project', params: {} });
+    expect(parseRoute('#/plan?plan=p-1')).toEqual({ view: 'plan', params: { plan: 'p-1' } });
+  });
+
   it('reads an address with a broken escape rather than stopping the page', () => {
     // Regression: `%` not followed by two hex digits threw, and the page never drew.
     expect(parseRoute('#/ticket/%E0%A4%A')).toEqual({ view: 'board', params: {} });

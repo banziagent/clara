@@ -32,6 +32,8 @@ const DATES = [
   // The graph's line above the drawing: its forecast day, and the words it pushes along, as the
   // line keeps to the right. graph.spec.ts reads every word of it.
   '.graph-progress',
+  // Home's sprint: the days it has left.
+  '.ph-when',
 ].join(', ');
 
 /**

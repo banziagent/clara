@@ -8,11 +8,13 @@ import { type Signal, signal } from '@preact/signals';
 
 export const VIEWS = [
   'board',
+  'agents',
+  'project',
+  'plan',
   'backlog',
   'sprint',
   'graph',
   'review',
-  'runs',
   'activity',
   'idea',
   'docs',
@@ -59,6 +61,8 @@ export function parseRoute(hash: string, behind: Route | undefined = undefined):
     const under = behind ?? { view: 'board', params: {} };
     return { ...under, ticket: second.toUpperCase() };
   }
+  // Runs became part of Agents (D-164): an old link opens Agents at its runs.
+  if (first === 'runs') return { view: 'agents', params: { show: 'runs', ...params } };
   const view = (VIEWS as readonly string[]).includes(first ?? '') ? (first as ViewName) : 'board';
   const route: Route = { view, params };
   if (view === 'sprint' && second !== undefined && SPRINT.test(second)) {

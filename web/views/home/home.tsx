@@ -13,6 +13,7 @@ import { CallError, type Home, type HomeItem, type HomeProject } from '../../cli
 import { Actor, Button, EmptyState } from '../../components/ui.js';
 import { useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
+import { ProjectHome } from './project-home.js';
 
 const SHOWN = 5;
 
@@ -99,7 +100,7 @@ function Project({ project }: { project: HomeProject }) {
   );
 }
 
-export function HomeView() {
+export function WorkspaceHome() {
   const { store } = useClara();
   const [home, setHome] = useState<Home | undefined>(undefined);
   const [problem, setProblem] = useState<string | undefined>(undefined);
@@ -165,4 +166,10 @@ export function HomeView() {
       ))}
     </div>
   );
+}
+
+/** Home (D-164): the workspace's projects when the board is one of a workspace, else this one's. */
+export function HomeView() {
+  const { store } = useClara();
+  return store.workspace.value === undefined ? <ProjectHome /> : <WorkspaceHome />;
 }

@@ -15,6 +15,15 @@ export interface View {
 
 export const VIEWS: readonly View[] = [
   {
+    route: 'home',
+    name: 'home',
+    // What waits for the person (the sample board has two), and the sprint.
+    ready: async (page) => {
+      await expect(page.locator('.ph-list a')).toHaveCount(2);
+      await expect(page.getByRole('heading', { name: 'Sprint' })).toBeVisible();
+    },
+  },
+  {
     route: 'board',
     name: 'board',
     ready: (page) => expect(page.locator('[data-card-face="PAY-3"]')).toBeVisible(),
@@ -73,6 +82,14 @@ export const VIEWS: readonly View[] = [
     },
   },
   {
+    route: 'project',
+    name: 'project',
+    ready: (page) =>
+      expect(
+        page.locator('.project-text').getByRole('heading', { name: 'Who it is for' }),
+      ).toBeVisible(),
+  },
+  {
     route: 'docs?doc=playbook/round-money-with-roundhalfeven',
     name: 'docs',
     // The draft Claude proposed, with what it reaches, beside the list it waits in.
@@ -96,7 +113,12 @@ export const VIEWS: readonly View[] = [
       expect(page.locator('.diff-path')).toHaveText(['src/money.test.ts', 'src/money.ts']),
   },
   {
-    route: 'runs',
+    route: 'agents',
+    name: 'agents',
+    ready: (page) => expect(page.getByText('No chats yet.')).toBeVisible(),
+  },
+  {
+    route: 'agents?show=runs',
     name: 'runs',
     ready: (page) => expect(page.getByText('No agent has run here yet.')).toBeVisible(),
   },

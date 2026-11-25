@@ -48,9 +48,16 @@ test('home shows every project of the workspace, and opens only this board’s t
   ).toBeVisible();
 });
 
-test('a board in no workspace does not offer home', async ({ page, board }) => {
+test('a board in no workspace has a home of its own (D-164)', async ({ page, board }) => {
   await board.open(page);
   const views = page.getByRole('navigation', { name: 'Views' });
   await expect(views.getByRole('link', { name: 'Board' })).toBeVisible();
-  await expect(views.getByRole('link', { name: 'Home' })).toHaveCount(0);
+  await views.getByRole('link', { name: 'Home' }).click();
+  await expect(page).toHaveURL(/#\/home$/);
+  const main = page.locator('#clara-main');
+  await expect(main).toHaveAccessibleName('Home');
+  // What waits for the person, and the chats open now; not the workspace's projects.
+  await expect(main.getByRole('heading', { name: 'Waiting for you' })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Working now' })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Projects' })).toHaveCount(0);
 });

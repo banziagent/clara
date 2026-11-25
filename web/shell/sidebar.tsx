@@ -28,6 +28,8 @@ const THEME_WORDS: Record<Theme, string> = {
 function Nav({ views, onGo }: { views: readonly ViewEntry[]; onGo?: () => void }) {
   const { router } = useClara();
   const route = router.route.value;
+  const shown = views.find((view) => view.name === route.view);
+  const marked = shown?.listed === false && shown.under !== undefined ? shown.under : route.view;
   return (
     <nav class="nav" aria-label="Views">
       <ul class="nav-list">
@@ -35,7 +37,7 @@ function Nav({ views, onGo }: { views: readonly ViewEntry[]; onGo?: () => void }
           .filter((view) => view.listed)
           .map((view) => {
             const Icon = view.icon;
-            const here = route.view === view.name;
+            const here = marked === view.name;
             return (
               <li key={view.name}>
                 <a

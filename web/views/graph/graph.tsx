@@ -20,6 +20,7 @@ import { hueOf } from '../../lib/hue.js';
 import { type Clara, canChange, useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
 import { isRefusal } from '../../state/store.js';
+import { BoardLook } from '../board/look.js';
 import { dateWord, type ForecastReading } from '../insights/facts.js';
 import { useReading } from '../reading.js';
 import {
@@ -82,6 +83,9 @@ export function GraphView() {
           : undefined;
     return (
       <div class="graph">
+        <div class="graph-bar">
+          <BoardLook here="graph" />
+        </div>
         {wanted === undefined && !canChange(clara) ? (
           <EmptyState title="Nothing to draw yet.">
             The graph draws a sprint’s or an epic’s tickets and what each waits for. This board has
@@ -139,6 +143,7 @@ function GraphPage({ scope }: { scope: Scope }) {
   return (
     <div class="graph">
       <div class="graph-bar">
+        <BoardLook here="graph" />
         <Button
           size="sm"
           class="graph-switch"

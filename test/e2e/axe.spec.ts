@@ -7,21 +7,25 @@ import type { Page } from '@playwright/test';
 import { expect, seriousViolations, test, toasts } from './clara.js';
 
 const VIEWS = [
+  ['home', 'Home'],
   ['board', 'Board'],
   ['backlog', 'Backlog'],
   ['sprint', 'Sprint'],
   ['graph', 'Graph'],
   ['activity', 'Activity'],
   ['activity?at=2099-12-31', 'Activity'],
-  ['idea', 'Idea'],
-  ['docs', 'Docs'],
-  ['docs?doc=playbook/round-money-with-roundhalfeven', 'Docs'],
-  ['docs?doc=page/conventions', 'Docs'],
+  ['project', 'Project'],
+  ['idea', 'Edit the brief'],
+  ['plan', 'Plan'],
+  ['docs', 'Notes'],
+  ['docs?doc=playbook/round-money-with-roundhalfeven', 'Notes'],
+  ['docs?doc=page/conventions', 'Notes'],
   ['insights', 'Insights'],
   ['settings', 'Settings'],
   ['needs', /needs you/i],
   ['review?ticket=PAY-8', 'Review'],
-  ['runs', 'Runs'],
+  ['agents', 'Agents'],
+  ['agents?show=runs', 'Agents'],
 ] as const;
 
 /** Opens something over the board, then says what to wait for. */
