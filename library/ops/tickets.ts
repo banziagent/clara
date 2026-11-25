@@ -27,6 +27,7 @@ import {
   modelSchema,
   pointsSchema,
   pullRequestSchema,
+  repoSchema,
   slugSchema,
   titleSchema,
   whySchema,
@@ -199,6 +200,11 @@ export const ticketCreate = defineOperation({
     due: dateSchema.optional(),
     model: modelSchema.optional(),
     effort: effortSchema.optional(),
+    repos: z
+      .array(repoSchema)
+      .max(20)
+      .optional()
+      .describe('The repositories its work is in, by name such as acme/api or https address.'),
     description: descriptionIn.default(''),
     criteria: z.array(criterionIn).max(100).default([]),
   }),
@@ -245,6 +251,7 @@ export const ticketCreate = defineOperation({
     if (input.due !== undefined) ticket.due = input.due;
     if (input.model !== undefined) ticket.model = input.model;
     if (input.effort !== undefined) ticket.effort = input.effort;
+    if (input.repos !== undefined && input.repos.length > 0) ticket.repos = unique(input.repos);
     checkWip(tx, { ...ticket, status: 'backlog' }, ticket.status);
 
     tx.saveTicket(ticket);
@@ -396,6 +403,7 @@ const FIELDS = [
   'pr',
   'model',
   'effort',
+  'repos',
   'body',
 ] as const;
 
@@ -481,6 +489,12 @@ export const ticketUpdate = defineOperation({
     pr: pullRequestSchema.nullable().optional(),
     model: modelSchema.nullable().optional(),
     effort: effortSchema.nullable().optional(),
+    repos: z
+      .array(repoSchema)
+      .max(20)
+      .nullable()
+      .optional()
+      .describe('The repositories its work is in; an empty list or null clears them.'),
     body: descriptionIn.optional(),
     base: descriptionIn
       .optional()
@@ -542,6 +556,11 @@ export const ticketUpdate = defineOperation({
     set('pr', input.pr);
     set('model', input.model);
     set('effort', input.effort);
+    if (input.repos !== undefined) {
+      const repos = unique(input.repos ?? []);
+      if (repos.length === 0) delete next.repos;
+      else next.repos = repos;
+    }
     if (input.body !== undefined && input.body !== ticket.body) {
       if (getSection(input.body, ORIGINAL_TITLE) !== getSection(ticket.body, ORIGINAL_TITLE)) {
         throw fail(

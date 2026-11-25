@@ -88,6 +88,8 @@ export interface Ticket {
   model?: string;
   /** How hard that chat thinks (D-158). */
   effort?: Effort;
+  /** The repositories its work is in, by name or https address; none when unset (D-165). */
+  repos?: string[];
   blocked_reason?: string;
   blocked_question?: string;
   created: string;

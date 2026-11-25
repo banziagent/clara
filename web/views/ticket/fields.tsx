@@ -240,8 +240,17 @@ function ReadFields({ front }: { front: Front }) {
           <PullRequest ticket={front.id} pr={front.pr} />
         )}
       </Row>
+      <Row label="Repositories">
+        <Value text={reposText(front)} />
+      </Row>
     </div>
   );
+}
+
+/** A ticket's repositories as one line, or nothing (D-165). */
+function reposText(front: Front): string | undefined {
+  const repos = 'repos' in front ? front.repos : undefined;
+  return repos === undefined || repos.length === 0 ? undefined : repos.join(', ');
 }
 
 export function Fields({ front, live }: { front: Front; live: boolean }) {
@@ -453,6 +462,27 @@ export function Fields({ front, live }: { front: Front; live: boolean }) {
       {text('parent', 'Parent', 'A ticket id')}
       {text('branch', 'Branch', 'A git branch')}
       {text('pr', 'Pull request', 'A number or address')}
+      <Row label="Repositories" htmlFor={field('repos')}>
+        <InlineInput
+          id={field('repos')}
+          value={reposText(front) ?? ''}
+          placeholder={live ? 'acme/api, acme/web' : 'None'}
+          readOnly={!live}
+          onSave={(value) => {
+            const repos = value
+              .split(/[,\s]+/)
+              .map((repo) => repo.trim())
+              .filter((repo) => repo !== '');
+            return updateTicket(
+              clara,
+              id,
+              { repos },
+              { repos } as Partial<Card>,
+              repos.length === 0 ? `Cleared the repositories on ${id}.` : `Saved ${id}.`,
+            );
+          }}
+        />
+      </Row>
     </div>
   );
 }

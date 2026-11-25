@@ -129,6 +129,18 @@ export const modelSchema = z
 
 export const effortSchema = z.enum(EFFORTS);
 
+/**
+ * A repository a ticket's work is in (D-165): a name such as `api` or `acme/api`, or its https
+ * address. Shown to the person and the agent; Clara never clones or opens it.
+ */
+export const repoSchema = z
+  .string()
+  .max(300, 'must be at most 300 characters')
+  .regex(
+    /^(?:https:\/\/[!-~]+|[A-Za-z0-9][A-Za-z0-9._-]*(?:\/[A-Za-z0-9][A-Za-z0-9._-]*)?)$/,
+    'must be a repository name such as acme/api, or its https address',
+  );
+
 /** Free text kept in front matter: a blocker's reason, a sprint goal. */
 export const noteSchema = z.string().max(4000, 'must be at most 4000 characters');
 
@@ -180,6 +192,7 @@ const ticketShape = {
   pr: pullRequestSchema.optional(),
   model: modelSchema.optional(),
   effort: effortSchema.optional(),
+  repos: z.array(repoSchema).max(20).optional(),
   blocked_reason: noteSchema.optional(),
   blocked_question: noteSchema.optional(),
   origin: originSchema.optional(),

@@ -20,6 +20,7 @@ Flags
       --due <text>            The due date, YYYY-MM-DD.
       --model <text>          The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it.
       --effort <effort>       How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it.
+      --repos <a,b,...>       The repositories its work is in, by name such as acme/api or https address. Separate them with commas.
   -d, --description <text>    What the work is and why, in Markdown. With a template, it replaces the template's opening text and keeps its sections.
       --criteria <text>       Acceptance criteria, one sentence each. Repeat the flag for each one.
 

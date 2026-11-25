@@ -56,6 +56,7 @@ export interface TicketView extends TicketFacts {
   due?: string | undefined;
   branch?: string | undefined;
   pr?: string | undefined;
+  repos?: readonly string[] | undefined;
   blocked_reason?: string | undefined;
   blocked_question?: string | undefined;
   created: string;
@@ -87,6 +88,9 @@ export function ticketHeader(
     ticket.pr === undefined ? undefined : `PR ${oneLine(ticket.pr)}`,
   ].filter((part) => part !== undefined);
   if (work.length > 0) lines.push(`Work: ${work.join(' · ')}`);
+  if (ticket.repos !== undefined && ticket.repos.length > 0) {
+    lines.push(`Repositories: ${ticket.repos.map(oneLine).join(', ')}`);
+  }
   if (more.waiting !== undefined && more.waiting.length > 0) {
     lines.push(`Waits for: ${more.waiting.join(', ')} (not done yet)`);
   }

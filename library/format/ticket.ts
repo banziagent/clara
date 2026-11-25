@@ -40,6 +40,7 @@ export function parseTicket(text: string): Ticket {
   if (front.pr !== undefined) ticket.pr = front.pr;
   if (front.model !== undefined) ticket.model = front.model;
   if (front.effort !== undefined) ticket.effort = front.effort;
+  if (front.repos !== undefined && front.repos.length > 0) ticket.repos = unique(front.repos);
   if (front.blocked_reason !== undefined) ticket.blocked_reason = front.blocked_reason;
   if (front.blocked_question !== undefined) ticket.blocked_question = front.blocked_question;
   if (front.started !== undefined) ticket.started = stamp(front.started);
@@ -64,6 +65,7 @@ export function serializeTicket(ticket: Ticket): string {
     depends_on: ticket.depends_on.length > 0 ? ticket.depends_on : undefined,
     links: Object.keys(links).length > 0 ? links : undefined,
     rank: ticket.rank === '' ? undefined : ticket.rank,
+    repos: ticket.repos !== undefined && ticket.repos.length > 0 ? ticket.repos : undefined,
   };
   return writeDocument(frontEntries(TICKET_KEYS, front, ticket.extra), ticket.body);
 }
