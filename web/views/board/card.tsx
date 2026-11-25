@@ -1,14 +1,17 @@
 /**
  * A ticket on the board (docs/DESIGN.md, "Card"): its id and title, then how far along it is,
  * its priority, points, labels and holder. An agent's card has the agent's hue down its left
- * edge and a live line saying what it is doing. A blocked card shows its question in the warm
- * tint with an answer one click away.
+ * edge and a live line saying what it is doing, or what its chat is doing (D-158), warm when
+ * Claude waits for the person. Its pull request shows as a chip with its state, and the model
+ * a chat on it opens with beside it. A blocked card shows its question in the warm tint with
+ * an answer one click away.
  *
  * The card and its answer box are siblings in one list item, not one inside the other, so a
  * reader never meets a text field inside a button.
  */
 import type { TargetedKeyboardEvent, TargetedPointerEvent } from 'preact';
 import type { Card } from '../../client/types.js';
+import { knownFor, pullRequestTone, pullRequestWords } from '../../components/pull-request.js';
 import { Reply } from '../../components/reply.js';
 import { Chip, Hidden, Mark, Time } from '../../components/ui.js';
 import { CheckIcon, PriorityIcon } from '../../icons.js';
@@ -17,6 +20,7 @@ import { actorName, isAgent, priorityLabel, statusLabel } from '../../lib/format
 import { hueOf } from '../../lib/hue.js';
 import { answerTicket } from '../../state/actions.js';
 import { canChange, useClara } from '../../state/context.js';
+import { chatWords } from '../ticket/work.js';
 
 const SHOWN_LABELS = 3;
 
@@ -38,8 +42,17 @@ export function BoardCard({ card, tabbable, lifted, drop, onKeyDown, onPointerDo
   const agent = holder !== undefined && isAgent(holder);
   const blocked = card.status === 'blocked';
   const event = agent ? store.agentLines.value.get(card.id) : undefined;
+  const chat = store.chatOn.value.get(card.id);
+  const waiting = chat?.state === 'waiting';
   // A blocked card's question says what the agent is waiting on; a live line would repeat it.
-  const line = agent && !blocked ? liveLine(card, event) : undefined;
+  // A chat waiting for the person says so before what it last did.
+  const line = blocked
+    ? undefined
+    : waiting
+      ? 'Claude is waiting for you'
+      : ((agent ? liveLine(card, event) : undefined) ??
+        (chat === undefined ? undefined : chatWords(chat)));
+  const pr = knownFor(store.prs.value, card.id, card.pr);
 
   const slot = ['card-slot'];
   if (agent) slot.push('card-slot-agent', `hue-${hueOf(actorName(holder))}`);
@@ -95,6 +108,18 @@ export function BoardCard({ card, tabbable, lifted, drop, onKeyDown, onPointerDo
               <Hidden> points. </Hidden>
             </span>
           )}
+          {card.model === undefined ? null : (
+            <span class="card-model" title="The model a chat on it opens with">
+              {card.model}
+              <Hidden>. </Hidden>
+            </span>
+          )}
+          {pr === undefined ? null : (
+            <span class={`card-pr pr-state ${pullRequestTone(pr)}`} title={pullRequestWords(pr)}>
+              #{pr.number}
+              <Hidden> pull request: {pullRequestWords(pr)}. </Hidden>
+            </span>
+          )}
           {labels.map((label) => (
             <Chip key={label}>{label}</Chip>
           ))}
@@ -114,7 +139,7 @@ export function BoardCard({ card, tabbable, lifted, drop, onKeyDown, onPointerDo
           </span>
         </div>
         {line === undefined ? null : (
-          <p class="card-live">
+          <p class={waiting ? 'card-live card-live-waiting' : 'card-live'}>
             <span class="card-live-dot" aria-hidden="true" />
             <span class="card-live-text">{line}</span>
             {event === undefined ? null : (

@@ -27,6 +27,7 @@ import { Fields } from './fields.js';
 import { Links } from './links.js';
 import { allowDrop, attachImages } from './paste.js';
 import { CommentBox, TIMELINE_LIMIT, Timeline } from './timeline.js';
+import { Work } from './work.js';
 
 /** A ticket's fields, from its card on the board or, archived, from the ticket itself. */
 export type Front = Card | TicketDetail['ticket'];
@@ -505,6 +506,7 @@ export function TicketPanel({ id }: { id: string }) {
         )}
         {card?.status === 'blocked' ? <Question card={card} /> : null}
         {card?.status === 'in_review' ? <Review card={card} /> : null}
+        {editable ? <Work key={front.id} front={front} /> : null}
         <Fields front={front} live={live} />
         <Description
           key={front.id}

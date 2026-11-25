@@ -29,11 +29,21 @@ export function pullRequestWords(known: KnownPullRequest): string {
 }
 
 /** The tone of the state chip: failing checks or a closed request want a look. */
-function tone(known: KnownPullRequest): string {
+export function pullRequestTone(known: KnownPullRequest): string {
   if (known.state === 'merged') return 'pr-merged';
   if (known.state === 'closed' || known.checks === 'failing') return 'pr-trouble';
   if (known.checks === 'passing') return 'pr-good';
   return 'pr-open';
+}
+
+/** What gh last said of a ticket's pull request, when it answers for the one the ticket names. */
+export function knownFor(
+  prs: ReadonlyMap<string, KnownPullRequest>,
+  ticket: string,
+  pr: string | undefined,
+): KnownPullRequest | undefined {
+  const known = pr === undefined ? undefined : prs.get(ticket);
+  return known?.ref === pr ? known : undefined;
 }
 
 export function PullRequest({
@@ -48,8 +58,7 @@ export function PullRequest({
 }) {
   const clara = useClara();
   if (pr === undefined) return null;
-  const known = clara.store.prs.value.get(ticket);
-  const answered = known?.ref === pr ? known : undefined;
+  const answered = knownFor(clara.store.prs.value, ticket, pr);
   const url = answered?.url ?? (GITHUB.test(pr) ? pr : undefined);
   const words = answered === undefined ? (label ?? pr) : `#${answered.number}`;
   return (
@@ -63,7 +72,7 @@ export function PullRequest({
         </a>
       )}
       {answered === undefined ? null : (
-        <span class={`pr-state ${tone(answered)}`}>{pullRequestWords(answered)}</span>
+        <span class={`pr-state ${pullRequestTone(answered)}`}>{pullRequestWords(answered)}</span>
       )}
     </span>
   );

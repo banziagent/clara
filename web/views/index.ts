@@ -19,16 +19,10 @@ import {
   SettingsIcon,
   SprintIcon,
 } from '../icons.js';
-import { ActivityView } from './activity/activity.js';
 import { BacklogView } from './backlog/backlog.js';
 import { BoardView } from './board/board.js';
-import { IdeaView } from './idea/idea.js';
 import { NeedsView } from './needs/needs.js';
 import type { ViewEntry } from './registry.js';
-import { ReviewView } from './review/review.js';
-import { RunsView } from './runs/runs.js';
-import { SettingsView } from './settings/settings.js';
-import { SprintView } from './sprint/sprint.js';
 
 /** Fetched the first time it is shown: its charts are not needed to work the board. */
 const InsightsView = lazy(() => import('./insights/insights.js').then((m) => m.InsightsView));
@@ -38,6 +32,14 @@ const GraphView = lazy(() => import('./graph/graph.js').then((m) => m.GraphView)
 const HomeView = lazy(() => import('./home/home.js').then((m) => m.HomeView));
 /** Fetched the first time it is shown: reading notes is not needed to work the board. */
 const DocsView = lazy(() => import('./docs/docs.js').then((m) => m.DocsView));
+
+/** Fetched the first time it is shown, like every page that is not the board's own. */
+const SprintView = lazy(() => import('./sprint/sprint.js').then((m) => m.SprintView));
+const ReviewView = lazy(() => import('./review/review.js').then((m) => m.ReviewView));
+const RunsView = lazy(() => import('./runs/runs.js').then((m) => m.RunsView));
+const ActivityView = lazy(() => import('./activity/activity.js').then((m) => m.ActivityView));
+const IdeaView = lazy(() => import('./idea/idea.js').then((m) => m.IdeaView));
+const SettingsView = lazy(() => import('./settings/settings.js').then((m) => m.SettingsView));
 
 export const BUILT_VIEWS: readonly ViewEntry[] = [
   {

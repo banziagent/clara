@@ -1854,6 +1854,19 @@ code {
   color: var(--clara-text-2);
 }
 
+.card-live-waiting {
+  color: var(--clara-warm);
+}
+
+.card-pr {
+  flex: none;
+}
+
+.card-model {
+  font: var(--clara-text-xs);
+  color: var(--clara-text-3);
+}
+
 .card-live-dot {
   flex: none;
   width: var(--clara-dot);
@@ -1861,6 +1874,11 @@ code {
   border-radius: var(--clara-radius-full);
   background: var(--clara-hue, var(--clara-control));
   animation: clara-pulse 2s ease-in-out infinite;
+}
+
+.card-live-waiting .card-live-dot {
+  background: var(--clara-warm);
+  animation: none;
 }
 
 .card-live-text {
@@ -2815,6 +2833,92 @@ code {
   border: 1px solid var(--clara-border-strong);
   border-radius: var(--clara-radius-md);
   background: var(--clara-sunken);
+}
+
+/* A ticket's work: the chat on it, or what starts one (D-158). */
+.work {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-3);
+  padding: var(--clara-space-3) var(--clara-space-4);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+}
+
+.work-title {
+  font: var(--clara-text-md);
+  font-weight: 600;
+}
+
+.work-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--clara-space-3);
+}
+
+.work-pick {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-direction: column;
+  gap: var(--clara-space-1);
+  font: var(--clara-text-sm);
+  color: var(--clara-text-3);
+}
+
+.work-select {
+  width: 100%;
+  min-height: var(--clara-control-sm);
+  padding: 0 var(--clara-space-2);
+  border: 1px solid var(--clara-border-strong);
+  border-radius: var(--clara-radius-sm);
+  background: var(--clara-surface);
+  color: var(--clara-text);
+  font: var(--clara-text-sm);
+}
+
+.work-command {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-2);
+  min-width: 0;
+  padding: var(--clara-space-1) var(--clara-space-1) var(--clara-space-1) var(--clara-space-3);
+  border-radius: var(--clara-radius-sm);
+  background: var(--clara-sunken);
+}
+
+.work-line {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: var(--clara-text-sm);
+  font-family: var(--clara-font-mono);
+  font-variant-ligatures: none;
+  user-select: all;
+}
+
+.work-chat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--clara-space-1) var(--clara-space-3);
+}
+
+.work-when {
+  color: var(--clara-text-3);
+  font: var(--clara-text-sm);
+}
+
+.work-dot {
+  flex: none;
+  width: var(--clara-dot);
+  height: var(--clara-dot);
+  border-radius: var(--clara-radius-full);
+  background: var(--clara-success);
+}
+
+.work-chat-waiting .work-dot {
+  background: var(--clara-warm);
 }
 
 /* What the ticket waits on someone for: a question, or review. */
@@ -5450,11 +5554,12 @@ a.plan-ref,
 @media (pointer: coarse) {
   .input,
   .select,
-  .filter-input {
+  .filter-input,
+  .work-select {
     height: var(--clara-touch);
   }
 
-  :is(.input, .select, .textarea, .reply-box, .filter-input, .picker-input):not(
+  :is(.input, .select, .textarea, .reply-box, .filter-input, .picker-input, .work-select):not(
     .sprint-name-field,
     .panel-title-input
   ) {

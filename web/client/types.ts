@@ -61,6 +61,35 @@ export interface KnownPullRequest {
   read: string;
 }
 
+/** A Claude Code chat on this machine, as `session.list` gives it (D-158). */
+export interface Chat {
+  id: string;
+  role: 'ticket' | 'board';
+  ticket?: string;
+  actor: string;
+  model?: string;
+  effort?: string;
+  claude_session?: string;
+  cwd: string;
+  branch?: string;
+  state: 'working' | 'waiting' | 'ended';
+  started: string;
+  seen: string;
+  ended?: string;
+  last?: string;
+  calls: number;
+  exit_code?: number;
+  /** True while the process that keeps it open is running. */
+  live: boolean;
+}
+
+/** The chats on this machine, as `session.list` gives them. */
+export interface Chats {
+  chats: Chat[];
+  live: number;
+  waiting: number;
+}
+
 /** What an operation answered, as `POST /api/ops/<name>` gives it (docs/REST.md). */
 export interface Answer<T> {
   value: T;

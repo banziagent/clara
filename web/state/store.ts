@@ -19,6 +19,7 @@ import {
   type BoardValue,
   CallError,
   type Card,
+  type Chats,
   type ClaraClient,
   type Config,
   type Connection,
@@ -80,6 +81,8 @@ export interface StoreOptions {
   inboxMs?: number;
   /** How often the runs are asked again while one is going. */
   runsMs?: number;
+  /** How often the chats are asked again while one is open. */
+  chatsMs?: number;
   /**
    * A board that cannot be changed from this page, as the static board `clara export --static`
    * writes (D-132): nothing is asked of a person here, and every change is refused.
@@ -158,6 +161,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
   const announceMs = options.announceMs ?? 2000;
   const inboxMs = options.inboxMs ?? 300;
   const runsMs = options.runsMs ?? 2000;
+  const chatsMs = options.chatsMs ?? 5000;
   const readOnly = options.readOnly;
 
   const board: Signal<BoardValue | undefined> = signal(undefined);
@@ -185,6 +189,21 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
    * board keeps no local folder, as in the hosted app, or no ticket names one.
    */
   const prs: Signal<ReadonlyMap<string, KnownPullRequest>> = signal(new Map());
+  /**
+   * The Claude Code chats on the machine serving the page, the open ones first (D-158); none
+   * where the board keeps no local folder.
+   */
+  const chats: Signal<Chats | undefined> = signal(undefined);
+  /** The open chat on each ticket, by ticket id. */
+  const chatOn: ReadonlySignal<ReadonlyMap<string, Chats['chats'][number]>> = computed(() => {
+    const open = new Map<string, Chats['chats'][number]>();
+    for (const chat of chats.value?.chats ?? []) {
+      if (chat.live && chat.ticket !== undefined && !open.has(chat.ticket)) {
+        open.set(chat.ticket, chat);
+      }
+    }
+    return open;
+  });
   /** The time, a little behind, so relative times like "4 min ago" stay true. */
   const clock: Signal<number> = signal(now());
   const overrides: Signal<ReadonlyMap<string, { change: Partial<Card>; token: number }>> = signal(
@@ -351,6 +370,32 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     }, ms);
   }
 
+  // --- the chats -----------------------------------------------------------------------------
+
+  let chatsTimer: unknown;
+  let chatsAsked = 0;
+  /**
+   * Asks for the chats `ms` from now. A chat starting or ending is an event on the board; what
+   * an open chat is doing is not, so the chats are asked every `chatsMs` while one is open.
+   */
+  function askChats(ms = inboxMs): void {
+    if (chatsTimer !== undefined) cancel(chatsTimer);
+    chatsTimer = later(() => {
+      chatsTimer = undefined;
+      const asked = ++chatsAsked;
+      client.call<Chats>('session.list', { limit: 100 }).then(
+        (answer) => {
+          if (asked !== chatsAsked) return;
+          chats.value = answer.value;
+          if (answer.value.live > 0 && following !== undefined) askChats(chatsMs);
+        },
+        () => {
+          // Kept as it was: the next change to the board asks again.
+        },
+      );
+    }, ms);
+  }
+
   // --- the pull requests ---------------------------------------------------------------------
 
   let prsTimer: unknown;
@@ -402,6 +447,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     askInbox();
     askRuns();
     askPrs();
+    askChats();
   }
 
   function onPatch(patch: Parameters<typeof applyPatch>[1]): void {
@@ -435,7 +481,10 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     let ticks = 0;
     ticking = setInterval(() => {
       clock.value = now();
-      if (readOnly === undefined && ++ticks % 2 === 0) askPrs();
+      if (readOnly !== undefined) return;
+      // A chat that started or ended where the board did not hear, and gh's latest answer.
+      askChats(0);
+      if (++ticks % 2 === 0) askPrs();
     }, 30_000);
     let seeded = false;
     following = client.follow({
@@ -485,6 +534,8 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     runsTimer = undefined;
     if (prsTimer !== undefined) cancel(prsTimer);
     prsTimer = undefined;
+    if (chatsTimer !== undefined) cancel(chatsTimer);
+    chatsTimer = undefined;
     for (const wait of waiting.splice(0)) cancel(wait.timer);
   }
 
@@ -617,6 +668,10 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     inbox,
     runs,
     prs,
+    chats,
+    chatOn,
+    /** Asks for the chats now, as after opening one. */
+    refreshChats: () => askChats(0),
     /** Asks for the runs now, as after answering what an agent asked. */
     refreshRuns: () => askRuns(0),
     needs,

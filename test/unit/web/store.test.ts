@@ -754,6 +754,72 @@ describe('createStore', () => {
     store.stop();
   });
 
+  it('keeps the chats, knows the open one on each ticket, and asks again while one is open (D-158)', async () => {
+    let open = true;
+    const chat = (fields: Record<string, unknown>) => ({
+      role: 'ticket',
+      actor: 'agent:claude',
+      cwd: '/work',
+      state: 'working',
+      started: '2026-11-25T10:00:00.000Z',
+      seen: '2026-11-25T10:01:00.000Z',
+      calls: 3,
+      live: true,
+      ...fields,
+    });
+    const fake = fakeClient({
+      'session.list': () =>
+        answer(
+          {
+            chats: open
+              ? [
+                  chat({ id: 's2', ticket: 'APP-1', state: 'waiting' }),
+                  chat({ id: 's1', ticket: 'APP-1' }),
+                  chat({ id: 's3', ticket: 'APP-2', live: false, state: 'ended' }),
+                  chat({ id: 's4', role: 'board' }),
+                ]
+              : [chat({ id: 's2', ticket: 'APP-1', live: false, state: 'ended' })],
+            live: open ? 3 : 0,
+            waiting: open ? 1 : 0,
+          },
+          'v1',
+          false,
+        ),
+    });
+    const time = clock();
+    const store = createStore(fake.client, {
+      setTimeout: time.setTimeout,
+      clearTimeout: time.clearTimeout,
+      inboxMs: 300,
+      chatsMs: 1000,
+    });
+    store.start();
+    expect(store.chats.value).toBeUndefined();
+    fake.follower().board(board('v1', []));
+    time.advance(300);
+    await flush();
+    expect(store.chats.value?.live).toBe(3);
+    // The first open chat on a ticket, as the list gives them; an ended one is on none.
+    expect(store.chatOn.value.get('APP-1')?.id).toBe('s2');
+    expect(store.chatOn.value.has('APP-2')).toBe(false);
+    expect(store.chatOn.value.size).toBe(1);
+    // While a chat is open, the chats are asked again without the board changing.
+    open = false;
+    time.advance(1000);
+    await flush();
+    expect(fake.calls.filter((c) => c.name === 'session.list')).toHaveLength(2);
+    expect(store.chatOn.value.size).toBe(0);
+    // And with none open, not again until something happens.
+    time.advance(5000);
+    await flush();
+    expect(fake.calls.filter((c) => c.name === 'session.list')).toHaveLength(2);
+    store.refreshChats();
+    time.advance(0);
+    await flush();
+    expect(fake.calls.filter((c) => c.name === 'session.list')).toHaveLength(3);
+    store.stop();
+  });
+
   it('keeps what the server says about a simulated board, and nothing for a real one', async () => {
     const real = createStore(fakeClient().client, { setTimeout: clock().setTimeout });
     real.start();
