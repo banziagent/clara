@@ -595,8 +595,8 @@ configured.
   branch when the board lands work as a pull request, and that push is a person's approval.
   Pulling is the person's own git command.
 - On this machine Clara writes only in the repository and in `CLARA_HOME`: trust in
-  `trust.json`, the boards the CLI remembers between commands in `cache/` (D-042), the
-  worktrees runs work in, and, once `cache/` exists, the code Node compiled of Clara in
+  `trust.json`, the boards the CLI remembers between commands in `cache/` (D-042), a mark
+  naming the folder of each board used in `projects/` (D-166), the worktrees runs work in, and, once `cache/` exists, the code Node compiled of Clara in
   `cache/node` (D-123). `clara demo` writes none of these in the person's `CLARA_HOME`.
 - What a trusted check does is up to the person who trusted it.
 
@@ -684,6 +684,15 @@ board, in this order:
   the checks. Nothing it offers can grant trust to a board's commands (D8). That takes
   `clara trust` at a terminal. Approving there lands the work as `clara approve` does, with
   the same refusals before anything changes (D-115, `test/integration/server-approve.test.ts`).
+- **Other projects (D-166).** `GET /api/projects` lists the boards this machine's marks name,
+  read as the person, and `POST /api/projects/open` serves one of them from the same process.
+  It passes every check above, and opens a board only when the folder it is sent is exactly
+  one the marks under `CLARA_HOME/projects/` name; any other string is refused with
+  `NOT_FOUND` before a path is opened, so a page cannot point the server at a folder of its
+  choosing. The board it opens gets its own port and its own key, as if `clara serve` had
+  started in its folder, so a page for one project holds no key for another. The marks are
+  this user's own (`0700`, each file `0600`), and the server never writes them from a request.
+  The hosted and static boards offer neither route.
 - **Bugs.** An error that is not one of Clara's refusals answers 500 with no details. The
   details go to the terminal running the server.
 
@@ -705,7 +714,8 @@ board, in this order:
 - Seven spellings of a path that tries to climb out.
 - Whether the machine's network address can connect.
 
-`test/integration/server.test.ts` holds every REST operation to an answer with a code and a
+`test/integration/server.test.ts` refuses a project folder the machine does not know, and
+`test/integration/cli-projects.test.ts` opens one on a port of its own. `test/integration/server.test.ts` holds every REST operation to an answer with a code and a
 hint, and shows that a bug's details stay out of the answer. `test/integration/cli-serve.test.ts`
 runs the command on a real port, from the printed link to Ctrl-C.
 
