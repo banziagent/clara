@@ -7,6 +7,7 @@
 import type { ComponentChildren } from 'preact';
 import { TICKET_TYPES } from '../../../library/model/types.js';
 import type { Card } from '../../client/types.js';
+import { PullRequest } from '../../components/pull-request.js';
 import { Chip, Hidden, Mark } from '../../components/ui.js';
 import { CloseIcon, PriorityIcon, StatusIcon } from '../../icons.js';
 import { actorName, isAgent, priorityLabel, shortDate, statusLabel } from '../../lib/format.js';
@@ -233,7 +234,11 @@ function ReadFields({ front }: { front: Front }) {
         <Value text={front.branch} />
       </Row>
       <Row label="Pull request">
-        <Value text={front.pr} />
+        {front.pr === undefined ? (
+          <Value text={undefined} />
+        ) : (
+          <PullRequest ticket={front.id} pr={front.pr} />
+        )}
       </Row>
     </div>
   );

@@ -6015,6 +6015,51 @@ a.plan-ref,
   color: var(--clara-text);
 }
 
+/* A ticket's pull request: a link, and what gh last said of it, in words (D-162). */
+.pr {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--clara-space-2);
+  min-width: 0;
+}
+
+.pr-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--clara-space-1);
+  color: var(--clara-text);
+}
+
+.pr-ref {
+  overflow-wrap: anywhere;
+}
+
+.pr-state {
+  display: inline-flex;
+  align-items: center;
+  height: var(--clara-chip);
+  padding: 0 var(--clara-space-2);
+  border: 1px solid var(--clara-border-strong);
+  border-radius: var(--clara-radius-sm);
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+  white-space: nowrap;
+}
+
+.pr-good,
+.pr-merged {
+  border-color: color-mix(in srgb, var(--clara-success) 40%, var(--clara-border));
+  background: var(--clara-success-tint);
+  color: var(--clara-success);
+}
+
+.pr-trouble {
+  border-color: color-mix(in srgb, var(--clara-danger) 40%, var(--clara-border));
+  background: var(--clara-danger-tint);
+  color: var(--clara-danger);
+}
+
 .room-summary,
 .room-note {
   max-width: var(--clara-measure);

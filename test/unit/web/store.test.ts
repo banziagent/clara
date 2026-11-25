@@ -715,6 +715,45 @@ describe('createStore', () => {
     store.stop();
   });
 
+  it("keeps what gh last said about the tickets' pull requests, by ticket (D-162)", async () => {
+    let fails = false;
+    const known = {
+      ticket: 'APP-1',
+      ref: 'https://github.com/acme/app/pull/41',
+      number: 41,
+      url: 'https://github.com/acme/app/pull/41',
+      state: 'open',
+      checks: 'failing',
+      read: '2026-11-25T10:00:00.000Z',
+    };
+    const fake = fakeClient({
+      'pr.list': () => {
+        if (fails) throw new CallError('INTERNAL', 'Something broke.', 'Try again.', 500);
+        return answer({ prs: [known] }, 'v1', false);
+      },
+    });
+    const time = clock();
+    const store = createStore(fake.client, {
+      setTimeout: time.setTimeout,
+      clearTimeout: time.clearTimeout,
+      inboxMs: 300,
+    });
+    store.start();
+    expect(store.prs.value.size).toBe(0);
+    fake.follower().board(board('v1', []));
+    time.advance(300);
+    await flush();
+    expect(store.prs.value.get('APP-1')).toMatchObject({ number: 41, checks: 'failing' });
+    // A failed answer keeps what the page showed.
+    fails = true;
+    fake.follower().patch(patch('v1', 'v2', []));
+    time.advance(300);
+    await flush();
+    expect(fake.calls.filter((c) => c.name === 'pr.list')).toHaveLength(2);
+    expect(store.prs.value.get('APP-1')).toMatchObject({ number: 41 });
+    store.stop();
+  });
+
   it('keeps what the server says about a simulated board, and nothing for a real one', async () => {
     const real = createStore(fakeClient().client, { setTimeout: clock().setTimeout });
     real.start();

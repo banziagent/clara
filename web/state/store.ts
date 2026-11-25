@@ -25,6 +25,7 @@ import {
   type Event,
   type Following,
   type Home,
+  type KnownPullRequest,
   type Runs,
 } from '../client/types.js';
 import { eventSentence } from '../lib/events.js';
@@ -179,6 +180,11 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
    * agents wait on; a refusal where the board keeps no runs, as in the hosted app.
    */
   const runs: Signal<Runs | CallError | undefined> = signal(undefined);
+  /**
+   * What gh last said about each ticket's pull request, by ticket id (D-162). Empty where the
+   * board keeps no local folder, as in the hosted app, or no ticket names one.
+   */
+  const prs: Signal<ReadonlyMap<string, KnownPullRequest>> = signal(new Map());
   /** The time, a little behind, so relative times like "4 min ago" stay true. */
   const clock: Signal<number> = signal(now());
   const overrides: Signal<ReadonlyMap<string, { change: Partial<Card>; token: number }>> = signal(
@@ -345,6 +351,31 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     }, ms);
   }
 
+  // --- the pull requests ---------------------------------------------------------------------
+
+  let prsTimer: unknown;
+  let prsAsked = 0;
+  /**
+   * Asks what gh last said about the tickets' pull requests. `clara serve` asks gh about once a
+   * minute without the board changing, so the page asks on each change and with the clock.
+   */
+  function askPrs(): void {
+    if (prsTimer !== undefined) cancel(prsTimer);
+    prsTimer = later(() => {
+      prsTimer = undefined;
+      const asked = ++prsAsked;
+      client.call<{ prs: KnownPullRequest[] }>('pr.list', {}).then(
+        (answer) => {
+          if (asked !== prsAsked) return;
+          prs.value = new Map(answer.value.prs.map((pr) => [pr.ticket, pr]));
+        },
+        () => {
+          // Kept as it was: the ticket still names its pull request.
+        },
+      );
+    }, inboxMs);
+  }
+
   /** What waits on the person at this page, as the board now stands (lib/needs.ts). */
   const needs: ReadonlySignal<Needs> = computed(() => {
     const here = runs.value;
@@ -370,6 +401,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     if (readOnly !== undefined) return;
     askInbox();
     askRuns();
+    askPrs();
   }
 
   function onPatch(patch: Parameters<typeof applyPatch>[1]): void {
@@ -400,8 +432,10 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
 
   function start(): void {
     if (following !== undefined) return;
+    let ticks = 0;
     ticking = setInterval(() => {
       clock.value = now();
+      if (readOnly === undefined && ++ticks % 2 === 0) askPrs();
     }, 30_000);
     let seeded = false;
     following = client.follow({
@@ -449,6 +483,8 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     if (inboxTimer !== undefined) cancel(inboxTimer);
     if (runsTimer !== undefined) cancel(runsTimer);
     runsTimer = undefined;
+    if (prsTimer !== undefined) cancel(prsTimer);
+    prsTimer = undefined;
     for (const wait of waiting.splice(0)) cancel(wait.timer);
   }
 
@@ -580,6 +616,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     clock,
     inbox,
     runs,
+    prs,
     /** Asks for the runs now, as after answering what an agent asked. */
     refreshRuns: () => askRuns(0),
     needs,

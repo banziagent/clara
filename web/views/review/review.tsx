@@ -10,6 +10,7 @@
  * never as markup, and nothing in them is run.
  */
 import type { CallError, Card, Changes, ReviewRoom } from '../../client/types.js';
+import { PullRequest } from '../../components/pull-request.js';
 import { ReviewActions } from '../../components/review-actions.js';
 import { Actor, EmptyState, Hidden, Time } from '../../components/ui.js';
 import {
@@ -276,12 +277,17 @@ function Room({ card }: { card: Card }) {
             <span class="room-when">
               <Time iso={handed.ts} now={now} />
             </span>
-            {handed.pr?.startsWith('https://') ? (
+            {card.pr === undefined && handed.pr?.startsWith('https://') ? (
               <a class="room-pr" href={handed.pr} target="_blank" rel="noopener noreferrer">
                 <PullRequestIcon size={14} />
                 Pull request
               </a>
             ) : null}
+            {card.pr === undefined ? null : (
+              <span class="room-pr">
+                <PullRequest ticket={card.id} pr={card.pr} label="Pull request" />
+              </span>
+            )}
           </p>
         )}
       </header>
