@@ -634,7 +634,8 @@ In the order Clara writes them:
 | `rank` | rank | `""` | The ticket's place in the board's order. See [Rank](#rank). |
 | `branch` | branch name | none | The git branch for the work. |
 | `pr` | pull request | none | A pull request number or its address. |
-| `model` | `haiku`, `sonnet`, `opus`, `fable`, or a model id that starts with `claude-` | none | The Claude model suggested for the work. `clara start` and the board's Start button use it when no other is given. |
+| `repos` | list of up to 20 repositories, each a name such as `api` or `acme/api`, or an `https` address | none | The repositories the ticket's work is in (D-165). Shown to people and agents; Clara never clones or opens them. |
+| `model` | `haiku`, `sonnet`, `opus`, `fable`, or a model id that starts with `claude-` | none | The Claude model suggested for the work. `clara start` and the board's Start button use it for a Claude Code chat when no other is given; another agent takes its own model (D-169). |
 | `effort` | `low`, `medium`, `high`, `xhigh` or `max` | none | How hard Claude Code should think on the work, as its `--effort` flag takes it. Used like `model`. |
 | `blocked_reason` | note | none | Why the ticket is blocked. |
 | `blocked_question` | note | none | What someone has to answer to unblock it. |
