@@ -79,6 +79,8 @@ Planning
   docs reject <kind> <name>       Reject a draft playbook or decision
   brain                           Count the notes in the project's second brain, by folder
   brain init                      Start the second brain
+  brain lint                      Check the second brain
+  brain index                     Write the index
   brain search [query...]         Search the second brain
   brain read <path...>            Read a note
   brain write <path>              Write a note

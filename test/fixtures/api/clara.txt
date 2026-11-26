@@ -71,7 +71,9 @@ boardAt
 boardGet
 boardImport
 boardScan
+brainIndex
 brainInit
+brainLint
 brainMap
 brainPull
 brainRead

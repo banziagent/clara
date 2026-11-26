@@ -4,7 +4,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  CODE_MENTIONS_LIMIT,
+  codeMentions,
+  joinRepoPath,
   linkResolver,
+  markdownLinks,
   noteName,
   ticketMentions,
   wikilinks,
@@ -73,5 +77,51 @@ describe('linkResolver', () => {
   it('names a note by its file name', () => {
     expect(noteName('phases/Phase 1.md')).toBe('Phase 1');
     expect(noteName('README')).toBe('README');
+  });
+});
+
+describe('Markdown links (D-170)', () => {
+  it('reads the places a note links, leaving out the web, mail, headings and code', () => {
+    const text = [
+      'Read [the spec](SPEC.md "The spec"), [setup](../docs/Getting%20started.md#install)',
+      'and ![a diagram](media/flow.png). Not [the site](https://example.com), [mail](mailto:a@b.c),',
+      '[a heading](#why) or `[code](inside.md)`. Twice: [again](SPEC.md). <[angled](<Plan.md>)>',
+    ].join('\n');
+    expect(markdownLinks(text)).toEqual([
+      'SPEC.md',
+      '../docs/Getting started.md',
+      'media/flow.png',
+      'Plan.md',
+    ]);
+  });
+
+  it('joins a link to the folder of the file it is in, and never climbs out', () => {
+    expect(joinRepoPath('docs/SPEC.md', '../README.md')).toBe('README.md');
+    expect(joinRepoPath('docs/SPEC.md', './FORMAT.md')).toBe('docs/FORMAT.md');
+    expect(joinRepoPath('docs/SPEC.md', '/cli/run.ts')).toBe('cli/run.ts');
+    expect(joinRepoPath('.clara/notes/a.md', '../../docs/x.md')).toBe('docs/x.md');
+    expect(joinRepoPath('README.md', '../../etc/passwd')).toBeUndefined();
+    expect(joinRepoPath('docs/a.md', '..')).toBeUndefined();
+  });
+});
+
+describe('paths named in passing (D-170)', () => {
+  it('finds file paths in text and code, once each, and nothing hidden or climbing out', () => {
+    const text = [
+      'Fix `library/model/schemas.ts` and cli/run.ts:291, then web/views/brain/canvas.tsx.',
+      'Again library/model/schemas.ts. Not https://example.com/a/b.js, @scope/pkg/index.js,',
+      '../secret/key.pem, .github/workflows/ci.yml, a sentence ending in folder/file.',
+      'Nor a version 1.2.3 or a bare name.ts.',
+    ].join('\n');
+    expect(codeMentions(text)).toEqual([
+      'library/model/schemas.ts',
+      'cli/run.ts',
+      'web/views/brain/canvas.tsx',
+    ]);
+  });
+
+  it('stops at a limit, so a pasted listing cannot make thousands of nodes', () => {
+    const listing = Array.from({ length: 300 }, (_, n) => `src/file${n}.ts`).join('\n');
+    expect(codeMentions(listing)).toHaveLength(CODE_MENTIONS_LIMIT);
   });
 });

@@ -197,3 +197,108 @@ describe('searchVault', () => {
     expect(searchVault(notes, texts, '', 2)).toHaveLength(2);
   });
 });
+
+describe('a project wiki (D-170)', () => {
+  const board = buildVault({
+    files: [
+      ...files,
+      { path: 'tags/auth.md', content: '# Auth\n\nHow people sign in.\n' },
+      {
+        path: 'docs/decisions/hashed-tokens.md',
+        content:
+          '---\ntitle: Hashed tokens\ntickets: [CLA-1, "[[CLA-9]]"]\nrelated: ["[[Phase 1]]"]\nsupersedes: plain-tokens\n---\nSee [the format](../../../docs/FORMAT.md) and `library/model/schemas.ts`.\n',
+      },
+    ],
+    tickets,
+    key: 'CLA',
+    people: ['ada', 'bea'],
+    sources: [
+      {
+        path: '@repo/README.md',
+        content:
+          '# Clara\n\nRead [the format](docs/FORMAT.md) and [Home](.clara/Home.md). CLA-2.\n',
+      },
+      {
+        path: '@repo/docs/FORMAT.md',
+        content:
+          '# Format\n\nBack to [the readme](../README.md); see cli/run.ts and missing/file.ts.\n',
+      },
+    ],
+    code: new Set(['library/model/schemas.ts', 'cli/run.ts']),
+  });
+  const at = (path: string) => board.find((each) => each.path === path);
+
+  it('makes a note for each label, person and agent the board names, where none is written', () => {
+    expect(at('people/bea.md')).toMatchObject({ kind: 'person', virtual: true, links: [] });
+    expect(at('agents/claude.md')).toMatchObject({ kind: 'agent', title: 'claude', virtual: true });
+    // A page written for a label wins over the one the board would make.
+    expect(at('tags/auth.md')).toMatchObject({ kind: 'tag', title: 'Auth' });
+    expect(at('tags/auth.md')?.virtual).toBeUndefined();
+    expect(at('people/ada.md')?.virtual).toBeUndefined();
+  });
+
+  it('ties each ticket to its labels, its agent and its sprint', () => {
+    expect(at('tickets/CLA-1.md')?.links).toEqual(
+      expect.arrayContaining(['people/ada.md', 'tags/auth.md']),
+    );
+    expect(at('tickets/CLA-2.md')?.links).toEqual(expect.arrayContaining(['agents/claude.md']));
+  });
+
+  it('reads links from a note’s front matter, a ghost for what is not there', () => {
+    const decision = at('docs/decisions/hashed-tokens.md');
+    expect(decision?.links).toEqual(
+      expect.arrayContaining(['tickets/CLA-1.md', 'phases/Phase 1.md']),
+    );
+    expect(decision?.ghosts).toEqual(['CLA-9', 'plain-tokens']);
+  });
+
+  it('reads the repository’s documents, their links from where each sits', () => {
+    expect(at('@repo/README.md')).toMatchObject({ kind: 'source', title: 'Clara' });
+    expect(at('@repo/README.md')?.links).toEqual(
+      expect.arrayContaining(['@repo/docs/FORMAT.md', 'Home.md', 'tickets/CLA-2.md']),
+    );
+    expect(at('@repo/docs/FORMAT.md')?.links).toEqual(
+      expect.arrayContaining(['@repo/README.md', '@code/cli/run.ts']),
+    );
+    // A link from the board climbs out of .clara to the repository's documents.
+    expect(at('docs/decisions/hashed-tokens.md')?.links).toEqual(
+      expect.arrayContaining(['@repo/docs/FORMAT.md', '@code/library/model/schemas.ts']),
+    );
+  });
+
+  it('makes a note of each file a note names that is there, and none of one that is not', () => {
+    expect(at('@code/cli/run.ts')).toMatchObject({
+      kind: 'code',
+      name: 'run.ts',
+      title: 'cli/run.ts',
+    });
+    expect(kindOf('@code/cli/run.ts')).toBe('code');
+    expect(board.some((each) => each.path.includes('missing/file.ts'))).toBe(false);
+  });
+
+  it('ties a note to a document of the repository it names in passing', () => {
+    const named = buildVault({
+      files: [
+        { path: 'notes/format.md', content: 'The spec is in docs/FORMAT.md, see `cli/run.ts`.' },
+      ],
+      tickets: new Map(),
+      key: 'CLA',
+      sources: [{ path: '@repo/docs/FORMAT.md', content: '# Format\n' }],
+      code: new Set(['cli/run.ts']),
+    });
+    expect(named.find((each) => each.path === 'notes/format.md')?.links).toEqual([
+      '@repo/docs/FORMAT.md',
+      '@code/cli/run.ts',
+    ]);
+  });
+
+  it('makes no note of its own without the board’s people, as before', () => {
+    expect(notes.some((each) => each.virtual === true)).toBe(false);
+  });
+
+  it('never writes a file of the repository as a note', () => {
+    expect(isNotePath('@repo/README.md')).toBe(false);
+    expect(writeRefusal('@repo/README.md', false)).toMatch(/repository/);
+    expect(writeRefusal('@code/cli/run.ts', false)).toMatch(/repository/);
+  });
+});

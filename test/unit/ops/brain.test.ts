@@ -3,8 +3,11 @@
  * the board's own files and an agent's knowledge kept to their own ways in.
  */
 import { describe, expect, it } from 'vitest';
+import type { RepoSources } from '../../../library/model/changes.js';
 import {
+  brainIndex,
   brainInit,
+  brainLint,
   brainMap,
   brainRead,
   brainSearch,
@@ -33,7 +36,13 @@ describe('brain.init', () => {
   it('lays down Home, status and a note per person, once', async () => {
     const board = testBoard({ name: 'Acme', people: ['ada'] });
     const first = (await board.run(brainInit, PERSON)).value;
-    expect(first.written).toEqual(['Home.md', 'docs/status.md', 'people/ada.md']);
+    expect(first.written).toEqual([
+      'Home.md',
+      'docs/status.md',
+      'people/ada.md',
+      'index.md',
+      'log.md',
+    ]);
     const home = board.storage.snapshot()['Home.md'] as string;
     expect(home).toContain('[[status|Status]]');
     expect(home).toContain('`phases`');
@@ -131,10 +140,13 @@ describe('brain.read and brain.map', () => {
 
     const map = (await board.run(brainMap, AGENT)).value;
     expect(map.project.key).toBe('ACME');
-    expect(map.notes.map((note) => note.path)).toEqual([
-      'people/ada.md',
-      'phases/Phase 1.md',
-      `tickets/${one}.md`,
+    // The board's people are notes before anyone writes their page.
+    expect(map.notes.map((note) => [note.path, note.virtual ?? false])).toEqual([
+      ['people/ada.md', false],
+      ['people/bharat.md', true],
+      ['people/sherwin.md', true],
+      ['phases/Phase 1.md', false],
+      [`tickets/${one}.md`, false],
     ]);
     expect(map.folders.map((folder) => folder.folder)).toContain('conversations');
   });
@@ -159,7 +171,11 @@ describe('brain.search', () => {
     expect(found.hits).toHaveLength(1);
     expect(found.hits[0]?.kind).toBe('ticket');
     const people = (await board.run(brainSearch, AGENT, { query: 'in:people' })).value;
-    expect(people.hits.map((hit) => hit.path)).toEqual(['people/ada.md']);
+    expect(people.hits.map((hit) => hit.path)).toEqual([
+      'people/ada.md',
+      'people/bharat.md',
+      'people/sherwin.md',
+    ]);
   });
 });
 
@@ -169,7 +185,115 @@ describe('doors', () => {
     expect(mcp).toEqual(
       expect.arrayContaining(['brain.map', 'brain.read', 'brain.search', 'brain.write']),
     );
+    expect(mcp).toEqual(expect.arrayContaining(['brain.lint', 'brain.index']));
     expect(mcp).not.toContain('brain.init');
     expect(operationsFor('cli').map((operation) => operation.name)).toContain('brain.init');
+  });
+});
+
+/** A repository with a readme, a spec and one file of code, read as the checkout would be. */
+function withRepository(board: ReturnType<typeof testBoard>, asked: string[][] = []) {
+  const documents = new Map([
+    ['README.md', '# Acme\n\nRead [the spec](docs/SPEC.md).\n'],
+    ['docs/SPEC.md', '# Spec\n\nThe server is `server/app.ts`.\n'],
+    ['.clara/Home.md', '# Read as the board, never twice\n'],
+  ]);
+  const sources: RepoSources = {
+    board: '.clara',
+    async documents(globs) {
+      asked.push([...globs]);
+      return {
+        files: [...documents].map(([path, content]) => ({ path, content })),
+        skipped: 2,
+      };
+    },
+    async existing(paths) {
+      return new Set(paths.filter((path) => path === 'server/app.ts'));
+    },
+  };
+  board.session.repo = { changes: async () => undefined, sources };
+}
+
+describe('the brain as a project wiki (D-170)', () => {
+  it('reads the repository’s documents and the files they name, with the default patterns', async () => {
+    const board = testBoard();
+    const asked: string[][] = [];
+    withRepository(board, asked);
+    const map = (await board.run(brainMap, AGENT)).value;
+    expect(asked).toEqual([['README.md', 'CHANGELOG.md', 'docs/**/*.md']]);
+    expect(map.skipped).toBe(2);
+    expect(map.folders.map((folder) => folder.folder)).toEqual(
+      expect.arrayContaining(['@repo', '@code', 'tags']),
+    );
+    const paths = map.notes.map((note) => note.path);
+    expect(paths).toEqual(
+      expect.arrayContaining(['@repo/README.md', '@repo/docs/SPEC.md', '@code/server/app.ts']),
+    );
+    expect(paths).not.toContain('@repo/.clara/Home.md');
+
+    const spec = (await board.run(brainRead, AGENT, { path: '@repo/docs/SPEC.md' })).value;
+    expect(spec.text).toContain('# Spec');
+    expect(spec.version).toBeUndefined();
+    expect(spec.links.map((link) => link.path)).toEqual(['@code/server/app.ts']);
+    expect(spec.backlinks.map((link) => link.path)).toEqual(['@repo/README.md']);
+    const code = (await board.run(brainRead, AGENT, { path: '@code/server/app.ts' })).value;
+    expect(code.note.kind).toBe('code');
+
+    const refused = await board.refuse(brainWrite, PERSON, { path: '@repo/README.md', text: 'x' });
+    expect(refused.code).toBe('INVALID_INPUT');
+    expect(refused.message).toMatch(/file of the repository/);
+  });
+
+  it('reads the patterns the config names, and none for an empty list', async () => {
+    const board = testBoard({ brain: { sources: [] } });
+    const asked: string[][] = [];
+    withRepository(board, asked);
+    await board.run(brainMap, AGENT);
+    expect(asked).toEqual([[]]);
+  });
+
+  it('opens a page the board makes from a label, then writes it as a note', async () => {
+    const board = testBoard();
+    await board.create('Sign-in links', { labels: ['auth'] });
+    const made = (await board.run(brainRead, AGENT, { path: 'tags/auth' })).value;
+    expect(made.note).toMatchObject({ kind: 'tag', virtual: true });
+    expect(made.text).toBe('');
+    expect(made.version).toBeUndefined();
+    expect(made.backlinks).toHaveLength(1);
+    await board.run(brainWrite, AGENT, { path: 'tags/auth', text: '# Auth\n\nSigning in.' });
+    const written = (await board.run(brainRead, AGENT, { path: 'tags/auth' })).value;
+    expect(written.note.virtual).toBeUndefined();
+    expect(written.version).toBeDefined();
+  });
+
+  it('lints the brain and counts each kind of finding', async () => {
+    const board = testBoard();
+    await board.create('One', { labels: ['auth'] });
+    await board.create('Two', { labels: ['auth'] });
+    await board.create('Three', { labels: ['auth'] });
+    await board.run(brainWrite, PERSON, { path: 'notes/alone.md', text: '# Alone\n\n[[Gone]]' });
+    const lint = (await board.run(brainLint, AGENT, { limit: 2 })).value;
+    // A link to a page not written is no link: the note is alone as well.
+    expect(lint.counts).toEqual({ ghost: 1, no_epic: 3, tag_page: 1, orphan: 1 });
+    expect(lint.total).toBe(6);
+    expect(lint.findings.map((finding) => finding.kind)).toEqual(['ghost', 'no_epic']);
+  });
+
+  it('writes the index again, keeps the log, and changes nothing the second time', async () => {
+    const board = testBoard({ name: 'Acme' });
+    await board.run(brainInit, PERSON);
+    await board.run(brainWrite, AGENT, { path: 'notes/cache.md', text: '# Cache\n\nKept a day.' });
+    const before = (await board.run(brainLint, AGENT)).value.counts;
+    expect(before.index_missing).toBe(1);
+    board.env.set('2026-11-27T09:00:00Z');
+    const first = (await board.run(brainIndex, AGENT)).value;
+    expect(first).toMatchObject({ path: 'index.md', changed: true });
+    const files = board.storage.snapshot();
+    expect(files['index.md']).toContain('- [[notes/cache|Cache]]: Kept a day.');
+    expect(files['log.md']).toMatch(
+      /## \[\d{4}-\d\d-\d\d\] init \| The brain is started\n\n## \[2026-11-27\] index \| \d+ pages\n$/,
+    );
+    expect((await board.run(brainLint, AGENT)).value.counts.index_missing).toBeUndefined();
+    expect((await board.run(brainIndex, AGENT)).value.changed).toBe(false);
   });
 });

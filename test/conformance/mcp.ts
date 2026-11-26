@@ -407,6 +407,12 @@ export function mcpConformance(name: string, harness: McpHarness): void {
       expect(await ok('clara_brain', { action: 'map' })).toContain(
         'conversations/sign-in-links.md',
       );
+      // The wiki's loop: lint says what to fix, index writes the catalogue a chat reads first.
+      expect(await ok('clara_brain', { action: 'lint' })).toMatch(/to fix|in order/);
+      expect(await ok('clara_brain', { action: 'index' })).toContain('Wrote .clara/index.md');
+      expect(await ok('clara_brain', { action: 'read', path: 'index' })).toContain(
+        '[[conversations/sign-in-links|Sign-in links]]',
+      );
       const called = new Set(
         mcp.recorder.sent.flatMap((message) =>
           'method' in message && message.method === 'tools/call'
