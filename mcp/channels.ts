@@ -89,7 +89,8 @@ function mainSkill(packageName: string, note: string): string {
     '',
     `Clara is the npm package \`${packageName}\`, and needs Node 22 or later. Check with \`clara --version\`; if that fails, ask the person whether to install it with \`npm install -g ${packageName}\`, or run each command as \`npx -y ${packageName} <command>\` instead. Install nothing they did not agree to.`,
     '',
-    `The \`clara_*\` tools come from Clara's MCP server. When they are missing, add it for this repository with \`claude mcp add clara -- npx -y ${packageName} mcp --as ${PLUGIN_AGENT}\` and ask the person to restart the session, or ask them to install the plugin, which brings the server, this skill and the \`/clara:\` commands: \`/plugin marketplace add ${PLUGIN_REPOSITORY}\` then \`/plugin install ${PLUGIN_NAME}@${PLUGIN_NAME}\`. Until the tools are there, use the commands, never edit \`.clara\` by hand: \`clara help\` lists them, and each tool has one that does the same.`,
+    `The \`clara_*\` tools come from Clara's MCP server. When they are missing, add it for this repository with \`claude mcp add clara -- npx -y ${packageName} mcp --as ${PLUGIN_AGENT}\` ` +
+      `and ask the person to restart the session, or ask them to install the plugin, which brings the server, this skill and the \`/clara:\` commands: \`/plugin marketplace add ${PLUGIN_REPOSITORY}\` then \`/plugin install ${PLUGIN_NAME}@${PLUGIN_NAME}\`. Until the tools are there, use the commands, never edit \`.clara\` by hand: \`clara help\` lists them, and each tool has one that does the same.`,
     '',
     'With no `.clara` folder yet, `clara init` makes the board, `clara brain init` lays down the home note, the status note and a note per person, and `clara serve --open` opens it in the browser.',
     '',

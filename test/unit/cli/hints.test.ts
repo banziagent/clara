@@ -47,6 +47,11 @@ const NOT_COMMANDS: ReadonlyArray<{ file: string; text: string; why: string }> =
     text: 'complete -c clara -f',
     why: 'a fish completion line: -f is fish’s flag',
   },
+  {
+    file: 'mcp/channels.ts',
+    text: 'claude mcp add clara --',
+    why: 'Claude Code’s own command, which names the server it adds clara',
+  },
 ];
 
 interface Mention {
