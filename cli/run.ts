@@ -629,7 +629,7 @@ export function report(io: CliIO, globals: Globals, raw: unknown): number {
   if (!isClaraError(raw)) {
     lines.push(
       p.dim('This is a bug in Clara. Please report it, with the command you ran:'),
-      p.dim('https://github.com/sherwinvishesh/Clara/issues'),
+      p.dim('https://github.com/sherwinvishesh/clara/issues'),
     );
     if (io.env.CLARA_DEBUG && raw instanceof Error && raw.stack) lines.push(raw.stack);
   }

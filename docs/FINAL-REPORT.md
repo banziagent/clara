@@ -2,7 +2,7 @@
 
 This report covers the build of Clara against [the brief](SPEC.md), from 2026-11-16 to
 2026-11-25. The commit dates say otherwise: see "The history's dates" below. Each claim below comes from [STATUS.md](STATUS.md) or a milestone's evidence in
-[EVIDENCE/](https://github.com/sherwinvishesh/Clara/tree/main/docs/EVIDENCE). Where something is not finished, this report says so.
+[EVIDENCE/](https://github.com/sherwinvishesh/clara/tree/main/docs/EVIDENCE). Where something is not finished, this report says so.
 
 ## What exists, by milestone
 
@@ -124,7 +124,7 @@ After launch, switch Clara's own board from `agent:claude` with `review.mode: ga
 
 ## The ten next tickets
 
-Filed on Clara's own board in [`.clara/tickets/`](https://github.com/sherwinvishesh/Clara/tree/main/.clara/tickets), in the order they
+Filed on Clara's own board in [`.clara/tickets/`](https://github.com/sherwinvishesh/clara/tree/main/.clara/tickets), in the order they
 matter:
 
 1. CLA-65: one capped real run with Claude Code.

@@ -71,7 +71,7 @@ const MAIN_DESCRIPTION =
   "Work this repository's tickets on its Clara board, the .clara folder: find ready work, claim it, read what it needs, checkpoint, block with a question, and hand it in for review, with the clara_* tools. Use it whenever the repository has a .clara folder, or someone mentions tickets, the board, a sprint, a standup, a review, or a ticket id such as GEN-12.";
 
 /** Where the plugin's marketplace is, as Claude Code's `/plugin marketplace add` takes it. */
-export const PLUGIN_REPOSITORY = 'sherwinvishesh/Clara';
+export const PLUGIN_REPOSITORY = 'sherwinvishesh/clara';
 
 /** The note a skill folder `clara setup` writes carries in place of the one above. */
 export const SETUP_NOTE =

@@ -181,7 +181,7 @@ describe('the plugin', () => {
       author: { name: pkg.author },
       license: pkg.license,
       homepage: pkg.homepage,
-      repository: 'https://github.com/sherwinvishesh/Clara',
+      repository: 'https://github.com/sherwinvishesh/clara',
     });
     expect(plugin.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
     expect(plugin.name.startsWith('claude-')).toBe(false);
@@ -274,8 +274,8 @@ describe('the plugin', () => {
   });
 
   it('writes the web address of the repository from the form npm keeps', () => {
-    expect(repositoryUrl('git+https://github.com/sherwinvishesh/Clara.git')).toBe(
-      'https://github.com/sherwinvishesh/Clara',
+    expect(repositoryUrl('git+https://github.com/sherwinvishesh/clara.git')).toBe(
+      'https://github.com/sherwinvishesh/clara',
     );
     expect(repositoryUrl('https://example.org/clara')).toBe('https://example.org/clara');
   });

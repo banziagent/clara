@@ -69,7 +69,7 @@ const ALIASES: Readonly<Record<string, SetupAgent>> = {
 };
 
 /** Where Claude Code finds the Clara plugin: this repository, as a marketplace. */
-export const MARKETPLACE = 'sherwinvishesh/Clara';
+export const MARKETPLACE = 'sherwinvishesh/clara';
 
 export type SetupScope = 'project' | 'user';
 

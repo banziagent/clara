@@ -12,13 +12,13 @@ use the command line or a web board; agents use the same board over MCP, claim t
 in their own git worktrees and hand their work in for review.
 
 [![npm](https://img.shields.io/npm/v/clara-ipm?label=npm&color=18181b&logo=npm&logoColor=white)](https://www.npmjs.com/package/clara-ipm)
-[![CI](https://github.com/sherwinvishesh/Clara/actions/workflows/ci.yml/badge.svg)](https://github.com/sherwinvishesh/Clara/actions/workflows/ci.yml)
+[![CI](https://github.com/sherwinvishesh/clara/actions/workflows/ci.yml/badge.svg)](https://github.com/sherwinvishesh/clara/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-18181b)](LICENSE)
 [![Node 22+](https://img.shields.io/badge/node-22%2B-18181b?logo=nodedotjs&logoColor=white)](#try-it-in-ten-seconds)
 [![MCP: 19 tools](https://img.shields.io/badge/MCP-19%20tools-18181b)](docs/MCP.md)
 [![Telemetry: none](https://img.shields.io/badge/telemetry-none-2fbf71)](#what-clara-can-and-cannot-do-on-your-machine)
 
-**[Website](https://sherwinvishesh.github.io/Clara/)** ·
+**[Website](https://sherwinvishesh.github.io/clara/)** ·
 **[Try the demo](#try-it-in-ten-seconds)** ·
 **[Getting started](docs/GETTING-STARTED.md)** ·
 **[Commands](docs/CLI.md)** ·
@@ -102,7 +102,7 @@ finished work is the one step it leaves to you.
 To run it from a clone instead:
 
 ```sh
-git clone https://github.com/sherwinvishesh/Clara.git && cd Clara
+git clone https://github.com/sherwinvishesh/clara.git && cd clara
 npm ci && npm run build
 node dist/cli.js demo
 ```

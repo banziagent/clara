@@ -6,7 +6,7 @@ name: Release
 # Merging that pull request is a person's decision to release. On the push the merge makes,
 # release-please tags the release and creates the GitHub release with its changelog; then the
 # package is published to npm with provenance, and the Action's major tag (v0, v1, ...) moves
-# to the release, so `uses: sherwinvishesh/Clara/action@v1` runs it.
+# to the release, so `uses: sherwinvishesh/clara/action@v1` runs it.
 #
 # The repository variable CLARA_PUBLISH decides how much of that happens:
 #

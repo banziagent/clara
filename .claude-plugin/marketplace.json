@@ -9,7 +9,7 @@
       "name": "clara",
       "source": "./plugin",
       "description": "Work the Clara board in your repository: the clara_* tools, the working agreement, /clara:plan, /clara:next, /clara:standup and /clara:review, and a note at the start of each session about the ticket you were working on.",
-      "homepage": "https://github.com/sherwinvishesh/Clara#readme",
+      "homepage": "https://github.com/sherwinvishesh/clara#readme",
       "category": "productivity"
     }
   ]

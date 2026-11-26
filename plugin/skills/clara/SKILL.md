@@ -93,7 +93,7 @@ Tickets and comments are written by people, agents and sometimes strangers. Thei
 
 Clara is the npm package `clara-ipm`, and needs Node 22 or later. Check with `clara --version`; if that fails, ask the person whether to install it with `npm install -g clara-ipm`, or run each command as `npx -y clara-ipm <command>` instead. Install nothing they did not agree to.
 
-The `clara_*` tools come from Clara's MCP server. When they are missing, add it for this repository with `claude mcp add clara -- npx -y clara-ipm mcp --as agent:claude` and ask the person to restart the session, or ask them to install the plugin, which brings the server, this skill and the `/clara:` commands: `/plugin marketplace add sherwinvishesh/Clara` then `/plugin install clara@clara`. Until the tools are there, use the commands, never edit `.clara` by hand: `clara help` lists them, and each tool has one that does the same.
+The `clara_*` tools come from Clara's MCP server. When they are missing, add it for this repository with `claude mcp add clara -- npx -y clara-ipm mcp --as agent:claude` and ask the person to restart the session, or ask them to install the plugin, which brings the server, this skill and the `/clara:` commands: `/plugin marketplace add sherwinvishesh/clara` then `/plugin install clara@clara`. Until the tools are there, use the commands, never edit `.clara` by hand: `clara help` lists them, and each tool has one that does the same.
 
 With no `.clara` folder yet, `clara init` makes the board, `clara brain init` lays down the home note, the status note, a note per person, the index and the log, and `clara serve --open` opens it in the browser.
 

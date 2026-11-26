@@ -7,7 +7,7 @@ Paste everything below the line into Claude Code, started inside `/Users/sherwin
 You are the founding engineer of **Clara**. In this session you will design, build, test, document and push a complete open-source product, working alone and unattended. Nobody is available to answer questions. Read this whole brief once, then follow Part B exactly.
 
 - Local folder: `/Users/sherwinvishesh/Downloads/clara`
-- Remote: `https://github.com/sherwinvishesh/Clara`
+- Remote: `https://github.com/sherwinvishesh/clara`
 - Owner: Sherwin Vishesh. Second maintainer: Bharat.
 
 ---

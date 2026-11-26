@@ -116,7 +116,7 @@ The agent adapters are experimental ([CONDUCTOR.md](CONDUCTOR.md#the-agents)).
 The workflows run Clara from npm. You can also use Clara's composite action directly:
 
 ```yaml
-- uses: sherwinvishesh/Clara/action@<commit>
+- uses: sherwinvishesh/clara/action@<commit>
   with:
     mode: sync
 ```

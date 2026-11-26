@@ -16,7 +16,7 @@ Recorded on 2026-11-16 at the start of the autonomous build (brief section B2.3)
 `gh auth status`: signed in to github.com as `sherwinvishesh` (keyring), git protocol https,
 token scopes `gist`, `read:org`, `repo`, `workflow`.
 
-Remote `https://github.com/sherwinvishesh/Clara` exists, is **private**, and was **empty**
+Remote `https://github.com/sherwinvishesh/clara` exists, is **private**, and was **empty**
 (no branches) when work started. `git init -b main` was run locally and `origin` set to it.
 
 ## Agent CLIs

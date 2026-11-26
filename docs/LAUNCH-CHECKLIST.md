@@ -60,10 +60,10 @@ matches `package.json`, runs every gate first, and is a dry run unless told othe
       ```sh
       awk '/^## 0\.1\.0/{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
       gh release create v0.1.0 --target <commit> --title v0.1.0 --notes-file notes.md
-      gh api repos/sherwinvishesh/Clara/git/refs -f ref=refs/tags/v0 -f sha=<commit>
+      gh api repos/sherwinvishesh/clara/git/refs -f ref=refs/tags/v0 -f sha=<commit>
       ```
 
-      `v0` is the Action's major tag: `uses: sherwinvishesh/Clara/action@v0` runs 0.1.0. From
+      `v0` is the Action's major tag: `uses: sherwinvishesh/clara/action@v0` runs 0.1.0. From
       now on `release.yml` moves it.
 
 ## 2. Trusted publishing
@@ -185,17 +185,17 @@ name, so all of this waits for step 1.
       (`ICON_MISSING`). The listing takes the icon only the first time the plugin is saved or
       submitted, so add it before that.
 - [ ] Run one session in a Claude Code that is signed in, in a throwaway repository with a
-      board: `/plugin marketplace add sherwinvishesh/Clara`, `/plugin install clara@clara`,
+      board: `/plugin marketplace add sherwinvishesh/clara`, `/plugin install clara@clara`,
       then ask it to call `clara_project` and `clara_next`. The build could not: its Claude
       Code had no sign-in, and the build may not use yours (`docs/EVIDENCE/M3.md`).
 - [ ] Put the install line in the README: `/plugin install clara --marketplace
-      sherwinvishesh/Clara` (Claude Code 2.1.275 or later), with `clara setup <agent>` for
+      sherwinvishesh/clara` (Claude Code 2.1.275 or later), with `clara setup <agent>` for
       the other agents.
 - [ ] Optionally submit it to the plugin directory. Check first with
       `claude plugin validate plugin --profile directory`.
 - [ ] Publish the Action on the GitHub Marketplace if wanted: from a release of this
       repository, choose "Publish this Action to the GitHub Marketplace". `action/action.yml`
-      is the action; users then write `uses: sherwinvishesh/Clara/action@v0`, or a commit.
+      is the action; users then write `uses: sherwinvishesh/clara/action@v0`, or a commit.
 
 ## 10. The one real Claude Code run
 

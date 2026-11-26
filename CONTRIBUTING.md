@@ -9,8 +9,8 @@ operation, and how changes are tested and committed. By taking part you agree to
 You need Node 22 or later and git.
 
 ```sh
-git clone https://github.com/sherwinvishesh/Clara.git
-cd Clara
+git clone https://github.com/sherwinvishesh/clara.git
+cd clara
 npm ci
 npm run build
 npm test

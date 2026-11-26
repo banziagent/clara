@@ -19,13 +19,13 @@
   "contributors": [
     "Bharat"
   ],
-  "homepage": "https://github.com/sherwinvishesh/Clara#readme",
+  "homepage": "https://github.com/sherwinvishesh/clara#readme",
   "bugs": {
-    "url": "https://github.com/sherwinvishesh/Clara/issues"
+    "url": "https://github.com/sherwinvishesh/clara/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sherwinvishesh/Clara.git"
+    "url": "git+https://github.com/sherwinvishesh/clara.git"
   },
   "type": "module",
   "engines": {

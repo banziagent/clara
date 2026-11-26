@@ -3,7 +3,7 @@
 # Every input reaches the script as an environment variable, never written into it, so no
 # input or event text can become shell.
 #
-#   - uses: sherwinvishesh/Clara/action@<commit> # the Clara version at that commit
+#   - uses: sherwinvishesh/clara/action@<commit> # the Clara version at that commit
 #     with:
 #       mode: sync
 #

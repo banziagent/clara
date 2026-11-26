@@ -1420,7 +1420,7 @@ their machine. Running setup again from a newer Clara is how the workflows are u
 change shows in a diff.
 
 **Rejected.**
-- `uses: sherwinvishesh/Clara/action@v1` in the templates. A tag can be moved, so it is not a pin.
+- `uses: sherwinvishesh/clara/action@v1` in the templates. A tag can be moved, so it is not a pin.
 - Writing the latest version (`clara@latest`). A new release would change what runs on GitHub
   with no commit in the repository saying so.
 - Installing every vendor's agent in `work`. Slower, and it would put command lines the board
@@ -1626,7 +1626,7 @@ change shows in a diff.
 
 ### D-167. The Clara skill on skills.sh, with the steps to install Clara
 
-**What.** The main skill, its tools reference and its query guide are written a second time to `skills/clara/`, where `npx skills add sherwinvishesh/Clara` looks first, from the same source as the plugin's copy, and the docs gate fails when either is stale. The skill now says how to plan (the brief first, a plan with a model and effort for each story that the person says yes to, a refined ticket, the reason for a change, a chat per ticket started with `clara start`, the pull request as the review), what each folder of the second brain holds and who writes it, and how to set up: install `clara-ipm` only with the person's yes or run it through `npx`, and add the MCP server with `claude mcp add` or the plugin. Only the main skill goes there; the four a person starts belong to the plugin, which gives them the `/clara:` prefix.
+**What.** The main skill, its tools reference and its query guide are written a second time to `skills/clara/`, where `npx skills add sherwinvishesh/clara` looks first, from the same source as the plugin's copy, and the docs gate fails when either is stale. The skill now says how to plan (the brief first, a plan with a model and effort for each story that the person says yes to, a refined ticket, the reason for a change, a chat per ticket started with `clara start`, the pull request as the review), what each folder of the second brain holds and who writes it, and how to set up: install `clara-ipm` only with the person's yes or run it through `npx`, and add the MCP server with `claude mcp add` or the plugin. Only the main skill goes there; the four a person starts belong to the plugin, which gives them the `/clara:` prefix.
 **Why.** The owner asked for the skill to be on skills.sh and to tell people to install `clara-ipm`. A skill installed alone has no MCP server with it, so it must say how to get one rather than leave a chat editing `.clara` by hand.
 **Rejected.** A skill written by hand for skills.sh (a second text of the working agreement drifts from the first). Installing the package without asking (it changes the person's machine).
 

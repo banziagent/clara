@@ -43,8 +43,8 @@ Start with [GETTING-STARTED.md](GETTING-STARTED.md). What exists today, and what
 | [VERIFIED.md](VERIFIED.md) | Facts about agent CLIs and other tools, checked against their documentation. |
 | [ENVIRONMENT.md](ENVIRONMENT.md) | The machine and tools the build was recorded on. |
 | [LAUNCH-CHECKLIST.md](LAUNCH-CHECKLIST.md) | The steps only a person may take: publishing, deploying, repository settings. |
-| [EVIDENCE/](https://github.com/sherwinvishesh/Clara/tree/main/docs/EVIDENCE) | Each milestone's evidence: runs, outputs and screenshots. |
-| [screenshots/](https://github.com/sherwinvishesh/Clara/tree/main/docs/screenshots) | Screenshots of the web board from the design reviews. |
+| [EVIDENCE/](https://github.com/sherwinvishesh/clara/tree/main/docs/EVIDENCE) | Each milestone's evidence: runs, outputs and screenshots. |
+| [screenshots/](https://github.com/sherwinvishesh/clara/tree/main/docs/screenshots) | Screenshots of the web board from the design reviews. |
 
 ## Project
 

@@ -31,8 +31,8 @@ chose.
 ### From a clone
 
 ```sh
-git clone https://github.com/sherwinvishesh/Clara.git
-cd Clara
+git clone https://github.com/sherwinvishesh/clara.git
+cd clara
 npm ci
 npm run build
 node dist/cli.js --version

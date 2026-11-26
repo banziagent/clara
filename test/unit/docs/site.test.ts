@@ -16,7 +16,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const read = (path: string): string => readFileSync(join(root, path), 'utf8');
 const landing = read('website/index.html');
 const styles = read('website/assets/site.css');
-const REPOSITORY = 'https://github.com/sherwinvishesh/Clara/blob/main/';
+const REPOSITORY = 'https://github.com/sherwinvishesh/clara/blob/main/';
 
 /** Every `href`, `src` and `srcset` in a page, in the order they appear. */
 function references(html: string): string[] {
@@ -222,7 +222,7 @@ describe('scripts/site.mjs', () => {
       const doc = readFileSync(join(out, 'docs', 'EVIDENCE', 'M7.html'), 'utf8');
       expect(doc).toContain('<link rel="stylesheet" href="../../assets/site.css">');
       expect(doc).toContain('<link rel="icon" href="../../assets/icon.svg" type="image/svg+xml">');
-      expect(doc).toContain('href="https://github.com/sherwinvishesh/Clara"');
+      expect(doc).toContain('href="https://github.com/sherwinvishesh/clara"');
       expect(existsSync(join(out, 'style.css'))).toBe(false);
     });
   });

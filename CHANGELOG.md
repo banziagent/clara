@@ -41,7 +41,7 @@ is written by release-please from the commit history.
   one `clara serve` (D-166).
 - `clara retro` and the board's How the work went: rework, time in each status, estimates
   against time, sprint scope, and chats by model and effort, in hours (D-168).
-- The Clara skill is on skills.sh: `npx skills add sherwinvishesh/Clara` (D-167).
+- The Clara skill is on skills.sh: `npx skills add sherwinvishesh/clara` (D-167).
 
 ### Changed
 
