@@ -92,3 +92,71 @@ test('a link to a note not written yet offers to create it', async ({ page, boar
     'Reviews the payments work.',
   );
 });
+
+test('the graph keeps settings of its own, and a note the board names shows the notes around it', async ({
+  page,
+  board,
+}) => {
+  await board.open(page, 'brain');
+  const graph = page.getByRole('img', { name: /The second brain of Payments/ });
+  await expect(graph).toBeVisible();
+  const before = (await graph.getAttribute('aria-label')) ?? '';
+
+  // The settings, as Obsidian's: leaving out done tickets takes their links out of the graph.
+  const gear = page.getByRole('button', { name: 'Graph settings' });
+  await gear.click();
+  await expect(gear).toHaveAttribute('aria-expanded', 'true');
+  const panel = page.getByRole('region', { name: 'Graph settings' });
+  const reset = panel.getByRole('button', { name: 'Restore defaults' });
+  await expect(reset).toBeDisabled();
+  await panel.getByRole('checkbox', { name: 'Done tickets' }).uncheck();
+  await expect(graph).not.toHaveAttribute('aria-label', before);
+  await panel.getByRole('slider', { name: /Repel force/ }).fill('2000');
+  expect(await seriousViolations(page), 'the graph settings').toEqual([]);
+
+  // Kept in this browser, so they are there after a reload.
+  await page.reload();
+  await expect(graph).toBeVisible();
+  await gear.click();
+  await expect(panel.getByRole('checkbox', { name: 'Done tickets' })).not.toBeChecked();
+  await reset.click();
+  await expect(reset).toBeDisabled();
+  await expect(graph).toHaveAttribute('aria-label', before);
+  // The button that had focus is disabled now; Escape still closes, and focus goes to the gear.
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(gear).toBeFocused();
+
+  // An agent is a note before anyone writes it, linked to the tickets it holds.
+  const tree = page.getByRole('navigation', { name: 'Notes' });
+  await tree.getByRole('button', { name: /^agents/ }).click();
+  await tree.getByRole('link', { name: 'codex' }).click();
+  await expect(page).toHaveURL(/note=agents(%2F|\/)codex\.md$/);
+  const note = page.getByRole('complementary', { name: /^Note: / });
+  await expect(note.getByText(/The board names this/)).toBeVisible();
+  // What an agent may run is edited by hand, so the page offers no page to write.
+  await expect(note.getByRole('button', { name: 'Write a page' })).toHaveCount(0);
+  await expect(note.getByText(/edited by hand in an editor/)).toBeVisible();
+
+  // Its local graph, a link deep, then two.
+  const local = note.getByRole('region', { name: 'Local graph' });
+  const around = local.getByRole('img', { name: /within 1 link of this one/ });
+  await expect(around).toBeVisible();
+  await local.getByRole('slider').fill('2');
+  await expect(local.getByRole('img', { name: /within 2 links of this one/ })).toBeVisible();
+
+  // A person the board names gets a page written from here, and keeps its links.
+  await tree.getByRole('button', { name: /^people/ }).click();
+  await tree.getByRole('link', { name: 'bharat' }).click();
+  await expect(page).toHaveURL(/note=people(%2F|\/)bharat\.md$/);
+  await note.getByRole('button', { name: 'Write a page' }).click();
+  const code = page.getByRole('textbox', { name: 'Markdown of people/bharat.md' });
+  await expect(code).toHaveValue(/^# bharat\n\n$/);
+  await code.press('ControlOrMeta+End');
+  await code.pressSequentially('Owns the refunds work.');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(toasts(page)).toContainText('Note created.');
+  expect(readFileSync(join(board.dir, '.clara', 'people', 'bharat.md'), 'utf8')).toContain(
+    'Owns the refunds work.',
+  );
+});

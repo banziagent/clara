@@ -61,3 +61,45 @@ test('a board in no workspace has a home of its own (D-164)', async ({ page, boa
   await expect(main.getByRole('heading', { name: 'Working now' })).toBeVisible();
   await expect(main.getByRole('heading', { name: 'Projects' })).toHaveCount(0);
 });
+
+test('a project’s home shows its brief, how its work flows, its epics, its week and its brain', async ({
+  page,
+  board,
+}) => {
+  await board.open(page, 'home');
+  const main = page.locator('#clara-main');
+
+  // The brief's first line, past its heading, opens the brief.
+  const brief = main.getByRole('link', { name: /^Take card payments and refunds/ });
+  await expect(brief).toBeVisible();
+  await expect(main.locator('.projects-counts')).toContainText('1 done');
+
+  // An open sprint is shown in place of what is up next.
+  await expect(main.getByRole('heading', { name: 'Sprint' })).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Up next' })).toHaveCount(0);
+
+  // Each epic with how much of its work is done, opening the backlog of its tickets.
+  const epics = main.getByRole('region', { name: /^Epics/ });
+  const cards = epics.getByRole('link', { name: /PAY-1 Card payments/ });
+  await expect(cards).toContainText('1 of 4 done');
+
+  const week = main.getByRole('region', { name: 'This week' });
+  await expect(week.getByRole('definition').first()).toContainText('1');
+  await expect(week.getByRole('link', { name: 'See the insights' })).toBeVisible();
+
+  const recent = main.getByRole('region', { name: 'Recent activity' });
+  await expect(recent.getByRole('listitem').first()).toBeVisible();
+
+  const brain = main.getByRole('region', { name: 'From the brain' });
+  await expect(brain).toContainText(/\d+ notes/);
+  const most = brain.getByRole('list', { name: 'Most linked notes' }).getByRole('link');
+  await expect(most.first()).toBeVisible();
+  expect(await seriousViolations(page), 'the home').toEqual([]);
+
+  await cards.click();
+  await expect(page).toHaveURL(/#\/backlog\?q=epic(%3A|:)PAY-1$/);
+  await page.goBack();
+  await most.first().click();
+  await expect(page).toHaveURL(/#\/brain\?note=/);
+  await expect(page.getByRole('complementary', { name: /^Note: / })).toBeVisible();
+});

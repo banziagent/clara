@@ -4,12 +4,15 @@ import {
   type BrainMap,
   CENTRE,
   foldersAbove,
+  type GraphFilters,
   graphOf,
   groupOf,
+  localGraph,
   type MapNote,
   matches,
   neighbours,
   newNotePath,
+  SHOW_EVERYTHING,
   splitFront,
   ticketOf,
   treeOf,
@@ -17,15 +20,32 @@ import {
   withoutTitle,
 } from '../../../web/views/brain/facts.js';
 import {
+  type Body,
   bodyAt,
+  boundsOf,
+  collide,
+  FORCE_RANGES,
+  FORCES,
   layoutOf,
   placeLabels,
+  pushes,
   REST,
+  radiusOf,
   settle,
   step,
   wake,
   warmSteps,
 } from '../../../web/views/brain/force.js';
+import {
+  DEFAULT_SETTINGS,
+  DISPLAY,
+  DISPLAY_RANGES,
+  isDefault,
+  loadSettings,
+  SETTINGS_KEY,
+  saveSettings,
+  settingsFrom,
+} from '../../../web/views/brain/settings.js';
 
 function note(path: string, more: Partial<MapNote> = {}): MapNote {
   const name = (path.split('/').pop() as string).replace(/\.md$/, '');
@@ -278,10 +298,213 @@ describe('names on the graph', () => {
 
 describe('laying a graph out before it is drawn', () => {
   it('rests a small graph and keeps a large one quick', () => {
-    // A graph of 72 notes takes about 240 steps to rest.
+    // A graph of 72 notes takes about 240 steps to rest. The tree's pushes cost n log n, so a
+    // large graph is given steps by that, and never fewer than twenty.
     expect(warmSteps(72)).toBe(320);
-    expect(warmSteps(1000)).toBe(30);
-    expect(warmSteps(5000)).toBe(20);
+    expect(warmSteps(1000)).toBe(301);
+    expect(warmSteps(5000)).toBe(48);
+    expect(warmSteps(100_000)).toBe(20);
     expect(warmSteps(0)).toBe(320);
+  });
+});
+
+describe('the forces that lay a large graph out (D-170)', () => {
+  /** Bodies spread over a square by a fixed rule, so each run is the same. */
+  function scattered(count: number): Body[] {
+    return Array.from({ length: count }, (_, index) => ({
+      id: `n${index}`,
+      x: ((index * 7919) % 997) - 498,
+      y: ((index * 104_729) % 991) - 495,
+      vx: 0,
+      vy: 0,
+      fixed: false,
+      r: 4,
+    }));
+  }
+
+  it('pushes notes apart nearly as the exact sum would, far quicker', () => {
+    const bodies = scattered(400);
+    const exact = pushes(bodies, 900, 0);
+    const near = pushes(bodies, 900);
+    let error = 0;
+    let size = 0;
+    for (let index = 0; index < exact.length; index++) {
+      error += ((near[index] as number) - (exact[index] as number)) ** 2;
+      size += (exact[index] as number) ** 2;
+    }
+    // The tree's sum is within a few parts in a hundred of the exact one, over all the notes.
+    expect(Math.sqrt(error / size)).toBeLessThan(0.05);
+    expect([...pushes(bodies, 900)]).toEqual([...near]);
+  });
+
+  it('parts notes on one spot the same way every time', () => {
+    const bodies = scattered(3).map((body) => ({ ...body, x: 0, y: 0 }));
+    const once = pushes(bodies, 900);
+    expect([...once].some((value) => value !== 0)).toBe(true);
+    expect([...pushes(bodies, 900)]).toEqual([...once]);
+  });
+
+  it('moves notes that overlap until they only touch, and never one held in place', () => {
+    const held = { id: 'a', x: 0, y: 0, vx: 0, vy: 0, fixed: true, r: 10 };
+    const free = { id: 'b', x: 5, y: 0, vx: 0, vy: 0, fixed: false, r: 10 };
+    collide([held, free], 1);
+    expect(held).toMatchObject({ x: 0, y: 0 });
+    expect(free.x).toBeGreaterThanOrEqual(20);
+    const c = { id: 'c', x: 0, y: 0, vx: 0, vy: 0, fixed: false, r: 5 };
+    const d = { id: 'd', x: 4, y: 0, vx: 0, vy: 0, fixed: false, r: 5 };
+    collide([c, d], 1);
+    expect(d.x - c.x).toBeGreaterThanOrEqual(10);
+    expect(c.x + d.x).toBeCloseTo(4);
+  });
+
+  it('sizes a note by its lines, the centre never small, as large as the setting asks', () => {
+    expect(radiusOf(0)).toBeCloseTo(2.5);
+    expect(radiusOf(400)).toBe(20);
+    expect(radiusOf(0, true)).toBeGreaterThanOrEqual(12);
+    expect(radiusOf(4, false, 2)).toBeCloseTo(radiusOf(4) * 2);
+  });
+
+  it('lays out with the forces it is given, and keeps them for the next graph', () => {
+    const forces = { ...FORCES, distance: 120 };
+    const first = layoutOf(graphOf(map), undefined, forces);
+    expect(first.forces).toEqual(forces);
+    expect(layoutOf(graphOf(map), first).forces).toEqual(forces);
+    settle(first);
+    const loose = layoutOf(graphOf(map), undefined, { ...FORCES, distance: 200 });
+    const tight = layoutOf(graphOf(map), undefined, { ...FORCES, distance: 16 });
+    settle(loose);
+    settle(tight);
+    const spread = (layout: typeof loose) => {
+      const box = boundsOf(layout);
+      return box.w * box.h;
+    };
+    expect(spread(loose)).toBeGreaterThan(spread(tight));
+  });
+});
+
+describe('what the graph leaves out (D-170)', () => {
+  const board: BrainMap = {
+    project: { name: 'Payments', key: 'PAY' },
+    folders: [],
+    notes: [
+      note('tickets/PAY-1.md', { kind: 'ticket', links: ['tags/api.md'], status: 'done' }),
+      note('tickets/PAY-2.md', { kind: 'ticket', links: ['tags/api.md'], ghosts: ['Billing'] }),
+      note('tags/api.md', { kind: 'tag', virtual: true }),
+      note('notes/alone.md'),
+      note('@repo/README.md', { kind: 'source' }),
+    ],
+  };
+
+  it('shows everything by default, the repository’s readme tied to the centre', () => {
+    const graph = graphOf(board);
+    const ids = graph.nodes.map((node) => node.id);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'tickets/PAY-1.md',
+        'tags/api.md',
+        'notes/alone.md',
+        'ghost:billing',
+      ]),
+    );
+    expect(graph.edges).toContainEqual({ source: CENTRE, target: '@repo/README.md' });
+  });
+
+  it('leaves out done tickets, notes not written and notes with no links when asked', () => {
+    const ids = (filters: Partial<GraphFilters>) =>
+      graphOf(board, undefined, { ...SHOW_EVERYTHING, ...filters }).nodes.map((node) => node.id);
+    expect(ids({ done: false })).not.toContain('tickets/PAY-1.md');
+    const written = ids({ unwritten: false });
+    expect(written).not.toContain('tags/api.md');
+    expect(written).not.toContain('ghost:billing');
+    const linked = ids({ orphans: false });
+    expect(linked).not.toContain('notes/alone.md');
+    expect(linked).toContain(CENTRE);
+  });
+
+  it('puts labels, the repository and its code in groups of their own', () => {
+    expect(groupOf('tag')).toBe('tags');
+    expect(groupOf('source')).toBe('sources');
+    expect(groupOf('code')).toBe('code');
+  });
+});
+
+describe('a note’s local graph', () => {
+  const chain = {
+    nodes: ['a', 'b', 'c', 'd'].map((id) => ({
+      id,
+      label: id,
+      group: 'other' as const,
+      path: id,
+      degree: 0,
+    })),
+    edges: [
+      { source: 'a', target: 'b' },
+      { source: 'b', target: 'c' },
+      { source: 'c', target: 'd' },
+    ],
+  };
+
+  it('reaches as many links out as asked, and counts lines only inside it', () => {
+    const one = localGraph(chain, 'b', 1);
+    expect(one.nodes.map((node) => node.id).sort()).toEqual(['a', 'b', 'c']);
+    expect(one.edges).toHaveLength(2);
+    expect(one.nodes.find((node) => node.id === 'b')?.degree).toBe(2);
+    expect(one.nodes.find((node) => node.id === 'c')?.degree).toBe(1);
+    expect(localGraph(chain, 'a', 3).nodes).toHaveLength(4);
+  });
+
+  it('is empty for a note the graph does not hold', () => {
+    expect(localGraph(chain, 'z', 2)).toEqual({ nodes: [], edges: [] });
+  });
+});
+
+describe('the graph’s settings', () => {
+  it('reads back what was kept, holding each value to its range', () => {
+    const kept = settingsFrom(
+      JSON.stringify({
+        filters: { done: false, orphans: 'yes' },
+        display: { arrows: true, size: 99, textAt: Number.NaN },
+        forces: { repel: -5, link: 0.2 },
+      }),
+    );
+    expect(kept.filters).toEqual({ ...SHOW_EVERYTHING, done: false });
+    expect(kept.display).toEqual({ ...DISPLAY, arrows: true, size: DISPLAY_RANGES.size.max });
+    expect(kept.forces).toEqual({ ...FORCES, repel: FORCE_RANGES.repel.min, link: 0.2 });
+  });
+
+  it('opens with the defaults where nothing, or nothing readable, was kept', () => {
+    expect(settingsFrom(null)).toEqual(DEFAULT_SETTINGS);
+    expect(settingsFrom('{not json')).toEqual(DEFAULT_SETTINGS);
+    expect(settingsFrom('[1,2]')).toEqual(DEFAULT_SETTINGS);
+    expect(isDefault(settingsFrom(undefined))).toBe(true);
+  });
+
+  it('keeps settings in the browser, forgets them at the defaults, and survives a refusal', () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key),
+    };
+    const changed = { ...DEFAULT_SETTINGS, display: { ...DISPLAY, arrows: true } };
+    saveSettings(storage, changed);
+    expect(store.has(SETTINGS_KEY)).toBe(true);
+    expect(loadSettings(storage)).toEqual(changed);
+    saveSettings(storage, DEFAULT_SETTINGS);
+    expect(store.has(SETTINGS_KEY)).toBe(false);
+    const refusing = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+      removeItem: () => {
+        throw new Error('blocked');
+      },
+    };
+    expect(loadSettings(refusing)).toEqual(DEFAULT_SETTINGS);
+    expect(() => saveSettings(refusing, changed)).not.toThrow();
+    expect(loadSettings(undefined)).toEqual(DEFAULT_SETTINGS);
   });
 });

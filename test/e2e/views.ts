@@ -17,10 +17,14 @@ export const VIEWS: readonly View[] = [
   {
     route: 'home',
     name: 'home',
-    // What waits for the person (the sample board has two), and the sprint.
+    // What waits for the person (the sample board has two), the sprint, and the parts read
+    // after the board: the brief, the latest activity and the notes most linked.
     ready: async (page) => {
       await expect(page.locator('.ph-list a')).toHaveCount(2);
       await expect(page.getByRole('heading', { name: 'Sprint' })).toBeVisible();
+      await expect(page.locator('.ph-brief-link')).toBeVisible();
+      await expect(page.locator('.ph-activity li').first()).toBeVisible();
+      await expect(page.locator('.ph-notes a').first()).toBeVisible();
     },
   },
   {
