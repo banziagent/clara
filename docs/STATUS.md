@@ -120,6 +120,9 @@ Last updated for version **0.3.0** (2026-11-26). The brief's milestones ended wi
 | `clara projects` and All projects (D-166) | done | `test/unit/cli/projects.test.ts`, `test/integration/cli-projects.test.ts`, `test/unit/web/projects.test.ts`, `test/e2e/projects.spec.ts` |
 | The skill plans, keeps the brain and says how to install Clara (D-167) | done | `test/unit/mcp/channels.test.ts` |
 | How the work went (D-168): `clara retro`, `insights.work` and the Insights section: rework, time in each status, estimates against time, sprint scope, chats by model and effort | done | `test/unit/insights/work.test.ts`, `test/integration/cli-insights.test.ts`, `test/unit/web/insights.test.ts` |
+| The brain is a wiki over the project (D-170): notes for each sprint, release, person, agent and label the board names; the repository's documents and the code they name as read-only sources; links in front matter; `brain.lint` and `brain.index`, with `index.md` and `log.md` | done | `test/unit/brain/vault.test.ts`, `test/unit/brain/links.test.ts`, `test/unit/brain/wiki.test.ts`, `test/unit/ops/brain.test.ts`, `test/integration/repo-sources.test.ts` |
+| The graph as Obsidian's (D-170): a Barnes-Hut layout, notes sized by their links, names by zoom, settings for filters, display and forces kept in the browser, and each note's local graph | done | `test/unit/web/brain.test.ts`, `test/e2e/brain.spec.ts` |
+| A project's home (D-164): the brief, the flow of its work, up next or the sprint, its epics, this week against the last, the brain's most linked notes and the latest activity | done | `test/unit/web/home.test.ts`, `test/e2e/home.spec.ts`, `test/e2e/visual.spec.ts` |
 
 The operations run through the library and the command line. Each declares the doors it
 will be reachable through (CLI, MCP, REST, SDK); the CLI, MCP and REST doors exist, the

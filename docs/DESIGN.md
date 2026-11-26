@@ -214,13 +214,36 @@ board is on, else the first epic with work.
 
 ### Home
 
-A board's home (D-164) answers what waits for the person and what is happening, each part a
-link to the page that holds the whole of it. A plan waiting for a yes comes first, with its
-summary and a button to review it. Then three parts side by side, one above another on a
-phone: what waits for you (chats waiting in their terminal, questions, reviews, requests and
-mentions, counted, in the warm colour), the chats working now, and the sprint with its days
-and what is done. A part with nothing in it says so in one quiet line. With several boards
-open, Home is the list of projects instead.
+A board's home (D-164) is the project at a glance, each part a link to the page that holds the
+whole of it. A plan waiting for a yes comes first, with its summary and a button to review it.
+Then the project's name and key, the first line of its brief (or a link to write one), and
+the bar of how far its work has moved, as the projects page draws it: a segment per status in
+the order work flows, with each count beside a dot of its colour.
+
+Below, two columns, one above the other on a phone. On the left, the work: what waits for you
+(chats waiting in their terminal, questions, reviews, requests and mentions, counted, in the
+warm colour) beside the chats working now; the open sprint with its days and what is done, or,
+with none open, the five tickets up next and a link to plan a sprint; and each epic with how
+much of it is done, as words and a thin meter in the done colour, the epics with work open
+first. On the right, how it is going: this week's finished work against the week before, what
+is in progress and the middle time from start to done; the brain's notes, the most linked of
+them and how many things its check found to tidy; and the last few things that happened.
+Parts are set apart by space and a hairline, not boxes. A part with nothing in it says so in
+one quiet line. With several boards open, Home is the list of projects instead.
+
+### Second brain
+
+Every note of the project, drawn as one graph around the project (D-165, D-170), with the file
+tree on one side and the note open on the other. A note's size grows with its lines, so hubs
+stand out; its colour is its group, named in the legend, which also hides a group. Notes the
+board makes without a file (a label, a person, an agent) are hollow rings in their group's
+colour, and a link to a page not written yet is an outline. Names come in as the graph is
+zoomed, the most linked first; pointing at a note lights it, its lines and its neighbours and
+dims the rest. The gear opens the settings, as Obsidian's: filters (done tickets, notes with no
+links, notes not written yet), display (arrows, the zoom names come in at, note size, line
+thickness, and playing the opening again) and the four forces, each a native switch or slider
+with its name, and Restore defaults. Each viewer keeps their own settings in the browser. Under
+an open note is its local graph, the notes within one to three links of it.
 
 ### Agents
 
