@@ -1,18 +1,77 @@
 /**
- * A project's home (D-164): what waits for the person, which chats are open now, the sprint,
- * and a plan waiting for a yes. Each part links to the page that holds the whole of it.
+ * A project's home (D-164): the project at a glance. What it is for and how far its work has
+ * moved; what waits for the person and which chats are open now; the sprint, or what is up next
+ * when none is open; each epic's progress; how this week went; what happened last; and what the
+ * second brain holds. Each part links to the page that holds the whole of it.
  *
- * Ticket titles and plan summaries are written by agents and strangers, so they are text,
- * never markup.
+ * Ticket titles, notes and plan summaries are written by agents and strangers, so they are
+ * text, never markup.
  */
 import { useEffect, useState } from 'preact/hooks';
-import type { PlanSummary } from '../../client/types.js';
+import type { Event, PlanSummary } from '../../client/types.js';
+import { FlowBar } from '../../components/flow.js';
 import { plural } from '../../lib/format.js';
 import { useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
 import { isRefusal } from '../../state/store.js';
+import { Line } from '../activity/line.js';
 import { ChatRow, FIRST_WORDS, openFirst } from '../agents/agents.js';
+import { useReading } from '../reading.js';
 import { shownSprint, sizeText, sprintCards, tallyOf, timeText } from '../sprint/facts.js';
+import {
+  briefLine,
+  daysText,
+  epicsOf,
+  flowOf,
+  type LinkedNote,
+  mostLinked,
+  upNext,
+  weekOf,
+} from './facts.js';
+
+/** How many epics, tickets up next, events and notes each part shows before its link. */
+const EPICS = 6;
+const NEXT = 5;
+const EVENTS = 6;
+const NOTES = 5;
+
+function Head() {
+  const clara = useClara();
+  const { store } = clara;
+  const board = store.board.value;
+  const version = board?.version ?? '';
+  const idea = useReading<{ text: string; exists: boolean }>(
+    clara,
+    'idea',
+    'idea.get',
+    {},
+    version,
+  );
+  if (board === undefined) return null;
+  const line = idea === undefined || isRefusal(idea) ? undefined : briefLine(idea.text);
+  const counts = flowOf(board.tickets);
+  return (
+    <header class="ph-head">
+      <div class="ph-name">
+        <h2 class="ph-project">{board.config.name}</h2>
+        <span class="ph-key">{board.config.key}</span>
+      </div>
+      {idea === undefined ? null : line === undefined ? (
+        <p class="ph-brief ph-quiet">
+          No brief yet.{' '}
+          <a href={formatRoute({ view: 'idea', params: {} })}>Write what the project is for</a>
+        </p>
+      ) : (
+        <p class="ph-brief">
+          <a class="ph-brief-link" href={formatRoute({ view: 'idea', params: {} })}>
+            {line}
+          </a>
+        </p>
+      )}
+      <FlowBar tickets={counts} />
+    </header>
+  );
+}
 
 function Waiting() {
   const { store } = useClara();
@@ -94,27 +153,242 @@ function Working() {
   );
 }
 
-function Sprint() {
+function TicketLine({ id, title }: { id: string; title: string }) {
+  return (
+    <li>
+      <a class="ph-ticket-link" href={formatRoute({ view: 'home', params: {}, ticket: id })}>
+        <span class="ph-id">{id}</span>
+        <span class="ph-ticket-title">{title}</span>
+      </a>
+    </li>
+  );
+}
+
+/** The open sprint; when none is open, the tickets to pick up next. */
+function SprintOrNext() {
   const { store } = useClara();
   const board = store.board.value;
   if (board === undefined) return null;
   const sprint = shownSprint(board.sprints, undefined);
-  if (sprint === undefined || sprint.status === 'closed') return null;
-  const tally = tallyOf(sprintCards(board.tickets, sprint.id));
-  const today = new Date(store.clock.value).toISOString().slice(0, 10);
+  if (sprint !== undefined && sprint.status !== 'closed') {
+    const tally = tallyOf(sprintCards(board.tickets, sprint.id));
+    const today = new Date(store.clock.value).toISOString().slice(0, 10);
+    return (
+      <section class="ph-part" aria-labelledby="ph-sprint">
+        <h2 class="ph-heading" id="ph-sprint">
+          Sprint
+        </h2>
+        <p>
+          <a class="ph-link" href={formatRoute({ view: 'sprint', params: {} })}>
+            {sprint.id} {sprint.name}
+          </a>
+        </p>
+        <p class="ph-quiet">
+          <span class="ph-when">{timeText(sprint, today)}.</span> {tally.done} of{' '}
+          {sizeText(tally.tickets, tally.points)} done.
+        </p>
+      </section>
+    );
+  }
+  const next = upNext(board.tickets, NEXT);
   return (
-    <section class="ph-part" aria-labelledby="ph-sprint">
-      <h2 class="ph-heading" id="ph-sprint">
-        Sprint
+    <section class="ph-part" aria-labelledby="ph-next">
+      <h2 class="ph-heading" id="ph-next">
+        Up next
       </h2>
-      <p>
-        <a class="ph-link" href={formatRoute({ view: 'sprint', params: {} })}>
-          {sprint.id} {sprint.name}
-        </a>
+      {next.length === 0 ? (
+        <p class="ph-quiet">Nothing is to do. Plan the next work in the backlog.</p>
+      ) : (
+        <ul class="ph-tickets">
+          {next.map((card) => (
+            <TicketLine key={card.id} id={card.id} title={card.title} />
+          ))}
+        </ul>
+      )}
+      <p class="ph-more">
+        <a href={formatRoute({ view: 'backlog', params: {} })}>Plan a sprint in the backlog</a>
       </p>
-      <p class="ph-quiet">
-        <span class="ph-when">{timeText(sprint, today)}.</span> {tally.done} of{' '}
-        {sizeText(tally.tickets, tally.points)} done.
+    </section>
+  );
+}
+
+function Epics() {
+  const { store } = useClara();
+  const board = store.board.value;
+  if (board === undefined) return null;
+  const epics = epicsOf(board.tickets);
+  if (epics.length === 0) return null;
+  return (
+    <section class="ph-part" aria-labelledby="ph-epics">
+      <h2 class="ph-heading" id="ph-epics">
+        Epics <span class="ph-count">{epics.length}</span>
+      </h2>
+      <ul class="ph-epics">
+        {epics.slice(0, EPICS).map((epic) => {
+          const share = epic.total === 0 ? 0 : epic.done / epic.total;
+          return (
+            <li key={epic.id} class="ph-epic">
+              <a
+                class="ph-epic-link"
+                href={formatRoute({ view: 'backlog', params: { q: `epic:${epic.id}` } })}
+              >
+                <span class="ph-id">{epic.id}</span>
+                <span class="ph-epic-title">{epic.title}</span>
+                <span class="ph-epic-tally">
+                  {epic.total === 0 ? 'No tickets yet' : `${epic.done} of ${epic.total} done`}
+                </span>
+              </a>
+              {/* The tally beside it says the same in words, so the bar is only drawn. */}
+              <span class="ph-meter" aria-hidden="true">
+                <span class="ph-meter-fill" style={{ width: `${Math.round(share * 100)}%` }} />
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {epics.length > EPICS ? (
+        <p class="ph-more">
+          <a href={formatRoute({ view: 'backlog', params: {} })}>
+            {plural(epics.length - EPICS, 'more epic')} in the backlog
+          </a>
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function ThisWeek() {
+  const { store } = useClara();
+  const board = store.board.value;
+  if (board === undefined) return null;
+  const week = weekOf(board.tickets, store.clock.value);
+  const change = week.done - week.before;
+  return (
+    <section class="ph-part" aria-labelledby="ph-week">
+      <h2 class="ph-heading" id="ph-week">
+        This week
+      </h2>
+      <dl class="ph-figures">
+        <div class="ph-figure">
+          <dt>Done</dt>
+          <dd>
+            <span class="ph-number">{week.done}</span>
+            <span class="ph-quiet">
+              {week.before === 0 && week.done === 0
+                ? 'none the week before either'
+                : change === 0
+                  ? 'as many as the week before'
+                  : `${Math.abs(change)} ${change > 0 ? 'more' : 'fewer'} than the week before`}
+            </span>
+          </dd>
+        </div>
+        <div class="ph-figure">
+          <dt>In progress</dt>
+          <dd>
+            <span class="ph-number">{week.working}</span>
+          </dd>
+        </div>
+        <div class="ph-figure">
+          <dt>Start to done</dt>
+          <dd>
+            {week.cycleDays === undefined ? (
+              <span class="ph-quiet">Nothing finished in the last 30 days</span>
+            ) : (
+              <>
+                <span class="ph-number">{daysText(week.cycleDays)}</span>
+                <span class="ph-quiet">the middle of the last 30 days</span>
+              </>
+            )}
+          </dd>
+        </div>
+      </dl>
+      <p class="ph-more">
+        <a href={formatRoute({ view: 'insights', params: {} })}>See the insights</a>
+      </p>
+    </section>
+  );
+}
+
+function Recent() {
+  const clara = useClara();
+  const { store } = clara;
+  const version = store.board.value?.version ?? '';
+  const feed = useReading<{ events: Event[] }>(
+    clara,
+    'recent',
+    'activity.list',
+    { limit: EVENTS },
+    version,
+  );
+  const events = feed === undefined || isRefusal(feed) ? [] : feed.events;
+  return (
+    <section class="ph-part" aria-labelledby="ph-recent">
+      <h2 class="ph-heading" id="ph-recent">
+        Recent activity
+      </h2>
+      {feed === undefined ? null : events.length === 0 ? (
+        <p class="ph-quiet">Nothing has happened yet.</p>
+      ) : (
+        <ol class="activity-list ph-activity">
+          {events.map((event) => (
+            <Line
+              key={event.id}
+              event={event}
+              title={
+                event.ticket === undefined ? undefined : store.byId.value.get(event.ticket)?.title
+              }
+            />
+          ))}
+        </ol>
+      )}
+      <p class="ph-more">
+        <a href={formatRoute({ view: 'activity', params: {} })}>See all the activity</a>
+      </p>
+    </section>
+  );
+}
+
+function Brain() {
+  const clara = useClara();
+  const version = clara.store.board.value?.version ?? '';
+  const map = useReading<{ notes: LinkedNote[] }>(clara, 'map', 'brain.map', {}, version);
+  const lint = useReading<{ total: number }>(clara, 'lint', 'brain.lint', { limit: 1 }, version);
+  const notes = map === undefined || isRefusal(map) ? undefined : map.notes;
+  const top = notes === undefined ? [] : mostLinked(notes, NOTES);
+  const findings = lint === undefined || isRefusal(lint) ? undefined : lint.total;
+  return (
+    <section class="ph-part" aria-labelledby="ph-brain">
+      <h2 class="ph-heading" id="ph-brain">
+        From the brain
+      </h2>
+      {notes === undefined ? null : (
+        <>
+          <p class="ph-quiet">
+            {plural(notes.length, 'note')}
+            {findings === undefined || findings === 0
+              ? ', nothing to tidy.'
+              : `, ${plural(findings, 'thing')} to tidy.`}
+          </p>
+          {top.length === 0 ? null : (
+            <ul class="ph-notes" aria-label="Most linked notes">
+              {top.map((note) => (
+                <li key={note.path}>
+                  <a
+                    class="ph-note"
+                    href={formatRoute({ view: 'brain', params: { note: note.path } })}
+                  >
+                    <span class={`brain-dot brain-kind-${note.kind}`} aria-hidden="true" />
+                    <span class="ph-note-title">{note.title}</span>
+                    <span class="ph-quiet">{plural(note.count, 'link')}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      <p class="ph-more">
+        <a href={formatRoute({ view: 'brain', params: {} })}>Open the brain</a>
       </p>
     </section>
   );
@@ -158,10 +432,21 @@ export function ProjectHome() {
   return (
     <div class="ph">
       <PlanNotice />
-      <div class="ph-grid">
-        <Waiting />
-        <Working />
-        <Sprint />
+      <Head />
+      <div class="ph-columns">
+        <div class="ph-main">
+          <div class="ph-pair">
+            <Waiting />
+            <Working />
+          </div>
+          <SprintOrNext />
+          <Epics />
+        </div>
+        <div class="ph-side">
+          <ThisWeek />
+          <Brain />
+          <Recent />
+        </div>
       </div>
     </div>
   );
