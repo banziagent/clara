@@ -3,7 +3,7 @@
 What exists, what is tested, and what is not built. This file is the source of truth for
 every claim in the README: a feature is "done" only when it has a test that runs in CI.
 
-Last updated at the end of milestone **M11** (2026-11-25), the last of the brief's milestones.
+Last updated for version **0.3.0** (2026-11-26). The brief's milestones ended with M11 on 2026-11-25.
 
 ## Built
 
@@ -44,7 +44,7 @@ Last updated at the end of milestone **M11** (2026-11-25), the last of the brief
 | A ticket file that cannot be read is named, not hidden: lists warn, `show` says why, `open` opens it to fix | done | `test/integration/cli-lifecycle.test.ts`; D-069 |
 | Security model (D15) for what exists: paths, trusted commands (only a person grants trust), terminal output, secrets in check output, supply chain, privacy; `SECURITY.md` | done | `test/security/`; `docs/SECURITY-MODEL.md` |
 | Releases (E2, D-152): release-please keeps a release pull request open on each push to main; merging it, once the `CLARA_PUBLISH` variable is `true`, tags the version, creates the GitHub release, runs every gate, publishes with provenance through trusted publishing and moves the major tag; each push to main can publish a `next` build; a person can start a dry run or the first release by hand | built, never run | `test/unit/github/workflows.test.ts`, `test/security/supply-chain.test.ts`; `docs/LAUNCH-CHECKLIST.md` |
-| MCP server (D5): `clara mcp` on standard input and output, 18 tools, 3 resources, 4 prompts; agents only, refusals as tool errors with the next step, no tool deletes | done | `test/integration/mcp-conformance.test.ts`, `test/integration/mcp.test.ts`, `test/unit/mcp/`; `docs/MCP.md` |
+| MCP server (D5): `clara mcp` on standard input and output, 19 tools, 3 resources, 4 prompts; agents only, refusals as tool errors with the next step, no tool deletes | done | `test/integration/mcp-conformance.test.ts`, `test/integration/mcp.test.ts`, `test/unit/mcp/`; `docs/MCP.md` |
 | MCP over HTTP: the same server passes the same conformance suite through Streamable HTTP | done; served by the hosted board at `/api/mcp` | `test/integration/mcp-conformance.test.ts`, `test/unit/server/hosted.test.ts`. The local server does not serve it: locally, agents use `clara mcp` (D-088) |
 | The working agreement (D6), one text in the MCP instructions, the skill, the plugin and the `AGENTS.md` block; board text fenced as information, not instructions | done | `test/unit/context/`, `test/unit/mcp/channels.test.ts` |
 | Context packs: what a ticket needs, within a budget (`clara_context`, `clara context`) | done | `test/unit/ops/context.test.ts`, `test/unit/context/render.test.ts` |
@@ -109,6 +109,17 @@ Last updated at the end of milestone **M11** (2026-11-25), the last of the brief
 | The website (E3, D-153, D-154): the landing page in `website/`, the docs rendered as HTML by `scripts/site.mjs`, and Clara's board under `board/`, deployed together by `pages.yml` to https://sherwinvishesh.github.io/Clara/; no script on any page, and a policy that allows none | deployed, by hand while the repository is private | `test/unit/docs/site.test.ts`, `test/unit/github/workflows.test.ts` |
 | The recording (E3, D-153): `npm run demo:record` drives `clara demo` in a browser and writes `docs/media/demo.gif` and `demo.mp4` | done, run once on this machine | `scripts/record-demo.mjs`; `docs/media/` |
 | Launch drafts (E3): Show HN, r/ClaudeAI and a short thread, each claim from this file | done | `docs/LAUNCH-POSTS.md` |
+| Chats (D-158): `clara start <id>` at a terminal opens Claude Code on the ticket in its worktree and branch, holding it, with the ticket fenced as the first message, the chat's rules, settings that refuse merging, force-pushing and pushing to the base branch, and `--model`, `--effort`, `--new`, `--here` and `--dry-run`; a ticket's chat is carried on; `clara chats`, `session.list`, and Claude Code's hooks saying whether it is working or waiting | done, with a stand-in `claude`; no real chat run yet | `test/integration/cli-chat.test.ts`, `test/unit/ops/chats.test.ts` |
+| Chats on other agents (D-169): `--agent codex`, `gemini`, `cursor`, `copilot` or `antigravity`, each with only the flags its documentation gives; Copilot chats carried on by a session id Clara chooses | experimental, with stand-in programs; not tried against the real CLIs | `test/integration/cli-chat.test.ts`, `test/integration/terminal.test.ts`; `docs/VERIFIED.md` Part 2 |
+| Start in terminal (D-159): `session.open` on the REST door only, opening Terminal or iTerm on macOS with `clara start` and checked values, and elsewhere giving the command to run; the ticket's Work block with the agent, model, effort and the command to copy | done | `test/integration/terminal.test.ts`, `test/unit/web/work.test.ts`, `test/integration/server.test.ts` |
+| A model and effort on each ticket, and suggested for each story by a plan (D-158) | done | `test/unit/model/schemas.test.ts`, `test/unit/ops/plan.test.ts` |
+| Refining keeps the original (D-160), and edits, moves and sprint changes record what was there before and why (D-161) | done | `test/unit/ops/tickets.test.ts`, `test/unit/ops/sprints.test.ts`, `test/unit/web/events.test.ts` |
+| Pull requests (D-162): `clara prs`; `clara serve` and `clara sync` ask `gh` about each ticket's pull request; a merged one approves its ticket, and approving merges an open one; the ticket page links it with its state | done, with a stand-in `gh` | `test/unit/github/pr.test.ts`, `test/integration/pr.test.ts`, `test/integration/sync.test.ts`, `test/unit/web/pull-request.test.ts` |
+| The board's pages (D-164): Home, Board, Backlog, Sprint, Agents, Review, Insights, Project, Brain, Activity and Settings, with old addresses kept | done | `test/unit/web/router.test.ts`, `test/unit/web/agents.test.ts`, `test/e2e/home.spec.ts`, `test/e2e/visual.spec.ts` |
+| The second brain (D-165): notes in `.clara` linked by `[[wikilinks]]` and ticket ids; `clara brain`, `brain.*` and the `clara_brain` tool; the Brain page; a ticket's repositories | done | `test/unit/brain/`, `test/unit/ops/brain.test.ts`, `test/unit/web/brain.test.ts`, `test/e2e/brain.spec.ts` |
+| `clara projects` and All projects (D-166) | done | `test/unit/cli/projects.test.ts`, `test/integration/cli-projects.test.ts`, `test/unit/web/projects.test.ts`, `test/e2e/projects.spec.ts` |
+| The skill plans, keeps the brain and says how to install Clara (D-167) | done | `test/unit/mcp/channels.test.ts` |
+| How the work went (D-168): `clara retro`, `insights.work` and the Insights section: rework, time in each status, estimates against time, sprint scope, chats by model and effort | done | `test/unit/insights/work.test.ts`, `test/integration/cli-insights.test.ts`, `test/unit/web/insights.test.ts` |
 
 The operations run through the library and the command line. Each declares the doors it
 will be reachable through (CLI, MCP, REST, SDK); the CLI, MCP and REST doors exist, the
@@ -142,6 +153,10 @@ claims are reported by `clara doctor` and released by `clara doctor --fix` (rule
 - Disk storage on Linux and Windows: the platform differences are tested here through a
   stubbed platform; the real file systems are covered when hosted CI runs on Linux, macOS
   and Windows.
+- A chat on a real agent (D-158, D-169): `clara start` and its arguments are tested with
+  stand-in programs. Claude Code's flags are confirmed from its help; whether its hooks report
+  working and waiting as documented, and how each other agent takes its chat, has not been
+  seen.
 - Agent CLIs other than Claude Code: not installed here, so `clara setup` for them and their
   adapters are built from their documentation (`docs/VERIFIED.md`, read 2026-11-16) and
   labelled experimental. Whether each sandbox, mode and rule holds as documented is the
@@ -151,6 +166,6 @@ claims are reported by `clara doctor` and released by `clara doctor --fix` (rule
   plugin's server and listed its tools; the calls were made over the same command
   (`docs/EVIDENCE/M3.md`).
 - The release workflow has never run: its dry run needs the `npm` environment a person
-  creates (`docs/LAUNCH-CHECKLIST.md`). Version 0.1.0 was published to npm by hand, at the
-  owner's request, from a clean build of `main` on 2026-11-25, so it carries no provenance.
-  Later versions are for the release workflow.
+  creates (`docs/LAUNCH-CHECKLIST.md`). Versions 0.1.0 and 0.2.0 were published to npm by hand,
+  at the owner's request, from a clean build of `main` on 2026-11-25, so they carry no
+  provenance.

@@ -65,7 +65,7 @@ browser, a worker, a GitHub Action. `library/node.ts` adds disk storage, publish
 | Folder | Door | What it is |
 | --- | --- | --- |
 | `cli/` | CLI | The `clara` command. `cli/commands.ts` is the command table: most commands name one operation, and take their flags from its input schema. |
-| `mcp/` | MCP | Clara's MCP server: 18 tools, 3 resources and 4 prompts ([MCP.md](MCP.md)). `clara mcp` serves it on stdio; the hosted board serves it at `/api/mcp`. |
+| `mcp/` | MCP | Clara's MCP server: 19 tools, 3 resources and 4 prompts ([MCP.md](MCP.md)). `clara mcp` serves it on stdio; the hosted board serves it at `/api/mcp`. |
 | `server/` | REST | A Hono app: every REST operation at `POST /api/ops/<name>`, live changes over Server-Sent Events, and the web app's files ([REST.md](REST.md)). `clara serve` runs it on 127.0.0.1; `server/hosted.ts` runs it for the hosted board ([HOSTED.md](HOSTED.md)). |
 | `library/` | SDK | The operations and `execute`, imported from `clara-ipm`. |
 | `web/` | (through REST) | The Preact web board. It talks to the server through a client interface and has no rules of its own. |
