@@ -340,6 +340,7 @@ default when it reads the file, and writes every section when it writes the file
 | `notify` | list | `[]` | Webhooks to call on events. |
 | `automations` | object | see below | Switches for what Clara does by itself. |
 | `routines` | list | `[]` | Tickets to create on a schedule. |
+| `brain` | object | see below | What the brain reads besides `.clara`. Written only when set. |
 
 `version` and `key` cannot be changed with `config.set`. Every ticket id carries the key, and
 only `project.migrate` changes the version.
@@ -491,6 +492,21 @@ archived, so it is safe to run as often as anyone likes. `clara work` runs it as
 on each new day; the Action's `routines` mode runs it each morning; `clara routine run` runs it
 by hand. A run missed for weeks makes the current occurrence's ticket, not one for each
 occurrence missed.
+
+### `brain`
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `sources` | list of at most 50 patterns | `["README.md", "CHANGELOG.md", "docs/**/*.md"]` | The repository's documents the brain reads as its sources (D-170). `[]` reads none. |
+
+A pattern is relative to the top of the repository, with `/` between folders, `*` within a
+name and `**` across folders. A pattern that starts with `/`, holds a backslash or has an
+empty, `.` or `..` part is refused, as any setting that is wrong is. The brain reads each matching file
+as a note under `@repo/`, never writes one, and skips hidden folders, `node_modules`, `dist`,
+`build`, `coverage`, `vendor`, `target` and `out`, symbolic links, a file whose real path is
+outside the repository, the board's own folder, and a file over 256 KB. It reads at most 2000
+files. A path a note names that is a file of the repository, such as `cli/run.ts`, becomes a
+note under `@code/`, which the brain shows and never reads.
 
 ### What reads each setting
 

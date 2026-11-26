@@ -17,7 +17,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Tickets:** [`add`](#clara-add), [`templates`](#clara-templates), [`show`](#clara-show), [`context`](#clara-context), [`list`](#clara-list), [`edit`](#clara-edit), [`move`](#clara-move), [`assign`](#clara-assign), [`claim`](#clara-claim), [`release`](#clara-release), [`block`](#clara-block), [`answer`](#clara-answer), [`comment`](#clara-comment), [`attach`](#clara-attach), [`checkpoint`](#clara-checkpoint), [`complete`](#clara-complete), [`link`](#clara-link), [`unlink`](#clara-unlink), [`rank`](#clara-rank), [`archive`](#clara-archive), [`restore`](#clara-restore), [`undo`](#clara-undo), [`open`](#clara-open)
 - **Review:** [`verify`](#clara-verify), [`review`](#clara-review), [`approve`](#clara-approve), [`request-changes`](#clara-request-changes), [`reject`](#clara-reject)
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`workspace`](#clara-workspace), [`projects`](#clara-projects), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
-- **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`split`](#clara-split), [`estimate`](#clara-estimate), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`scan`](#clara-scan), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject), [`brain`](#clara-brain), [`brain init`](#clara-brain-init), [`brain search`](#clara-brain-search), [`brain read`](#clara-brain-read), [`brain write`](#clara-brain-write), [`routine list`](#clara-routine-list), [`routine run`](#clara-routine-run)
+- **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`split`](#clara-split), [`estimate`](#clara-estimate), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`scan`](#clara-scan), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject), [`brain`](#clara-brain), [`brain init`](#clara-brain-init), [`brain lint`](#clara-brain-lint), [`brain index`](#clara-brain-index), [`brain search`](#clara-brain-search), [`brain read`](#clara-brain-read), [`brain write`](#clara-brain-write), [`routine list`](#clara-routine-list), [`routine run`](#clara-routine-run)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
 - **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`ask`](#clara-ask), [`do`](#clara-do), [`start`](#clara-start), [`chat-hook`](#clara-chat-hook), [`work`](#clara-work), [`runs`](#clara-runs), [`chats`](#clara-chats), [`prs`](#clara-prs), [`top`](#clara-top), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
@@ -1422,13 +1422,50 @@ Start the second brain.
 clara brain init
 ```
 
-Lays down the first notes of the second brain, only where nothing is yet: Home, the map of the project; docs/status.md; and a note for each person the board names. Running it again changes nothing that is there.
+Lays down the first notes of the second brain, only where nothing is yet: Home, the map of the project; docs/status.md; a note for each person the board names; index.md, the catalogue a chat reads first; and log.md, what was added and when. Running it again changes nothing that is there.
 
 ```sh
 clara brain init
 ```
 
 Runs `brain.init`.
+
+### clara brain lint
+
+Check the second brain.
+
+```
+clara brain lint [flags]
+```
+
+What the brain has lost track of, what is broken first: links to pages not written, an index that lists pages gone or misses new ones, tickets in no epic, decisions no ticket names, labels on three or more tickets with no page, pages nothing links, and documents of the repository nothing links. Run it at the end of a sprint, and fix what it finds.
+
+| Flag | What it does |
+| --- | --- |
+| `--limit <n>` | The most findings to give. |
+
+```sh
+clara brain lint
+clara brain lint --json
+```
+
+Runs `brain.lint`.
+
+### clara brain index
+
+Write the index.
+
+```
+clara brain index
+```
+
+Writes the catalogue in index.md again from the pages there are now, a line on each, and adds an entry to log.md. Only the part between the `clara:index` markers changes; what anyone wrote around it is kept.
+
+```sh
+clara brain index
+```
+
+Runs `brain.index`.
 
 ### clara brain search
 
@@ -1460,7 +1497,7 @@ Read a note.
 clara brain read <path...>
 ```
 
-One note of the second brain with its whole text, the notes it links to and the notes that link to it. Its `version` is what an edit passes back, so two people editing one note never overwrite each other.
+One note of the second brain with its whole text, the notes it links to and the notes that link to it. Its `version` is what an edit passes back, so two people editing one note never overwrite each other. A note the board makes from its tickets, such as a label, has no text and no version until someone writes it; a document of the repository, under @repo/, is read only.
 
 ```sh
 clara brain read docs/status.md

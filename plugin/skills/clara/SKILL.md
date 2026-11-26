@@ -41,7 +41,9 @@ Approving stays the person’s: work in review reaches done only when they appro
 
 ## The second brain
 
-- Every Markdown file in `.clara` is a note, and notes link with `[[wikilinks]]`, as Obsidian writes them, or by naming a ticket id such as GEN-12. `clara_brain` searches, reads, writes and maps them.
+- Every Markdown file in `.clara` is a note, and notes link with `[[wikilinks]]`, as Obsidian writes them, with Markdown links, or by naming a ticket id such as GEN-12. `clara_brain` searches, reads, writes and maps them.
+- The brain is a wiki over the project. The repository’s own documents (`README.md`, `CHANGELOG.md` and `docs/**/*.md` unless `brain.sources` says otherwise) are its sources, under `@repo/`, read and never written; a file of code a note names, such as `library/model/schemas.ts`, is a note under `@code/`. Each person, agent and label on the board has a page under `people/`, `agents/` and `tags/` before anyone writes one.
+- Read `index.md` first: it lists every page with a line on each. When a chat settles something or a ticket is done, write or update the page it touches, link the tickets, people and documents it is about, then run `clara_brain` with `index`, which rewrites the index and adds a line to `log.md`. At the end of a sprint, run `lint` and fix what it finds: pages nothing links, links to nothing, tickets in no epic, labels with no page.
 - Folders say what a note is: `phases/` for the stages of the work, `people/` a note per person, `conversations/` what a chat settled and why, `docs/decisions/` choices to keep to, `playbooks/` how to do something here, `repos/` a note per repository, `daily/` a day’s note, `docs/` and `notes/` for the rest.
 - Search before you decide something the team may have decided already. When a chat settles something, write a short conversation note that links the tickets and people it was about, and update `docs/status.md` when work lands.
 - Read a note before you change it, and pass back the version you read, so nobody loses a change they did not see.
@@ -93,7 +95,7 @@ Clara is the npm package `clara-ipm`, and needs Node 22 or later. Check with `cl
 
 The `clara_*` tools come from Clara's MCP server. When they are missing, add it for this repository with `claude mcp add clara -- npx -y clara-ipm mcp --as agent:claude` and ask the person to restart the session, or ask them to install the plugin, which brings the server, this skill and the `/clara:` commands: `/plugin marketplace add sherwinvishesh/Clara` then `/plugin install clara@clara`. Until the tools are there, use the commands, never edit `.clara` by hand: `clara help` lists them, and each tool has one that does the same.
 
-With no `.clara` folder yet, `clara init` makes the board, `clara brain init` lays down the home note, the status note and a note per person, and `clara serve --open` opens it in the browser.
+With no `.clara` folder yet, `clara init` makes the board, `clara brain init` lays down the home note, the status note, a note per person, the index and the log, and `clara serve --open` opens it in the browser.
 
 ## More
 

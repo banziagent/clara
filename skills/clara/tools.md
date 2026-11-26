@@ -287,19 +287,19 @@ Runs `project.standup`.
 
 ## clara_brain
 
-The notes in .clara: the brief, status, phases, people, conversations, decisions, repositories and every ticket, linked to each other. Search it before you decide something the team may already have decided, read a note whole with what links to it, and write what the next person or chat should know: a conversation note when a chat settles something, a person’s note, the status when work lands. Read a note before you change it and pass back its version.
+The project’s wiki: the notes in .clara (the brief, status, phases, people, decisions, conversations, every ticket) and the repository’s own documents under @repo/, read only, linked to each other. Read index.md first, then the pages you need; search before you decide something the team may have decided. When a ticket lands or a chat settles something, write it down: update the page it changes or write a new one, link it with [[its name]], then run index. Run lint at the end of a sprint and fix what it finds. Read a note before you change it and pass back its version.
 
 Changes the board and writes over the note at path, whole: annotated `destructiveHint`. It deletes no ticket, comment or event.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
-| `action` | one of `search`, `read`, `write`, `map` | yes | search finds notes by words; read gives one note whole, with its links and backlinks; write saves a note whole; map lists every note by folder. |
+| `action` | one of `search`, `read`, `write`, `map`, `lint`, `index` | yes | search finds notes by words; read gives one note whole, with its links and backlinks; write saves a note whole; map lists every note by folder; lint finds what the brain has lost track of; index writes index.md again from the pages there are. |
 | `query` | string, up to 500 characters |  | For search: the words to find. `in:people` keeps to a folder, `kind:decision` to a kind of note, `tag:auth` to a tag. |
 | `path` | string, up to 512 characters |  | For read and write: the note’s path in .clara, such as docs/status.md, people/ada.md or phases/Phase 1.md. |
 | `text` | string, up to 200000 characters |  | For write: the whole new text, in Markdown. Link notes with [[their name]] and name tickets by id. |
 | `version` | string, up to 200 characters |  | For write: the version read gave. Leave it out only for a new note. |
 
-Runs `brain.search`, `brain.read`, `brain.write`, `brain.map`.
+Runs `brain.search`, `brain.read`, `brain.write`, `brain.map`, `brain.lint`, `brain.index`.
 
 In a run Clara started (`clara start`, `clara work`), the server also offers `clara_permission`: the approval bridge, which your agent CLI calls when its rules do not decide whether you may use a tool. You need not call it yourself.
 

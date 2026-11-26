@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. A [hosted board](HOSTED.md) adds `account`: `{ "repo", "signedIn" }`. |
-| `POST /api/ops/<name>` | Runs one of the 84 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 86 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 | `GET /api/attachments/<id>/<name>` | An attachment's bytes, such as `/api/attachments/GEN-12/shot.png`: `Content-Type` is the type read from the bytes (PNG, JPEG, GIF or WebP), with `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. A name that is not an attachment's is `400`, and a file that is missing or not one of those images is `404`. |
 
@@ -148,6 +148,8 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`brain.search`](#brainsearch) | Search the second brain | yes |
 | [`brain.write`](#brainwrite) | Write a note |  |
 | [`brain.init`](#braininit) | Start the second brain |  |
+| [`brain.lint`](#brainlint) | Check the second brain | yes |
+| [`brain.index`](#brainindex) | Write the index |  |
 | [`brain.pull`](#brainpull) | Bring in the team’s changes | yes |
 | [`plan.propose`](#planpropose) | Propose a plan |  |
 | [`plan.list`](#planlist) | List plans | yes |
@@ -896,7 +898,7 @@ It takes an empty object, `{}`.
 
 ### brain.read
 
-**Read a note.** One note of the second brain with its whole text, the notes it links to and the notes that link to it. Its `version` is what an edit passes back, so two people editing one note never overwrite each other.
+**Read a note.** One note of the second brain with its whole text, the notes it links to and the notes that link to it. Its `version` is what an edit passes back, so two people editing one note never overwrite each other. A note the board makes from its tickets, such as a label, has no text and no version until someone writes it; a document of the repository, under @repo/, is read only.
 
 `POST /api/ops/brain.read`. Reads only.
 
@@ -929,9 +931,27 @@ It takes an empty object, `{}`.
 
 ### brain.init
 
-**Start the second brain.** Lays down the first notes of the second brain, only where nothing is yet: Home, the map of the project; docs/status.md; and a note for each person the board names. Running it again changes nothing that is there.
+**Start the second brain.** Lays down the first notes of the second brain, only where nothing is yet: Home, the map of the project; docs/status.md; a note for each person the board names; index.md, the catalogue a chat reads first; and log.md, what was added and when. Running it again changes nothing that is there.
 
 `POST /api/ops/brain.init`. Changes the board.
+
+It takes an empty object, `{}`.
+
+### brain.lint
+
+**Check the second brain.** What the brain has lost track of, what is broken first: links to pages not written, an index that lists pages gone or misses new ones, tickets in no epic, decisions no ticket names, labels on three or more tickets with no page, pages nothing links, and documents of the repository nothing links. Run it at the end of a sprint, and fix what it finds.
+
+`POST /api/ops/brain.lint`. Reads only.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `limit` | whole number from 1 to 500 |  | The most findings to give. |
+
+### brain.index
+
+**Write the index.** Writes the catalogue in index.md again from the pages there are now, a line on each, and adds an entry to log.md. Only the part between the `clara:index` markers changes; what anyone wrote around it is kept.
+
+`POST /api/ops/brain.index`. Changes the board.
 
 It takes an empty object, `{}`.
 

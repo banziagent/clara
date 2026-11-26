@@ -168,6 +168,27 @@ An agent may propose a playbook or a decision with `clara_knowledge_propose`. It
 until a person runs `clara docs accept` or `clara docs reject`. Free pages, such as specs and
 conventions, live in `.clara/docs/` and are read with `clara docs pages` and `clara docs page`.
 
+## The brain
+
+Every Markdown file in `.clara` is a note, and the brain is the graph of them (D-165), kept as a
+wiki over the project (D-170). Notes link with `[[wikilinks]]`, Markdown links, a ticket's id,
+or a field of their front matter such as `tickets` or `related`. Besides the notes written in
+`.clara`, the brain holds:
+
+- each person, agent and label on the board, as a page under `people/`, `agents/` and `tags/`
+  before anyone writes one, so every ticket is tied to who has it and what it is about;
+- the repository's own documents, `README.md`, `CHANGELOG.md` and `docs/**/*.md` unless
+  `brain.sources` says otherwise, under `@repo/`, read and never written;
+- each file of code a note names, such as `cli/run.ts`, under `@code/`, so tickets that touch
+  the same file meet.
+
+`index.md` lists every page with a line on each, and `log.md` says what was added and when. A
+chat reads the index first. When it settles something, it writes the page, links what the page
+is about, and runs `clara brain index`, which rewrites the index and adds a line to the log.
+`clara brain lint` finds what a wiki left to itself loses: links to pages not written, pages
+nothing links, tickets in no epic, labels on three tickets or more with no page, decisions no
+ticket names, documents nothing links, and an index that is out of date.
+
 ## Routines
 
 `routines` in `config.json` make tickets on a schedule (`daily`, `weekly:<day>`,
