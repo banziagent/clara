@@ -135,6 +135,7 @@ describe('the figures', () => {
   it('says a time in hours under a day and in days from one', () => {
     expect(daysWord(null)).toBe('–');
     expect(daysWord(0)).toBe('about an hour or less');
+    expect(daysWord(0, 'little or none')).toBe('little or none');
     expect(daysWord(0.01)).toBe('under an hour');
     expect(daysWord(1 / 24)).toBe('1 hour');
     expect(daysWord(0.25)).toBe('6 hours');
@@ -161,7 +162,8 @@ describe('the figures', () => {
       ['Cycle time, median', '–', 'Nothing done went through in progress.'],
       ['Lead time, median', '1.5 days', '85% within 4 days, of 9 tickets'],
       ['In review, median', 'under an hour', '85% under an hour, of 9 tickets'],
-      ['Blocked, median', 'about an hour or less', '85% about an hour or less, of 9 tickets'],
+      // Most tickets are never blocked: a nought there is little or none, not an hour.
+      ['Blocked, median', 'little or none', '85% little or none, of 9 tickets'],
       ['In progress now', '4', 'In progress, blocked or in review'],
     ]);
     // Nothing done at all says so, rather than blaming the work's path.

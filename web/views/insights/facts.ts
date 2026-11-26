@@ -55,13 +55,14 @@ export function windowOf(param: string | undefined): number {
 }
 
 /**
- * A duration in days as a reader says it: "none", "under an hour", "5 hours", "1 day",
- * "2.5 days". None is a ticket never blocked, or one that skipped review.
+ * A duration in days as a reader says it: "about an hour or less", "under an hour", "5 hours",
+ * "1 day", "2.5 days". Days are kept to a tenth, so a nought is anything up to about an hour.
+ * A time in review or blocked is nought too for a ticket that never went there, so those say
+ * `nought` as "little or none" (`WAIT_NOUGHT`) rather than claim an hour no ticket spent.
  */
-export function daysWord(days: number | null): string {
+export function daysWord(days: number | null, nought = 'about an hour or less'): string {
   if (days === null) return '–';
-  // Days are kept to a tenth, so a nought is anything up to about an hour, not no time at all.
-  if (days === 0) return 'about an hour or less';
+  if (days === 0) return nought;
   if (days < 1) {
     const hours = Math.round(days * 24);
     return hours < 1 ? 'under an hour' : plural(hours, 'hour');
@@ -81,14 +82,16 @@ export interface Figure {
  * The note under a time: how far the slower tickets went, and how many it was taken from. One
  * ticket has no spread to speak of, and a cycle time leaves out work never moved to in progress.
  */
-function spreadNote(spread: Spread, done: number): string {
+/** How a nought reads for a time in review or blocked, which most tickets never spend. */
+export const WAIT_NOUGHT = 'little or none';
+
+function spreadNote(spread: Spread, done: number, nought?: string): string {
   if (spread.count === 0) {
     return done === 0 ? 'Nothing done in the window.' : 'Nothing done went through in progress.';
   }
   if (spread.count === 1) return 'From 1 ticket';
-  const time = daysWord(spread.p85);
-  const within =
-    time === 'about an hour or less' || time === 'under an hour' ? time : `within ${time}`;
+  const time = daysWord(spread.p85, nought);
+  const within = spread.p85 === 0 || time === 'under an hour' ? time : `within ${time}`;
   return `85% ${within}, of ${spread.count} tickets`;
 }
 
@@ -117,14 +120,14 @@ export function figuresOf(report: FlowReport): Figure[] {
     {
       key: 'review',
       label: 'In review, median',
-      value: daysWord(report.review_time.p50),
-      note: spreadNote(report.review_time, report.done),
+      value: daysWord(report.review_time.p50, WAIT_NOUGHT),
+      note: spreadNote(report.review_time, report.done, WAIT_NOUGHT),
     },
     {
       key: 'blocked',
       label: 'Blocked, median',
-      value: daysWord(report.blocked_time.p50),
-      note: spreadNote(report.blocked_time, report.done),
+      value: daysWord(report.blocked_time.p50, WAIT_NOUGHT),
+      note: spreadNote(report.blocked_time, report.done, WAIT_NOUGHT),
     },
     {
       key: 'wip',
