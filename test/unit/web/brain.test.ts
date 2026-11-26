@@ -16,7 +16,16 @@ import {
   wikiTargets,
   withoutTitle,
 } from '../../../web/views/brain/facts.js';
-import { bodyAt, layoutOf, REST, settle, step, wake } from '../../../web/views/brain/force.js';
+import {
+  bodyAt,
+  layoutOf,
+  placeLabels,
+  REST,
+  settle,
+  step,
+  wake,
+  warmSteps,
+} from '../../../web/views/brain/force.js';
 
 function note(path: string, more: Partial<MapNote> = {}): MapNote {
   const name = (path.split('/').pop() as string).replace(/\.md$/, '');
@@ -238,5 +247,41 @@ describe('the layout', () => {
     step(layout);
     const [a, b] = layout.bodies;
     expect(Math.hypot((a?.x ?? 0) - (b?.x ?? 0), (a?.y ?? 0) - (b?.y ?? 0))).toBeGreaterThan(0);
+  });
+});
+
+describe('names on the graph', () => {
+  const box = (id: string, x: number, y: number, rank: number) => ({
+    id,
+    x,
+    y,
+    w: 40,
+    h: 10,
+    rank,
+  });
+
+  it('keeps the name that matters most where two would cover each other', () => {
+    const placed = placeLabels([
+      box('small', 0, 0, 1),
+      box('hub', 20, 4, 9),
+      box('far', 200, 0, 0),
+    ]);
+    expect([...placed].sort()).toEqual(['far', 'hub']);
+  });
+
+  it('leaves a gap between names, and decides ties the same way every time', () => {
+    expect(placeLabels([box('a', 0, 0, 1), box('b', 42, 0, 1)], 4).size).toBe(1);
+    expect(placeLabels([box('a', 0, 0, 1), box('b', 42, 0, 1)], 0).size).toBe(2);
+    expect([...placeLabels([box('b', 0, 0, 1), box('a', 10, 0, 1)])]).toEqual(['a']);
+  });
+});
+
+describe('laying a graph out before it is drawn', () => {
+  it('rests a small graph and keeps a large one quick', () => {
+    // A graph of 72 notes takes about 240 steps to rest.
+    expect(warmSteps(72)).toBe(320);
+    expect(warmSteps(1000)).toBe(30);
+    expect(warmSteps(5000)).toBe(20);
+    expect(warmSteps(0)).toBe(320);
   });
 });

@@ -164,3 +164,46 @@ export function boundsOf(layout: Layout): { x: number; y: number; w: number; h: 
   }
   return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
 }
+
+/**
+ * How many steps to lay a new graph out before its first frame. A small graph is laid out to
+ * rest, so only its burst from the centre moves and the view is fitted once; a large one gets
+ * as many steps as stay quick (each step weighs every pair of notes) and settles on screen.
+ */
+export function warmSteps(notes: number): number {
+  return Math.max(20, Math.min(320, Math.floor(30_000_000 / Math.max(1, notes * notes))));
+}
+
+/** A name's box, in the graph's units, and how much it matters. */
+export interface LabelBox {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rank: number;
+}
+
+/**
+ * Which names to draw so that none covers another: the ones that matter most first, each kept
+ * only when its box, with `gap` around it, meets no box already kept, as a map names a town
+ * only where there is room.
+ */
+export function placeLabels(boxes: readonly LabelBox[], gap = 0): Set<string> {
+  const kept: LabelBox[] = [];
+  const placed = new Set<string>();
+  const order = [...boxes].sort((a, b) => b.rank - a.rank || a.id.localeCompare(b.id));
+  for (const box of order) {
+    const clear = kept.every(
+      (other) =>
+        box.x + box.w + gap <= other.x ||
+        other.x + other.w + gap <= box.x ||
+        box.y + box.h + gap <= other.y ||
+        other.y + other.h + gap <= box.y,
+    );
+    if (!clear) continue;
+    kept.push(box);
+    placed.add(box.id);
+  }
+  return placed;
+}

@@ -17,12 +17,15 @@ import {
   type Body,
   bodyAt,
   boundsOf,
+  type LabelBox,
   type Layout,
   layoutOf,
+  placeLabels,
   REST,
   settle,
   step,
   wake,
+  warmSteps,
 } from './force.js';
 
 /** The token each group is drawn in. */
@@ -105,7 +108,10 @@ export function GraphCanvas({ graph, selected, kept, label, onOpen }: GraphCanva
     const before = layout.current;
     layout.current = layoutOf(graph, before);
     const win = canvas.current?.ownerDocument.defaultView ?? undefined;
+    // Laid out before the first frame: the notes burst out to their places and the view is
+    // fitted once, instead of the view chasing a layout still moving.
     if (reducedMotion(win)) settle(layout.current);
+    else if (before === undefined) settle(layout.current, warmSteps(graph.nodes.length));
     api.current?.redraw();
   }, [graph]);
 
@@ -146,6 +152,8 @@ export function GraphCanvas({ graph, selected, kept, label, onOpen }: GraphCanva
     let glide:
       | { fromX: number; fromY: number; toX: number; toY: number; start: number }
       | undefined;
+    /** Where the view eases to: the fit, while the layout still moves or after Fit. */
+    let aim: View | undefined;
     let near = neighbours(live.current.graph);
     let nearOf = live.current.graph;
 
@@ -154,9 +162,9 @@ export function GraphCanvas({ graph, selected, kept, label, onOpen }: GraphCanva
       y: (py - height / 2 - view.y) / view.k,
     });
 
-    const fitView = () => {
+    const fitOf = (): View | undefined => {
       const lay = layout.current;
-      if (lay === undefined || width === 0) return;
+      if (lay === undefined || width === 0) return undefined;
       const bounds = boundsOf(lay);
       // Room for the zoom buttons above and the legend over the foot of the graph.
       const legend = box.parentElement?.querySelector('.brain-legend')?.getBoundingClientRect();
@@ -167,9 +175,21 @@ export function GraphCanvas({ graph, selected, kept, label, onOpen }: GraphCanva
         2.2,
         Math.max(0.2, Math.min((width - side * 2) / bounds.w, (height - top - bottom) / bounds.h)),
       );
-      view.k = k;
-      view.x = -(bounds.x + bounds.w / 2) * k;
-      view.y = -(bounds.y + bounds.h / 2) * k + (top - bottom) / 2;
+      return {
+        k,
+        x: -(bounds.x + bounds.w / 2) * k,
+        y: -(bounds.y + bounds.h / 2) * k + (top - bottom) / 2,
+      };
+    };
+
+    /** Fits the graph: at once, or easing there. */
+    const fitView = (now: boolean) => {
+      const fit = fitOf();
+      if (fit === undefined) return;
+      if (now || still) {
+        Object.assign(view, fit);
+        aim = undefined;
+      } else aim = fit;
     };
 
     const resize = () => {
@@ -181,7 +201,7 @@ export function GraphCanvas({ graph, selected, kept, label, onOpen }: GraphCanva
       element.height = Math.round(height * ratio);
       element.style.width = `${width}px`;
       element.style.height = `${height}px`;
-      if (!fitted) fitView();
+      if (!fitted) fitView(true);
       schedule();
     };
 
@@ -282,36 +302,63 @@ export function GraphCanvas({ graph, selected, kept, label, onOpen }: GraphCanva
         }
       }
 
-      // Names: the centre's always, a lit note's and its neighbours', and the rest as you zoom in.
+      // Names: the centre's always, a lit note's and its neighbours', the hubs', and the rest as
+      // you zoom in; the ones that matter most first, and none drawn over another.
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       const fade = Math.min(1, Math.max(0, (view.k - 0.7) / 0.6));
+      const few = (lit?.size ?? 0) <= NAMED_NEAR;
+      const names: { body: Body; words: string; show: number; strong: boolean; size: number }[] =
+        [];
+      const boxes: LabelBox[] = [];
       for (const body of lay.bodies) {
         const node = nodes.get(body.id);
-        if (node === undefined) continue;
+        if (node === undefined || !isKept(body.id)) continue;
         const centre = body.id === CENTRE;
-        const few = (lit?.size ?? 0) <= NAMED_NEAR;
-        const near =
-          focus !== undefined &&
-          isLit(body.id) &&
-          (few || body.id === focus.id || node.degree >= HUB || fade > 0.5);
-        // The hubs, the notes most lines meet, keep their names at any zoom, as a map names cities.
         const hub = node.degree >= HUB;
+        const isFocus = focus !== undefined && body.id === focus.id;
+        const near = focus !== undefined && isLit(body.id) && (few || isFocus || hub || fade > 0.5);
+        // The hubs, the notes most lines meet, keep their names at any zoom, as a map names cities.
         const rest = hub ? Math.max(fade, 0.9) : fade;
         const show = centre || near ? 1 : focus === undefined ? rest : rest * 0.25;
-        if (show <= 0.02 || !isKept(body.id)) continue;
+        if (show <= 0.02) continue;
         // The same size on the screen at every zoom, so a name stays readable as the graph shrinks.
         const size = (centre ? 14 : 11) / view.k;
         ctx.font = `${centre ? 600 : 400} ${size}px ${palette.font}`;
-        ctx.globalAlpha = show * grow;
-        const p = at(body);
         const words = node.label.length > 42 ? `${node.label.slice(0, 41)}…` : node.label;
+        const w = ctx.measureText(words).width;
+        const p = at(body);
+        const top = p.y + body.r + 4 / view.k;
+        names.push({ body, words, show, strong: centre || near, size });
+        boxes.push({
+          id: body.id,
+          x: p.x - w / 2,
+          y: top,
+          w,
+          h: size * 1.25,
+          rank:
+            (centre ? 4e6 : 0) +
+            (isFocus ? 3e6 : 0) +
+            (body.id === chosen ? 2e6 : 0) +
+            (near ? 1e6 : 0) +
+            show * 1e3 +
+            node.degree,
+        });
+      }
+      const placed = placeLabels(boxes, 4 / view.k);
+      for (const name of names) {
+        if (!placed.has(name.body.id)) continue;
+        const centre = name.body.id === CENTRE;
+        ctx.font = `${centre ? 600 : 400} ${name.size}px ${palette.font}`;
+        ctx.globalAlpha = name.show * grow;
+        const p = at(name.body);
+        const y = p.y + name.body.r + 4 / view.k;
         // A halo of the page's own ground keeps a name readable across the lines under it.
         ctx.lineWidth = 3 / view.k;
         ctx.strokeStyle = palette.ground;
-        ctx.strokeText(words, p.x, p.y + body.r + 4 / view.k);
-        ctx.fillStyle = centre || near ? palette.text : palette.lit;
-        ctx.fillText(words, p.x, p.y + body.r + 4 / view.k);
+        ctx.strokeText(name.words, p.x, y);
+        ctx.fillStyle = name.strong ? palette.text : palette.lit;
+        ctx.fillText(name.words, p.x, y);
       }
       ctx.globalAlpha = 1;
     };
@@ -323,7 +370,22 @@ export function GraphCanvas({ graph, selected, kept, label, onOpen }: GraphCanva
       const moving = lay.alpha > REST;
       if (moving && !still) {
         step(lay);
-        if (!fitted) fitView();
+        if (!fitted) fitView(false);
+      }
+      // The view eases to where it is going, so it never jumps.
+      if (aim !== undefined) {
+        const to = aim;
+        view.k += (to.k - view.k) * 0.16;
+        view.x += (to.x - view.x) * 0.16;
+        view.y += (to.y - view.y) * 0.16;
+        if (
+          Math.abs(to.k - view.k) < 0.0005 &&
+          Math.abs(to.x - view.x) < 0.3 &&
+          Math.abs(to.y - view.y) < 0.3
+        ) {
+          Object.assign(view, to);
+          aim = undefined;
+        }
       }
       // A note opened off the screen, from the tree or a link: the view glides to it.
       const chosen = live.current.selected;
@@ -341,6 +403,7 @@ export function GraphCanvas({ graph, selected, kept, label, onOpen }: GraphCanva
               view.x = toX;
               view.y = toY;
             } else glide = { fromX: view.x, fromY: view.y, toX, toY, start: now };
+            aim = undefined;
             fitted = true;
           }
         }
@@ -355,7 +418,7 @@ export function GraphCanvas({ graph, selected, kept, label, onOpen }: GraphCanva
       draw(now);
       const sparking = !still && (hover !== undefined || live.current.selected !== undefined);
       const entering = !still && now - opened < ENTRANCE_MS;
-      const gliding = glide !== undefined;
+      const gliding = glide !== undefined || aim !== undefined;
       if ((moving && !still) || sparking || entering || gliding || drag !== undefined) schedule();
     };
 
@@ -398,6 +461,7 @@ export function GraphCanvas({ graph, selected, kept, label, onOpen }: GraphCanva
           // Once someone moves the graph, it stays where they put it.
           fitted = true;
           glide = undefined;
+          aim = undefined;
         }
         if (!drag.moved) return;
         if (drag.body !== undefined && drag.body.id !== CENTRE) {
@@ -444,6 +508,7 @@ export function GraphCanvas({ graph, selected, kept, label, onOpen }: GraphCanva
     const zoomAt = (by: number, px: number, py: number) => {
       const before = toWorld(px, py);
       glide = undefined;
+      aim = undefined;
       view.k = Math.min(4, Math.max(0.15, view.k * by));
       view.x = px - width / 2 - before.x * view.k;
       view.y = py - height / 2 - before.y * view.k;
@@ -465,7 +530,8 @@ export function GraphCanvas({ graph, selected, kept, label, onOpen }: GraphCanva
     api.current = {
       zoom: (by) => zoomAt(by, width / 2, height / 2),
       fit: () => {
-        fitView();
+        glide = undefined;
+        fitView(false);
         schedule();
       },
       redraw: schedule,
