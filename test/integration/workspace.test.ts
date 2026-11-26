@@ -41,7 +41,8 @@ async function home(s: CliSession): Promise<Home> {
   return JSON.parse(await s.ok(['workspace', '--json'])) as Home;
 }
 
-describe('a workspace shared by two repositories', () => {
+// Each test runs git and the CLI over two repositories: seconds alone, more under a full run.
+describe('a workspace shared by two repositories', { timeout: 60_000 }, () => {
   it('keeps a project for each, shows both from either, and commits in its own repository', async () => {
     const { shared, boards, web, api } = setup();
 
