@@ -1117,6 +1117,8 @@ code {
 .select-inline {
   max-width: 100%;
   text-overflow: ellipsis;
+  /* As wide as the value chosen, not the longest choice, where the browser can. */
+  field-sizing: content;
 }
 
 .select-inline:disabled {
