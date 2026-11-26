@@ -18,6 +18,8 @@ export interface MapNote {
   ghosts: string[];
   status?: string;
   words: number;
+  /** A page the board makes for a label, a person or an agent, with no file written yet. */
+  virtual?: true;
 }
 
 export interface BrainMap {
@@ -48,6 +50,19 @@ export const GROUPS = [
     about: 'Conversations and daily notes',
     kinds: ['conversation', 'daily'],
   },
+  { group: 'tags', label: 'Tags', about: 'The labels on tickets', kinds: ['tag'] },
+  {
+    group: 'sources',
+    label: 'Repository',
+    about: 'The repository’s own documents, read only',
+    kinds: ['source'],
+  },
+  {
+    group: 'code',
+    label: 'Code',
+    about: 'Files of the repository that notes name',
+    kinds: ['code'],
+  },
   {
     group: 'other',
     label: 'Other',
@@ -74,6 +89,8 @@ export interface GraphNode {
   path?: string;
   /** How many lines meet it, which sets its size. */
   degree: number;
+  /** A page the board makes, not written yet. */
+  virtual?: true;
 }
 
 export interface GraphEdge {
@@ -88,10 +105,28 @@ export interface BrainGraph {
 
 const ghostId = (target: string) => `ghost:${target.toLowerCase()}`;
 
-/** Notes the centre holds on to: those at the top of `.clara`, and the phases of the plan. */
+/**
+ * Notes the centre holds on to: those at the top of `.clara`, the phases of the plan, and the
+ * documents at the top of the repository, such as its README.
+ */
 function anchored(note: MapNote): boolean {
-  return !note.path.includes('/') || note.kind === 'phase';
+  if (note.kind === 'phase' || !note.path.includes('/')) return true;
+  return note.kind === 'source' && note.path.split('/').length === 2;
 }
+
+/** What the graph's settings leave out, as Obsidian's filters do. */
+export interface GraphFilters {
+  /** Show tickets that are done. */
+  done: boolean;
+  /** Show notes with no line to any other. */
+  orphans: boolean;
+  /** Show notes not written yet: links to nowhere, and the pages the board makes. */
+  unwritten: boolean;
+}
+
+export const SHOW_EVERYTHING: GraphFilters = { done: true, orphans: true, unwritten: true };
+
+const DONE = new Set(['done', 'archived']);
 
 /**
  * The graph of the vault: a node for each note and for each note linked to but not written
@@ -101,14 +136,25 @@ function anchored(note: MapNote): boolean {
 export function graphOf(
   map: BrainMap,
   show: ReadonlySet<Group> | undefined = undefined,
+  filters: GraphFilters = SHOW_EVERYTHING,
 ): BrainGraph {
-  const visible = (group: Group) => show === undefined || show.has(group);
+  const visible = (group: Group) =>
+    (show === undefined || show.has(group)) && (group !== 'ghost' || filters.unwritten);
   const nodes = new Map<string, GraphNode>();
   nodes.set(CENTRE, { id: CENTRE, label: map.project.name, group: 'project', degree: 0 });
   for (const note of map.notes) {
     const group = groupOf(note.kind);
     if (!visible(group)) continue;
-    nodes.set(note.path, { id: note.path, label: note.title, group, path: note.path, degree: 0 });
+    if (!filters.done && note.kind === 'ticket' && DONE.has(note.status ?? '')) continue;
+    if (!filters.unwritten && note.virtual === true) continue;
+    nodes.set(note.path, {
+      id: note.path,
+      label: note.title,
+      group,
+      path: note.path,
+      degree: 0,
+      ...(note.virtual === true ? { virtual: true as const } : {}),
+    });
   }
   const seen = new Set<string>();
   const edges: GraphEdge[] = [];
@@ -133,7 +179,45 @@ export function graphOf(
     }
     if (anchored(note)) join(CENTRE, note.path);
   }
-  return { nodes: [...nodes.values()], edges };
+  const kept = filters.orphans
+    ? [...nodes.values()]
+    : [...nodes.values()].filter((node) => node.degree > 0 || node.id === CENTRE);
+  return { nodes: kept, edges };
+}
+
+/**
+ * The local graph of one note, as Obsidian draws beside a note: the note and every note within
+ * `depth` lines of it, with the lines between them, each sized by its lines here.
+ */
+export function localGraph(graph: BrainGraph, id: string, depth: number): BrainGraph {
+  if (!graph.nodes.some((node) => node.id === id)) return { nodes: [], edges: [] };
+  const near = neighbours(graph);
+  const reached = new Set([id]);
+  let ring = [id];
+  for (let step = 0; step < depth && ring.length > 0; step++) {
+    const next: string[] = [];
+    for (const at of ring) {
+      for (const other of near.get(at) ?? []) {
+        if (reached.has(other)) continue;
+        reached.add(other);
+        next.push(other);
+      }
+    }
+    ring = next;
+  }
+  const nodes = graph.nodes
+    .filter((node) => reached.has(node.id))
+    .map((node) => ({ ...node, degree: 0 }));
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const edges = graph.edges.filter((edge) => {
+    const a = byId.get(edge.source);
+    const b = byId.get(edge.target);
+    if (a === undefined || b === undefined) return false;
+    a.degree += 1;
+    b.degree += 1;
+    return true;
+  });
+  return { nodes, edges };
 }
 
 /** Each node's neighbours, for lighting a node's lines and the notes they reach. */

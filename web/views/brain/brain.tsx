@@ -8,16 +8,20 @@
  *
  * Refresh brings in what the team pushed, fast-forward only; a board that cannot pull says how
  * to do it from the terminal instead.
+ *
+ * The gear opens the graph's settings, as Obsidian's (D-170): what it leaves out, how it is
+ * drawn and how it pulls. Each viewer keeps their own in the browser.
  */
-import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { CallError } from '../../client/types.js';
 import { Button, EmptyState } from '../../components/ui.js';
 import { ViewTabs } from '../../components/view-tabs.js';
-import { RefreshIcon, SearchIcon } from '../../icons.js';
+import { RefreshIcon, SearchIcon, SettingsIcon } from '../../icons.js';
 import { plural } from '../../lib/format.js';
 import { canChange, useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
 import { isRefusal } from '../../state/store.js';
+import { reducedMotion } from '../board/flip.js';
 import { GraphCanvas } from './canvas.js';
 import {
   type BrainMap,
@@ -34,7 +38,18 @@ import {
   wikiTargets,
 } from './facts.js';
 import { NotePane } from './note.js';
+import { GraphPanel } from './panel.js';
+import { DEFAULT_SETTINGS, type GraphSettings, loadSettings, saveSettings } from './settings.js';
 import { FileTree } from './tree.js';
+
+/** The browser's storage, or none where it is blocked. */
+function browserStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
 
 export function BrainView() {
   const clara = useClara();
@@ -49,6 +64,20 @@ export function BrainView() {
   const [pulling, setPulling] = useState(false);
   // On a narrow screen the tree folds away behind a button.
   const [treeShown, setTreeShown] = useState(false);
+  const [settings, setSettings] = useState<GraphSettings>(() => loadSettings(browserStorage()));
+  const [panelShown, setPanelShown] = useState(false);
+  const gear = useRef<HTMLButtonElement>(null);
+  // Closing the settings gives focus back to the gear that opened them.
+  const closePanel = useCallback(() => {
+    setPanelShown(false);
+    gear.current?.focus();
+  }, []);
+  const [replay, setReplay] = useState(0);
+
+  const changeSettings = useCallback((next: GraphSettings) => {
+    setSettings(next);
+    saveSettings(browserStorage(), next);
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -59,6 +88,17 @@ export function BrainView() {
       live = false;
     };
   }, [store, version, again]);
+
+  // Escape closes the settings even when focus has fallen out of them, as it does when the
+  // button that had it is disabled; a key meant for another field is left to that field.
+  useEffect(() => {
+    if (!panelShown) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && event.target === document.body) closePanel();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [panelShown, closePanel]);
 
   // The folders above the note open in the tree, so the note shows where it sits.
   useEffect(() => {
@@ -77,8 +117,8 @@ export function BrainView() {
     return groups;
   }, [hidden]);
   const graph = useMemo(
-    () => (value === undefined ? undefined : graphOf(value, shown)),
-    [value, shown],
+    () => (value === undefined ? undefined : graphOf(value, shown, settings.filters)),
+    [value, shown, settings.filters],
   );
   const tree = useMemo(() => (value === undefined ? [] : treeOf(value.notes)), [value]);
   const kept = useMemo(() => {
@@ -243,8 +283,31 @@ export function BrainView() {
               selected={chosen}
               kept={kept}
               label={label}
+              display={settings.display}
+              forces={settings.forces}
+              replay={replay}
               onOpen={onOpen}
             />
+            <button
+              type="button"
+              ref={gear}
+              class="brain-gear"
+              aria-label="Graph settings"
+              aria-expanded={panelShown}
+              title="Graph settings"
+              onClick={() => setPanelShown((was) => !was)}
+            >
+              <SettingsIcon />
+            </button>
+            {panelShown ? (
+              <GraphPanel
+                settings={settings}
+                onChange={changeSettings}
+                onReset={() => changeSettings(DEFAULT_SETTINGS)}
+                onReplay={reducedMotion(window) ? undefined : () => setReplay((count) => count + 1)}
+                onClose={closePanel}
+              />
+            ) : null}
             <ul class="brain-legend" aria-label="Kinds of note">
               {GROUPS.filter((entry) => (counts.get(entry.group) ?? 0) > 0).map((entry) => (
                 <li key={entry.group}>
@@ -280,6 +343,7 @@ export function BrainView() {
             <NotePane
               path={chosen}
               wikilink={wikilink}
+              graph={graph}
               onSaved={() => setAgain((count) => count + 1)}
               onClose={() => openNote(undefined)}
             />

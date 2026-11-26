@@ -33,15 +33,22 @@ function Entries({ entries, depth, ...props }: FileTreeProps & { depth: number }
           return (
             <li key={entry.path}>
               <a
-                class={
-                  here
-                    ? 'brain-tree-row brain-tree-note brain-tree-here'
-                    : 'brain-tree-row brain-tree-note'
-                }
+                class={[
+                  'brain-tree-row brain-tree-note',
+                  here ? 'brain-tree-here' : '',
+                  note.virtual === true ? 'brain-tree-virtual' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 style={indent}
                 href={noteHref(entry.path)}
                 aria-current={here ? 'page' : undefined}
-                title={note.title === entry.name ? entry.path : `${note.title} (${entry.path})`}
+                title={[
+                  note.title === entry.name ? entry.path : `${note.title} (${entry.path})`,
+                  note.virtual === true ? 'not written yet' : '',
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
                 onClick={(event) => props.onPick(note, event)}
               >
                 <NoteIcon class={`brain-tree-icon brain-kind-${note.kind}`} />
@@ -68,7 +75,9 @@ function Entries({ entries, depth, ...props }: FileTreeProps & { depth: number }
                 <ChevronRightIcon class="brain-tree-chevron" />
               )}
               <FolderIcon class="brain-tree-icon" />
-              <span class="brain-tree-name">{entry.name}</span>
+              <span class="brain-tree-name">
+                {depth === 0 ? (FOLDER_NAMES[entry.name] ?? entry.name) : entry.name}
+              </span>
               <span class="brain-tree-count">{holds}</span>
             </button>
             {expanded ? <Entries {...props} entries={entry.children} depth={depth + 1} /> : null}
@@ -78,6 +87,9 @@ function Entries({ entries, depth, ...props }: FileTreeProps & { depth: number }
     </ul>
   );
 }
+
+/** The repository's own folders by what they hold; every other folder by its own name. */
+const FOLDER_NAMES: Record<string, string> = { '@repo': 'Repository', '@code': 'Code' };
 
 export function FileTree(props: FileTreeProps) {
   return (

@@ -6,6 +6,12 @@
  *
  * A note is written by people and by chats, so it is shown through the same sanitiser as ticket
  * text; a `[[wikilink]]` goes only to another note on this page.
+ *
+ * Some notes have no file (D-170): a label, a person or an agent the board names is a note of
+ * its own, with what links to it, until someone writes a page for it. The repository's own
+ * documents, under `@repo/`, are read here and never written; a file of its code, under
+ * `@code/`, is named by its path. Under each note is its local graph: the notes within a few
+ * links of it.
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { writeRefusal } from '../../../library/brain/writers.js';
@@ -17,7 +23,16 @@ import { isAgent, plural } from '../../lib/format.js';
 import { MOD_KEY } from '../../lib/platform.js';
 import { canChange, useClara } from '../../state/context.js';
 import { isRefusal } from '../../state/store.js';
-import { type MapNote, noteHref, splitFront, ticketOf, withoutTitle } from './facts.js';
+import { GraphCanvas } from './canvas.js';
+import {
+  type BrainGraph,
+  localGraph,
+  type MapNote,
+  noteHref,
+  splitFront,
+  ticketOf,
+  withoutTitle,
+} from './facts.js';
 
 interface LinkOut {
   path: string;
@@ -28,7 +43,8 @@ interface LinkOut {
 export interface NoteRead {
   note: MapNote;
   text: string;
-  version: string;
+  /** None for a note the board makes, which has no file until someone writes it. */
+  version?: string;
   links: LinkOut[];
   backlinks: LinkOut[];
 }
@@ -63,12 +79,60 @@ export interface NotePaneProps {
   path: string;
   /** Where each wikilink goes; changes only when the vault does. */
   wikilink: (target: string) => { href: string; ghost: boolean };
+  /** The graph the page draws, which the note's local graph is cut from. */
+  graph?: BrainGraph;
   /** The vault changed, as a save here does: the map is read again. */
   onSaved(): void;
   onClose(): void;
 }
 
-export function NotePane({ path, wikilink, onSaved, onClose }: NotePaneProps) {
+/** How many links out from the note its local graph reaches, at most. */
+const DEPTHS = { min: 1, max: 3 };
+
+/** The notes within a few links of this one, drawn small, with how far it reaches. */
+function LocalGraph({ graph, path }: { graph: BrainGraph; path: string }) {
+  const { router } = useClara();
+  const [depth, setDepth] = useState(1);
+  const local = useMemo(() => localGraph(graph, path, depth), [graph, path, depth]);
+  if (local.nodes.length < 2) return null;
+  return (
+    <section class="brain-local" aria-label="Local graph">
+      <div class="brain-local-bar">
+        <h3 class="brain-links-title">
+          Around this note <span class="brain-links-count">{local.nodes.length - 1}</span>
+        </h3>
+        <label class="brain-local-depth">
+          <span>Depth</span>
+          <input
+            type="range"
+            min={DEPTHS.min}
+            max={DEPTHS.max}
+            step={1}
+            value={depth}
+            aria-valuetext={plural(depth, 'link')}
+            onInput={(event) => setDepth(Number((event.currentTarget as HTMLInputElement).value))}
+          />
+          <output>{depth}</output>
+        </label>
+      </div>
+      <div class="brain-local-stage">
+        <GraphCanvas
+          graph={local}
+          selected={path}
+          kept={undefined}
+          label={`The notes within ${plural(depth, 'link')} of this one: ${plural(local.nodes.length - 1, 'note')}. Each is listed under Links to and Linked from.`}
+          small
+          onOpen={(node) => {
+            if (node.path !== undefined && node.path !== path)
+              router.go({ view: 'brain', params: { note: node.path } });
+          }}
+        />
+      </div>
+    </section>
+  );
+}
+
+export function NotePane({ path, wikilink, graph, onSaved, onClose }: NotePaneProps) {
   const clara = useClara();
   const { store, router } = clara;
   const version = store.board.value?.version ?? '';
@@ -222,6 +286,8 @@ export function NotePane({ path, wikilink, onSaved, onClose }: NotePaneProps) {
   const ticket = note === undefined ? undefined : ticketOf(note);
   const title = note?.title ?? path;
   const kind = note?.kind ?? 'note';
+  const unwritten = note?.virtual === true;
+  const codePath = path.startsWith('@code/') ? path.slice('@code/'.length) : undefined;
 
   return (
     <aside class="brain-note" aria-label={`Note: ${title}`}>
@@ -234,6 +300,14 @@ export function NotePane({ path, wikilink, onSaved, onClose }: NotePaneProps) {
             {ticket !== undefined ? (
               <Button size="sm" onClick={() => router.openTicket(ticket)}>
                 Open {ticket}
+              </Button>
+            ) : writable && read !== undefined && unwritten ? (
+              <Button
+                size="sm"
+                icon={<EditIcon />}
+                onClick={() => edit(`# ${title}\n\n`, undefined)}
+              >
+                Write a page
               </Button>
             ) : writable && read !== undefined ? (
               <Button size="sm" icon={<EditIcon />} onClick={() => edit(read.text, read.version)}>
@@ -261,20 +335,34 @@ export function NotePane({ path, wikilink, onSaved, onClose }: NotePaneProps) {
               ))}
             </dl>
           ) : null}
-          <Markdown
-            text={withoutTitle(shown.body, title)}
-            class="brain-prose"
-            wikilink={wikilink}
-          />
+          {codePath !== undefined ? (
+            <p class="brain-note-hint">
+              A file of the project’s code, at <code>{codePath}</code>. The notes below name it.
+            </p>
+          ) : unwritten ? (
+            <p class="brain-note-hint">
+              The board names this, so it is a note before anyone writes it.
+              {writable ? ' Write a page to say more about it; the links stay.' : ''}
+            </p>
+          ) : (
+            <Markdown
+              text={withoutTitle(shown.body, title)}
+              class="brain-prose"
+              wikilink={wikilink}
+            />
+          )}
+          {graph === undefined ? null : <LocalGraph graph={graph} path={path} />}
           <Links title="Links to" links={read?.links ?? []} />
           <Links title="Linked from" links={read?.backlinks ?? []} />
-          {ticket === undefined && !writable && read !== undefined ? (
+          {ticket === undefined && !writable && read !== undefined && codePath === undefined ? (
             <p class="brain-note-hint">
-              {path.toLowerCase().startsWith('agents/')
-                ? 'An agent profile says what an agent may run, so it is edited by hand in an editor.'
-                : canChange(clara)
-                  ? 'This note is written through its own commands.'
-                  : 'This board is read-only.'}
+              {path.startsWith('@repo/')
+                ? 'A document of the repository: it is read here, and changed in the repository itself.'
+                : path.toLowerCase().startsWith('agents/')
+                  ? 'An agent profile says what an agent may run, so it is edited by hand in an editor.'
+                  : canChange(clara)
+                    ? 'This note is written through its own commands.'
+                    : 'This board is read-only.'}
             </p>
           ) : null}
         </div>

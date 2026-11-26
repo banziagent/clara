@@ -7705,6 +7705,214 @@ a.home-ticket:hover .home-title {
   max-width: var(--clara-column);
 }
 
+/* The kinds D-170 adds: labels, the repository's documents and its code. */
+.brain-group-tags,
+.brain-kind-tag {
+  color: var(--clara-warm);
+}
+
+.brain-group-sources,
+.brain-kind-source {
+  color: var(--clara-agent-5);
+}
+
+.brain-group-code,
+.brain-kind-code {
+  color: var(--clara-success);
+}
+
+.brain-tree-virtual .brain-tree-name {
+  color: var(--clara-text-2);
+  font-style: italic;
+}
+
+/* The gear, under the zoom buttons, and the settings it opens beside them. */
+.brain-gear {
+  position: absolute;
+  top: var(--clara-space-3);
+  left: var(--clara-space-3);
+  display: grid;
+  place-items: center;
+  width: var(--clara-space-8);
+  height: var(--clara-space-8);
+  padding: 0;
+  color: var(--clara-text-2);
+  background: var(--clara-surface);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  cursor: pointer;
+}
+
+.brain-gear:hover,
+.brain-gear[aria-expanded="true"] {
+  color: var(--clara-text);
+  background: var(--clara-sunken);
+}
+
+.brain-set {
+  position: absolute;
+  top: calc(var(--clara-space-3) + var(--clara-space-8) + var(--clara-space-2));
+  left: var(--clara-space-3);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  width: min(17rem, calc(100% - var(--clara-space-6)));
+  max-height: calc(100% - var(--clara-space-16));
+  overflow-y: auto;
+  background: var(--clara-surface);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-lg);
+  box-shadow: var(--clara-shadow-float);
+  font: var(--clara-text-sm);
+}
+
+.brain-set-part + .brain-set-part {
+  border-top: 1px solid var(--clara-border);
+}
+
+.brain-set-head {
+  margin: 0;
+  font: inherit;
+}
+
+.brain-set-fold {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-1);
+  width: 100%;
+  padding: var(--clara-space-2) var(--clara-space-3);
+  color: var(--clara-text);
+  font: var(--clara-text-sm);
+  font-weight: 600;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.brain-set-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-2);
+  padding: 0 var(--clara-space-3) var(--clara-space-3);
+}
+
+.brain-set-row {
+  display: flex;
+  color: var(--clara-text-2);
+}
+
+.brain-set-toggle {
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--clara-space-2);
+  cursor: pointer;
+}
+
+.brain-set-slider {
+  flex-direction: column;
+  gap: var(--clara-space-1);
+}
+
+.brain-set-name {
+  display: flex;
+  justify-content: space-between;
+}
+
+.brain-set-value {
+  color: var(--clara-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.brain-set input[type="range"],
+.brain-local-depth input[type="range"] {
+  width: 100%;
+  accent-color: var(--clara-ink);
+}
+
+.brain-set input[type="checkbox"] {
+  accent-color: var(--clara-ink);
+}
+
+.brain-set-action {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--clara-space-1);
+  padding: var(--clara-space-1) var(--clara-space-2);
+  color: var(--clara-text);
+  font: var(--clara-text-sm);
+  background: none;
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+  cursor: pointer;
+}
+
+.brain-set-action:disabled {
+  color: var(--clara-text-3);
+  cursor: default;
+}
+
+.brain-set-foot {
+  padding: var(--clara-space-2) var(--clara-space-3);
+  border-top: 1px solid var(--clara-border);
+}
+
+/* A note's local graph: the notes within a few links of it. */
+.brain-local {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-2);
+  margin-top: var(--clara-space-4);
+}
+
+.brain-local-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--clara-space-3);
+}
+
+.brain-local-depth {
+  display: flex;
+  align-items: center;
+  gap: var(--clara-space-2);
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+}
+
+.brain-local-depth input[type="range"] {
+  width: 5rem;
+}
+
+.brain-local-stage {
+  position: relative;
+  height: calc(var(--clara-space-16) * 3);
+  overflow: hidden;
+  background: var(--clara-sunken);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-md);
+}
+
+/* A finger's settings: the gear, each fold, switch row and button reach 40 by 40, and the
+   panel opens below the larger gear. */
+@media (pointer: coarse) {
+  .brain-gear {
+    width: var(--clara-touch);
+    height: var(--clara-touch);
+  }
+
+  .brain-set {
+    top: calc(var(--clara-space-3) + var(--clara-touch) + var(--clara-space-2));
+  }
+
+  .brain-set-fold,
+  .brain-set-action,
+  .brain-set-toggle {
+    min-height: var(--clara-touch);
+  }
+}
+
 /* ---- A project's home (D-164) ---------------------------------------------------------- */
 
 .ph {
