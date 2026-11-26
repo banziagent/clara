@@ -126,7 +126,7 @@
     <div class="wrap">
       <div class="section-head">
         <h2 id="start-title">Start in ten seconds</h2>
-        <p>Clara is on npm as <code>clara-ipm</code>, at version 0.2.0. The command it installs is <code>clara</code>. It needs Node 22 or later and git.</p>
+        <p>Clara is on npm as <code>clara-ipm</code>, at version 0.3.0. The command it installs is <code>clara</code>. It needs Node 22 or later and git.</p>
       </div>
       <div class="starts">
         <div class="start">
@@ -241,7 +241,7 @@ node dist/cli.js demo</code></pre>
           <ul class="flow-ins" aria-label="Ways in">
             <li><b>Command line</b><span>clara</span></li>
             <li><b>Web board</b><span>clara serve, 127.0.0.1 only</span></li>
-            <li><b>Agents</b><span>clara mcp, 18 tools</span></li>
+            <li><b>Agents</b><span>clara mcp, 19 tools</span></li>
             <li><b>REST</b><span>the same server</span></li>
             <li><b>Library</b><span>clara-ipm in TypeScript</span></li>
           </ul>
@@ -399,7 +399,7 @@ console.log(found.tickets.map((ticket) =&gt; ticket.title)); <span class="c">// 
             <tr><th scope="row">Where the board lives</th><td class="us">Markdown files in your repository</td><td>Markdown files in your repository</td><td>Its own app, local or on its cloud</td><td>PostgreSQL, on its cloud or your servers</td></tr>
             <tr><th scope="row">What you run</th><td class="us">A command; the web board on demand</td><td>A command, with a terminal and web board</td><td><code>npx vibe-kanban</code></td><td>A server, a web app and a database, plus a daemon on each machine that runs agents</td></tr>
             <tr><th scope="row">Starts and supervises agents</th><td class="us">Yes, in git worktrees, with review before merge</td><td>Not described in its README</td><td>Yes, in workspaces</td><td>Yes, through its daemon</td></tr>
-            <tr><th scope="row">MCP for agents</th><td class="us">Yes, 18 tools</td><td>Yes</td><td>Yes</td><td>Not described in its README</td></tr>
+            <tr><th scope="row">MCP for agents</th><td class="us">Yes, 19 tools</td><td>Yes</td><td>Yes</td><td>Not described in its README</td></tr>
             <tr><th scope="row">Sprints</th><td class="us">Yes, with burndown and forecast</td><td>Milestones</td><td>Not described in its README</td><td>No, by its own README</td></tr>
             <tr><th scope="row">Static export for Pages</th><td class="us">Yes</td><td>Yes</td><td>Not described in its README</td><td>Not described in its README</td></tr>
             <tr><th scope="row">Licence</th><td class="us">Apache-2.0</td><td>MIT</td><td>Apache-2.0</td><td>Apache-2.0 with added conditions on hosting and branding</td></tr>
@@ -442,7 +442,7 @@ console.log(found.tickets.map((ticket) =&gt; ticket.title)); <span class="c">// 
         </div>
         <ul class="plain">
           <li>The agent adapters, Claude Code's included, have so far run only against Clara's scripted stand-in, so starting agents is experimental.</li>
-          <li>Versions 0.1.0 and 0.2.0 are published to npm by hand. The release workflow, which publishes later versions with provenance, has never run.</li>
+          <li>Versions 0.1.0, 0.2.0 and 0.3.0 are published to npm by hand. The release workflow, which publishes later versions with provenance, has never run.</li>
           <li>The web board is tested in Chromium only. Firefox and Safari have not been tried.</li>
           <li>The hosted board has not been deployed, and the GitHub Action's workflows have run only in tests.</li>
         </ul>

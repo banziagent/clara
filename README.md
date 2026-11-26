@@ -15,7 +15,7 @@ in their own git worktrees and hand their work in for review.
 [![CI](https://github.com/sherwinvishesh/Clara/actions/workflows/ci.yml/badge.svg)](https://github.com/sherwinvishesh/Clara/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-18181b)](LICENSE)
 [![Node 22+](https://img.shields.io/badge/node-22%2B-18181b?logo=nodedotjs&logoColor=white)](#try-it-in-ten-seconds)
-[![MCP: 18 tools](https://img.shields.io/badge/MCP-18%20tools-18181b)](docs/MCP.md)
+[![MCP: 19 tools](https://img.shields.io/badge/MCP-19%20tools-18181b)](docs/MCP.md)
 [![Telemetry: none](https://img.shields.io/badge/telemetry-none-2fbf71)](#what-clara-can-and-cannot-do-on-your-machine)
 
 **[Website](https://sherwinvishesh.github.io/Clara/)** ·
@@ -34,7 +34,7 @@ in their own git worktrees and hand their work in for review.
 </div>
 
 > [!NOTE]
-> Clara is version 0.2.0, on npm as `clara-ipm`. Everything below is built and tested unless
+> Clara is version 0.3.0, on npm as `clara-ipm`. Everything below is built and tested unless
 > it says otherwise; [`docs/STATUS.md`](docs/STATUS.md) lists what exists, what is
 > experimental and what is not built.
 
@@ -43,8 +43,8 @@ in their own git worktrees and hand their work in for review.
 | | At a glance |
 | ---: | --- |
 | **1** | folder, `.clara/`, holds the whole board: tickets as Markdown, the history as an append-only log, both merged by git |
-| **83** | operations in one registry, behind the command line, the web board, MCP, REST and the TypeScript library alike |
-| **18** | MCP tools for agents: find the next ready ticket, claim it, read its context, ask a question, hand it in |
+| **96** | operations in one registry, behind the command line, the web board, MCP, REST and the TypeScript library alike |
+| **19** | MCP tools for agents: find the next ready ticket, claim it, read its context, ask a question, hand it in |
 | **7** | coding agents set up by one command, plus a custom adapter for anything with a command line |
 | **7** | importers: Jira, Linear, GitHub issues, Trello, Beads, Backlog.md and Vibe Kanban |
 | **0** | servers, databases, accounts or telemetry. The web board listens on 127.0.0.1 only |
@@ -154,7 +154,7 @@ them is out of date, an issue saying so is welcome.
 | Where the board lives | Markdown files in your repository | Markdown files in your repository | Its own app, local or on its cloud | PostgreSQL, on its cloud or your servers |
 | What you run | A command; the web board on demand | A command, with a terminal and web board | `npx vibe-kanban` | A server, a web app and a database, plus a daemon on each machine that runs agents |
 | Starts and supervises agents | Yes, in git worktrees, with review before merge | Not described in its README | Yes, in workspaces | Yes, through its daemon |
-| MCP for agents | Yes, 18 tools | Yes | Yes | Not described in its README |
+| MCP for agents | Yes, 19 tools | Yes | Yes | Not described in its README |
 | Sprints | Yes, with burndown and forecast | Milestones | Not described in its README | No, by its own README |
 | Static export for Pages | Yes | Yes | Not described in its README | Not described in its README |
 | Licence | Apache-2.0 | MIT | Apache-2.0 | Apache-2.0 with added conditions on hosting and branding |
