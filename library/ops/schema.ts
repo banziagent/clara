@@ -106,7 +106,7 @@ const OVERRIDES: Record<string, string> = {
   'session.begin.model':
     'The model the chat runs on: haiku, sonnet, opus, fable or a claude- model id.',
   'session.begin.effort': 'How hard the chat thinks: low, medium, high, xhigh or max.',
-  'session.begin.claude_session': "Claude Code's session id, a UUID, which it resumes by.",
+  'session.begin.claude_session': "The agent's own session id, a UUID Clara chose, which the chat is carried on by: Claude Code's or Copilot's.",
   'session.begin.cwd': 'The folder the chat works in.',
   'session.begin.branch': 'The git branch the chat works on.',
   'session.begin.host': 'The machine the chat runs on.',

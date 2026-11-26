@@ -45,7 +45,13 @@ import { execute } from '../library/ops/engine.js';
 import { loadBoard } from '../library/ops/load.js';
 import { ticketGet } from '../library/ops/tickets.js';
 import { ticketClaim } from '../library/ops/workflow.js';
-import { CHAT_PROGRAMS, CHAT_TOOLS, type ChatTools, otherChatArgs } from './chat-agents.js';
+import {
+  CHAT_PROGRAMS,
+  CHAT_RESUMES,
+  CHAT_TOOLS,
+  type ChatTools,
+  otherChatArgs,
+} from './chat-agents.js';
 import { boardCommands, ensureTrusted, everything } from './gates.js';
 import { refuseRunStartingRuns } from './nested.js';
 import { checkLines, span } from './print.js';
@@ -305,11 +311,13 @@ export async function runChat(context: Context, input: Record<string, unknown>):
       { ticket: ticket.id, chat: open.id },
     );
   }
-  // Only Claude Code takes the session id Clara gives it, so only its chats are carried on.
+  // Only Claude Code and Copilot take the session id Clara gives them, so only their chats are
+  // carried on, and only by the same agent.
+  const resumable = CHAT_RESUMES[agent];
   const last =
-    input.new === true || !claude
+    input.new === true || !resumable
       ? undefined
-      : chats.find((chat) => chat.ticket === ticket.id && chat.agent === undefined);
+      : chats.find((chat) => chat.ticket === ticket.id && (chat.agent ?? 'claude') === agent);
   const resumes = last?.claude_session !== undefined;
 
   const root = context.place.root;
@@ -341,7 +349,8 @@ export async function runChat(context: Context, input: Record<string, unknown>):
           model,
           effort,
           rules: '<the rules of the chat>',
-          prompt: '<the ticket and its context>',
+          prompt: resumes ? undefined : '<the ticket and its context>',
+          ...(resumable && { session: resumes ? (last?.claude_session as string) : '<new>' }),
           mcp: {
             command: me.command,
             args: [...me.args, 'mcp'],
@@ -437,7 +446,7 @@ export async function runChat(context: Context, input: Record<string, unknown>):
     ...(!claude && { agent }),
     ...(model !== undefined && { model }),
     ...(effort !== undefined && { effort }),
-    ...(claude && { claude_session: claudeSession }),
+    ...(resumable && { claude_session: claudeSession }),
     cwd,
     ...(onBranch !== undefined && { branch: onBranch }),
     host: hostname(),
@@ -486,7 +495,8 @@ export async function runChat(context: Context, input: Record<string, unknown>):
         model,
         effort,
         rules,
-        prompt: chatPrompt(pack as ContextPack, onBranch),
+        prompt: pack === undefined ? undefined : chatPrompt(pack, onBranch),
+        ...(resumable && { session: claudeSession }),
         mcp: { command: me.command, args: [...me.args, 'mcp'], env: chatEnv },
         writable: onBranch === undefined ? [] : (commitFolders(cwd, onBranch) ?? []),
       });
@@ -541,7 +551,9 @@ export async function runChat(context: Context, input: Record<string, unknown>):
       p.dim(
         claude
           ? `clara start ${now.id} carries on the same chat.`
-          : `clara start ${now.id} --agent ${agent} opens a new chat on it.`,
+          : resumable
+            ? `clara start ${now.id} --agent ${agent} carries on the same chat.`
+            : `clara start ${now.id} --agent ${agent} opens a new chat on it.`,
       ),
     ]);
   }

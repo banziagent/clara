@@ -48,7 +48,14 @@ async function show(b: Board) {
 async function chats(b: Board, env: Record<string, string | undefined> = {}) {
   const listed = await b.s.ok(['chats', '--json'], { env: { ...b.env, ...env } });
   return JSON.parse(listed) as {
-    chats: { id: string; state: string; live: boolean; ticket?: string; exit_code?: number }[];
+    chats: {
+      id: string;
+      state: string;
+      live: boolean;
+      ticket?: string;
+      agent?: string;
+      exit_code?: number;
+    }[];
     live: number;
     waiting: number;
   };
@@ -384,6 +391,34 @@ describe('clara start --agent at a terminal (D-169)', { timeout: 60_000 }, () =>
     expect(codex2?.args.at(-2)).toBe('--');
     expect(codex2?.args).not.toContain('resume');
     expect(flag(again as ChatSpawn, '--resume')).toBe(flag(claude as ChatSpawn, '--session-id'));
+  });
+
+  it('carries a Copilot chat on by the session id Clara gave it, and not a Claude Code one', async () => {
+    const b = await board();
+    await b.s.ok(['start', 'APP-1'], { tty: true, env: b.env });
+    await b.s.ok(['release', 'APP-1'], { env: b.env });
+    const first = await b.s.clara(['start', 'APP-1', '--agent', 'copilot'], {
+      tty: true,
+      env: { ...b.env, NO_COLOR: '1' },
+    });
+    expect(first.out).toContain('clara start APP-1 --agent copilot carries on the same chat.');
+    const again = await b.s.clara(['start', 'APP-1', '--agent', 'copilot'], {
+      tty: true,
+      env: { ...b.env, NO_COLOR: '1' },
+    });
+    expect(again.out).toContain('carrying on its last chat');
+    await b.s.ok(['start', 'APP-1', '--agent', 'copilot', '--new'], { tty: true, env: b.env });
+    const [claude, opened, carried, fresh] = b.s.chats as ChatSpawn[];
+    const id = flag(opened as ChatSpawn, '--session-id') as string;
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(id).not.toBe(flag(claude as ChatSpawn, '--session-id'));
+    expect(flag(opened as ChatSpawn, '-i')).toContain("Let's work on APP-1.");
+    // Carried on: the same session, and no first message, since the session has it already.
+    expect(flag(carried as ChatSpawn, '--session-id')).toBe(id);
+    expect(carried?.args).not.toContain('-i');
+    expect(flag(fresh as ChatSpawn, '--session-id')).not.toBe(id);
+    expect(flag(fresh as ChatSpawn, '-i')).toContain("Let's work on APP-1.");
+    expect((await chats(b)).chats.filter((chat) => chat.agent === 'copilot')).toHaveLength(3);
   });
 
   it('refuses an agent, model or effort the chat cannot take', async () => {

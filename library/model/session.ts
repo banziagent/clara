@@ -51,7 +51,7 @@ export const chatSchema = z.strictObject({
   /** The model it was started on, in the agent's own words. */
   model: chatModelSchema.optional(),
   effort: effortSchema.optional(),
-  /** Claude Code's session id, when Clara knows it. */
+  /** The agent's own session id, which Clara chose: Claude Code's or Copilot's. */
   claude_session: z.string().regex(CLAUDE_SESSION).optional(),
   /** The folder the chat works in. */
   cwd: z.string().min(1).max(4096),

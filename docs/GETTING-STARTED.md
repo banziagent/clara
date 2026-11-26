@@ -163,9 +163,10 @@ clara start 1 --agent gemini
 ```
 
 Codex, Gemini CLI, Cursor, Copilot and Antigravity are supported. Each gets the same rules and
-first message. Clara cannot carry their chats on, cannot tell when they wait for you, and only
-Claude Code's own settings block a merge or a force-push; the others are told the rules and
-keep their own approval prompts.
+first message. Clara carries a Copilot chat on as it does Claude Code's, but opens a new chat
+each time on the others. It cannot tell when they wait for you, and only Claude Code's own
+settings block a merge or a force-push; the others are told the rules and keep their own
+approval prompts.
 
 ## Let an agent work on its own
 

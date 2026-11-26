@@ -9,11 +9,12 @@
  *   commits reach the repository's shared folders.
  * - Gemini CLI: `gemini -i PROMPT`, `-m`, `--approval-mode default`.
  * - Cursor: `cursor-agent [PROMPT]`, `--model`.
- * - Copilot: `copilot -i PROMPT`, `--model`, `--effort`, `--additional-mcp-config`.
+ * - Copilot: `copilot -i PROMPT`, `--model`, `--effort`, `--additional-mcp-config`, and
+ *   `--session-id UUID`, which starts a session with that id or carries on the one that has it.
  * - Antigravity: `agy -i PROMPT`, `--model`.
  *
- * None of them lets Clara choose the session's id, so a chat on one of them is not carried on
- * by `clara start`; none has Claude Code's hooks, so Clara does not know when it waits; and
+ * Of these, only Copilot lets Clara choose the session's id, so only its chats are carried on
+ * by `clara start` as Claude Code's are; none has Claude Code's hooks, so Clara does not know when it waits; and
  * only Claude Code's settings enforce the refused git commands. The others are told the same
  * rules. Codex and Copilot reach the board through Clara's MCP server; Gemini CLI, Cursor and
  * Antigravity take no MCP server for one session, so they use the `clara` command, which acts
@@ -23,6 +24,16 @@
  * prompt, which reach the agent as single arguments, never through a shell.
  */
 import type { ChatAgent } from '../library/model/types.js';
+
+/** The agents whose chat Clara names with a session id of its own, and so can carry on. */
+export const CHAT_RESUMES: Record<ChatAgent, boolean> = {
+  claude: true,
+  codex: false,
+  gemini: false,
+  cursor: false,
+  copilot: true,
+  antigravity: false,
+};
 
 /** How a chat agent reaches the board: Clara's MCP server, or the `clara` command. */
 export type ChatTools = 'mcp' | 'cli';
@@ -60,8 +71,10 @@ export interface OtherChat {
   effort: string | undefined;
   /** The chat's rules. */
   rules: string;
-  /** The first message. */
-  prompt: string;
+  /** The first message; none when the chat is carried on. */
+  prompt: string | undefined;
+  /** The session id Clara chose, for an agent that takes one (`CHAT_RESUMES`). */
+  session?: string;
   /** Clara's MCP server, for an agent that takes one for a session. */
   mcp: ChatMcp;
   /** Folders outside the worktree its commits write to (Codex's sandbox). */
@@ -79,6 +92,8 @@ function withRules(rules: string, prompt: string): string {
 /** The arguments an agent other than Claude Code opens a chat with. */
 export function otherChatArgs(chat: OtherChat): string[] {
   const { model, effort } = chat;
+  // Only an agent Clara carries on opens without a first message.
+  const first = chat.prompt ?? '';
   switch (chat.agent) {
     case 'codex':
       return [
@@ -100,12 +115,13 @@ export function otherChatArgs(chat: OtherChat): string[] {
         'on-request',
         ...chat.writable.flatMap((folder) => ['--add-dir', folder]),
         '--',
-        chat.prompt,
+        first,
       ];
     case 'copilot':
       return [
         ...(model === undefined ? [] : ['--model', model]),
         ...(effort === undefined ? [] : ['--effort', effort]),
+        ...(chat.session === undefined ? [] : ['--session-id', chat.session]),
         '--additional-mcp-config',
         JSON.stringify({
           mcpServers: {
@@ -118,8 +134,8 @@ export function otherChatArgs(chat: OtherChat): string[] {
             },
           },
         }),
-        '-i',
-        withRules(chat.rules, chat.prompt),
+        // Carried on, the session has its rules and ticket already.
+        ...(chat.prompt === undefined ? [] : ['-i', withRules(chat.rules, chat.prompt)]),
       ];
     case 'gemini':
       return [
@@ -127,18 +143,15 @@ export function otherChatArgs(chat: OtherChat): string[] {
         '--approval-mode',
         'default',
         '-i',
-        withRules(chat.rules, chat.prompt),
+        withRules(chat.rules, first),
       ];
     case 'cursor':
-      return [
-        ...(model === undefined ? [] : ['--model', model]),
-        withRules(chat.rules, chat.prompt),
-      ];
+      return [...(model === undefined ? [] : ['--model', model]), withRules(chat.rules, first)];
     case 'antigravity':
       return [
         ...(model === undefined ? [] : ['--model', model]),
         '-i',
-        withRules(chat.rules, chat.prompt),
+        withRules(chat.rules, first),
       ];
   }
 }
