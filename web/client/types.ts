@@ -5,7 +5,7 @@
  */
 import type { z } from 'zod';
 import type { BoardValue, Patch } from '../../library/model/patch.js';
-import type { Event } from '../../library/model/types.js';
+import type { ChatAgent, Event } from '../../library/model/types.js';
 import type { ticketChanges, ticketReview } from '../../library/ops/context.js';
 import type { PlanApplied, PlanShown, PlanSummary } from '../../library/ops/plan.js';
 import type { runGet, runList } from '../../library/ops/run-reads.js';
@@ -61,11 +61,13 @@ export interface KnownPullRequest {
   read: string;
 }
 
-/** A Claude Code chat on this machine, as `session.list` gives it (D-158). */
+/** A chat on this machine, as `session.list` gives it (D-158, D-169). */
 export interface Chat {
   id: string;
   role: 'ticket' | 'board';
   ticket?: string;
+  /** The agent it opened on; absent for Claude Code. */
+  agent?: ChatAgent;
   actor: string;
   model?: string;
   effort?: string;

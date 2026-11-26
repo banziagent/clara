@@ -1,13 +1,21 @@
 /**
- * A ticket's work, at the top of its page (D-158, D-159): the model and effort a chat on it
- * opens with, a button that opens the chat in a terminal on the machine serving the board, the
- * same command to copy, and the chat on it now. Its branch and pull request are in the fields.
+ * A ticket's work, at the top of its page (D-158, D-159, D-169): the agent, model and effort a
+ * chat on it opens with, a button that opens the chat in a terminal on the machine serving the
+ * board, the same command to copy, and the chat on it now. Its branch and pull request are in
+ * the fields.
  *
- * The command is made here from the ticket's id and the chosen model and effort, as
+ * The command is made here from the ticket's id and the chosen agent, model and effort, as
  * `session.open` makes it; the server makes its own from the same checked values and never
- * runs what the page sends as text.
+ * runs what the page sends as text. The ticket's model and effort name Claude models, so they
+ * are the defaults only for Claude Code.
  */
 import { useState } from 'preact/hooks';
+import {
+  CHAT_AGENT_NAMES,
+  CHAT_AGENTS,
+  CHAT_EFFORTS,
+  type ChatAgent,
+} from '../../../library/model/types.js';
 import type { Chat } from '../../client/types.js';
 import { Button, Time } from '../../components/ui.js';
 import { CopyIcon, PlayIcon } from '../../icons.js';
@@ -16,13 +24,18 @@ import { isRefusal } from '../../state/store.js';
 import type { Front } from './panel.js';
 
 const MODELS = ['haiku', 'sonnet', 'opus', 'fable'] as const;
-const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 
-/** `npx clara start <id>`, with a model and an effort when chosen. */
-export function startCommand(id: string, model?: string, effort?: string): string {
+/** `npx clara start <id>`, with an agent, a model and an effort when chosen. */
+export function startCommand(
+  id: string,
+  model?: string,
+  effort?: string,
+  agent: ChatAgent = 'claude',
+): string {
   return [
     'npx clara start',
     id,
+    ...(agent === 'claude' ? [] : ['--agent', agent]),
     ...(model === undefined ? [] : ['--model', model]),
     ...(effort === undefined ? [] : ['--effort', effort]),
   ].join(' ');
@@ -38,16 +51,30 @@ const DID: Record<string, string> = {
   clara_update: 'changed the ticket',
 };
 
-/** What a chat is doing, in words. */
-export function chatWords(chat: Pick<Chat, 'state' | 'last'>): string {
+/**
+ * What a chat is doing, in words. Only Claude Code's hooks say when a chat works or waits, so
+ * a chat on another agent is only open or ended.
+ */
+export function chatWords(chat: Pick<Chat, 'state' | 'last' | 'agent'>): string {
   const doing =
-    chat.state === 'waiting'
-      ? 'Claude is waiting for you in its terminal'
-      : chat.state === 'working'
-        ? 'Claude is working'
-        : 'The chat ended';
+    chat.state === 'ended'
+      ? 'The chat ended'
+      : chat.agent !== undefined && chat.agent !== 'claude'
+        ? `${CHAT_AGENT_NAMES[chat.agent]} has a chat open in a terminal`
+        : chat.state === 'waiting'
+          ? 'Claude is waiting for you in its terminal'
+          : 'Claude is working';
   if (chat.last === undefined) return doing;
   return `${doing}. It last ${DID[chat.last] ?? `called ${chat.last}`}`;
+}
+
+/** The agent, model and effort a chat runs on, as one short phrase. */
+export function chatModel(chat: Pick<Chat, 'agent' | 'model' | 'effort'>): string {
+  const on = [
+    ...(chat.agent === undefined || chat.agent === 'claude' ? [] : [CHAT_AGENT_NAMES[chat.agent]]),
+    ...(chat.model === undefined ? [] : [chat.model]),
+  ].join(' ');
+  return chat.effort === undefined ? on : `${on}, ${chat.effort}`;
 }
 
 interface Opened {
@@ -95,6 +122,7 @@ async function open(clara: Clara, input: Record<string, string>): Promise<void> 
 export function Work({ front }: { front: Front }) {
   const clara = useClara();
   const { store } = clara;
+  const [agent, setAgent] = useState<ChatAgent>('claude');
   const [model, setModel] = useState(front.model ?? '');
   const [effort, setEffort] = useState<string>(front.effort ?? '');
   const [opening, setOpening] = useState(false);
@@ -105,10 +133,18 @@ export function Work({ front }: { front: Front }) {
   const chat = store.chatOn.value.get(front.id);
   const chosenModel = model === '' ? undefined : model;
   const chosenEffort = effort === '' ? undefined : effort;
-  const command = startCommand(front.id, chosenModel, chosenEffort);
+  const command = startCommand(front.id, chosenModel, chosenEffort, agent);
+  const claude = agent === 'claude';
   const models: string[] = [...MODELS];
   if (front.model !== undefined && !models.includes(front.model)) models.push(front.model);
+  const efforts = CHAT_EFFORTS[agent];
   const field = (name: string) => `${front.id}-work-${name}`;
+  const choose = (next: ChatAgent) => {
+    setAgent(next);
+    // Another agent names its own models; Claude Code goes back to the ticket's.
+    setModel(next === 'claude' ? (front.model ?? '') : '');
+    setEffort(next === 'claude' ? (front.effort ?? '') : '');
+  };
   return (
     <section class="work" aria-labelledby={field('title')}>
       <h3 class="work-title" id={field('title')}>
@@ -116,38 +152,68 @@ export function Work({ front }: { front: Front }) {
       </h3>
       {chat === undefined ? (
         <div class="work-start">
+          <label class="work-pick" for={field('agent')}>
+            <span>Agent</span>
+            <select
+              id={field('agent')}
+              class="work-select"
+              value={agent}
+              onChange={(event) => choose((event.target as HTMLSelectElement).value as ChatAgent)}
+            >
+              {CHAT_AGENTS.map((name) => (
+                <option key={name} value={name}>
+                  {CHAT_AGENT_NAMES[name]}
+                </option>
+              ))}
+            </select>
+          </label>
           <label class="work-pick" for={field('model')}>
             <span>Model</span>
-            <select
-              id={field('model')}
-              class="work-select"
-              value={model}
-              onChange={(event) => setModel((event.target as HTMLSelectElement).value)}
-            >
-              <option value="">Default</option>
-              {models.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
+            {claude ? (
+              <select
+                id={field('model')}
+                class="work-select"
+                value={model}
+                onChange={(event) => setModel((event.target as HTMLSelectElement).value)}
+              >
+                <option value="">Default</option>
+                {models.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                id={field('model')}
+                class="work-select"
+                value={model}
+                placeholder="Default"
+                spellcheck={false}
+                autocomplete="off"
+                maxLength={80}
+                onInput={(event) => setModel((event.target as HTMLInputElement).value.trim())}
+              />
+            )}
           </label>
-          <label class="work-pick" for={field('effort')}>
-            <span>Effort</span>
-            <select
-              id={field('effort')}
-              class="work-select"
-              value={effort}
-              onChange={(event) => setEffort((event.target as HTMLSelectElement).value)}
-            >
-              <option value="">Default</option>
-              {EFFORTS.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+          {efforts.length === 0 ? null : (
+            <label class="work-pick" for={field('effort')}>
+              <span>Effort</span>
+              <select
+                id={field('effort')}
+                class="work-select"
+                value={effort}
+                onChange={(event) => setEffort((event.target as HTMLSelectElement).value)}
+              >
+                <option value="">Default</option>
+                {efforts.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {served ? (
             <Button
               kind="primary"
@@ -159,6 +225,7 @@ export function Work({ front }: { front: Front }) {
                 try {
                   await open(clara, {
                     id: front.id,
+                    ...(!claude && { agent }),
                     ...(chosenModel !== undefined && { model: chosenModel }),
                     ...(chosenEffort !== undefined && { effort: chosenEffort }),
                   });
@@ -178,11 +245,8 @@ export function Work({ front }: { front: Front }) {
           <span class="work-when">
             Started <Time iso={chat.started} now={store.clock.value} />
           </span>
-          {chat.model === undefined ? null : (
-            <span class="work-when">
-              {chat.model}
-              {chat.effort === undefined ? '' : `, ${chat.effort}`}
-            </span>
+          {chat.model === undefined && chat.agent === undefined ? null : (
+            <span class="work-when">{chatModel(chat)}</span>
           )}
         </p>
       )}

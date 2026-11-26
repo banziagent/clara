@@ -1,5 +1,5 @@
 /**
- * Agents (D-164): the Claude Code chats on this machine, the open ones first, then the ones
+ * Agents (D-164, D-169): the chats on this machine, on Claude Code or another agent, the open ones first, then the ones
  * that ended; and, as a second tab, the headless runs Clara started itself. A chat is opened
  * from a ticket's Work block or with `clara start`; the planning chat joins when it first
  * calls one of Clara's tools.
@@ -15,7 +15,7 @@ import { plural } from '../../lib/format.js';
 import { useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
 import { RunsView } from '../runs/runs.js';
-import { chatWords } from '../ticket/work.js';
+import { chatModel, chatWords } from '../ticket/work.js';
 
 /** How many ended chats are listed. */
 const ENDED_SHOWN = 20;
@@ -60,11 +60,8 @@ export function ChatRow({ chat }: { chat: Chat }) {
         )}
         <span class="chat-words">{chatWords(shown)}.</span>
         <span class="chat-facts">
-          {chat.model === undefined ? null : (
-            <span>
-              {chat.model}
-              {chat.effort === undefined ? '' : `, ${chat.effort}`}
-            </span>
+          {chat.model === undefined && chat.agent === undefined ? null : (
+            <span>{chatModel(chat)}</span>
           )}
           <span>
             Started <Time iso={chat.started} now={store.clock.value} />
