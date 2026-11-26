@@ -3743,6 +3743,15 @@ code {
   font-weight: 400;
 }
 
+/* Tables set one under another keep their columns in the same places. */
+.insights-even {
+  table-layout: fixed;
+}
+
+.insights-even th:first-child {
+  width: 34%;
+}
+
 /* A chart's title, and a switch beside it when it has one; as tall with or without. */
 .chart-title-row {
   display: flex;

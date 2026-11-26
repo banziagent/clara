@@ -65,7 +65,7 @@ function Went({ report }: { report: WorkReport }) {
         ))}
       </dl>
       {shown.length === 0 ? null : (
-        <table class="report-table">
+        <table class="report-table insights-even">
           <caption class="visually-hidden">Time the tickets done spent in each status</caption>
           <thead>
             <tr>
@@ -93,7 +93,7 @@ function Went({ report }: { report: WorkReport }) {
         </table>
       )}
       {report.estimates.length === 0 ? null : (
-        <table class="report-table">
+        <table class="report-table insights-even">
           <caption class="visually-hidden">
             Time from first in progress to done for each estimate
           </caption>

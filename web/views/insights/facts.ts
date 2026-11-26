@@ -60,7 +60,8 @@ export function windowOf(param: string | undefined): number {
  */
 export function daysWord(days: number | null): string {
   if (days === null) return '–';
-  if (days === 0) return 'none';
+  // Days are kept to a tenth, so a nought is anything up to about an hour, not no time at all.
+  if (days === 0) return 'about an hour or less';
   if (days < 1) {
     const hours = Math.round(days * 24);
     return hours < 1 ? 'under an hour' : plural(hours, 'hour');
@@ -86,7 +87,8 @@ function spreadNote(spread: Spread, done: number): string {
   }
   if (spread.count === 1) return 'From 1 ticket';
   const time = daysWord(spread.p85);
-  const within = time === 'none' ? 'had none' : time === 'under an hour' ? time : `within ${time}`;
+  const within =
+    time === 'about an hour or less' || time === 'under an hour' ? time : `within ${time}`;
   return `85% ${within}, of ${spread.count} tickets`;
 }
 
@@ -364,7 +366,7 @@ export const WAY_WORDS = {
 /** A time the retro measured in hours: hours up to two days, then days to one decimal. */
 export function tookWord(hours: number | null): string {
   if (hours === null) return '–';
-  if (hours === 0) return 'none';
+  // Hours are kept to a tenth, so a nought is a few minutes: under an hour, as any time below one.
   if (hours < 1) return 'under an hour';
   if (hours < 48) return plural(Math.round(hours), 'hour');
   return `${Math.round(hours / 2.4) / 10} days`;
@@ -375,19 +377,9 @@ export function percentWord(rate: number | null): string {
   return rate === null ? '–' : `${Math.round(rate * 100)}%`;
 }
 
-/** The note under a time in a status: how far the slower tickets went, and from how many. */
-function waitNote(spread: Spread, done: number): string {
-  if (spread.count === 0)
-    return done === 0 ? 'Nothing done in the window.' : 'No ticket done waited here.';
-  if (spread.count === 1) return 'From 1 ticket';
-  const time = tookWord(spread.p85);
-  const within = time === 'none' ? 'had none' : time === 'under an hour' ? time : `within ${time}`;
-  return `85% ${within}, of ${spread.count} tickets`;
-}
-
 /**
- * The headline figures of the retro: how much finished work was sent back, and how long the
- * work done waited on a person, in review for a verdict and blocked on an answer.
+ * The headline figure of the retro: how much finished work was sent back. How long the work
+ * waited in review or blocked is in the table of statuses under it, and in the row above.
  */
 export function workFiguresOf(report: WorkReport): Figure[] {
   const { rework } = report;
@@ -402,18 +394,6 @@ export function workFiguresOf(report: WorkReport): Figure[] {
           : rework.sent_back === 0
             ? `None of ${plural(rework.done, 'ticket')} done`
             : `${rework.sent_back} of ${rework.done} done, ${plural(rework.rounds, 'time')} in all`,
-    },
-    {
-      key: 'review',
-      label: 'In review, median',
-      value: tookWord(report.status_time.in_review.p50),
-      note: waitNote(report.status_time.in_review, rework.done),
-    },
-    {
-      key: 'blocked',
-      label: 'Blocked, median',
-      value: tookWord(report.status_time.blocked.p50),
-      note: waitNote(report.status_time.blocked, rework.done),
     },
   ];
 }

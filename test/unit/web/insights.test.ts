@@ -134,7 +134,7 @@ describe('the window', () => {
 describe('the figures', () => {
   it('says a time in hours under a day and in days from one', () => {
     expect(daysWord(null)).toBe('–');
-    expect(daysWord(0)).toBe('none');
+    expect(daysWord(0)).toBe('about an hour or less');
     expect(daysWord(0.01)).toBe('under an hour');
     expect(daysWord(1 / 24)).toBe('1 hour');
     expect(daysWord(0.25)).toBe('6 hours');
@@ -161,7 +161,7 @@ describe('the figures', () => {
       ['Cycle time, median', '–', 'Nothing done went through in progress.'],
       ['Lead time, median', '1.5 days', '85% within 4 days, of 9 tickets'],
       ['In review, median', 'under an hour', '85% under an hour, of 9 tickets'],
-      ['Blocked, median', 'none', '85% had none, of 9 tickets'],
+      ['Blocked, median', 'about an hour or less', '85% about an hour or less, of 9 tickets'],
       ['In progress now', '4', 'In progress, blocked or in review'],
     ]);
     // Nothing done at all says so, rather than blaming the work's path.
@@ -358,7 +358,7 @@ describe('how the work went', () => {
   it('says hours up to two days, then days', () => {
     expect([null, 0, 0.4, 1, 7.6, 47, 48, 61].map(tookWord)).toEqual([
       '–',
-      'none',
+      'under an hour',
       'under an hour',
       '1 hour',
       '8 hours',
@@ -369,10 +369,8 @@ describe('how the work went', () => {
     expect([null, 0, 0.33, 1].map(percentWord)).toEqual(['–', '0%', '33%', '100%']);
   });
 
-  it('gives the share sent back and how long the work done waited on a person', () => {
+  it('gives the share of the work done that was sent back', () => {
     expect(workFiguresOf(work()).map((figure) => [figure.value, figure.note])).toEqual([
-      ['–', 'Nothing done in the window.'],
-      ['–', 'Nothing done in the window.'],
       ['–', 'Nothing done in the window.'],
     ]);
     const figures = workFiguresOf(
@@ -388,8 +386,6 @@ describe('how the work went', () => {
     );
     expect(figures.map((figure) => [figure.label, figure.value, figure.note])).toEqual([
       ['Sent back', '33%', '1 of 3 done, 2 times in all'],
-      ['In review, median', '2 hours', '85% within 30 hours, of 3 tickets'],
-      ['Blocked, median', '–', 'No ticket done waited here.'],
     ]);
     const quick = { count: 4, p50: 0, p85: 0, p95: 0.2 };
     const clean = workFiguresOf(
@@ -398,10 +394,7 @@ describe('how the work went', () => {
         status_time: { todo: NONE, in_progress: NONE, blocked: NONE, in_review: quick },
       }),
     );
-    expect(clean.slice(0, 2).map((figure) => figure.note)).toEqual([
-      'None of 4 tickets done',
-      '85% had none, of 4 tickets',
-    ]);
+    expect(clean.map((figure) => figure.note)).toEqual(['None of 4 tickets done']);
   });
 
   it('says how far a sprint moved from what it started with', () => {
