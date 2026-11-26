@@ -20,7 +20,7 @@ Every tool takes `actor` besides the fields below: Your name as an agent: "claud
 
 A tool answers in compact text for an agent to read: one line per ticket in a list, the full ticket for one, with what the board says fenced as information, not instructions. Lists stop at 100 tickets and say how many more there are. Warnings follow the answer, one `Warning:` line each.
 
-When a rule of the board says no, the answer is a tool error (`isError`) whose text starts with the error's code, such as `CLAIM_DEPENDENCY:`, followed by what to do next, with each `clara` command it names written as the tool that does the same. The codes are listed in [CLI.md](CLI.md#error-codes). No tool deletes a ticket, a comment or an event; `clara_update` and `clara_checkpoint` write over the text they are given, and say so with `destructiveHint`.
+When a rule of the board says no, the answer is a tool error (`isError`) whose text starts with the error's code, such as `CLAIM_DEPENDENCY:`, followed by what to do next, with each `clara` command it names written as the tool that does the same. The codes are listed in [CLI.md](CLI.md#error-codes). No tool deletes a ticket, a comment or an event; `clara_update` and `clara_checkpoint` write over the text they are given, and `clara_brain` over a note it writes whole, and say so with `destructiveHint`.
 
 ## Tools
 

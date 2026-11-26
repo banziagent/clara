@@ -311,7 +311,7 @@ export function mcpConformance(name: string, harness: McpHarness): void {
         expect(schemaInvalid(tool.inputSchema), tool.name).toBeUndefined();
         expect(schemaDisagreements(tool.inputSchema, spec), tool.name).toEqual([]);
         expect(tool.annotations?.destructiveHint, tool.name).toBe(
-          ['clara_update', 'clara_checkpoint'].includes(tool.name),
+          ['clara_update', 'clara_checkpoint', 'clara_brain'].includes(tool.name),
         );
       }
 
@@ -390,6 +390,23 @@ export function mcpConformance(name: string, harness: McpHarness): void {
       });
       expect(proposed).toMatch(/^Proposed plan [0-9A-Z]{26}: 1 epic, 1 story/);
       expect(proposed).toContain('do not create its tickets yourself');
+      // The second brain: a chat writes what it settled, then finds and reads it back.
+      expect(
+        await ok('clara_brain', {
+          action: 'write',
+          path: 'conversations/sign-in-links.md',
+          text: '# Sign-in links\n\nLinks last fifteen minutes. See [[GEN-2]].\n',
+        }),
+      ).toContain('Wrote .clara/conversations/sign-in-links.md');
+      expect(await ok('clara_brain', { action: 'search', query: 'fifteen minutes' })).toContain(
+        'conversations/sign-in-links.md',
+      );
+      expect(
+        await ok('clara_brain', { action: 'read', path: 'conversations/sign-in-links.md' }),
+      ).toContain('Links to: tickets/GEN-2');
+      expect(await ok('clara_brain', { action: 'map' })).toContain(
+        'conversations/sign-in-links.md',
+      );
       const called = new Set(
         mcp.recorder.sent.flatMap((message) =>
           'method' in message && message.method === 'tools/call'
