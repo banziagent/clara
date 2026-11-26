@@ -9,19 +9,11 @@
  */
 import { useEffect, useState } from 'preact/hooks';
 import { CallError, type ProjectCard } from '../../client/types.js';
+import { FlowBar } from '../../components/flow.js';
 import { Button, EmptyState } from '../../components/ui.js';
 import { plural, relativeTime } from '../../lib/format.js';
 import { useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
-
-/** The work of a project in the order it flows, each a segment of its bar. */
-const FLOW = [
-  { status: 'todo', label: 'to do', tone: 'todo' },
-  { status: 'in_progress', label: 'in progress', tone: 'progress' },
-  { status: 'blocked', label: 'blocked', tone: 'blocked' },
-  { status: 'in_review', label: 'in review', tone: 'review' },
-  { status: 'done', label: 'done', tone: 'done' },
-] as const;
 
 /** The end of a long folder path, which names the project; the whole path is its title. */
 export function shortFolder(root: string): string {
@@ -35,41 +27,6 @@ function usedWhen(iso: string, now: number): string {
   return now - Date.parse(iso) < 3_600_000
     ? 'Used in the last hour'
     : `Used ${relativeTime(iso, now)}`;
-}
-
-function Flow({ card }: { card: ProjectCard }) {
-  const shown = FLOW.filter((step) => card.tickets[step.status] > 0);
-  const total = shown.reduce((sum, step) => sum + card.tickets[step.status], 0);
-  const backlog = card.tickets.backlog;
-  if (total === 0) {
-    return (
-      <p class="projects-quiet">
-        {backlog === 0 ? 'No tickets yet.' : `${plural(backlog, 'ticket')} in the backlog.`}
-      </p>
-    );
-  }
-  return (
-    <div class="projects-flow">
-      <div class="projects-bar" aria-hidden="true">
-        {shown.map((step) => (
-          <span
-            key={step.status}
-            class={`projects-segment projects-tone-${step.tone}`}
-            style={{ flexGrow: card.tickets[step.status] }}
-          />
-        ))}
-      </div>
-      <ul class="projects-counts">
-        {shown.map((step) => (
-          <li key={step.status} class="projects-count">
-            <span class={`projects-dot projects-tone-${step.tone}`} aria-hidden="true" />
-            {card.tickets[step.status]} {step.label}
-          </li>
-        ))}
-        {backlog === 0 ? null : <li class="projects-count">{backlog} in the backlog</li>}
-      </ul>
-    </div>
-  );
 }
 
 function Card({
@@ -114,7 +71,7 @@ function Card({
         {shortFolder(card.root)}
       </p>
       {card.problem === undefined ? (
-        <Flow card={card} />
+        <FlowBar tickets={card.tickets} />
       ) : (
         <p class="projects-problem" role="status">
           {card.problem.message} {card.problem.hint}
