@@ -288,7 +288,7 @@ function makeContext(io: CliIO, globals: Globals): Context {
       session = {
         storage: diskStorage(place.dir),
         local: diskLocalStore(place.dir),
-        repo: gitRepoReader(place.root),
+        repo: gitRepoReader(place.root, place.dir),
         env: io.clock ?? systemEnv(),
         cache: kept.cache,
         committed: sending.committed,

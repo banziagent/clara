@@ -430,6 +430,26 @@ const automationsShape = {
   sprint_digest: z.boolean().default(true),
 };
 
+/**
+ * A pattern for the repository's own documents the brain reads (D-170), from the top of the
+ * repository: `docs/**\/*.md`. It never climbs out or starts at the root of the disk.
+ */
+export const sourceGlobSchema = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine(
+    (glob) =>
+      !glob.startsWith('/') &&
+      !glob.includes('\\') &&
+      glob.split('/').every((part) => part !== '' && part !== '.' && part !== '..'),
+    'must be a pattern inside the repository, such as docs/**/*.md',
+  );
+
+const brainShape = {
+  sources: z.array(sourceGlobSchema).max(50).optional(),
+};
+
 const configShape = {
   // A newer format is refused before this schema is consulted (UNSUPPORTED_VERSION); the bound
   // tells an editor the same.
@@ -464,6 +484,8 @@ const configShape = {
   notify: z.array(z.looseObject(notifyShape)).default([]),
   automations: z.looseObject(automationsShape).prefault({}),
   routines: z.array(z.looseObject(routineShape)).default([]),
+  // Absent from a config written before it existed, and written only once set.
+  brain: z.looseObject(brainShape).optional(),
 };
 
 /** `config.json` without the keys Clara does not know (those are kept separately). */
@@ -518,6 +540,7 @@ export const CONFIG_SECTION_KEYS = {
   notify: Object.keys(notifyShape),
   automations: Object.keys(automationsShape),
   routines: Object.keys(routineShape),
+  brain: Object.keys(brainShape),
 } as const;
 
 // ---------------------------------------------------------------------------------------

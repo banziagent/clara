@@ -29,11 +29,19 @@ const PEOPLE_ONLY = ['idea.md', 'docs/conventions.md'];
 export function isNotePath(path: string): boolean {
   // A disk that ignores case, as a Mac's does, reads `Activity/` as `activity/`.
   const lower = path.toLowerCase();
-  return lower.endsWith('.md') && !NOT_NOTES.some((prefix) => lower.startsWith(prefix));
+  // `@repo/` and `@code/` are the repository's own files (D-170), never a file of the board.
+  return (
+    lower.endsWith('.md') &&
+    !lower.startsWith('@') &&
+    !NOT_NOTES.some((prefix) => lower.startsWith(prefix))
+  );
 }
 
 /** Who may write a note at a path as free text, and if not, why. */
 export function writeRefusal(path: string, isAgent: boolean): string | undefined {
+  if (path.startsWith('@')) {
+    return 'it is a file of the repository, which the brain reads and never writes';
+  }
   if (!isNotePath(path))
     return 'it is not a note: only Markdown files outside the board’s own data are';
   const lower = path.toLowerCase();

@@ -45,4 +45,28 @@ export interface RepoReader {
   changes(base: string, branch: string, limit: number): Promise<BranchChanges | undefined>;
   /** What sync reads (D-129). Absent where there is no checkout to read. */
   history?: GitHistory;
+  /** What the brain reads of the repository (D-170). Absent where there is no checkout. */
+  sources?: RepoSources;
+}
+
+/** A document of the repository, from its top. */
+export interface SourceFile {
+  path: string;
+  content: string;
+}
+
+/** The repository's own documents and files, read only (D-170, D15). */
+export interface RepoSources {
+  /**
+   * Where the board sits, from the top of the repository, such as `.clara`; absent when it is
+   * kept outside the repository.
+   */
+  board?: string;
+  /**
+   * The Markdown documents the patterns match, sorted by path, with how many matched but were
+   * not read: too big, a link, or outside the repository.
+   */
+  documents(globs: readonly string[]): Promise<{ files: SourceFile[]; skipped: number }>;
+  /** Which of these paths are plain files of the repository. */
+  existing(paths: readonly string[]): Promise<Set<string>>;
 }

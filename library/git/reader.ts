@@ -6,12 +6,14 @@
 import type { BranchChanges, RepoReader } from '../model/changes.js';
 import { branchDiff, diffStat } from './branch.js';
 import { gitHistory } from './history.js';
+import { repoSources } from './sources.js';
 import { baseCommit, branchExists } from './worktree.js';
 
-/** Reads the checkout at `root`. */
-export function gitRepoReader(root: string): RepoReader {
+/** Reads the checkout at `root`, with the board in the folder `dir`. */
+export function gitRepoReader(root: string, dir?: string): RepoReader {
   return {
     history: gitHistory(root),
+    sources: repoSources(root, dir),
     async changes(base, branch, limit): Promise<BranchChanges | undefined> {
       try {
         if (!branchExists(root, branch)) return undefined;

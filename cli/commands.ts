@@ -828,6 +828,18 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara brain init'],
   },
   {
+    name: 'brain lint',
+    group: 'Planning',
+    op: 'brain.lint',
+    examples: ['clara brain lint', 'clara brain lint --json'],
+  },
+  {
+    name: 'brain index',
+    group: 'Planning',
+    op: 'brain.index',
+    examples: ['clara brain index'],
+  },
+  {
     name: 'brain search',
     group: 'Planning',
     op: 'brain.search',

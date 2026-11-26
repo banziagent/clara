@@ -8,19 +8,33 @@
  * the board.
  */
 import { z } from 'zod';
+import { codeMentions } from '../brain/links.js';
 import {
   backlinksOf,
   buildVault,
+  CODE_FOLDER,
   HOME_PATH,
   isNotePath,
   kindOf,
   type NoteFile,
+  REPO_FOLDER,
+  SOURCE_FOLDERS,
   searchVault,
   VAULT_FOLDERS,
   VAULT_KINDS,
   type VaultNote,
   writeRefusal,
 } from '../brain/vault.js';
+import {
+  INDEX_PATH,
+  indexBlock,
+  indexed,
+  LINT_KINDS,
+  LOG_PATH,
+  lintVault,
+  withIndex,
+  withLogEntry,
+} from '../brain/wiki.js';
 import { closest, fail } from '../errors.js';
 import { normalizeText } from '../format/frontmatter.js';
 import { isSafePath } from '../storage/paths.js';
@@ -50,6 +64,7 @@ const noteOut = z.object({
   ghosts: z.array(z.string()),
   status: z.string().optional(),
   words: z.number().int(),
+  virtual: z.literal(true).optional(),
 });
 
 const linkOut = z.object({ path: z.string(), title: z.string(), kind: z.enum(VAULT_KINDS) });
@@ -58,7 +73,10 @@ const linkOut = z.object({ path: z.string(), title: z.string(), kind: z.enum(VAU
 export function notePathOf(raw: string): string {
   let path = raw.trim().replace(/\\/g, '/').replace(/^\/+/, '');
   if (path.startsWith('.clara/')) path = path.slice('.clara/'.length);
-  if (!path.toLowerCase().endsWith('.md')) path = `${path}.md`;
+  // A file of the repository a note names keeps its own name: `@code/cli/run.ts`.
+  if (!path.toLowerCase().endsWith('.md') && !path.startsWith(`${CODE_FOLDER}/`)) {
+    path = `${path}.md`;
+  }
   // A folder or file named with a leading dot is hidden, as in Obsidian, and `.local` is private.
   if (!isSafePath(path) || path.split('/').some((part) => part.startsWith('.'))) {
     throw fail(
@@ -91,10 +109,61 @@ async function noteFiles(tx: Transaction): Promise<NoteFile[]> {
   return files;
 }
 
-async function vaultOf(tx: Transaction): Promise<{ notes: VaultNote[]; files: NoteFile[] }> {
+/** What the brain reads of the repository when the config names nothing (D-170). */
+export const DEFAULT_SOURCES: readonly string[] = ['README.md', 'CHANGELOG.md', 'docs/**/*.md'];
+
+interface Vault {
+  notes: VaultNote[];
+  /** The text of every note that has one: the board's files, then the repository's documents. */
+  files: NoteFile[];
+  /** Documents the patterns matched that were not read: too big, a link, or outside. */
+  skipped: number;
+}
+
+/**
+ * The whole vault: the board's notes, the notes the board makes from its tickets, and, where
+ * there is a checkout, the repository's documents and the files any of them names.
+ */
+async function vaultOf(tx: Transaction): Promise<Vault> {
   const files = await noteFiles(tx);
   const tickets = new Map([...tx.archivedTickets(), ...tx.liveTickets()]);
-  return { notes: buildVault({ files, tickets, key: tx.config.key }), files };
+  const reader = tx.repo?.sources;
+  let sources: NoteFile[] = [];
+  let code = new Set<string>();
+  let skipped = 0;
+  if (reader !== undefined) {
+    const board = reader.board;
+    const read = await reader.documents(tx.config.brain?.sources ?? DEFAULT_SOURCES);
+    skipped = read.skipped;
+    // The board's own folder is read as the board, never twice.
+    const outside = read.files.filter(
+      (file) => board === undefined || !file.path.startsWith(`${board}/`),
+    );
+    sources = outside.map((file) => ({
+      path: `${REPO_FOLDER}/${file.path}`,
+      content: file.content,
+    }));
+    const documents = new Set(outside.map((file) => file.path));
+    const named = new Set<string>();
+    for (const file of [...files, ...sources]) {
+      for (const path of codeMentions(file.content)) {
+        if (!documents.has(path) && (board === undefined || !path.startsWith(`${board}/`))) {
+          named.add(path);
+        }
+      }
+    }
+    code = await reader.existing([...named]);
+  }
+  const notes = buildVault({
+    files,
+    tickets,
+    key: tx.config.key,
+    people: tx.config.people,
+    sources,
+    code,
+    ...(reader?.board === undefined ? {} : { boardDir: reader.board }),
+  });
+  return { notes, files: [...files, ...sources], skipped };
 }
 
 const linkOf = (note: VaultNote) => ({ path: note.path, title: note.title, kind: note.kind });
@@ -111,16 +180,19 @@ export const brainMap = defineOperation({
       z.object({ folder: z.string(), kind: z.enum(VAULT_KINDS), holds: z.string() }),
     ),
     notes: z.array(noteOut),
+    /** Documents of the repository the patterns matched but the brain did not read. */
+    skipped: z.number().int(),
   }),
   callers: PEOPLE_AND_AGENTS,
   doors: EVERY_DOOR,
   readOnly: true,
   async run(tx) {
-    const { notes } = await vaultOf(tx);
+    const { notes, skipped } = await vaultOf(tx);
     return {
       project: { name: tx.config.name, key: tx.config.key },
-      folders: VAULT_FOLDERS.map((folder) => ({ ...folder })),
+      folders: [...VAULT_FOLDERS, ...SOURCE_FOLDERS].map((folder) => ({ ...folder })),
       notes,
+      skipped,
     };
   },
 });
@@ -129,12 +201,13 @@ export const brainRead = defineOperation({
   name: 'brain.read',
   title: 'Read a note',
   description:
-    'One note of the second brain with its whole text, the notes it links to and the notes that link to it. Its `version` is what an edit passes back, so two people editing one note never overwrite each other.',
+    'One note of the second brain with its whole text, the notes it links to and the notes that link to it. Its `version` is what an edit passes back, so two people editing one note never overwrite each other. A note the board makes from its tickets, such as a label, has no text and no version until someone writes it; a document of the repository, under @repo/, is read only.',
   input: z.strictObject({ path: pathIn }),
   output: z.object({
     note: noteOut,
     text: z.string(),
-    version: z.string(),
+    /** Absent for a note with no file of the board: one the board makes, or the repository's. */
+    version: z.string().optional(),
     links: z.array(linkOut),
     backlinks: z.array(linkOut),
   }),
@@ -144,9 +217,10 @@ export const brainRead = defineOperation({
   async run(tx, input) {
     const path = notePathOf(input.path);
     const file = isNotePath(path) ? await tx.storage.read(path) : null;
-    const { notes } = await vaultOf(tx);
+    const { notes, files } = await vaultOf(tx);
     const note = notes.find((each) => each.path === path);
-    if (file === null || note === undefined) {
+    const fileless = note !== undefined && (note.virtual === true || path.startsWith('@'));
+    if ((file === null && !fileless) || note === undefined) {
       const near = closest(
         path,
         notes.map((each) => each.path),
@@ -163,8 +237,8 @@ export const brainRead = defineOperation({
     const byPath = new Map(notes.map((each) => [each.path, each]));
     return {
       note,
-      text: file.content,
-      version: file.tag,
+      text: file?.content ?? files.find((each) => each.path === path)?.content ?? '',
+      ...(file === null ? {} : { version: file.tag }),
       links: note.links.flatMap((link) => {
         const found = byPath.get(link);
         return found === undefined ? [] : [linkOf(found)];
@@ -276,6 +350,9 @@ export const brainWrite = defineOperation({
 });
 
 function hintFor(path: string): string {
+  if (path.startsWith('@')) {
+    return 'Edit the file in the repository, or write a note in docs or notes that links to it.';
+  }
   if (path.startsWith('tickets/') || path.startsWith('archive/')) {
     return 'Edit the ticket with `clara edit`, or open it on the board.';
   }
@@ -360,7 +437,7 @@ export const brainInit = defineOperation({
   name: 'brain.init',
   title: 'Start the second brain',
   description:
-    'Lays down the first notes of the second brain, only where nothing is yet: Home, the map of the project; docs/status.md; and a note for each person the board names. Running it again changes nothing that is there.',
+    'Lays down the first notes of the second brain, only where nothing is yet: Home, the map of the project; docs/status.md; a note for each person the board names; index.md, the catalogue a chat reads first; and log.md, what was added and when. Running it again changes nothing that is there.',
   input: z.strictObject({}),
   output: z.object({ written: z.array(z.string()), kept: z.array(z.string()) }),
   callers: PEOPLE_AND_AGENTS,
@@ -369,7 +446,17 @@ export const brainInit = defineOperation({
   async run(tx) {
     const written: string[] = [];
     const kept: string[] = [];
-    for (const note of starterNotes(tx.config.name, tx.config.people)) {
+    const starters = starterNotes(tx.config.name, tx.config.people);
+    const notes = buildVault({ files: starters, tickets: new Map(), key: tx.config.key });
+    const texts = new Map(starters.map((note) => [note.path, note.content]));
+    starters.push(
+      { path: INDEX_PATH, content: withIndex(undefined, indexBlock(notes, texts), tx.config.name) },
+      {
+        path: LOG_PATH,
+        content: withLogEntry(undefined, tx.today, 'init', 'The brain is started', tx.config.name),
+      },
+    );
+    for (const note of starters) {
       if ((await tx.storage.read(note.path)) !== null) {
         kept.push(note.path);
         continue;
@@ -379,6 +466,68 @@ export const brainInit = defineOperation({
     }
     if (written.length > 0) tx.emit('doc_saved', { data: { path: HOME_PATH, paths: written } });
     return { written, kept };
+  },
+});
+
+export const brainLint = defineOperation({
+  name: 'brain.lint',
+  title: 'Check the second brain',
+  description:
+    'What the brain has lost track of, what is broken first: links to pages not written, an index that lists pages gone or misses new ones, tickets in no epic, decisions no ticket names, labels on three or more tickets with no page, pages nothing links, and documents of the repository nothing links. Run it at the end of a sprint, and fix what it finds.',
+  input: z.strictObject({
+    limit: z.number().int().min(1).max(500).default(100).describe('The most findings to give.'),
+  }),
+  output: z.object({
+    findings: z.array(z.object({ kind: z.enum(LINT_KINDS), path: z.string(), note: z.string() })),
+    /** How many there are of each kind, all of them, however many `findings` gives. */
+    counts: z.record(z.string(), z.number().int()),
+    total: z.number().int(),
+  }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: true,
+  async run(tx, input) {
+    const { notes } = await vaultOf(tx);
+    const index = await tx.storage.read(INDEX_PATH);
+    const all = lintVault({
+      notes,
+      tickets: tx.liveTickets().values(),
+      ...(index === null ? {} : { index: index.content }),
+    });
+    const counts: Record<string, number> = {};
+    for (const finding of all) counts[finding.kind] = (counts[finding.kind] ?? 0) + 1;
+    return { findings: all.slice(0, input.limit), counts, total: all.length };
+  },
+});
+
+export const brainIndex = defineOperation({
+  name: 'brain.index',
+  title: 'Write the index',
+  description:
+    'Writes the catalogue in index.md again from the pages there are now, a line on each, and adds an entry to log.md. Only the part between the `clara:index` markers changes; what anyone wrote around it is kept.',
+  input: z.strictObject({}),
+  output: z.object({ path: z.string(), pages: z.number().int(), changed: z.boolean() }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: false,
+  async run(tx) {
+    const { notes, files } = await vaultOf(tx);
+    const texts = new Map(files.map((file) => [file.path, file.content]));
+    const pages = notes.filter(indexed).length;
+    const current = await tx.storage.read(INDEX_PATH);
+    const text = withIndex(current?.content, indexBlock(notes, texts), tx.config.name);
+    if (current !== null && text === current.content) {
+      return { path: INDEX_PATH, pages, changed: false };
+    }
+    tx.writeFile(INDEX_PATH, text, current?.tag ?? null);
+    const log = await tx.storage.read(LOG_PATH);
+    tx.writeFile(
+      LOG_PATH,
+      withLogEntry(log?.content, tx.today, 'index', `${pages} pages`, tx.config.name),
+      log?.tag ?? null,
+    );
+    tx.emit('doc_saved', { data: { path: INDEX_PATH, paths: [INDEX_PATH, LOG_PATH] } });
+    return { path: INDEX_PATH, pages, changed: true };
   },
 });
 

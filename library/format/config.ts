@@ -116,6 +116,7 @@ export function serializeConfig(config: Config): string {
     notify: config.notify.map((target) => ordered(target, sections.notify)),
     automations: ordered(config.automations, sections.automations),
     routines: config.routines.map((routine) => ordered(routine, sections.routines)),
+    ...(config.brain === undefined ? {} : { brain: ordered(config.brain, sections.brain) }),
   };
   for (const key of Object.keys(config.extra ?? {})) {
     if (!(key in out)) out[key] = config.extra?.[key];

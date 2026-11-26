@@ -51,7 +51,7 @@ export async function serveMcp(options: StdioOptions): Promise<void> {
       storage: diskStorage(place.dir),
       local: diskLocalStore(place.dir),
       // What a hand-in changed is read from the checkout and kept in the log (D-119).
-      repo: gitRepoReader(place.root),
+      repo: gitRepoReader(place.root, place.dir),
       env: systemEnv(),
       cache: createBoardCache(),
       committed: sending.committed,

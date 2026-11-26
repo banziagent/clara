@@ -92,7 +92,7 @@ function mainSkill(packageName: string, note: string): string {
     `The \`clara_*\` tools come from Clara's MCP server. When they are missing, add it for this repository with \`claude mcp add clara -- npx -y ${packageName} mcp --as ${PLUGIN_AGENT}\` ` +
       `and ask the person to restart the session, or ask them to install the plugin, which brings the server, this skill and the \`/clara:\` commands: \`/plugin marketplace add ${PLUGIN_REPOSITORY}\` then \`/plugin install ${PLUGIN_NAME}@${PLUGIN_NAME}\`. Until the tools are there, use the commands, never edit \`.clara\` by hand: \`clara help\` lists them, and each tool has one that does the same.`,
     '',
-    'With no `.clara` folder yet, `clara init` makes the board, `clara brain init` lays down the home note, the status note and a note per person, and `clara serve --open` opens it in the browser.',
+    'With no `.clara` folder yet, `clara init` makes the board, `clara brain init` lays down the home note, the status note, a note per person, the index and the log, and `clara serve --open` opens it in the browser.',
     '',
     '## More',
     '',

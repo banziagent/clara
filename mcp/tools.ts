@@ -21,7 +21,14 @@ import { fail } from '../library/errors.js';
 import { parseCriteria } from '../library/format/body.js';
 import { STATUSES, type Ticket } from '../library/model/types.js';
 import { runAsk } from '../library/ops/asks.js';
-import { brainMap, brainRead, brainSearch, brainWrite } from '../library/ops/brain.js';
+import {
+  brainIndex,
+  brainLint,
+  brainMap,
+  brainRead,
+  brainSearch,
+  brainWrite,
+} from '../library/ops/brain.js';
 import { cutText, ideaGet, ideaOpening, ticketContext } from '../library/ops/context.js';
 import type { Operation } from '../library/ops/define.js';
 import { knowledgePropose } from '../library/ops/knowledge.js';
@@ -499,9 +506,9 @@ const brainInput: JsonSchemaObject = {
   properties: {
     action: {
       type: 'string',
-      enum: ['search', 'read', 'write', 'map'],
+      enum: ['search', 'read', 'write', 'map', 'lint', 'index'],
       description:
-        'search finds notes by words; read gives one note whole, with its links and backlinks; write saves a note whole; map lists every note by folder.',
+        'search finds notes by words; read gives one note whole, with its links and backlinks; write saves a note whole; map lists every note by folder; lint finds what the brain has lost track of; index writes index.md again from the pages there are.',
     },
     query: {
       type: 'string',
@@ -536,8 +543,8 @@ const brain: ToolSpec = {
   name: 'clara_brain',
   title: 'The project’s second brain',
   description:
-    'The notes in .clara: the brief, status, phases, people, conversations, decisions, repositories and every ticket, linked to each other. Search it before you decide something the team may already have decided, read a note whole with what links to it, and write what the next person or chat should know: a conversation note when a chat settles something, a person’s note, the status when work lands. Read a note before you change it and pass back its version.',
-  operations: [brainSearch, brainRead, brainWrite, brainMap],
+    'The project’s wiki: the notes in .clara (the brief, status, phases, people, decisions, conversations, every ticket) and the repository’s own documents under @repo/, read only, linked to each other. Read index.md first, then the pages you need; search before you decide something the team may have decided. When a ticket lands or a chat settles something, write it down: update the page it changes or write a new one, link it with [[its name]], then run index. Run lint at the end of a sprint and fix what it finds. Read a note before you change it and pass back its version.',
+  operations: [brainSearch, brainRead, brainWrite, brainMap, brainLint, brainIndex],
   input: brainInput,
   // Each action builds its operation's input itself, so every field is the tool's own.
   own: ['action', 'query', 'path', 'text', 'version'],
@@ -560,8 +567,14 @@ const brain: ToolSpec = {
       const value = await call(brainRead, { path: rest.path });
       const named = (links: { path: string }[]) =>
         links.length === 0 ? 'none' : links.map((link) => link.path).join(', ');
+      const version =
+        value.version !== undefined
+          ? `version ${value.version}`
+          : value.note.path.startsWith('@')
+            ? 'read only'
+            : 'no page yet: write one without a version';
       return [
-        `${value.note.path} (${value.note.kind}), version ${value.version}.`,
+        `${value.note.path} (${value.note.kind}), ${version}.`,
         `Links to: ${named(value.links)}.`,
         `Linked from: ${named(value.backlinks)}.`,
         fence('note', value.text),
@@ -578,7 +591,11 @@ const brain: ToolSpec = {
     }
     if (action === 'map') {
       const value = await call(brainMap, {});
-      const notes = value.notes.filter((note) => note.kind !== 'ticket');
+      // The board's own records are listed elsewhere; a label's or agent's page not yet written,
+      // and the files notes name, have nothing to read.
+      const notes = value.notes.filter(
+        (note) => note.kind !== 'ticket' && note.kind !== 'code' && note.virtual !== true,
+      );
       const tickets = value.notes.length - notes.length;
       const lines = notes.slice(0, MAP_LIMIT).map((note) => `${note.path}: ${oneLine(note.title)}`);
       const cut =
@@ -595,10 +612,30 @@ const brain: ToolSpec = {
         ].join('\n') + cut
       );
     }
+    if (action === 'lint') {
+      const value = await call(brainLint, { limit: 50 });
+      if (value.total === 0) return 'The brain is in order: nothing to fix.';
+      const lines = value.findings.map(
+        (finding) => `${finding.kind} ${finding.path}: ${oneLine(finding.note)}`,
+      );
+      const more =
+        value.total > value.findings.length
+          ? `\n${value.total - value.findings.length} more; fix these and run lint again.`
+          : '';
+      return `${count(value.total, 'thing')} to fix.\n${fence('findings', lines.join('\n'))}${more}`;
+    }
+    if (action === 'index') {
+      const value = await call(brainIndex, {});
+      return value.changed
+        ? `Wrote .clara/${value.path}: ${count(value.pages, 'page')}, and an entry in log.md.`
+        : `${value.path} already lists all ${count(value.pages, 'page')}. Nothing changed.`;
+    }
     throw fail(
       'INVALID_INPUT',
-      action === undefined ? 'action is required.' : 'action must be search, read, write or map.',
-      'Pass action: "search" with a query, "read" or "write" with a path, or "map".',
+      action === undefined
+        ? 'action is required.'
+        : 'action must be search, read, write, map, lint or index.',
+      'Pass action: "search" with a query, "read" or "write" with a path, "map", "lint" or "index".',
     );
   },
 };

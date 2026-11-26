@@ -99,3 +99,70 @@ export function linkResolver(paths: readonly string[]): (target: string) => stri
     return candidates.find((path) => path.toLowerCase().endsWith(`/${tail}`));
   };
 }
+
+const MARKDOWN_LINK = /!?\[[^\]\n]{0,300}\]\(\s*<?([^()\s<>]{1,400})>?(?:\s+"[^"\n]*")?\s*\)/g;
+
+/**
+ * The places a note's Markdown links lead within the project, such as `[the spec](SPEC.md)`,
+ * in order and once each, code left out. A link to a web address, an e-mail or a heading of the
+ * same note is not a place; a link's own heading and query are dropped.
+ */
+export function markdownLinks(text: string): string[] {
+  const found = new Set<string>();
+  for (const match of withoutCode(text).matchAll(MARKDOWN_LINK)) {
+    let href = match[1] as string;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#') || href.startsWith('//')) {
+      continue;
+    }
+    href = href.replace(/[?#].*$/, '');
+    try {
+      href = decodeURI(href);
+    } catch {
+      // A link whose escapes do not read is kept as it is written.
+    }
+    if (href !== '') found.add(href);
+  }
+  return [...found];
+}
+
+/**
+ * Where a link from a file leads, both paths from the top of the repository: `docs/SPEC.md`
+ * linking `../README.md` leads to `README.md`. Undefined for a link that climbs out of the
+ * repository, or names it whole.
+ */
+export function joinRepoPath(from: string, href: string): string | undefined {
+  const base = href.startsWith('/') ? [] : from.split('/').slice(0, -1);
+  for (const part of href.replace(/\\/g, '/').split('/')) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') {
+      if (base.length === 0) return undefined;
+      base.pop();
+    } else {
+      base.push(part);
+    }
+  }
+  return base.length === 0 ? undefined : base.join('/');
+}
+
+/** A path with a folder and a file name with an extension: `library/model/schemas.ts`. */
+const CODE_PATH =
+  /(?<![\w./@:-])((?:[A-Za-z0-9_][\w.-]{0,100}\/){1,12}[A-Za-z0-9_][\w.-]{0,100}\.[A-Za-z0-9]{1,8})(?![\w/-])/g;
+
+/** The most paths read from one note, so a pasted listing cannot make thousands of nodes. */
+export const CODE_MENTIONS_LIMIT = 200;
+
+/**
+ * The repository paths a text names in passing, such as `library/model/schemas.ts` or
+ * `cli/run.ts:291`, once each, code included: a path is most often written as code. Whether
+ * each is a file of the repository is for the caller to ask.
+ */
+export function codeMentions(text: string): string[] {
+  const found = new Set<string>();
+  for (const match of text.matchAll(CODE_PATH)) {
+    const path = (match[1] as string).replace(/\.+$/, '');
+    if (path.split('/').some((part) => part === '..' || part.startsWith('.'))) continue;
+    found.add(path);
+    if (found.size >= CODE_MENTIONS_LIMIT) break;
+  }
+  return [...found];
+}

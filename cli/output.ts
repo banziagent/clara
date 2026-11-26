@@ -656,7 +656,10 @@ function groupOutput(
       ];
     }
     case 'brain': {
-      const notes = value.notes as { path: string; kind: string; links: string[] }[];
+      // A page the board makes from its tickets, or a file a note names, is not a written note.
+      const notes = (
+        value.notes as { path: string; kind: string; links: string[]; virtual?: true }[]
+      ).filter((note) => note.virtual !== true && note.kind !== 'code');
       const folders = value.folders as { folder: string; holds: string }[];
       const project = value.project as { name: string };
       if (notes.length === 0) {
@@ -700,6 +703,33 @@ function groupOutput(
         ...hint('Open it with `clara serve`, or open .clara as a vault in Obsidian.'),
       ];
     }
+    case 'brain lint': {
+      const findings = value.findings as { kind: string; path: string; note: string }[];
+      const total = value.total as number;
+      if (total === 0) return ['The brain is in order: nothing to fix.'];
+      if (quiet) return findings.map((finding) => `${finding.kind}\t${finding.path}`);
+      return [
+        `${total} ${total === 1 ? 'thing' : 'things'} to fix.`,
+        ...findings.map(
+          (finding) => `${p.bold(finding.path)}  ${p.dim(finding.kind)}  ${finding.note}`,
+        ),
+        ...(total > findings.length
+          ? [p.dim(`${total - findings.length} more; pass --limit to see them.`)]
+          : []),
+      ];
+    }
+    case 'brain index': {
+      if (quiet) return [value.path as string];
+      const pages = value.pages as number;
+      if (value.changed !== true) {
+        return [
+          `.clara/${value.path as string} already lists all ${pages} pages. Nothing changed.`,
+        ];
+      }
+      return [
+        `Wrote .clara/${value.path as string}: ${pages} ${pages === 1 ? 'page' : 'pages'}, and an entry in log.md.`,
+      ];
+    }
     case 'brain search': {
       const hits = value.hits as { path: string; title: string; snippet: string }[];
       if (hits.length === 0) return ['No note matches.'];
@@ -712,8 +742,13 @@ function groupOutput(
       const note = value.note as { path: string };
       const named = (links: { path: string }[]) =>
         links.map((link) => link.path).join(', ') || 'none';
+      const where = note.path.startsWith('@')
+        ? `${note.path}  read only`
+        : value.version === undefined
+          ? `.clara/${note.path}  no page yet`
+          : `.clara/${note.path}  version ${value.version as string}`;
       return [
-        p.dim(`.clara/${note.path}  version ${value.version as string}`),
+        p.dim(where),
         p.dim(`Links to: ${named(value.links as { path: string }[])}`),
         p.dim(`Linked from: ${named(value.backlinks as { path: string }[])}`),
         '',

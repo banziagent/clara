@@ -100,9 +100,11 @@ const PLANNING = [
   'The review is the pull request: once `clara serve` or `clara sync` sees it merged on GitHub, the ticket is approved, unless the person turned `review.merged_pr_approves` off.',
 ];
 
-/** The second brain (D-165): what each folder holds, and who writes what. */
+/** The second brain (D-165), kept as a wiki (D-170): what each folder holds, and who writes what. */
 const BRAIN = [
-  'Every Markdown file in `.clara` is a note, and notes link with `[[wikilinks]]`, as Obsidian writes them, or by naming a ticket id such as GEN-12. `clara_brain` searches, reads, writes and maps them.',
+  'Every Markdown file in `.clara` is a note, and notes link with `[[wikilinks]]`, as Obsidian writes them, with Markdown links, or by naming a ticket id such as GEN-12. `clara_brain` searches, reads, writes and maps them.',
+  'The brain is a wiki over the project. The repository’s own documents (`README.md`, `CHANGELOG.md` and `docs/**/*.md` unless `brain.sources` says otherwise) are its sources, under `@repo/`, read and never written; a file of code a note names, such as `library/model/schemas.ts`, is a note under `@code/`. Each person, agent and label on the board has a page under `people/`, `agents/` and `tags/` before anyone writes one.',
+  'Read `index.md` first: it lists every page with a line on each. When a chat settles something or a ticket is done, write or update the page it touches, link the tickets, people and documents it is about, then run `clara_brain` with `index`, which rewrites the index and adds a line to `log.md`. At the end of a sprint, run `lint` and fix what it finds: pages nothing links, links to nothing, tickets in no epic, labels with no page.',
   'Folders say what a note is: `phases/` for the stages of the work, `people/` a note per person, `conversations/` what a chat settled and why, `docs/decisions/` choices to keep to, `playbooks/` how to do something here, `repos/` a note per repository, `daily/` a day’s note, `docs/` and `notes/` for the rest.',
   'Search before you decide something the team may have decided already. When a chat settles something, write a short conversation note that links the tickets and people it was about, and update `docs/status.md` when work lands.',
   'Read a note before you change it, and pass back the version you read, so nobody loses a change they did not see.',

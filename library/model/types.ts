@@ -338,7 +338,18 @@ export interface Config {
   notify: NotifyTarget[];
   automations: Automations;
   routines: Routine[];
+  /** What the brain reads besides the board (D-170). Absent means the defaults. */
+  brain?: BrainConfig;
   extra?: Extra;
+}
+
+/** `config.brain`. */
+export interface BrainConfig {
+  /**
+   * The repository's own documents the brain reads, as patterns from the top of the repository.
+   * Absent means `README.md`, `CHANGELOG.md` and `docs/**\/*.md`; an empty list reads none.
+   */
+  sources?: string[];
 }
 
 /** A saved filter: `.clara/views/<name>.json`. */
