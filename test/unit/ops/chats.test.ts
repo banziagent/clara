@@ -83,6 +83,24 @@ describe('session.begin', () => {
     }
     expect(await chatStore(board.local).get(FIRST)).toBeUndefined();
   });
+
+  it("records another agent's chat with that agent's own model, and checks its effort (D-169)", async () => {
+    const board = testBoard();
+    const id = await board.create('Cache the board');
+    const extra = { agent: 'codex', model: 'gpt-5-codex', effort: 'xhigh' };
+    const { events } = await board.run(sessionBegin, AGENT, begin(FIRST, id, extra));
+    expect(events[0]?.data).toMatchObject(extra);
+    expect(await chatStore(board.local).get(FIRST)).toMatchObject(extra);
+    for (const bad of [
+      { agent: 'codex', effort: 'max' },
+      { agent: 'gemini', effort: 'low' },
+      { agent: 'codex', model: 'gpt 5' },
+      { agent: 'opencode' },
+    ]) {
+      const error = await board.refuse(sessionBegin, AGENT, begin(SECOND, id, bad));
+      expect(error.code, JSON.stringify(bad)).toBe('INVALID_INPUT');
+    }
+  });
 });
 
 describe('session.end', () => {

@@ -18,7 +18,13 @@ import { getSection, HANDOFF_TITLE, parseCriteria } from '../library/format/body
 import { ARCHIVE_DIR, TICKETS_DIR } from '../library/format/paths.js';
 import { ATTACHMENT_LIMIT } from '../library/model/attachments.js';
 import { assertKey, tryParseActor } from '../library/model/ids.js';
-import type { Config, Release, Ticket, View } from '../library/model/types.js';
+import {
+  CHAT_AGENTS,
+  type Config,
+  type Release,
+  type Ticket,
+  type View,
+} from '../library/model/types.js';
 import {
   ensureWorkspace,
   LINK_FILE,
@@ -984,15 +990,15 @@ const mcp: Custom = async (context) => {
 };
 
 const start: Custom = async (context, input) => {
-  // At a terminal the ticket becomes a Claude Code chat (D-158); anywhere else, or when asked,
-  // an agent runs it to the end without one.
+  // At a terminal the ticket becomes a chat, on Claude Code or another agent that has one
+  // (D-158, D-169); anywhere else, or when asked, an agent runs it to the end without one.
   const agent = input.agent;
   const chat =
     input.dry_run === true ||
     (input.headless !== true &&
       !context.globals.json &&
       context.io.ask !== undefined &&
-      (agent === undefined || agent === 'claude'));
+      (agent === undefined || (CHAT_AGENTS as readonly unknown[]).includes(agent)));
   if (chat) {
     const { runChat } = await import('./chat.js');
     return runChat(context, input);

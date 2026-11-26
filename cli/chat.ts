@@ -1,12 +1,14 @@
 /**
- * `clara start <id>` at a terminal: Claude Code opens in this terminal on one ticket, in the
- * ticket's worktree, with what the board has on it, and the person works with it there (D-158).
+ * `clara start <id>` at a terminal: Claude Code, or another agent named with --agent (D-169),
+ * opens in this terminal on one ticket, in the ticket's worktree, with what the board has on
+ * it, and the person works with it there (D-158).
  * Clara records the chat (`.clara/.local/sessions/`), says every minute that it still runs,
  * and records when it closes; Claude Code's hooks and Clara's MCP server say what it is doing.
+ * cli/chat-agents.ts says what the other agents are started with, and what they lack.
  *
  * Nothing from the ticket's text reaches a command line: the ticket goes into the first prompt
- * fenced as information, and the command is made of the ticket's id, a model and an effort
- * that are checked against fixed patterns, and paths Clara made.
+ * fenced as information, and the command is made of the ticket's id, an agent, a model and an
+ * effort that are checked against fixed lists and patterns, and paths Clara made.
  */
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -25,26 +27,32 @@ import { agreementMarkdown } from '../library/context/agreement.js';
 import { contextMarkdown } from '../library/context/render.js';
 import { isoSeconds } from '../library/env.js';
 import { fail, isClaraError } from '../library/errors.js';
+import { commitFolders } from '../library/git/repo.js';
 import type { ListedChat } from '../library/model/session.js';
-import { EFFORTS, type Effort, type Ticket } from '../library/model/types.js';
-import { MODEL } from '../library/model/values.js';
+import {
+  CHAT_AGENT_NAMES,
+  CHAT_AGENTS,
+  type ChatAgent,
+  EFFORTS,
+  type Effort,
+  type Ticket,
+} from '../library/model/types.js';
+import { AGENT_MODEL, MODEL } from '../library/model/values.js';
 import { claraHome } from '../library/node/home.js';
-import { sessionBegin, sessionEnd, sessionList } from '../library/ops/chats.js';
+import { checkChatChoice, sessionBegin, sessionEnd, sessionList } from '../library/ops/chats.js';
 import { type ContextPack, ticketContext } from '../library/ops/context.js';
 import { execute } from '../library/ops/engine.js';
 import { loadBoard } from '../library/ops/load.js';
 import { ticketGet } from '../library/ops/tickets.js';
 import { ticketClaim } from '../library/ops/workflow.js';
+import { CHAT_PROGRAMS, CHAT_TOOLS, type ChatTools, otherChatArgs } from './chat-agents.js';
 import { boardCommands, ensureTrusted, everything } from './gates.js';
 import { refuseRunStartingRuns } from './nested.js';
 import { checkLines, span } from './print.js';
 import type { Context } from './run.js';
 
-/** Who a chat `clara start` opens acts as on the board. */
+/** Who a chat `clara start` opens on Claude Code acts as on the board. */
 export const CHAT_ACTOR = 'agent:claude';
-
-/** The program Claude Code runs as. */
-const CLAUDE = 'claude';
 
 /** How much of the board's context the first prompt carries, in characters. */
 const CONTEXT_BUDGET = 40_000;
@@ -87,19 +95,36 @@ export function shellWord(word: string): string {
   return /^[A-Za-z0-9_./:@%+=,-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
 }
 
-function checkModel(model: unknown): string | undefined {
-  if (model === undefined) return undefined;
-  if (typeof model !== 'string' || !MODEL.test(model)) {
+/** The agent asked for with --agent, which must be one a chat opens on. */
+function checkAgent(agent: unknown): ChatAgent {
+  if (agent === undefined) return 'claude';
+  if (typeof agent !== 'string' || !(CHAT_AGENTS as readonly string[]).includes(agent)) {
     throw fail(
       'INVALID_INPUT',
-      `--model must be haiku, sonnet, opus, fable or a model id that starts with claude-, not "${String(model).slice(0, 60)}".`,
-      'Write --model sonnet.',
+      `A chat opens on ${CHAT_AGENTS.join(', ')}, not "${String(agent).slice(0, 40)}".`,
+      'Name one of them with --agent, or run the agent without a chat with --headless.',
+    );
+  }
+  return agent as ChatAgent;
+}
+
+function checkModel(agent: ChatAgent, model: unknown): string | undefined {
+  if (model === undefined) return undefined;
+  if (typeof model !== 'string' || !(agent === 'claude' ? MODEL : AGENT_MODEL).test(model)) {
+    throw fail(
+      'INVALID_INPUT',
+      agent === 'claude'
+        ? `--model must be haiku, sonnet, opus, fable or a model id that starts with claude-, not "${String(model).slice(0, 60)}".`
+        : `--model must be a model name of letters, digits and . _ : / -, not "${String(model).slice(0, 60)}".`,
+      agent === 'claude'
+        ? 'Write --model sonnet.'
+        : `Write the model as ${CHAT_AGENT_NAMES[agent]} names it.`,
     );
   }
   return model;
 }
 
-function checkEffort(effort: unknown): Effort | undefined {
+function checkEffort(agent: ChatAgent, effort: unknown): Effort | undefined {
   if (effort === undefined) return undefined;
   if (typeof effort !== 'string' || !(EFFORTS as readonly string[]).includes(effort)) {
     throw fail(
@@ -108,16 +133,36 @@ function checkEffort(effort: unknown): Effort | undefined {
       'Write --effort high.',
     );
   }
+  checkChatChoice(agent, undefined, effort);
   return effort as Effort;
 }
 
-/** The rules of a chat, which Claude Code adds to its system prompt. */
-export function chatRules(ticket: string, branch: string | undefined, base: string): string {
+/**
+ * The rules of a chat, which Claude Code adds to its system prompt, Codex takes as developer
+ * instructions and the other agents read before the ticket. An agent with Clara's MCP server
+ * is pointed at its tools; one without it, at the `clara` commands that do the same.
+ */
+export function chatRules(
+  ticket: string,
+  branch: string | undefined,
+  base: string,
+  tools: ChatTools = 'mcp',
+): string {
   const where =
     branch === undefined
       ? 'in the main checkout of the repository'
       : `in a git worktree of its own, on the branch \`${branch}\``;
   const on = branch === undefined ? 'the branch you are on' : `\`${branch}\``;
+  const mcp = tools === 'mcp';
+  const create = mcp ? '`clara_create`' : '`clara add "<title>"`';
+  const checkpoint = mcp
+    ? '`clara_checkpoint`'
+    : `\`clara checkpoint ${ticket} "<what is done, what is next>" --done <criteria>\``;
+  const block = mcp ? '`clara_block`' : `\`clara block ${ticket} "<the question>"\``;
+  const complete = mcp
+    ? '`clara_complete`, giving the pull request'
+    : `\`clara complete ${ticket} "<what you did>" --pr <number>\``;
+  const why = mcp ? 'pass their reason as `why`' : 'pass their reason with `--why`';
   return [
     '# Working agreement',
     '',
@@ -127,12 +172,20 @@ export function chatRules(ticket: string, branch: string | undefined, base: stri
     '',
     `Clara opened this chat on ticket ${ticket}, ${where}. A person works with you in it. These rules come first:`,
     '',
-    `1. Work on ${ticket}, in this folder. If the person asks for something that belongs to another ticket, say so and offer to create it with \`clara_create\`.`,
+    `1. Work on ${ticket}, in this folder. If the person asks for something that belongs to another ticket, say so and offer to create it with ${create}.`,
     `2. Commit your work on ${on}, with ${ticket} in every commit message. Do not merge, rebase or switch branches, never force-push, and never push to \`${base}\`.`,
-    '3. Checkpoint with `clara_checkpoint` after each meaningful step, ticking off the criteria you met.',
-    '4. When you need a decision, ask the person here. When they are away and you cannot go on, block the ticket with one clear question through `clara_block`.',
-    `5. When the work is done and the board's checks pass (\`clara verify ${ticket}\`), push the branch, open a pull request with \`gh pr create\`, and hand the ticket in with \`clara_complete\`, giving the pull request. Never merge it, and never mark the ticket done: the person approves it by merging the pull request.`,
-    '6. When the person tells you why something on the board should change, such as a sprint, points or the scope, pass their reason as `why`.',
+    `3. Checkpoint with ${checkpoint} after each meaningful step, ticking off the criteria you met.`,
+    `4. When you need a decision, ask the person here. When they are away and you cannot go on, block the ticket with one clear question through ${block}.`,
+    `5. When the work is done and the board's checks pass (\`clara verify ${ticket}\`), push the branch, open a pull request with \`gh pr create\`, and hand the ticket in with ${complete}. Never merge it, and never mark the ticket done: the person approves it by merging the pull request.`,
+    `6. When the person tells you why something on the board should change, such as a sprint, points or the scope, ${why}.`,
+    ...(mcp
+      ? []
+      : [
+          '',
+          'Run the `clara` commands in this folder as they are: they act on the board as you, and `clara show ' +
+            ticket +
+            '` shows the ticket again.',
+        ]),
   ].join('\n');
 }
 
@@ -201,11 +254,17 @@ export async function runChat(context: Context, input: Record<string, unknown>):
   if (self === undefined) {
     throw fail(
       'AGENT_UNAVAILABLE',
-      'This Clara cannot start its own MCP server for Claude Code.',
+      'This Clara cannot start its own MCP server for the chat.',
       'Run clara start from the clara command itself.',
     );
   }
-  const given = { model: checkModel(input.model), effort: checkEffort(input.effort) };
+  const agent = checkAgent(input.agent);
+  const claude = agent === 'claude';
+  const actor = claude ? CHAT_ACTOR : `agent:${agent}`;
+  const name = CHAT_AGENT_NAMES[agent];
+  const program = CHAT_PROGRAMS[agent];
+  const tools = CHAT_TOOLS[agent];
+  const given = { model: checkModel(agent, input.model), effort: checkEffort(agent, input.effort) };
   const session = context.session();
   const local = session.local;
   if (local === undefined) {
@@ -228,8 +287,9 @@ export async function runChat(context: Context, input: Record<string, unknown>):
       { ticket: ticket.id },
     );
   }
-  const model = given.model ?? ticket.model;
-  const effort = given.effort ?? ticket.effort;
+  // A ticket's model and effort name Claude models: another agent opens on its own default.
+  const model = given.model ?? (claude ? ticket.model : undefined);
+  const effort = given.effort ?? (claude ? ticket.effort : undefined);
 
   // One chat per ticket at a time; a closed one is carried on unless --new says otherwise.
   const { chats } = await call<{ chats: ListedChat[] }>(sessionList, by, {
@@ -245,7 +305,11 @@ export async function runChat(context: Context, input: Record<string, unknown>):
       { ticket: ticket.id, chat: open.id },
     );
   }
-  const last = input.new === true ? undefined : chats.find((chat) => chat.ticket === ticket.id);
+  // Only Claude Code takes the session id Clara gives it, so only its chats are carried on.
+  const last =
+    input.new === true || !claude
+      ? undefined
+      : chats.find((chat) => chat.ticket === ticket.id && chat.agent === undefined);
   const resumes = last?.claude_session !== undefined;
 
   const root = context.place.root;
@@ -261,18 +325,40 @@ export async function runChat(context: Context, input: Record<string, unknown>):
 
   if (input.dry_run === true) {
     const cwd = here ? root : worktreeFolder(home, root, ticket.id);
-    const args = claudeArgs({
-      model,
-      effort,
-      title: `${ticket.id} ${ticket.title}`,
-      session: resumes ? { resume: last?.claude_session as string } : { start: '<new>' },
-      folder: join(home, 'chats', '<chat>'),
-      mcp: !projectHasClara(cwd),
-      prompt: '<the ticket and its context>',
-    });
-    const line = [CLAUDE, ...args].map(shellWord).join(' ');
+    const me = self();
+    const args = claude
+      ? claudeArgs({
+          model,
+          effort,
+          title: `${ticket.id} ${ticket.title}`,
+          session: resumes ? { resume: last?.claude_session as string } : { start: '<new>' },
+          folder: join(home, 'chats', '<chat>'),
+          mcp: !projectHasClara(cwd),
+          prompt: '<the ticket and its context>',
+        })
+      : otherChatArgs({
+          agent: agent as Exclude<ChatAgent, 'claude'>,
+          model,
+          effort,
+          rules: '<the rules of the chat>',
+          prompt: '<the ticket and its context>',
+          mcp: {
+            command: me.command,
+            args: [...me.args, 'mcp'],
+            env: { CLARA_ACTOR: actor, CLARA_TICKET: ticket.id, CLARA_SESSION: '<chat>' },
+          },
+          writable: [],
+        });
+    const line = [program, ...args].map(shellWord).join(' ');
     if (context.globals.json) {
-      context.json({ ticket: ticket.id, cwd, branch: here ? null : branch, command: CLAUDE, args });
+      context.json({
+        ticket: ticket.id,
+        agent,
+        cwd,
+        branch: here ? null : branch,
+        command: program,
+        args,
+      });
     } else {
       context.out([
         `${p.bold(ticket.id)} would open in ${cwd}${here ? '' : `, on ${branch}`}:`,
@@ -334,23 +420,24 @@ export async function runChat(context: Context, input: Record<string, unknown>):
   }
 
   // The chat holds the ticket, as an agent's run does.
-  const holds = ticket.status === 'in_progress' && ticket.assignee === CHAT_ACTOR;
+  const holds = ticket.status === 'in_progress' && ticket.assignee === actor;
   if (
     !holds &&
     (ticket.status === 'todo' || ticket.status === 'backlog' || ticket.status === 'in_progress')
   ) {
-    await call(ticketClaim, CHAT_ACTOR, { id: ticket.id });
+    await call(ticketClaim, actor, { id: ticket.id });
   }
 
   const chat = session.env.ids.event();
   const claudeSession = resumes ? (last?.claude_session as string) : randomUUID();
-  await call(sessionBegin, CHAT_ACTOR, {
+  await call(sessionBegin, actor, {
     chat,
     role: 'ticket',
     id: ticket.id,
+    ...(!claude && { agent }),
     ...(model !== undefined && { model }),
     ...(effort !== undefined && { effort }),
-    claude_session: claudeSession,
+    ...(claude && { claude_session: claudeSession }),
     cwd,
     ...(onBranch !== undefined && { branch: onBranch }),
     host: hostname(),
@@ -365,12 +452,15 @@ export async function runChat(context: Context, input: Record<string, unknown>):
   const me = self();
   const hook = (state: string) =>
     [me.command, ...me.args, 'chat-hook', state].map(shellWord).join(' ');
-  writeFileSync(join(folder, 'rules.md'), `${chatRules(ticket.id, onBranch, base)}\n`);
-  writeFileSync(
-    join(folder, 'settings.json'),
-    `${JSON.stringify(chatSettings(base, hook), null, 2)}\n`,
-  );
-  const mcp = !projectHasClara(cwd);
+  const rules = chatRules(ticket.id, onBranch, base, tools);
+  writeFileSync(join(folder, 'rules.md'), `${rules}\n`);
+  if (claude) {
+    writeFileSync(
+      join(folder, 'settings.json'),
+      `${JSON.stringify(chatSettings(base, hook), null, 2)}\n`,
+    );
+  }
+  const mcp = claude && !projectHasClara(cwd);
   if (mcp) {
     writeFileSync(
       join(folder, 'mcp.json'),
@@ -379,31 +469,37 @@ export async function runChat(context: Context, input: Record<string, unknown>):
   }
   const pack = resumes
     ? undefined
-    : await call<ContextPack>(ticketContext, CHAT_ACTOR, { id: ticket.id, budget: CONTEXT_BUDGET });
-  const args = claudeArgs({
-    model,
-    effort,
-    title: `${ticket.id} ${ticket.title}`,
-    session: resumes ? { resume: claudeSession } : { start: claudeSession },
-    folder,
-    mcp,
-    ...(pack !== undefined && { prompt: chatPrompt(pack, onBranch) }),
-  });
+    : await call<ContextPack>(ticketContext, actor, { id: ticket.id, budget: CONTEXT_BUDGET });
+  const chatEnv = { CLARA_ACTOR: actor, CLARA_TICKET: ticket.id, CLARA_SESSION: chat };
+  const args = claude
+    ? claudeArgs({
+        model,
+        effort,
+        title: `${ticket.id} ${ticket.title}`,
+        session: resumes ? { resume: claudeSession } : { start: claudeSession },
+        folder,
+        mcp,
+        ...(pack !== undefined && { prompt: chatPrompt(pack, onBranch) }),
+      })
+    : otherChatArgs({
+        agent: agent as Exclude<ChatAgent, 'claude'>,
+        model,
+        effort,
+        rules,
+        prompt: chatPrompt(pack as ContextPack, onBranch),
+        mcp: { command: me.command, args: [...me.args, 'mcp'], env: chatEnv },
+        writable: onBranch === undefined ? [] : (commitFolders(cwd, onBranch) ?? []),
+      });
 
   if (!context.globals.json && !context.globals.quiet) {
     context.out([
-      `${p.bold(ticket.id)} opens in Claude Code${model === undefined ? '' : ` on ${model}`}${effort === undefined ? '' : `, ${effort} effort`}${resumes ? ', carrying on its last chat' : ''}.`,
+      `${p.bold(ticket.id)} opens in ${name}${model === undefined ? '' : ` on ${model}`}${effort === undefined ? '' : `, ${effort} effort`}${resumes ? ', carrying on its last chat' : ''}.`,
       p.dim(`  ${cwd}${onBranch === undefined ? '' : `, branch ${onBranch}`}`),
       '',
     ]);
   }
 
-  const env: Record<string, string | undefined> = {
-    ...context.io.env,
-    CLARA_ACTOR: CHAT_ACTOR,
-    CLARA_TICKET: ticket.id,
-    CLARA_SESSION: chat,
-  };
+  const env: Record<string, string | undefined> = { ...context.io.env, ...chatEnv };
   // A person works in this chat: it is not a run Clara started (D-157).
   delete env.CLARA_RUN;
   delete env.CLARA_PLAN_RUN;
@@ -419,18 +515,20 @@ export async function runChat(context: Context, input: Record<string, unknown>):
   const started = Date.now();
   let code: number;
   try {
-    code = await (context.io.chat ?? spawnChat)({ command: CLAUDE, args, cwd, env });
+    code = await (context.io.chat ?? spawnChat)({ command: program, args, cwd, env });
   } catch (error) {
     clearInterval(beat);
-    await call(sessionEnd, CHAT_ACTOR, { chat, exit_code: 127 });
+    await call(sessionEnd, actor, { chat, exit_code: 127 });
     throw fail(
       'AGENT_UNAVAILABLE',
-      `Claude Code could not be started: ${(error as Error).message}`,
-      'Install Claude Code (https://claude.com/claude-code), sign in with `claude`, then run clara start again.',
+      `${name} could not be started: ${(error as Error).message}`,
+      claude
+        ? 'Install Claude Code (https://claude.com/claude-code), sign in with `claude`, then run clara start again.'
+        : `Install ${name} so that \`${program}\` runs in a terminal, sign in, then run clara start again.`,
     );
   }
   clearInterval(beat);
-  await call(sessionEnd, CHAT_ACTOR, { chat, exit_code: code });
+  await call(sessionEnd, actor, { chat, exit_code: code });
 
   const now = (await call<{ ticket: Ticket }>(ticketGet, by, { id: ticket.id })).ticket;
   if (context.globals.json) {
@@ -440,7 +538,11 @@ export async function runChat(context: Context, input: Record<string, unknown>):
     context.out([
       '',
       `The chat on ${p.bold(now.id)} closed after ${open}. ${now.id} is ${now.status.replaceAll('_', ' ')}.`,
-      p.dim(`clara start ${now.id} carries on the same chat.`),
+      p.dim(
+        claude
+          ? `clara start ${now.id} carries on the same chat.`
+          : `clara start ${now.id} --agent ${agent} opens a new chat on it.`,
+      ),
     ]);
   }
   return code === 0 ? 0 : 1;

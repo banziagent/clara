@@ -1,5 +1,5 @@
 /**
- * The Claude Code chats that work on the board (D-158). A chat's record lives on the machine it
+ * The chats with coding agents that work on the board (D-158, D-169). A chat's record lives on the machine it
  * runs on, in `.clara/.local/sessions/`; the board keeps a `chat_started` and a `chat_ended`
  * event for a ticket's chat, so its history and the numbers see it. `clara start` writes them
  * through `session.begin` and `session.end`, which no door offers.
@@ -8,8 +8,10 @@ import { z } from 'zod';
 import { chatIsLive, chatStore } from '../conductor/chats.js';
 import { ULID } from '../env.js';
 import { fail } from '../errors.js';
-import { branchSchema, effortSchema, modelSchema } from '../model/schemas.js';
+import { branchSchema, chatAgentSchema, chatModelSchema, effortSchema } from '../model/schemas.js';
 import { CHAT_ROLES, CLAUDE_SESSION, chatSchema, listedChatSchema } from '../model/session.js';
+import { CHAT_AGENT_NAMES, CHAT_EFFORTS, type ChatAgent } from '../model/types.js';
+import { MODEL } from '../model/values.js';
 import { idIn } from './common.js';
 import { defineOperation } from './define.js';
 import type { Transaction } from './tx.js';
@@ -24,7 +26,7 @@ function chatsHere(tx: Transaction) {
 
 export const sessionList = defineOperation({
   name: 'session.list',
-  title: 'List the Claude Code chats on this machine',
+  title: 'List the chats on this machine',
   description:
     "The chats that work on this board from this machine, newest first: the ones open now first, each with its ticket, model, effort, branch, what it is doing (working, or waiting for the person), when it was last heard from and the last of Clara's tools it called. `clara start` makes a chat for a ticket; a chat that reaches Clara's MCP server any other way, such as the one planning the project, shows as a board chat. Name a ticket for its chats only. Chats are kept in .clara/.local, which is never committed, so each checkout sees its own; a board with no local folder, as in the hosted app, has none.",
   input: z.strictObject({
@@ -70,12 +72,14 @@ export const sessionBegin = defineOperation({
   name: 'session.begin',
   title: 'Record that a chat started',
   description:
-    "Records a Claude Code chat on this machine and, for a ticket's chat, a `chat_started` event on the ticket.",
+    "Records a chat with a coding agent on this machine and, for a ticket's chat, a `chat_started` event on the ticket.",
   input: z.strictObject({
     chat: chatIdIn,
     role: z.enum(CHAT_ROLES),
     id: idIn.optional(),
-    model: modelSchema.optional(),
+    /** The agent the chat runs; Claude Code when not given. */
+    agent: chatAgentSchema.optional(),
+    model: chatModelSchema.optional(),
     effort: effortSchema.optional(),
     claude_session: z.string().regex(CLAUDE_SESSION).optional(),
     cwd: z.string().min(1).max(4096),
@@ -90,6 +94,7 @@ export const sessionBegin = defineOperation({
   doors: [],
   readOnly: false,
   async run(tx, input) {
+    checkChatChoice(input.agent ?? 'claude', input.model, input.effort);
     const store = chatsHere(tx);
     if (store === undefined) {
       throw fail(
@@ -105,6 +110,7 @@ export const sessionBegin = defineOperation({
       role: input.role,
       ...(ticket !== undefined && { ticket: ticket.id }),
       actor: tx.actor,
+      ...(input.agent !== undefined && input.agent !== 'claude' && { agent: input.agent }),
       ...(input.model !== undefined && { model: input.model }),
       ...(input.effort !== undefined && { effort: input.effort }),
       ...(input.claude_session !== undefined && { claude_session: input.claude_session }),
@@ -123,6 +129,7 @@ export const sessionBegin = defineOperation({
         ticket: ticket.id,
         data: {
           chat: chat.id,
+          ...(chat.agent !== undefined && { agent: chat.agent }),
           ...(chat.model !== undefined && { model: chat.model }),
           ...(chat.effort !== undefined && { effort: chat.effort }),
           ...(chat.branch !== undefined && { branch: chat.branch }),
@@ -184,13 +191,46 @@ export const sessionEnd = defineOperation({
 });
 
 /**
- * The command that opens a chat on a ticket, as a person types it. Every word comes from a
- * checked id, model or effort: nothing a ticket's text says reaches it.
+ * Checks a chat's model and effort against what its agent takes (D-169), and refuses what it
+ * does not: Claude Code takes its own aliases and `claude-` ids, another agent any plain model
+ * name, and each agent only the efforts it documents.
  */
-export function startCommand(id: string, model?: string, effort?: string): string {
+export function checkChatChoice(agent: ChatAgent, model?: string, effort?: string): void {
+  const name = CHAT_AGENT_NAMES[agent];
+  if (agent === 'claude' && model !== undefined && !MODEL.test(model)) {
+    throw fail(
+      'INVALID_INPUT',
+      `--model must be haiku, sonnet, opus, fable or a model id that starts with claude-, not "${model.slice(0, 60)}".`,
+      'Write --model sonnet, or name the agent the model belongs to with --agent.',
+    );
+  }
+  if (effort === undefined) return;
+  const takes = CHAT_EFFORTS[agent];
+  if (!takes.includes(effort as never)) {
+    throw fail(
+      'INVALID_INPUT',
+      takes.length === 0
+        ? `${name} takes no effort from Clara, so --effort ${effort} cannot be passed on.`
+        : `${name} takes an effort of ${takes.join(', ')}, not ${effort}.`,
+      takes.length === 0 ? 'Leave --effort out.' : `Write --effort ${takes.at(-1)}.`,
+    );
+  }
+}
+
+/**
+ * The command that opens a chat on a ticket, as a person types it. Every word comes from a
+ * checked id, agent, model or effort: nothing a ticket's text says reaches it.
+ */
+export function startCommand(
+  id: string,
+  model?: string,
+  effort?: string,
+  agent: ChatAgent = 'claude',
+): string {
   return [
     'npx clara start',
     id,
+    ...(agent === 'claude' ? [] : ['--agent', agent]),
     ...(model === undefined ? [] : ['--model', model]),
     ...(effort === undefined ? [] : ['--effort', effort]),
   ].join(' ');
@@ -200,16 +240,22 @@ export const sessionOpen = defineOperation({
   name: 'session.open',
   title: 'Open a chat on a ticket in a terminal',
   description:
-    "Opens a terminal on the machine serving the board and runs `clara start` there for the ticket, with the model and effort given or the ticket's own (D-159). Only `clara serve` on macOS opens one; elsewhere, and on the hosted and static boards, the answer gives the command to run instead. The chat itself runs in that terminal, and is stopped there.",
+    "Opens a terminal on the machine serving the board and runs `clara start` there for the ticket, with the agent given (Claude Code when none is) and the model and effort given, or for Claude Code the ticket's own (D-159, D-169). An effort the agent does not take is refused. Only `clara serve` on macOS opens one; elsewhere, and on the hosted and static boards, the answer gives the command to run instead. The chat itself runs in that terminal, and is stopped there.",
   input: z.strictObject({
     id: idIn,
-    model: modelSchema.optional(),
+    /** The agent to chat with; Claude Code when not given (D-169). */
+    agent: chatAgentSchema.optional(),
+    model: chatModelSchema.optional(),
     effort: effortSchema.optional(),
   }),
   output: z.strictObject({
     id: z.string(),
-    /** The model and effort the chat opens with: the ones asked for, or the ticket's own. */
-    model: modelSchema.optional(),
+    agent: chatAgentSchema,
+    /**
+     * The model and effort the chat opens with: the ones asked for, or for Claude Code the
+     * ticket's own, which name Claude models.
+     */
+    model: chatModelSchema.optional(),
     effort: effortSchema.optional(),
     /** The command a person runs in the project to open the same chat. */
     command: z.string(),
@@ -231,13 +277,17 @@ export const sessionOpen = defineOperation({
         { ticket: ticket.id },
       );
     }
-    const model = input.model ?? ticket.model;
-    const effort = input.effort ?? ticket.effort;
+    const agent = input.agent ?? 'claude';
+    const claude = agent === 'claude';
+    const model = input.model ?? (claude ? ticket.model : undefined);
+    const effort = input.effort ?? (claude ? ticket.effort : undefined);
+    checkChatChoice(agent, model, effort);
     return {
       id: ticket.id,
+      agent,
       ...(model !== undefined && { model }),
       ...(effort !== undefined && { effort }),
-      command: startCommand(ticket.id, model, effort),
+      command: startCommand(ticket.id, model, effort, agent),
       opened: false,
       note: 'This board cannot open a terminal. Run the command in the project instead.',
     };

@@ -1,5 +1,5 @@
 /**
- * A chat: one Claude Code conversation that works on the board (D-158). `clara start` makes
+ * A chat: one conversation with a coding agent that works on the board (D-158, D-169). `clara start` makes
  * one for a ticket, in the ticket's worktree; Clara's MCP server makes one for a chat Clara did
  * not start, such as the one that plans the project. The record lives on the machine the chat
  * runs on, in `.clara/.local/sessions/<id>.json`, and is never committed. The board's log keeps
@@ -13,8 +13,9 @@ import { ULID } from '../env.js';
 import {
   actorSchema,
   branchSchema,
+  chatAgentSchema,
+  chatModelSchema,
   effortSchema,
-  modelSchema,
   ticketIdSchema,
   timestampSchema,
 } from './schemas.js';
@@ -45,7 +46,10 @@ export const chatSchema = z.strictObject({
   ticket: ticketIdSchema.optional(),
   /** Who the chat acts as on the board: `agent:claude`, or the name the client gave. */
   actor: actorSchema,
-  model: modelSchema.optional(),
+  /** The agent the chat runs, when `clara start` opened it; Claude Code when not given. */
+  agent: chatAgentSchema.optional(),
+  /** The model it was started on, in the agent's own words. */
+  model: chatModelSchema.optional(),
   effort: effortSchema.optional(),
   /** Claude Code's session id, when Clara knows it. */
   claude_session: z.string().regex(CLAUDE_SESSION).optional(),

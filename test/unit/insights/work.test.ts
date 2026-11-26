@@ -165,6 +165,44 @@ describe('workReport', () => {
     ]);
   });
 
+  it("names another agent's chats by the agent, with its model when one was chosen (D-169)", async () => {
+    const board = testBoard();
+    board.env.set('2026-11-02T09:00:00Z');
+    const ids = [await board.create('Split a bill'), await board.create('Round to the cent')];
+    for (const [n, model] of [
+      [1, 'gpt-5-codex'],
+      [2, undefined],
+    ] as const) {
+      const id = ids[n - 1] as string;
+      await board.run(sessionBegin, AGENT, {
+        chat: chat(n),
+        role: 'ticket',
+        id,
+        agent: 'codex',
+        ...(model === undefined ? {} : { model }),
+        cwd: '/home/dev/app',
+        host: 'laptop',
+        pid: 4242,
+      });
+      await board.run(ticketClaim, AGENT, { id });
+      await board.run(ticketComplete, AGENT, { id, summary: 'Done.' });
+      await board.run(sessionEnd, AGENT, { chat: chat(n) });
+      await board.run(ticketApprove, PERSON, { id });
+    }
+    const events = await board.events();
+    const value = workReport({
+      histories: ticketHistories(events),
+      events,
+      sprints: [],
+      days: 28,
+      now: new Date('2026-11-03T09:00:00Z'),
+    });
+    expect(value.chats.map((row) => [row.model, row.effort, row.done])).toEqual([
+      ['codex', null, 1],
+      ['codex gpt-5-codex', null, 1],
+    ]);
+  });
+
   it('counts nothing done outside the window, and says so', async () => {
     const { board } = await workedBoard();
     const value = await report(board, 1);

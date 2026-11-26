@@ -112,7 +112,7 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`run.answer`](#runanswer) | Answer a run that asked to use a tool |  |
 | [`run.list`](#runlist) | List the agent runs on this machine | yes |
 | [`run.get`](#runget) | Show what an agent did in a run | yes |
-| [`session.list`](#sessionlist) | List the Claude Code chats on this machine | yes |
+| [`session.list`](#sessionlist) | List the chats on this machine | yes |
 | [`session.open`](#sessionopen) | Open a chat on a ticket in a terminal | yes |
 | [`pr.list`](#prlist) | List the tickets' pull requests | yes |
 | [`ticket.link`](#ticketlink) | Link two tickets |  |
@@ -548,7 +548,7 @@ It takes an empty object, `{}`.
 
 ### session.list
 
-**List the Claude Code chats on this machine.** The chats that work on this board from this machine, newest first: the ones open now first, each with its ticket, model, effort, branch, what it is doing (working, or waiting for the person), when it was last heard from and the last of Clara's tools it called. `clara start` makes a chat for a ticket; a chat that reaches Clara's MCP server any other way, such as the one planning the project, shows as a board chat. Name a ticket for its chats only. Chats are kept in .clara/.local, which is never committed, so each checkout sees its own; a board with no local folder, as in the hosted app, has none.
+**List the chats on this machine.** The chats that work on this board from this machine, newest first: the ones open now first, each with its ticket, model, effort, branch, what it is doing (working, or waiting for the person), when it was last heard from and the last of Clara's tools it called. `clara start` makes a chat for a ticket; a chat that reaches Clara's MCP server any other way, such as the one planning the project, shows as a board chat. Name a ticket for its chats only. Chats are kept in .clara/.local, which is never committed, so each checkout sees its own; a board with no local folder, as in the hosted app, has none.
 
 `POST /api/ops/session.list`. Reads only.
 
@@ -560,13 +560,14 @@ It takes an empty object, `{}`.
 
 ### session.open
 
-**Open a chat on a ticket in a terminal.** Opens a terminal on the machine serving the board and runs `clara start` there for the ticket, with the model and effort given or the ticket's own (D-159). Only `clara serve` on macOS opens one; elsewhere, and on the hosted and static boards, the answer gives the command to run instead. The chat itself runs in that terminal, and is stopped there.
+**Open a chat on a ticket in a terminal.** Opens a terminal on the machine serving the board and runs `clara start` there for the ticket, with the agent given (Claude Code when none is) and the model and effort given, or for Claude Code the ticket's own (D-159, D-169). An effort the agent does not take is refused. Only `clara serve` on macOS opens one; elsewhere, and on the hosted and static boards, the answer gives the command to run instead. The chat itself runs in that terminal, and is stopped there.
 
 `POST /api/ops/session.open`. Reads only. Only a person may call it, as the local server does.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
 | `id` | string, up to 40 characters | yes | The ticket: 12, gen-12 or GEN-12. |
+| `agent` | one of `claude`, `codex`, `gemini`, `cursor`, `copilot`, `antigravity` |  | The agent, by the name of its profile, such as claude. |
 | `model` | string |  | The model the agent was told to use. |
 | `effort` | one of `low`, `medium`, `high`, `xhigh`, `max` |  | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
 

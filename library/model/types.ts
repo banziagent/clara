@@ -22,6 +22,46 @@ export type Effort = (typeof EFFORTS)[number];
 /** The short model names Claude Code's `--model` flag takes. A full `claude-…` id works too. */
 export const MODEL_ALIASES = ['haiku', 'sonnet', 'opus', 'fable'] as const;
 
+/**
+ * The coding agents `clara start` opens a chat with at a terminal (D-169). Claude Code is the
+ * one Clara knows best: its chats are carried on, report when they wait, and have the refused
+ * git commands enforced. The others are told the same rules and reach the board through
+ * Clara's MCP server where they take one for a session, else through the `clara` command.
+ */
+export const CHAT_AGENTS = [
+  'claude',
+  'codex',
+  'gemini',
+  'cursor',
+  'copilot',
+  'antigravity',
+] as const;
+export type ChatAgent = (typeof CHAT_AGENTS)[number];
+
+/** Each chat agent as people know it. */
+export const CHAT_AGENT_NAMES: Record<ChatAgent, string> = {
+  claude: 'Claude Code',
+  codex: 'Codex',
+  gemini: 'Gemini CLI',
+  cursor: 'Cursor',
+  copilot: 'Copilot',
+  antigravity: 'Antigravity',
+};
+
+/**
+ * The efforts each chat agent takes, in Clara's words, as its own documentation gives them:
+ * Codex's `model_reasoning_effort` stops at xhigh, and Gemini CLI, Cursor and Antigravity take
+ * none from Clara.
+ */
+export const CHAT_EFFORTS: Record<ChatAgent, readonly Effort[]> = {
+  claude: EFFORTS,
+  codex: ['low', 'medium', 'high', 'xhigh'],
+  gemini: [],
+  cursor: [],
+  copilot: EFFORTS,
+  antigravity: [],
+};
+
 export const SPRINT_STATUSES = ['planned', 'active', 'closed'] as const;
 export type SprintStatus = (typeof SPRINT_STATUSES)[number];
 

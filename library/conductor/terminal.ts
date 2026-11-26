@@ -4,12 +4,13 @@
  * then, on macOS, has Terminal (or iTerm, when serve runs in iTerm) run `clara start` in the
  * project.
  *
- * What runs is fixed: this machine's own Clara, `start`, and the ticket id, model and effort
- * the operation checked against their patterns. They reach `osascript` as arguments, never as
+ * What runs is fixed: this machine's own Clara, `start`, and the ticket id, agent, model and
+ * effort the operation checked against their lists and patterns. They reach `osascript` as arguments, never as
  * part of the script, and the shell line quotes every word, so nothing a ticket says and
  * nothing the page sends can become a command. Stopping the chat stays in the terminal.
  */
 import { spawn as nodeSpawn } from 'node:child_process';
+import type { ChatAgent } from '../model/types.js';
 import { sessionOpen } from '../ops/chats.js';
 import type { Result, Session } from '../ops/engine.js';
 import { execute } from '../ops/engine.js';
@@ -43,6 +44,7 @@ export interface TerminalOptions {
 
 type Opened = {
   id: string;
+  agent: ChatAgent;
   model?: string;
   effort?: string;
   command: string;
@@ -82,19 +84,24 @@ function spawnAndWait(command: string, args: readonly string[]): Promise<number>
   });
 }
 
-/** The words of `clara start` for a checked ticket, model and effort, in this machine's Clara. */
+/**
+ * The words of `clara start` for a checked ticket, agent, model and effort, in this machine's
+ * Clara.
+ */
 export function startLine(
   self: Program,
   id: string,
   model?: string,
   effort?: string,
   home?: string,
+  agent: ChatAgent = 'claude',
 ): string {
   const words = [
     self.command,
     ...self.args,
     'start',
     id,
+    ...(agent === 'claude' ? [] : ['--agent', agent]),
     ...(model === undefined ? [] : ['--model', model]),
     ...(effort === undefined ? [] : ['--effort', effort]),
   ]
@@ -122,8 +129,8 @@ export function terminalOpener(options: TerminalOptions) {
         },
       };
     }
-    const { id, model, effort } = result.value;
-    const line = startLine(options.self, id, model, effort, options.home);
+    const { id, agent, model, effort } = result.value;
+    const line = startLine(options.self, id, model, effort, options.home, agent);
     const iterm = options.terminal === 'iTerm.app';
     const script = (iterm ? ITERM : TERMINAL).flatMap((part) => ['-e', part]);
     const code = await spawn('osascript', [...script, options.root, line]);

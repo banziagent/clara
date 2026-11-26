@@ -46,6 +46,12 @@ export const BRANCH =
   /^(?!.*\.\.)(?!.*\/\/)(?!.*(?:\/|\.|\.lock)$)[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/u;
 /** A model Claude Code takes: one of its aliases, or a full id such as `claude-sonnet-5-5`. */
 export const MODEL = /^(?:haiku|sonnet|opus|fable|claude-[a-z0-9][a-z0-9.-]{0,63})$/u;
+/**
+ * A model another chat agent takes, such as `gpt-5-codex` or `gemini-2.5-pro`: letters,
+ * digits and `.`, `_`, `:`, `/`, `-`, starting with a letter or digit, so it is never read as
+ * an option. Every model Claude Code takes is one of these too.
+ */
+export const AGENT_MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}$/u;
 export const PULL_REQUEST = /^(?:[1-9][0-9]{0,8}|https:\/\/[^\s<>"'`\\]{1,300})$/u;
 /** One line with no control characters and no space at either end, as `trim` sees space. */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is refused

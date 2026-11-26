@@ -103,6 +103,15 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null;
 }
 
+/**
+ * A chat's model as the report names it: Claude Code's model as it is, and another agent's
+ * after the agent's name, or the agent's name alone on its default model (D-169).
+ */
+function chatModelWord(agent: string | null, model: string | null): string | null {
+  if (agent === null) return model;
+  return model === null ? agent : `${agent} ${model}`;
+}
+
 /** Spreads of hours, to one decimal: work done in chats moves in hours, not days. */
 function hours(durations: readonly number[]): Spread {
   // `spread` reports days; a day's worth of milliseconds for each hour reads it in hours.
@@ -130,7 +139,7 @@ function workByTicket(events: readonly Event[]): Map<string, TicketWork> {
       case 'chat_started':
         of(event.ticket).chats.push({
           time: Date.parse(event.ts),
-          model: text(event.data?.model),
+          model: chatModelWord(text(event.data?.agent), text(event.data?.model)),
           effort: text(event.data?.effort),
         });
         break;

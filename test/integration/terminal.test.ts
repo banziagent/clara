@@ -40,6 +40,7 @@ describe('session.open', () => {
     const plain = await execute(sessionOpen, r.session, BY, { id: 'app-1' });
     expect(plain.value).toEqual({
       id: 'APP-1',
+      agent: 'claude',
       command: 'npx clara start APP-1',
       opened: false,
       note: expect.stringContaining('Run the command in the project'),
@@ -56,6 +57,44 @@ describe('session.open', () => {
       (await execute(sessionOpen, r.session, BY, { id: 'APP-1', model: 'haiku', effort: 'low' }))
         .value.command,
     ).toBe('npx clara start APP-1 --model haiku --effort low');
+  });
+
+  it('opens another agent on its own default model, and refuses an effort it does not take (D-169)', async () => {
+    const r = await landingRepo();
+    await execute(ticketUpdate, r.session, BY, { id: 'APP-1', model: 'sonnet', effort: 'xhigh' });
+    // The ticket's model and effort name Claude models, so Codex does not get them.
+    expect(
+      (await execute(sessionOpen, r.session, BY, { id: 'APP-1', agent: 'codex' })).value,
+    ).toEqual({
+      id: 'APP-1',
+      agent: 'codex',
+      command: 'npx clara start APP-1 --agent codex',
+      opened: false,
+      note: expect.any(String),
+    });
+    expect(
+      (
+        await execute(sessionOpen, r.session, BY, {
+          id: 'APP-1',
+          agent: 'copilot',
+          model: 'gpt-5',
+          effort: 'max',
+        })
+      ).value.command,
+    ).toBe('npx clara start APP-1 --agent copilot --model gpt-5 --effort max');
+    for (const input of [
+      { id: 'APP-1', agent: 'gemini', effort: 'high' },
+      { id: 'APP-1', agent: 'codex', effort: 'max' },
+      { id: 'APP-1', agent: 'codex', model: 'gpt 5' },
+      { id: 'APP-1', agent: 'codex', model: '--yolo' },
+      { id: 'APP-1', agent: 'claude', model: 'gpt-5' },
+      { id: 'APP-1', agent: 'opencode' },
+      { id: 'APP-1', agent: 'codex; rm -rf ~' },
+    ]) {
+      expect(await refusal(execute(sessionOpen, r.session, BY, input)), JSON.stringify(input)).toBe(
+        'INVALID_INPUT',
+      );
+    }
   });
 
   it('is for a person, about a ticket that is not done, with a model and effort it knows', async () => {
@@ -103,7 +142,7 @@ describe('opening a chat in a terminal', () => {
       note: expect.stringContaining('Terminal'),
     });
     expect(fake.calls).toHaveLength(1);
-    const [call] = fake.calls;
+    const call = fake.calls[0];
     expect(call?.command).toBe('osascript');
     const args = call?.args ?? [];
     // The script is fixed: the project and the command come after it, as arguments.
@@ -111,6 +150,15 @@ describe('opening a chat in a terminal', () => {
       r.root,
       '/usr/local/bin/node /opt/clara/dist/cli/main.js start APP-1 --model opus --effort max',
     ]);
+
+    const codex = await open(
+      { session: r.session, actor: BY },
+      { id: 'APP-1', agent: 'codex', effort: 'xhigh' },
+    );
+    expect(codex.value).toMatchObject({ agent: 'codex', opened: true });
+    expect(fake.calls[1]?.args.at(-1)).toBe(
+      '/usr/local/bin/node /opt/clara/dist/cli/main.js start APP-1 --agent codex --effort xhigh',
+    );
     const script = args.slice(0, -2).filter((_, at) => at % 2 === 1);
     expect(
       args

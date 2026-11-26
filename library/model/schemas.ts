@@ -24,6 +24,7 @@ import type {
   View,
 } from './types.js';
 import {
+  CHAT_AGENTS,
   EFFORTS,
   NOTE_STATUSES,
   NOTIFY_FORMATS,
@@ -38,6 +39,7 @@ import {
   TICKET_TYPES,
 } from './types.js';
 import {
+  AGENT_MODEL,
   BRANCH,
   DATE,
   isTimestamp,
@@ -126,6 +128,13 @@ export const pullRequestSchema = z
 export const modelSchema = z
   .string()
   .regex(MODEL, 'must be haiku, sonnet, opus, fable or a claude- model id');
+
+/** The model of a chat on any agent (D-169): Claude Code's, or another agent's own name. */
+export const chatModelSchema = z
+  .string()
+  .regex(AGENT_MODEL, 'must be a model name of letters, digits and . _ : / -');
+
+export const chatAgentSchema = z.enum(CHAT_AGENTS);
 
 export const effortSchema = z.enum(EFFORTS);
 
