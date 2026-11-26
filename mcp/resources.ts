@@ -96,7 +96,7 @@ const PLANNING = [
   '`clara_plan_propose` the plan: epics, stories a chat can finish in one sitting, sprints in order, and for each story the model and effort it needs (a small model for a clear change, a large one with more effort for design or a hard bug). Nothing reaches the board until the person applies it on the board or tells you yes.',
   'Before you start a ticket a person wrote, refine it with `clara_update` and `refine: true`: a clear title, a description, criteria that can be checked, and the model and effort. What they wrote is kept as the original.',
   'When a person changes a sprint, points or priority, put their reason in `why`. If they gave none and the change matters, ask.',
-  'Each ticket is worked in a chat of its own: the person clicks Start in terminal on the ticket, or runs `clara start <id>`, which opens Claude Code on its branch with that ticket’s context. Point them there instead of working every ticket in this chat.',
+  'Each ticket is worked in a chat of its own: the person clicks Start in terminal on the ticket, or runs `clara start <id>`, which opens Claude Code on its branch with that ticket’s context; `clara start <id> --agent codex` (or `gemini`, `cursor`, `copilot`, `antigravity`) opens it on that agent. Point them there instead of working every ticket in this chat.',
   'The review is the pull request: once `clara serve` or `clara sync` sees it merged on GitHub, the ticket is approved, unless the person turned `review.merged_pr_approves` off.',
 ];
 

@@ -177,8 +177,8 @@ node dist/cli.js demo</code></pre>
         <li class="step">
           <div class="step-text">
             <span class="step-n" aria-hidden="true">2</span>
-            <h3>Start agents</h3>
-            <p><code>clara work</code> hands ready tickets to the agents you named, each in its own git worktree, in waves that respect dependencies and the limits you set. Running agents is experimental: every adapter, Claude Code's included, has so far run only against Clara's scripted stand-in.</p>
+            <h3>Work each ticket in a chat</h3>
+            <p><code>clara start 12 --model sonnet --effort high</code>, or Start in terminal on the ticket's page, opens Claude Code on that ticket in a git worktree of its own, with what the board has on it as the first message. It pushes the branch, opens the pull request and hands the ticket in; merging the pull request approves it. <code>--agent codex</code> opens the chat on Codex instead, and Gemini CLI, Cursor, Copilot and Antigravity work too. <code>clara work</code> still runs ready tickets with nobody typing; those headless runs are experimental and have so far run only against Clara's scripted stand-in.</p>
           </div>
           <figure class="window step-shot">
             <picture>
@@ -306,7 +306,7 @@ test/unit/ops/migrate.test.ts ...</code></pre>
           <ul>
             <li>Reads and writes the board under <code>.clara/</code> in your repository, and its own files in <code>CLARA_HOME</code>. Paths from the board are checked, and links out of the repository are refused.</li>
             <li>Runs your board's checks and setup commands once you have seen them and said yes in a terminal. A changed command asks again.</li>
-            <li>Starts the agent CLIs you installed, each run in its own worktree. Claude Code starts with a guarded permission profile by default.</li>
+            <li>Starts the agent CLIs you installed, each chat or run in its own worktree. Claude Code starts with a guarded permission profile by default, and a Claude Code chat may not merge, force-push or push to your base branch.</li>
             <li>Pushes an approved ticket's branch and opens its pull request with your <code>gh</code>, when you approve it that way.</li>
             <li>Shows the board on 127.0.0.1, with a new key each time it starts.</li>
           </ul>

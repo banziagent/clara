@@ -4,6 +4,53 @@ All notable changes to Clara. The format follows [Keep a Changelog](https://keep
 and versions follow [Semantic Versioning](https://semver.org). Once releases begin, this file
 is written by release-please from the commit history.
 
+## Unreleased
+
+### Added
+
+- `clara start <id>` at a terminal opens a chat on the ticket (D-158): Claude Code, in the
+  ticket's worktree and branch, holding the ticket, with what the board has on it as the first
+  message and the working agreement as its rules. It pushes the branch, opens the pull request
+  and hands the ticket in; it may not merge, force-push or push to the base branch. `--model`
+  and `--effort` choose how it runs, and default to the ones the ticket names. Starting the
+  ticket again carries the chat on; `--new` opens a fresh one; `--headless` keeps the run
+  nobody types in.
+- Chats on Codex, Gemini CLI, Cursor, Copilot and Antigravity with `clara start <id> --agent
+  <name>`, or the agent picker on a ticket's page (D-169). Each gets the same rules and first
+  message, and only the flags its own documentation gives.
+- `clara chats` lists the chats on this machine, and the board shows them: a dot on a ticket's
+  card while a chat is on it, the Agents page, and whether Claude Code is working or waiting
+  for you, from its hooks.
+- A ticket's page opens with its work: the agent, model and effort, Start in terminal (macOS;
+  it opens Terminal or iTerm on `clara start` with checked values only, D-159) and the command
+  to copy.
+- A ticket has a model and an effort, and a plan suggests both for each story.
+- A refined ticket keeps what the person first wrote in an Original section (D-160); `clara
+  edit --refine`, and `refine: true` for a chat. `is:raw` finds tickets nobody refined.
+- An edit, a move and a sprint change record the values before and the reason given (`--why`),
+  and the timeline says what changed from what (D-161).
+- Pull requests: `clara prs`, and `clara serve` and `clara sync` ask `gh` about the pull request
+  of each ticket in progress or in review. A merged pull request approves its ticket
+  (`review.merged_pr_approves`, on by default), and approving a ticket whose pull request is
+  open merges it (D-162). The ticket page shows the pull request as a link with its state.
+- The second brain (D-165): every Markdown file in `.clara` is a note, linked with
+  `[[wikilinks]]` and ticket ids. `clara brain` searches, reads, writes and maps them, a chat
+  has the `clara_brain` tool, and the Brain page draws them as one graph with a file tree and
+  an editor. A ticket may name the repositories its work is in.
+- `clara projects` lists every Clara project on this machine, and `--open` serves them all from
+  one `clara serve` (D-166).
+- `clara retro` and the board's How the work went: rework, time in each status, estimates
+  against time, sprint scope, and chats by model and effort, in hours (D-168).
+- The Clara skill is on skills.sh: `npx skills add sherwinvishesh/Clara` (D-167).
+
+### Changed
+
+- The board's pages are Home, Board, Backlog, Sprint, Agents, Review, Insights, Project,
+  Brain, Activity and Settings (D-164). Runs is now Agents; Idea and Docs are Project; Graph is
+  a way of looking at the Board. Old addresses open their new place.
+- The skill and the MCP instructions plan with the person: the brief first, then a plan with a
+  model and effort for each story, a chat per ticket, and the pull request as the review.
+
 ## 0.2.0 (2026-11-25)
 
 ### Changed

@@ -8,6 +8,19 @@ full guarantees and how each is tested.
 Agent runs cost money on the agent's own account. Try the loop first with `clara demo`, which
 uses a scripted agent and spends nothing.
 
+## Chats and runs
+
+At a terminal, `clara start <id>` opens a chat, not a run: the agent works the ticket with you
+in that terminal, in the ticket's worktree and branch (D-158). Claude Code is the default;
+`--agent codex`, `gemini`, `cursor`, `copilot` or `antigravity` opens the chat on that agent
+instead (D-169). A chat pushes its branch, opens the pull request and hands the ticket in; the
+review is the pull request. Only Claude Code's settings refuse a merge, a force-push or a push
+to the base branch; the other agents are told the same rules and keep their own approval
+prompts. `clara chats` lists the chats on this machine.
+
+Everything below is about runs nobody types in: `clara start <id> --headless`, `clara start`
+with no terminal or with `--json`, and `clara work`.
+
 ## Before the first run
 
 - `clara init` has written a board, with the checks it found (such as `npm test`) and the
@@ -51,8 +64,8 @@ works without a profile. [FORMAT.md](FORMAT.md#agent-profiles) has the fields.
    with the reason.
 
 If the agent asks a question, the ticket is blocked and the run ends. Answer with
-`clara answer <id> ...` and run `clara start <id>` again: agents that can resume carry on the
-same session.
+`clara answer <id> ...` and run `clara start <id> --headless` again: agents that can resume
+carry on the same session.
 
 A run's record, its events and its output, with secrets hidden, are kept in
 `.clara/.local/runs/` on this machine. They never travel with the board.

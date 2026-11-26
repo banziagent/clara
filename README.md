@@ -116,10 +116,14 @@ acceptance criteria, sizes and dependencies. Nothing lands until you apply it.
 
 ![The backlog](docs/screenshots/backlog-1440-light.png)
 
-**2. Start agents.** `clara work` hands ready tickets to the agents you named, each in its own
-git worktree, in waves that respect dependencies and the limits you set. Running agents is
-experimental: every adapter, Claude Code's included, has so far run only against Clara's
-scripted stand-in.
+**2. Work each ticket in a chat.** `clara start 12 --model sonnet --effort high`, or Start in
+terminal on the ticket's page, opens Claude Code on that ticket in a git worktree of its own,
+with what the board has on it as the first message. It pushes the branch, opens the pull
+request and hands the ticket in; merging the pull request approves it. `--agent codex` opens the
+chat on Codex instead, and Gemini CLI, Cursor, Copilot and Antigravity work too. The board shows
+every chat live. `clara work` still runs ready tickets with nobody typing, in waves that respect
+dependencies and your limits; those headless runs are experimental and have so far run only
+against Clara's scripted stand-in.
 
 ![The board](docs/screenshots/board-1440-light.png)
 
@@ -189,8 +193,9 @@ repairs what a merge leaves behind, such as one ticket number used on two branch
   and custom agents run only after a person says yes in a terminal; a changed command asks
   again. An agent cannot grant trust.
 - **Agents run with their own controls.** Clara starts Claude Code with a guarded permission
-  profile by default, in a worktree of its own, and refuses the profile with no limits. Each
-  other agent runs under its own sandbox or policy for that run.
+  profile by default, in a worktree of its own, and refuses the profile with no limits. A
+  Claude Code chat may not merge, force-push or push to your base branch. Each other agent runs
+  under its own sandbox or approval prompts, and is told the same rules.
 - **The web board listens on 127.0.0.1 only**, with a fresh key each start, and shows ticket
   text as text: no scripts, no raw HTML, images only from your board.
 - **It sends nothing unless you set it up.** No telemetry. The network is used only for what

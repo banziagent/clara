@@ -137,12 +137,42 @@ runs until a person on this machine has read the commands and said yes:
 clara trust
 ```
 
-## Let an agent work
+## Work a ticket in a chat
 
-Start one ticket:
+At a terminal, start a ticket to open a chat on it:
 
 ```sh
-clara start 1 --agent claude
+clara start 1 --model sonnet --effort high
+```
+
+Claude Code opens in a git worktree of its own, on a branch named for the ticket, with what the
+board has on the ticket as its first message. You talk to it as in any chat. It saves its
+progress on the board, pushes the branch, opens a pull request and hands the ticket in for
+review. It may not merge, force-push or push to your base branch. Start the ticket again to
+carry the chat on, or add `--new` for a fresh one. The board's Agents page and `clara chats`
+show every chat, and whether Claude Code is working or waiting for you.
+
+On the board, a ticket's page has the same thing as a button: choose the agent, model and
+effort, then Start in terminal (macOS), or copy the command.
+
+Other agents open a chat the same way:
+
+```sh
+clara start 1 --agent codex --effort high
+clara start 1 --agent gemini
+```
+
+Codex, Gemini CLI, Cursor, Copilot and Antigravity are supported. Each gets the same rules and
+first message. Clara cannot carry their chats on, cannot tell when they wait for you, and only
+Claude Code's own settings block a merge or a force-push; the others are told the rules and
+keep their own approval prompts.
+
+## Let an agent work on its own
+
+Start one ticket without a chat:
+
+```sh
+clara start 1 --headless --agent claude
 ```
 
 Or let agents work every ready ticket, several at once:
@@ -165,7 +195,7 @@ start the ticket again:
 
 ```sh
 clara answer 1 Fifteen minutes
-clara start 1
+clara start 1 --headless
 ```
 
 ## Review and approve
