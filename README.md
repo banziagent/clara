@@ -9,7 +9,9 @@
 Project management for software teams that work with coding agents. The board is a folder of
 Markdown files in your repository, so there is no server, no database and no account. People
 use the command line or a web board; agents use the same board over MCP, claim tickets, work
-in their own git worktrees and hand their work in for review.
+in their own git worktrees and hand their work in for review. Around the board sits a second
+brain: a wiki of the project that the agents keep, linked to every ticket, document and file
+of code it names.
 
 [![npm](https://img.shields.io/npm/v/clara-ipm?label=npm&color=18181b&logo=npm&logoColor=white)](https://www.npmjs.com/package/clara-ipm)
 [![CI](https://github.com/sherwinvishesh/clara/actions/workflows/ci.yml/badge.svg)](https://github.com/sherwinvishesh/clara/actions/workflows/ci.yml)
@@ -34,17 +36,20 @@ in their own git worktrees and hand their work in for review.
 </div>
 
 > [!NOTE]
-> Clara is version 0.3.0, on npm as `clara-ipm`. Everything below is built and tested unless
-> it says otherwise; [`docs/STATUS.md`](docs/STATUS.md) lists what exists, what is
-> experimental and what is not built.
+> This repository is Clara 0.3.0. npm has 0.2.0 as `clara-ipm` until 0.3.0 is published, so
+> Home, the second brain and chats on agents other than Claude Code need a build from a clone
+> for now. Everything below is built and tested unless it says otherwise;
+> [`docs/STATUS.md`](docs/STATUS.md) lists what exists, what is experimental and what is not
+> built.
 
 <br>
 
 | | At a glance |
 | ---: | --- |
 | **1** | folder, `.clara/`, holds the whole board: tickets as Markdown, the history as an append-only log, both merged by git |
-| **96** | operations in one registry, behind the command line, the web board, MCP, REST and the TypeScript library alike |
+| **98** | operations in one registry, behind the command line, the web board, MCP, REST and the TypeScript library alike |
 | **19** | MCP tools for agents: find the next ready ticket, claim it, read its context, ask a question, hand it in |
+| **1** | second brain: notes, tickets, sprints, people, labels, your docs and the code they name, as one linked graph |
 | **7** | coding agents set up by one command, plus a custom adapter for anything with a command line |
 | **7** | importers: Jira, Linear, GitHub issues, Trello, Beads, Backlog.md and Vibe Kanban |
 | **0** | servers, databases, accounts or telemetry. The web board listens on 127.0.0.1 only |
@@ -56,6 +61,7 @@ in their own git worktrees and hand their work in for review.
 
 - [Try it in ten seconds](#try-it-in-ten-seconds)
 - [The loop](#the-loop)
+- [A second brain for the project](#a-second-brain-for-the-project)
 - [How it compares](#how-it-compares)
 - [How it works](#how-it-works)
 - [What Clara can and cannot do on your machine](#what-clara-can-and-cannot-do-on-your-machine)
@@ -138,10 +144,45 @@ back, or reject it.
 
 ![A ticket](docs/screenshots/ticket-1440-light.png)
 
-**5. See where you are.** The sprint with its burndown, insights, a forecast, and every change
-in the activity log, which can replay the board as it stood at any moment.
+**5. See where you are.** Home shows the project on one page: the brief, how its work flows,
+what waits for you, the sprint or what is up next, each epic's progress, this week against the
+last, the brain's most linked notes and the latest activity. Behind it are the sprint with its
+burndown, insights with a forecast, and the activity log, which can replay the board as it
+stood at any moment.
 
-![The sprint](docs/screenshots/sprint-1440-light.png)
+![A project's home](docs/screenshots/home-1440-light.png)
+
+## A second brain for the project
+
+A chat forgets everything when it ends; the brain is how the project remembers. Every Markdown
+file in `.clara` is a note, and Clara links them into one graph together with every ticket,
+sprint, person, agent and label on the board, the repository's own documents and each file of
+code a note names. Tickets that touch the same file meet, decisions link to the work they
+settled, and you can see at a glance where the project's knowledge lives and where it is thin.
+
+<picture>
+  <source srcset="docs/screenshots/brain-1440-dark.png" media="(prefers-color-scheme: dark)">
+  <img src="docs/screenshots/brain-1440-light.png" alt="The Brain page on Clara's own board: 398 notes as one graph of tickets, people, tags, the repository's documents and the code they name, with the file tree beside it">
+</picture>
+
+- **It is a wiki the agents keep.** After Andrej Karpathy's LLM wiki: `index.md` lists every
+  page with a line on each and `log.md` records what changed and when. A chat reads the index
+  first. When it settles something, it writes the page, links it with `[[wikilinks]]` and runs
+  `clara brain index`.
+- **Your documents and code are sources, read and never written.** `README.md`, `CHANGELOG.md`
+  and `docs/**/*.md` come in under `@repo/` unless `brain.sources` says otherwise, and code
+  under `@code/`. Paths are checked, and nothing outside the repository is read.
+- **`clara brain lint` keeps it honest.** It finds links to pages not written, pages nothing
+  links to, tickets in no epic, labels with no page, decisions no ticket names, documents
+  nothing links to and an index that is out of date. The skill runs it at the end of a sprint.
+- **It reads like Obsidian.** Notes are sized by their links and named as you zoom; hovering
+  one lights its neighbours. Filters, display options and forces are one click away. Open a
+  note to read it, edit its Markdown with a preview, see what links to it and walk its local
+  graph.
+- **Agents and people share it.** Agents use the `clara_brain` MCP tool to search, read,
+  write, lint and index; people use `clara brain` and the Brain page.
+
+![A note open on the Brain page, with its fields, its text and its local graph](docs/screenshots/brain-note-1440-light.png)
 
 ## How it compares
 
@@ -167,7 +208,7 @@ and neither starts coding agents on your machine.
 ```mermaid
 flowchart LR
   subgraph repo["Your repository"]
-    board[".clara/<br/>tickets, sprints, config,<br/>activity log"]
+    board[".clara/<br/>tickets, sprints, notes,<br/>config, activity log"]
     code["Your code"]
   end
   you["You"] -- "command line" --> lib
@@ -281,8 +322,9 @@ Clara needs no server. When a team wants one shared board in the browser:
 ## Clara's roadmap is a Clara board
 
 Clara was built using its own board, in [`.clara/`](.clara). Its next tickets, sprints and
-history are there. `pages.yml` publishes the landing page in `website/`, these docs as HTML and
-the board under `board/`, once GitHub Pages is turned on for the repository.
+history are there, and [the board itself](https://sherwinvishesh.github.io/clara/board/) is on
+the website, read-only. `pages.yml` publishes the landing page in `website/`, these docs as
+HTML and the board under `board/`.
 
 ## Develop
 
@@ -329,9 +371,8 @@ docs/       the user docs, the references, the decisions and the evidence per mi
 
 `npm run ci` runs every gate in order: Biome, TypeScript, the docs check, the tests with the
 coverage gate, the build, the budgets, the packed tarball's smoke test and the browser
-journeys. In a clean clone at the end of the last milestone that was 4,938 tests across 261
-files, library coverage above 96% of statements, and 75 browser journeys, with axe checking
-every view. CI runs the tests on Linux, macOS and Windows, on Node 22, 24 and 26, and under
+journeys. The latest full run was 5,186 tests across 280 files, with the coverage gate on the
+library, and 82 browser journeys, with axe checking every view. CI runs the tests on Linux, macOS and Windows, on Node 22, 24 and 26, and under
 Bun.
 
 ## FAQ
