@@ -3,13 +3,13 @@
   "owner": {
     "name": "Sherwin Vishesh Jathanna"
   },
-  "description": "The Claude Code plugin for Clara: project management for software teams that work with coding agents. No server. No database. No daemon. A folder in your repo.",
+  "description": "The Claude Code plugin for Clara: project management for software teams that work with coding agents. Guardrails and memory for AI-written code, living in your repo: a board of Markdown files in git, a web board, MCP for agents and a second brain of the project. No server. No database. No account. clara-ipm is Clara Intelligent Project Management.",
   "plugins": [
     {
       "name": "clara",
       "source": "./plugin",
       "description": "Work the Clara board in your repository: the clara_* tools, the working agreement, /clara:plan, /clara:next, /clara:standup and /clara:review, and a note at the start of each session about the ticket you were working on.",
-      "homepage": "https://github.com/sherwinvishesh/clara#readme",
+      "homepage": "https://sherwinvishesh.github.io/clara/",
       "category": "productivity"
     }
   ]

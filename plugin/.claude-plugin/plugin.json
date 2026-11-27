@@ -1,11 +1,11 @@
 {
   "name": "clara",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Work the Clara board in your repository: the clara_* tools, the working agreement, /clara:plan, /clara:next, /clara:standup and /clara:review, and a note at the start of each session about the ticket you were working on.",
   "author": {
     "name": "Sherwin Vishesh Jathanna"
   },
-  "homepage": "https://github.com/sherwinvishesh/clara#readme",
+  "homepage": "https://sherwinvishesh.github.io/clara/",
   "repository": "https://github.com/sherwinvishesh/clara",
   "license": "Apache-2.0",
   "keywords": [

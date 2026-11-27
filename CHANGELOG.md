@@ -4,6 +4,22 @@ All notable changes to Clara. The format follows [Keep a Changelog](https://keep
 and versions follow [Semantic Versioning](https://semver.org). Once releases begin, this file
 is written by release-please from the commit history.
 
+## 0.4.0 (2026-11-26)
+
+### Changed
+
+- `clara init` sends tickets nobody is assigned to the coding agent it finds on the machine,
+  Claude Code first, as one routing rule in `config.json`, so `clara start` and `clara work`
+  have an agent from the first ticket. It says which in its summary.
+- `clara init` in a repository with no `origin` remote sets approval to merge the work into
+  the checkout (`conductor.on_approve: merge`), since there is nowhere to open a pull request.
+  With a remote it opens one, as before. The summary says which.
+- `clara complete`, run on a ticket's branch, hands in that branch as well as the commit, as
+  the MCP tool does, so approving has the branch to merge.
+- The README and the website lead with guardrails and memory for AI-written code beside the
+  second brain, load their pictures and documents from the website so they show on npm, and
+  the package's homepage is the website.
+
 ## 0.3.0 (2026-11-26)
 
 ### Added

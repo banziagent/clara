@@ -1,7 +1,7 @@
 {
   "name": "clara-ipm",
-  "version": "0.3.0",
-  "description": "Project management for software teams that work with coding agents. No server. No database. No daemon. A folder in your repo.",
+  "version": "0.4.0",
+  "description": "Project management for software teams that work with coding agents. Guardrails and memory for AI-written code, living in your repo: a board of Markdown files in git, a web board, MCP for agents and a second brain of the project. No server. No database. No account. clara-ipm is Clara Intelligent Project Management.",
   "keywords": [
     "project-management",
     "kanban",
@@ -19,7 +19,7 @@
   "contributors": [
     "Bharat"
   ],
-  "homepage": "https://github.com/sherwinvishesh/clara#readme",
+  "homepage": "https://sherwinvishesh.github.io/clara/",
   "bugs": {
     "url": "https://github.com/sherwinvishesh/clara/issues"
   },

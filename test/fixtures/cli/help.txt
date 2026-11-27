@@ -1,4 +1,4 @@
-clara 0.3.0
+clara 0.4.0
 Project management for software teams that work with coding agents.
 
 Usage  clara <command> [arguments] [flags]
