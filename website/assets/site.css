@@ -801,6 +801,17 @@ p {
   overflow-wrap: anywhere;
 }
 
+.start-day {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.start-day .code {
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+
 .start p {
   color: var(--text-2);
   font-size: 15.5px;

@@ -108,6 +108,19 @@ npx clara serve          # the web board on 127.0.0.1
 The package is `clara-ipm`, short for Clara Intelligent Project Management; the command it
 installs is `clara`.
 
+Then, day to day (put `npx` in front of each while Clara is installed in the project):
+
+```sh
+clara trust                   # once: lets Clara run the checks it found, such as npm test
+clara serve                   # the board on 127.0.0.1: Home, Sprint, Brain and the rest
+clara start APP-1             # a Claude Code chat on APP-1 in its own worktree
+clara start APP-1 --headless  # or let it run to the end without you
+clara work                    # or start every ready ticket
+clara review                  # what's waiting for you
+clara approve APP-1           # lands it: merges into main, or opens a pull request
+clara request-changes APP-1 "what to fix"
+```
+
 Or leave it to your coding agent. Run `npx clara-ipm setup claude` once (or codex, cursor and
 the others below), then tell it to use Clara. It makes the board, writes down the idea, plans
 the tickets and works them, and `clara serve --open` shows you the board as it moves. Approving
