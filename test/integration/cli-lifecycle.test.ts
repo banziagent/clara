@@ -626,6 +626,20 @@ describe('checks, trust and verify', () => {
     const shown = JSON.parse(await s.ok(['log', '1', '--json']));
     const completed = shown.events.find((event: { kind: string }) => event.kind === 'completed');
     expect(completed.data.commit).toBe(head);
+    // On the base branch there is no branch to land, so none is named.
+    expect(completed.data.branch).toBeUndefined();
+  });
+
+  it('hands in the branch the checkout is on, so approving has it to land', async () => {
+    const s = await boardWithChecks(true);
+    await s.ok(['trust', '--yes']);
+    s.git('switch', '-q', '-c', 'web-1-links');
+    await s.ok(['verify', '1']);
+    await s.ok(['complete', '1', 'Links go out']);
+    const shown = JSON.parse(await s.ok(['log', '1', '--json']));
+    const completed = shown.events.find((event: { kind: string }) => event.kind === 'completed');
+    expect(completed.data.branch).toBe('web-1-links');
+    expect(JSON.parse(await s.ok(['show', '1', '--json'])).ticket.branch).toBe('web-1-links');
   });
 
   it('asks again when a command changes, and forgets on revoke', async () => {

@@ -17,6 +17,7 @@ import { type Env, systemEnv } from '../library/env.js';
 import { type ClaraError, closest, fail, isClaraError, toClaraError } from '../library/errors.js';
 import { gitRepoReader } from '../library/git/reader.js';
 import { describeIssues, type SchemaIssue } from '../library/model/schemas.js';
+import { isBranchName } from '../library/model/values.js';
 import { claraHome } from '../library/node/home.js';
 import { execute, type Result, type Session } from '../library/ops/engine.js';
 import { loadBoard } from '../library/ops/load.js';
@@ -570,11 +571,20 @@ async function runOperation(
   input: Record<string, unknown>,
 ): Promise<number> {
   const op = findOperation(spec.op as string) as AnyOperation;
-  // `clara complete` hands in the commit the checkout is on: the one `clara verify` checked.
-  if (op.name === 'ticket.complete' && input.commit === undefined && context.place.exists) {
-    const { currentCommit } = await import('./gates.js');
-    const commit = currentCommit(context);
-    if (commit !== undefined) input.commit = commit;
+  // `clara complete` hands in the commit the checkout is on, the one `clara verify` checked,
+  // and the branch it is on, so approving has the branch to land. The base branch is not one.
+  if (op.name === 'ticket.complete' && context.place.exists) {
+    const { checkoutOf, currentCommit } = await import('./gates.js');
+    if (input.commit === undefined) {
+      const commit = currentCommit(context);
+      if (commit !== undefined) input.commit = commit;
+    }
+    if (input.branch === undefined) {
+      const { currentBranch } = await import('../library/git/repo.js');
+      const branch = currentBranch(checkoutOf(context));
+      const base = (await loadBoard(context.session().storage)).config.conductor.base_branch;
+      if (branch !== undefined && branch !== base && isBranchName(branch)) input.branch = branch;
+    }
   }
   const result = await context.call<Record<string, unknown>>(op, input);
   if (context.globals.json) {
