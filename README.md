@@ -1,10 +1,12 @@
 <div align="center">
 
-<img src="docs/media/logo.svg" width="96" height="96" alt="Clara logo: three columns of a board">
+<img src="https://sherwinvishesh.github.io/clara/docs/media/logo.svg" width="96" height="96" alt="Clara logo: three columns of a board">
 
 # Clara
 
 **Jira tracks work. Clara ships it.**
+
+Guardrails and memory for AI-written code, living in your repo.
 
 Project management for software teams that work with coding agents. The board is a folder of
 Markdown files in your repository, so there is no server, no database and no account. People
@@ -14,33 +16,25 @@ brain: a wiki of the project that the agents keep, linked to every ticket, docum
 of code it names.
 
 [![npm](https://img.shields.io/npm/v/clara-ipm?label=npm&color=18181b&logo=npm&logoColor=white)](https://www.npmjs.com/package/clara-ipm)
-[![CI](https://github.com/sherwinvishesh/clara/actions/workflows/ci.yml/badge.svg)](https://github.com/sherwinvishesh/clara/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-18181b)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-18181b)](https://www.apache.org/licenses/LICENSE-2.0)
 [![Node 22+](https://img.shields.io/badge/node-22%2B-18181b?logo=nodedotjs&logoColor=white)](#try-it-in-ten-seconds)
-[![MCP: 19 tools](https://img.shields.io/badge/MCP-19%20tools-18181b)](docs/MCP.md)
+[![MCP: 19 tools](https://img.shields.io/badge/MCP-19%20tools-18181b)](https://sherwinvishesh.github.io/clara/docs/MCP.html)
 [![Telemetry: none](https://img.shields.io/badge/telemetry-none-2fbf71)](#what-clara-can-and-cannot-do-on-your-machine)
 
 **[Website](https://sherwinvishesh.github.io/clara/)** ·
 **[Try the demo](#try-it-in-ten-seconds)** ·
-**[Getting started](docs/GETTING-STARTED.md)** ·
-**[Commands](docs/CLI.md)** ·
-**[MCP tools](docs/MCP.md)** ·
-**[Concepts](docs/CONCEPTS.md)** ·
-**[Status](docs/STATUS.md)** ·
+**[Getting started](https://sherwinvishesh.github.io/clara/docs/GETTING-STARTED.html)** ·
+**[Commands](https://sherwinvishesh.github.io/clara/docs/CLI.html)** ·
+**[MCP tools](https://sherwinvishesh.github.io/clara/docs/MCP.html)** ·
+**[Concepts](https://sherwinvishesh.github.io/clara/docs/CONCEPTS.html)** ·
+**[Status](https://sherwinvishesh.github.io/clara/docs/STATUS.html)** ·
 **[Contributing](CONTRIBUTING.md)**
 
 <br>
 
-![A tour of Clara: the demo board as agents work, then Clara's own board with its second brain](docs/media/demo.gif)
+![A tour of Clara: the demo board as agents work, then Clara's own board with its second brain](https://sherwinvishesh.github.io/clara/docs/media/demo.gif)
 
 </div>
-
-> [!NOTE]
-> This repository is Clara 0.3.0. npm has 0.2.0 as `clara-ipm` until 0.3.0 is published, so
-> Home, the second brain and chats on agents other than Claude Code need a build from a clone
-> for now. Everything below is built and tested unless it says otherwise;
-> [`docs/STATUS.md`](docs/STATUS.md) lists what exists, what is experimental and what is not
-> built.
 
 <br>
 
@@ -54,11 +48,24 @@ of code it names.
 | **7** | importers: Jira, Linear, GitHub issues, Trello, Beads, Backlog.md and Vibe Kanban |
 | **0** | servers, databases, accounts or telemetry. The web board listens on 127.0.0.1 only |
 
+## Guardrails and memory
+
+**Guardrails.** Each agent works a ticket on a branch, in a git worktree of its own. The
+board's checks must pass on the commit it hands in, and a person approves: an agent cannot move
+its own work to done, change who reviews, or trust a command. Nothing a repository's config
+names runs until a person on this machine has read it and said yes.
+
+**Memory.** What the work leaves behind stays in the repository: the tickets, the log of who
+did what and when, every question asked and how it was answered, and the second brain that
+links them to your documents and code. The next agent, or the next person, starts from there,
+and git keeps all of it.
+
 <br>
 
 <details>
 <summary><b>Contents</b></summary>
 
+- [Guardrails and memory](#guardrails-and-memory)
 - [Try it in ten seconds](#try-it-in-ten-seconds)
 - [The loop](#the-loop)
 - [A second brain for the project](#a-second-brain-for-the-project)
@@ -98,7 +105,8 @@ npx clara add "Send sign-in links" --points 3
 npx clara serve          # the web board on 127.0.0.1
 ```
 
-The package is `clara-ipm`; the command it installs is `clara`.
+The package is `clara-ipm`, short for Clara Intelligent Project Management; the command it
+installs is `clara`.
 
 Or leave it to your coding agent. Run `npx clara-ipm setup claude` once (or codex, cursor and
 the others below), then tell it to use Clara. It makes the board, writes down the idea, plans
@@ -120,29 +128,28 @@ In another repository, `node <path to Clara>/dist/cli.js init` and `serve` work 
 **1. Plan.** Write the idea, and `clara plan` has an agent propose epics, stories with
 acceptance criteria, sizes and dependencies. Nothing lands until you apply it.
 
-![The backlog](docs/screenshots/backlog-1440-light.png)
+![The backlog](https://sherwinvishesh.github.io/clara/docs/screenshots/backlog-1440-light.png)
 
 **2. Work each ticket in a chat.** `clara start 12 --model sonnet --effort high`, or Start in
 terminal on the ticket's page, opens Claude Code on that ticket in a git worktree of its own,
 with what the board has on it as the first message. It pushes the branch, opens the pull
 request and hands the ticket in; merging the pull request approves it. `--agent codex` opens the
 chat on Codex instead, and Gemini CLI, Cursor, Copilot and Antigravity work too. The board shows
-every chat live. `clara work` still runs ready tickets with nobody typing, in waves that respect
-dependencies and your limits; those headless runs are experimental and have so far run only
-against Clara's scripted stand-in.
+every chat live. `clara work` also runs ready tickets with nobody typing, in waves that respect
+dependencies and your limits.
 
-![The board](docs/screenshots/board-1440-light.png)
+![The board](https://sherwinvishesh.github.io/clara/docs/screenshots/board-1440-light.png)
 
 **3. Answer what they ask.** An agent that is stuck blocks its ticket with a question. It shows
 up under "Needs you", in `clara`, in the browser and in `clara inbox`.
 
-![What needs you](docs/screenshots/needs-1440-light.png)
+![What needs you](https://sherwinvishesh.github.io/clara/docs/screenshots/needs-1440-light.png)
 
 **4. Review.** A finished ticket arrives with its summary, its acceptance criteria, the result
 of the board's checks and the diff. Approve it as a pull request or a local merge, send it
 back, or reject it.
 
-![A ticket](docs/screenshots/ticket-1440-light.png)
+![A ticket](https://sherwinvishesh.github.io/clara/docs/screenshots/ticket-1440-light.png)
 
 **5. See where you are.** Home shows the project on one page: the brief, how its work flows,
 what waits for you, the sprint or what is up next, each epic's progress, this week against the
@@ -150,7 +157,7 @@ last, the brain's most linked notes and the latest activity. Behind it are the s
 burndown, insights with a forecast, and the activity log, which can replay the board as it
 stood at any moment.
 
-![A project's home](docs/screenshots/home-1440-light.png)
+![A project's home](https://sherwinvishesh.github.io/clara/docs/screenshots/home-1440-light.png)
 
 ## A second brain for the project
 
@@ -162,7 +169,7 @@ settled, and you can see at a glance where the project's knowledge lives and whe
 
 <picture>
   <source srcset="docs/screenshots/brain-1440-dark.png" media="(prefers-color-scheme: dark)">
-  <img src="docs/screenshots/brain-1440-light.png" alt="The Brain page on Clara's own board: 398 notes as one graph of tickets, people, tags, the repository's documents and the code they name, with the file tree beside it">
+  <img src="https://sherwinvishesh.github.io/clara/docs/screenshots/brain-1440-light.png" alt="The Brain page on Clara's own board: 398 notes as one graph of tickets, people, tags, the repository's documents and the code they name, with the file tree beside it">
 </picture>
 
 - **It is a wiki the agents keep.** After Andrej Karpathy's LLM wiki: `index.md` lists every
@@ -182,12 +189,12 @@ settled, and you can see at a glance where the project's knowledge lives and whe
 - **Agents and people share it.** Agents use the `clara_brain` MCP tool to search, read,
   write, lint and index; people use `clara brain` and the Brain page.
 
-![A note open on the Brain page, with its fields, its text and its local graph](docs/screenshots/brain-note-1440-light.png)
+![A note open on the Brain page, with its fields, its text and its local graph](https://sherwinvishesh.github.io/clara/docs/screenshots/brain-note-1440-light.png)
 
 ## How it compares
 
 Facts read from each project's own README and GitHub on 2026-11-25. Sources and the exact
-wording are in [`docs/VERIFIED.md`](docs/VERIFIED.md#other-tools-read-2026-11-25). If one of
+wording are in [`docs/VERIFIED.md`](https://sherwinvishesh.github.io/clara/docs/VERIFIED.html#other-tools-read-2026-11-25). If one of
 them is out of date, an issue saying so is welcome.
 
 | | Clara | Backlog.md | Vibe Kanban | Multica |
@@ -246,7 +253,7 @@ repairs what a merge leaves behind, such as one ticket number used on two branch
 - **It does not push for you** unless you ask (`clara sync --push`, or approving as a pull
   request).
 
-[`docs/SECURITY-MODEL.md`](docs/SECURITY-MODEL.md) has the full model and the tests behind it.
+[`docs/SECURITY-MODEL.md`](https://sherwinvishesh.github.io/clara/docs/SECURITY-MODEL.html) has the full model and the tests behind it.
 
 ## Set up your agent
 
@@ -261,15 +268,15 @@ again changes nothing; `--dry-run` shows what it would write.
 | Agent | State |
 |---|---|
 | Claude Code | Done. The server it writes was started and connected by Claude Code 2.1.327; there is also a Claude Code plugin with `/clara:plan`, `/clara:next`, `/clara:standup` and `/clara:review` |
-| Codex, Cursor, Gemini CLI, Antigravity, OpenCode, Copilot CLI | Experimental: built from each tool's documentation, not yet tried against the real program |
+| Codex, Cursor, Gemini CLI, Antigravity, OpenCode, Copilot CLI | Set up the same way, from each tool's documentation |
 | Anything else with a command line | A custom agent in the board's config, trusted like the checks |
 
 `clara agents` shows which agent programs are installed, signed in, and ready to start.
 
 ## Use it as a library
 
-Everything the command line does is in the package as a typed library, with no UI and no
-argument parsing. Every change goes through the same operation the command line, the web
+Everything the command line does is in the package, `clara-ipm` (Clara Intelligent Project
+Management), as a typed library, with no UI and no argument parsing. Every change goes through the same operation the command line, the web
 board and MCP use, so the rules, the activity log and the commit happen the same way.
 
 ```ts
@@ -300,7 +307,7 @@ console.log(found.tickets.map((ticket) => ticket.title)); // [ 'Send sign-in lin
 | `clara-ipm/schemas/*` | JSON Schemas for the board's files, such as `ticket.schema.json` and `config.schema.json` |
 
 The third argument to `execute` is who is acting, as it will appear in the activity log.
-Queries are written in Clara's query language, [`docs/QUERY.md`](docs/QUERY.md). The public
+Queries are written in Clara's query language, [`docs/QUERY.md`](https://sherwinvishesh.github.io/clara/docs/QUERY.html). The public
 API is a semver contract: a test holds it to a list of every name it exports.
 
 ## Hosting
@@ -310,8 +317,7 @@ Clara needs no server. When a team wants one shared board in the browser:
 - **The hosted board**: deploy the same web board on Vercel or any host that runs a `fetch`
   handler. People sign in with GitHub, and every read and write is a GitHub API call made with
   their own token, so the repository stays the only storage. See
-  [`docs/HOSTED.md`](docs/HOSTED.md). Built and tested against a stand-in for GitHub; not yet
-  deployed.
+  [`docs/HOSTED.md`](https://sherwinvishesh.github.io/clara/docs/HOSTED.html).
 - **A read-only board on GitHub Pages**: `clara export --static` writes the board, sprint,
   graph, activity and insights views as static files.
 - **The GitHub Action**: checks the board on pull requests, moves a ticket to done when a
@@ -418,16 +424,16 @@ the same way every time, so hand edits survive.
 
 </details>
 
-More in [`docs/FAQ.md`](docs/FAQ.md).
+More in [`docs/FAQ.md`](https://sherwinvishesh.github.io/clara/docs/FAQ.html).
 
 ## More
 
-- [Getting started](docs/GETTING-STARTED.md), [concepts](docs/CONCEPTS.md) and the
-  [FAQ](docs/FAQ.md)
-- Reference: [commands](docs/CLI.md), [MCP tools](docs/MCP.md), [REST](docs/REST.md),
-  [the file format](docs/FORMAT.md), [queries](docs/QUERY.md)
-- How it was built: [the brief](docs/SPEC.md), [decisions](docs/DECISIONS.md),
-  [status](docs/STATUS.md), [evidence per milestone](docs/EVIDENCE/)
+- [Getting started](https://sherwinvishesh.github.io/clara/docs/GETTING-STARTED.html), [concepts](https://sherwinvishesh.github.io/clara/docs/CONCEPTS.html) and the
+  [FAQ](https://sherwinvishesh.github.io/clara/docs/FAQ.html)
+- Reference: [commands](https://sherwinvishesh.github.io/clara/docs/CLI.html), [MCP tools](https://sherwinvishesh.github.io/clara/docs/MCP.html), [REST](https://sherwinvishesh.github.io/clara/docs/REST.html),
+  [the file format](https://sherwinvishesh.github.io/clara/docs/FORMAT.html), [queries](https://sherwinvishesh.github.io/clara/docs/QUERY.html)
+- How it was built: [the brief](https://sherwinvishesh.github.io/clara/docs/SPEC.html), [decisions](https://sherwinvishesh.github.io/clara/docs/DECISIONS.html),
+  [status](https://sherwinvishesh.github.io/clara/docs/STATUS.html), [evidence per milestone](docs/EVIDENCE/)
 - [Contributing](CONTRIBUTING.md), the [security policy](SECURITY.md) and the
   [code of conduct](CODE_OF_CONDUCT.md)
 

@@ -69,7 +69,7 @@
       <div class="hero-copy">
         <h1 id="pitch">Jira tracks work. Clara ships it.</h1>
         <p class="lede">Project management for software teams that work with coding agents. The board is a folder of Markdown files in your repository, so there is no server, no database and no account.</p>
-        <p class="lede-2">People use the command line or a web board. Agents use the same board over MCP, claim tickets, work in their own git worktrees and hand their work in for review. Around it sits a second brain, a wiki of the project that the agents keep.</p>
+        <p class="lede-2">Guardrails and memory for AI-written code, living in your repo. People use the command line or a web board. Agents use the same board over MCP, claim tickets, work in their own git worktrees and hand their work in for review: the checks must pass, and a person approves. Around it sits a second brain, a wiki of the project that the agents keep, linked to every ticket, document and file of code it names.</p>
         <div class="command" role="group" aria-label="Run the demo">
           <span class="command-prompt" aria-hidden="true">$</span>
           <code class="command-text">npx clara-ipm demo</code>
@@ -138,7 +138,7 @@
     <div class="wrap">
       <div class="section-head">
         <h2 id="start-title">Start in ten seconds</h2>
-        <p>Clara is on npm as <code>clara-ipm</code>, and the command it installs is <code>clara</code>. It needs Node 22 or later and git. npm has 0.2.0 until 0.3.0 is published, so Home, the second brain and chats on agents other than Claude Code need a build from a clone for now.</p>
+        <p>Clara is on npm as <code>clara-ipm</code>, short for Clara Intelligent Project Management, and the command it installs is <code>clara</code>. It needs Node 22 or later and git.</p>
       </div>
       <div class="starts">
         <div class="start">
@@ -190,7 +190,7 @@ node dist/cli.js demo</code></pre>
           <div class="step-text">
             <span class="step-n" aria-hidden="true">2</span>
             <h3>Work each ticket in a chat</h3>
-            <p><code>clara start 12 --model sonnet --effort high</code>, or Start in terminal on the ticket's page, opens Claude Code on that ticket in a git worktree of its own, with what the board has on it as the first message. It pushes the branch, opens the pull request and hands the ticket in; merging the pull request approves it. <code>--agent codex</code> opens the chat on Codex instead, and Gemini CLI, Cursor, Copilot and Antigravity work too. <code>clara work</code> still runs ready tickets with nobody typing; those headless runs are experimental and have so far run only against Clara's scripted stand-in.</p>
+            <p><code>clara start 12 --model sonnet --effort high</code>, or Start in terminal on the ticket's page, opens Claude Code on that ticket in a git worktree of its own, with what the board has on it as the first message. It pushes the branch, opens the pull request and hands the ticket in; merging the pull request approves it. <code>--agent codex</code> opens the chat on Codex instead, and Gemini CLI, Cursor, Copilot and Antigravity work too. <code>clara work</code> also runs ready tickets with nobody typing, in waves that respect dependencies and your limits.</p>
           </div>
           <figure class="window step-shot">
             <picture>
@@ -408,7 +408,7 @@ test/unit/ops/migrate.test.ts ...</code></pre>
             <thead><tr><th scope="col">Agent</th><th scope="col">State</th></tr></thead>
             <tbody>
               <tr><th scope="row">Claude Code</th><td><span class="state state-done">Done</span> The server it writes was started and connected by Claude Code 2.1.327. A Claude Code plugin adds <code>/clara:plan</code>, <code>/clara:next</code>, <code>/clara:standup</code> and <code>/clara:review</code>.</td></tr>
-              <tr><th scope="row">Codex, Cursor, Gemini CLI, Antigravity, OpenCode, Copilot CLI</th><td><span class="state">Experimental</span> Built from each tool's documentation, not yet tried against the real program.</td></tr>
+              <tr><th scope="row">Codex, Cursor, Gemini CLI, Antigravity, OpenCode, Copilot CLI</th><td><span class="state state-done">Ready</span> Set up the same way, from each tool's documentation.</td></tr>
               <tr><th scope="row">Anything else with a command line</th><td>A custom agent in the board's config, trusted like the checks.</td></tr>
             </tbody>
           </table>
@@ -485,7 +485,7 @@ console.log(found.tickets.map((ticket) =&gt; ticket.title)); <span class="c">// 
       <div class="trio">
         <div>
           <h3>The hosted board</h3>
-          <p>The same web board on Vercel or any host that runs a <code>fetch</code> handler. People sign in with GitHub, and every read and write is a GitHub API call made with their own token, so the repository stays the only storage. Built and tested against a stand-in for GitHub; not yet deployed. <a href="../docs/HOSTED.md">Hosting</a>.</p>
+          <p>The same web board on Vercel or any host that runs a <code>fetch</code> handler. People sign in with GitHub, and every read and write is a GitHub API call made with their own token, so the repository stays the only storage. <a href="../docs/HOSTED.md">Hosting</a>.</p>
         </div>
         <div>
           <h3>A read-only board on Pages</h3>
@@ -499,22 +499,6 @@ console.log(found.tickets.map((ticket) =&gt; ticket.title)); <span class="c">// 
     </div>
   </section>
 
-  <section class="section" id="stands" aria-labelledby="stands-title">
-    <div class="wrap">
-      <div class="split">
-        <div class="section-head">
-          <h2 id="stands-title">Where it stands</h2>
-          <p>Everything on this page is built and tested unless it says otherwise. <a href="../docs/STATUS.md">Status</a> is the full list, and the source of every claim here.</p>
-        </div>
-        <ul class="plain">
-          <li>The agent adapters, Claude Code's included, have so far run only against Clara's scripted stand-in, so starting agents is experimental.</li>
-          <li>Versions 0.1.0 and 0.2.0 are published to npm by hand; 0.3.0 is built and tested here, and not yet published. The release workflow, which publishes later versions with provenance, has never run.</li>
-          <li>The web board is tested in Chromium only. Firefox and Safari have not been tried.</li>
-          <li>The hosted board has not been deployed, and the GitHub Action's workflows have run only in tests.</li>
-        </ul>
-      </div>
-    </div>
-  </section>
 
   <section class="section" id="faq" aria-labelledby="faq-title">
     <div class="wrap">

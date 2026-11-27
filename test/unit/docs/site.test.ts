@@ -41,6 +41,9 @@ describe('website/index.html', () => {
       'Project management for software teams that work with coding agents. The board is a folder of Markdown files in your repository, so there is no server, no database and no account.';
     expect(readme.replace(/\n/g, ' ')).toContain(tagline);
     expect(landing).toContain(tagline);
+    const guardrails = 'Guardrails and memory for AI-written code, living in your repo.';
+    expect(readme).toContain(guardrails);
+    expect(landing).toContain(guardrails);
   });
 
   it('runs no script and loads nothing from another site', () => {
@@ -94,6 +97,8 @@ describe('website/index.html', () => {
 
   it('names the package on npm, and shows how to run it from npm and from a clone', () => {
     expect(landing).toContain('on npm as <code>clara-ipm</code>');
+    expect(landing).toContain('Clara Intelligent Project Management');
+    expect(read('README.md').replace(/\n/g, ' ')).toContain('Clara Intelligent Project Management');
     expect(landing).toContain('npx clara-ipm demo');
     expect(landing).toContain('npm install --save-dev clara-ipm');
     expect(landing).toContain('node dist/cli.js demo');
