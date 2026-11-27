@@ -25,6 +25,7 @@ import { serializeTemplate } from '../format/template.js';
 import { activeSprintOf } from '../model/board.js';
 import { defaultConfig } from '../model/defaults.js';
 import {
+  agentNameSchema,
   checkSchema,
   personNameSchema,
   slugSchema,
@@ -32,7 +33,7 @@ import {
   viewSchema,
 } from '../model/schemas.js';
 import type { Config, Status, View } from '../model/types.js';
-import { STATUSES } from '../model/types.js';
+import { ON_APPROVE, STATUSES } from '../model/types.js';
 import { PROTOTYPE_KEYS } from '../model/values.js';
 import { mustParseQuery } from '../query/parser.js';
 import {
@@ -73,6 +74,10 @@ const initInput = z.strictObject({
     ),
   setup: z.array(z.string().trim().min(1).max(2000)).max(20).default([]),
   template: z.enum(PROJECT_TEMPLATE_NAMES).optional(),
+  /** The agent every ticket goes to when nobody is assigned: one routing rule, with no `when`. */
+  agent: agentNameSchema.optional(),
+  /** What approval lands: `merge` for a repository with nowhere to open a pull request. */
+  on_approve: z.enum(ON_APPROVE).optional(),
 });
 
 /**
@@ -130,6 +135,10 @@ export const projectInit = defineOperation({
       ...template?.config,
       checks: input.checks,
       conductor: { ...config.conductor, setup: input.setup },
+      ...(input.agent !== undefined && { routing: [{ agent: input.agent }] }),
+      ...(input.on_approve !== undefined && {
+        conductor: { ...config.conductor, setup: input.setup, on_approve: input.on_approve },
+      }),
     };
   },
   async run(tx, input) {

@@ -25,7 +25,7 @@
         "daily_budget_usd": 20,
         "base_branch": "main",
         "setup": [],
-        "on_approve": "pr"
+        "on_approve": "merge"
       },
       "routing": [],
       "router": {

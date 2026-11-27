@@ -24,6 +24,8 @@ function profile(dir: string, name: string, front: string) {
 describe('clara agents', { timeout: 60_000 }, () => {
   it('says when the board names no agent, and how to name one', async () => {
     const { s, env } = await board();
+    // init sent unassigned tickets to the Claude Code it found; this board names none.
+    await s.ok(['config', 'routing', '[]'], { env });
     const out = await s.ok(['agents'], { env });
     expect(out).toContain('Agent programs');
     expect(out).toMatch(/claude\s+Claude Code \(experimental\)\s+9\.9\.9-fake, signed in/);

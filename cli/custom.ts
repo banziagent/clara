@@ -12,10 +12,12 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
+import { REMOTE } from '../library/conductor/land.js';
 import { fence } from '../library/context/fence.js';
 import { closest, fail, isClaraError } from '../library/errors.js';
 import { getSection, HANDOFF_TITLE, parseCriteria } from '../library/format/body.js';
 import { ARCHIVE_DIR, TICKETS_DIR } from '../library/format/paths.js';
+import { hasRemote } from '../library/git/branch.js';
 import { ATTACHMENT_LIMIT } from '../library/model/attachments.js';
 import { assertKey, tryParseActor } from '../library/model/ids.js';
 import {
@@ -257,6 +259,9 @@ const init: Custom = async (context, input) => {
   let checks = proposeChecks(root);
   let setup = proposeSetup(root);
   const agents = findAgentCommands(context.io.env);
+  // Tickets nobody is assigned go to an agent found here, Claude Code first, so `clara start`
+  // works on the first ticket. It is one routing rule in config.json, changed like any other.
+  const agent = agents.includes('claude') ? 'claude' : agents[0];
   if (interactive && ask !== undefined) {
     if (typeof input.name !== 'string')
       name = ((await ask(`Project name [${name}]: `)) ?? '').trim() || name;
@@ -296,7 +301,17 @@ const init: Custom = async (context, input) => {
     tickets: string[];
   }>(
     op('project.init'),
-    { key, name, people, checks, setup, ...(template !== undefined && { template }) },
+    {
+      key,
+      name,
+      people,
+      checks,
+      setup,
+      ...(template !== undefined && { template }),
+      ...(agent !== undefined && { agent }),
+      // Approval opens a pull request by default; with no origin to push to, it merges here.
+      ...(!hasRemote(root, REMOTE) && { on_approve: 'merge' as const }),
+    },
     { creating: true },
   );
   // A link that was already here named this project; it is kept as its author wrote it.
@@ -359,9 +374,17 @@ const init: Custom = async (context, input) => {
             : p.dim('none. Add them later with clara config conductor.setup \'["npm ci"]\''),
         ],
         [
+          '  Approval',
+          config.conductor.on_approve === 'merge'
+            ? 'merges the work into this checkout, since there is no origin to open a pull request on'
+            : config.conductor.on_approve === 'pr'
+              ? 'opens a pull request on origin'
+              : 'lands nothing',
+        ],
+        [
           '  Agents',
           agents.length > 0
-            ? `${agents.join(', ')} found on this machine`
+            ? `${agents.join(', ')} found on this machine; tickets nobody is assigned go to ${config.routing[0]?.agent ?? agent}`
             : p.dim('none found on this machine'),
         ],
         ['  People', config.people.length > 0 ? config.people.join(', ') : p.dim('none yet')],

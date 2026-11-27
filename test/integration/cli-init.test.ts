@@ -3,7 +3,7 @@
  * it asks at a terminal, and what it writes (SPEC D4: "proposes checks and setup commands from
  * the project's scripts").
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cliSession } from '../helpers/cli.js';
@@ -21,8 +21,18 @@ const config = (dir: string) =>
     key: string;
     name: string;
     checks: { name: string; run: string }[];
-    conductor: { setup: string[] };
+    conductor: { setup: string[]; on_approve: string };
+    routing: { agent: string; when?: string }[];
   };
+
+/** A folder holding a program named `name`, for PATH, so init finds that agent. */
+function agentOnPath(dir: string, name: string): string {
+  const bin = join(dir, 'bin');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, name), '#!/bin/sh\nexit 0\n');
+  chmodSync(join(bin, name), 0o755);
+  return bin;
+}
 
 describe('clara init', () => {
   it('takes the checks and setup it finds with --yes, and says what it took', async () => {
@@ -75,5 +85,41 @@ describe('clara init', () => {
     const json = JSON.parse(await s.ok(['init', '--yes', '--key', 'SHOP', '--json']));
     expect(json.config.conductor.setup).toEqual(['npm ci']);
     expect(await s.ok(['trust'])).toContain('npm ci');
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'sends tickets nobody holds to the agent it finds, Claude Code first, so start works at once',
+    async () => {
+      const s = cliSession({ git: true });
+      const bin = agentOnPath(s.dir, 'codex');
+      agentOnPath(s.dir, 'claude');
+      const out = await s.ok(['init', '--yes', '--key', 'SHOP'], { env: { PATH: bin } });
+      expect(out).toMatch(
+        /Agents\s+claude, codex found on this machine; tickets nobody is assigned go to claude/,
+      );
+      expect(config(s.dir).routing).toEqual([{ agent: 'claude' }]);
+    },
+  );
+
+  it('leaves routing empty when it finds no agent', async () => {
+    const s = cliSession({ git: true });
+    const out = await s.ok(['init', '--yes', '--key', 'SHOP'], { env: { PATH: '' } });
+    expect(out).toMatch(/Agents\s+none found on this machine/);
+    expect(config(s.dir).routing).toEqual([]);
+  });
+
+  it('merges on approval in a repository with no origin, and opens a pull request with one', async () => {
+    const alone = cliSession({ git: true });
+    expect(await alone.ok(['init', '--yes', '--key', 'SHOP'])).toMatch(
+      /Approval\s+merges the work into this checkout, since there is no origin/,
+    );
+    expect(config(alone.dir).conductor.on_approve).toBe('merge');
+
+    const shared = cliSession({ git: true });
+    shared.git('remote', 'add', 'origin', 'https://example.com/shop.git');
+    expect(await shared.ok(['init', '--yes', '--key', 'SHOP'])).toMatch(
+      /Approval\s+opens a pull request on origin/,
+    );
+    expect(config(shared.dir).conductor.on_approve).toBe('pr');
   });
 });

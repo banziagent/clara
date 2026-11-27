@@ -46,6 +46,8 @@ async function board({ trusted = true, mode = 'gates' } = {}): Promise<Board> {
     checks: [{ name: 'test', run: `"${process.execPath}" check.mjs` }],
     'review.mode': mode,
     'conductor.max_parallel': 2,
+    // No origin here, so init chose merge; these runs are about waves, not landing.
+    'conductor.on_approve': 'pr',
   };
   for (const [key, value] of Object.entries(settings)) {
     await s.ok(['config', key, JSON.stringify(value)], { env });

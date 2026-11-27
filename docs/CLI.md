@@ -67,7 +67,7 @@ Set up a board in this repository.
 clara init [flags]
 ```
 
-Creates `.clara/` with the board settings, finds the checks your project already runs, the install its lockfiles pin, which each agent run makes first in its worktree, and the agent CLIs on this machine, and asks what it needs. A Beads or Backlog.md board kept in the repository is offered for import at a terminal and named otherwise; nothing is imported unasked. With --yes, or with no terminal to ask in, it takes the defaults and the flags given. Commit `.clara/` to share the board.
+Creates `.clara/` with the board settings, finds the checks your project already runs, the install its lockfiles pin, which each agent run makes first in its worktree, and the agent CLIs on this machine, and asks what it needs. Tickets nobody is assigned go to an agent it found, Claude Code first, as one routing rule. In a repository with no origin remote, approving merges the work into this checkout instead of opening a pull request. A Beads or Backlog.md board kept in the repository is offered for import at a terminal and named otherwise; nothing is imported unasked. With --yes, or with no terminal to ask in, it takes the defaults and the flags given. Commit `.clara/` to share the board.
 
 | Flag | What it does |
 | --- | --- |

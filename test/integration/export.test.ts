@@ -26,7 +26,8 @@ import { webBuild } from '../helpers/web.js';
 /** A small board with a sprint under way, some of it done and some of it stuck. */
 async function board(options: { git?: boolean } = {}): Promise<CliSession> {
   const s = cliSession(options);
-  await s.ok(['init', '--yes', '--key', 'APP', '--name', 'Ledger']);
+  // No agent CLIs on PATH, so the board kept is the same on every machine.
+  await s.ok(['init', '--yes', '--key', 'APP', '--name', 'Ledger'], { env: { PATH: '' } });
   await s.ok(['sprint', 'create', 'Sign-in week', '--start', '2026-11-16', '--end', '2026-11-27']);
   await s.ok(['add', 'Send sign-in links by email', '--sprint', 'S1', '--points', '3']);
   await s.ok(['add', 'Expire sign-in links', '--sprint', 'S1', '--points', '2', '-l', 'auth']);

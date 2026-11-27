@@ -35,15 +35,18 @@ export async function landingRepo(options: RepoOptions = {}) {
   writeFileSync(join(s.dir, 'README.md'), '# app\n');
   s.git('add', 'README.md');
   s.git('commit', '-q', '-m', 'readme');
-  await s.ok(['init', '--yes', '--key', 'APP']);
-  if (options.onApprove !== undefined) {
-    await s.ok(['config', 'conductor.on_approve', options.onApprove]);
-  }
+  // The remote is there before init, as in a clone, so init keeps approval opening a pull
+  // request. Without one, init would merge instead; a board here asks for what it tests.
   const home = tempDir('clara-land-');
   const remote = join(home, 'remote.git');
   if (options.remote !== false) {
     s.git('init', '-q', '--bare', remote);
     s.git('remote', 'add', 'origin', remote);
+  }
+  await s.ok(['init', '--yes', '--key', 'APP']);
+  const onApprove = options.onApprove ?? (options.remote === false ? 'pr' : undefined);
+  if (onApprove !== undefined) {
+    await s.ok(['config', 'conductor.on_approve', onApprove]);
   }
   const dir = join(s.dir, '.clara');
   const session: Session = {

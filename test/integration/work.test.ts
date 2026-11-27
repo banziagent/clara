@@ -67,6 +67,8 @@ async function board(config: Record<string, unknown> = {}): Promise<Board> {
     checks: [{ name: 'test', run: `"${process.execPath}" check.mjs` }],
     'review.mode': 'gates',
     routing: ROUTING,
+    // No origin here, so init chose merge; a test about merging asks for it.
+    'conductor.on_approve': 'pr',
     ...config,
   };
   for (const [key, value] of Object.entries(settings)) {
