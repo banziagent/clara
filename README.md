@@ -31,7 +31,7 @@ of code it names.
 
 <br>
 
-![Three agents working a board in the browser](docs/media/demo.gif)
+![A tour of Clara: the demo board as agents work, then Clara's own board with its second brain](docs/media/demo.gif)
 
 </div>
 
