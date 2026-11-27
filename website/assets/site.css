@@ -972,6 +972,91 @@ p {
   font-size: 13px;
 }
 
+/* The second brain: a dark band in either theme, since the graph is drawn on the dark. */
+
+.brain-band {
+  --canvas: #0b0b0d;
+  --surface: #161618;
+  --sunken: #1e1e21;
+  --border: #2a2a2e;
+  --border-strong: #3a3a40;
+  --text: #ededef;
+  --text-2: #b4b4bb;
+  --text-3: #8f8f98;
+  --focus: #ededef;
+  --agent-5: #e879f9;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 24px 64px -24px rgb(0 0 0 / 0.8);
+
+  border-top-color: #000;
+  background: var(--canvas);
+  color: var(--text);
+  color-scheme: dark;
+}
+
+.brain-band a {
+  color: var(--text);
+}
+
+.brain-shot {
+  margin-top: 48px;
+}
+
+.brain-shot img {
+  width: 100%;
+  height: auto;
+}
+
+.brain-points {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px;
+  margin-top: 64px;
+}
+
+.brain-points > div {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 2px solid var(--agent-5);
+}
+
+.brain-points p {
+  color: var(--text-2);
+  font-size: 15.5px;
+}
+
+.brain-note {
+  margin-top: 88px;
+  align-items: center;
+}
+
+.brain-note-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.brain-note .code-file {
+  overflow-x: auto;
+}
+
+.brain-note-text > p {
+  color: var(--text-2);
+}
+
+.brain-note .brain-shot {
+  margin-top: 0;
+}
+
+.brain-note .file {
+  margin-top: 8px;
+}
+
+.brain-note-aside {
+  font-size: 15px;
+}
+
 /* On your machine */
 
 .rules {
@@ -1452,6 +1537,10 @@ p {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .brain-points {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .board {
     overflow-x: auto;
   }
@@ -1493,7 +1582,8 @@ p {
 
   .starts,
   .rules,
-  .trio {
+  .trio,
+  .brain-points {
     grid-template-columns: minmax(0, 1fr);
     gap: 40px;
   }

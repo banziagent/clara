@@ -37,6 +37,7 @@
     </a>
     <nav class="top-nav" aria-label="Site">
       <a href="#loop">The loop</a>
+      <a href="#brain">Second brain</a>
       <a href="#how">How it works</a>
       <a href="#machine">On your machine</a>
       <a href="#agents">Agents</a>
@@ -49,6 +50,7 @@
       <summary>Menu</summary>
       <nav class="menu-nav" aria-label="Site, on a small screen">
         <a href="#loop">The loop</a>
+        <a href="#brain">Second brain</a>
         <a href="#how">How it works</a>
         <a href="#machine">On your machine</a>
         <a href="#agents">Agents</a>
@@ -67,7 +69,7 @@
       <div class="hero-copy">
         <h1 id="pitch">Jira tracks work. Clara ships it.</h1>
         <p class="lede">Project management for software teams that work with coding agents. The board is a folder of Markdown files in your repository, so there is no server, no database and no account.</p>
-        <p class="lede-2">People use the command line or a web board. Agents use the same board over MCP, claim tickets, work in their own git worktrees and hand their work in for review.</p>
+        <p class="lede-2">People use the command line or a web board. Agents use the same board over MCP, claim tickets, work in their own git worktrees and hand their work in for review. Around it sits a second brain, a wiki of the project that the agents keep.</p>
         <div class="command" role="group" aria-label="Run the demo">
           <span class="command-prompt" aria-hidden="true">$</span>
           <code class="command-text">npx clara-ipm demo</code>
@@ -136,7 +138,7 @@
     <div class="wrap">
       <div class="section-head">
         <h2 id="start-title">Start in ten seconds</h2>
-        <p>Clara is on npm as <code>clara-ipm</code>, at version 0.3.0. The command it installs is <code>clara</code>. It needs Node 22 or later and git.</p>
+        <p>Clara is on npm as <code>clara-ipm</code>, and the command it installs is <code>clara</code>. It needs Node 22 or later and git. npm has 0.2.0 until 0.3.0 is published, so Home, the second brain and chats on agents other than Claude Code need a build from a clone for now.</p>
       </div>
       <div class="starts">
         <div class="start">
@@ -227,16 +229,70 @@ node dist/cli.js demo</code></pre>
           <div class="step-text">
             <span class="step-n" aria-hidden="true">5</span>
             <h3>See where you are</h3>
-            <p>The sprint with its burndown, insights, a forecast from your own throughput, and every change in the activity log, which can replay the board as it stood at any moment.</p>
+            <p>Home shows the project on one page: the brief, how its work flows, what waits for you, each epic's progress, this week against the last, the brain's most linked notes and the latest activity. Behind it are the sprint with its burndown, insights with a forecast from your own throughput, and the activity log, which can replay the board as it stood at any moment.</p>
           </div>
           <figure class="window step-shot">
             <picture>
-              <source srcset="../docs/screenshots/sprint-1440-dark.png" media="(prefers-color-scheme: dark)">
-              <img src="../docs/screenshots/sprint-1440-light.png" width="1440" height="900" loading="lazy" alt="The sprint view: its goal and dates, what was committed and done, the burndown and burnup charts, and its tickets.">
+              <source srcset="../docs/screenshots/home-1440-dark.png" media="(prefers-color-scheme: dark)">
+              <img src="../docs/screenshots/home-1440-light.png" width="1440" height="900" loading="lazy" alt="A project's home: its brief and the flow of its work, what waits for you, the sprint, each epic's progress, this week against the last, the brain's most linked notes and the latest activity.">
             </picture>
           </figure>
         </li>
       </ol>
+    </div>
+  </section>
+
+  <section class="section brain-band" id="brain" aria-labelledby="brain-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="brain-title">A second brain the agents keep</h2>
+        <p>A chat forgets everything when it ends. The brain is how the project remembers: every note in <code>.clara</code>, linked into one graph with every ticket, sprint, person, agent and label on the board, the repository's own documents and each file of code a note names.</p>
+      </div>
+      <figure class="window brain-shot">
+        <img src="../docs/screenshots/brain-1440-dark.png" width="1440" height="900" loading="lazy" alt="The Brain page on Clara's own board: 398 notes drawn as one graph, hubs such as Status, Security model and Decisions larger than the rest, with the file tree of Code, Repository, people, tags and tickets beside it.">
+      </figure>
+      <p class="caption">Clara's own brain: 398 notes, from its 72 tickets, 30 labels and 27 documents to the 266 files of code they name. Tickets that touch the same file meet, and decisions link to the work they settled.</p>
+      <div class="brain-points">
+        <div>
+          <h3>A wiki the agents keep</h3>
+          <p>After Andrej Karpathy's LLM wiki: <code>index.md</code> lists every page with a line on each, and <code>log.md</code> says what changed and when. A chat reads the index first, and when it settles something it writes the page, links it with <code>[[wikilinks]]</code> and runs <code>clara brain index</code>.</p>
+        </div>
+        <div>
+          <h3>Your documents and code, read and never written</h3>
+          <p><code>README.md</code>, <code>CHANGELOG.md</code> and <code>docs/</code> come in as sources, and each file of code a note names becomes a note of its own. Paths are checked, and nothing outside the repository is read.</p>
+        </div>
+        <div>
+          <h3>Lint, so it does not rot</h3>
+          <p><code>clara brain lint</code> finds links to pages not written, pages nothing links to, tickets in no epic, labels with no page, decisions no ticket names and an index that is out of date. Clara's skill runs it at the end of a sprint.</p>
+        </div>
+        <div>
+          <h3>One brain for agents and people</h3>
+          <p>Agents search, read, write, lint and index it with the <code>clara_brain</code> MCP tool. People use <code>clara brain</code>, and the Brain page, which reads like Obsidian.</p>
+        </div>
+      </div>
+      <div class="split brain-note">
+        <div class="brain-note-text">
+          <h3>Open any note</h3>
+          <p>Notes are sized by their links and named as you zoom, and hovering one lights its neighbours. Filters, display options and forces are one click away. Open a note to read it, edit its Markdown with a preview, see what links to it and walk its local graph.</p>
+          <figure class="file">
+            <figcaption><code>.clara/docs/decisions/card-tokens.md</code>, from the demo's Payments board</figcaption>
+<pre class="code code-file"><code><span class="k">---</span>
+<span class="k">title:</span> Card numbers are tokenised in the browser
+<span class="k">labels:</span> [security]
+<span class="k">tickets:</span> [PAY-3]
+<span class="k">---</span>
+
+The card form posts straight to the vault and our
+API only ever sees a token. Keeping card numbers
+off our servers keeps us out of most of PCI DSS,
+and a leaked log holds nothing to use.</code></pre>
+          </figure>
+          <p class="brain-note-aside">The front matter is links too: this note joins PAY-3 and the security label in the graph, with nothing else written.</p>
+        </div>
+        <figure class="window brain-shot">
+          <img src="../docs/screenshots/brain-note-1440-dark.png" width="1440" height="900" loading="lazy" alt="A ticket's note open on the Brain page: its fields and text on the right, with its local graph of the 14 notes around it, and the main graph dimmed to the notes it links.">
+        </figure>
+      </div>
     </div>
   </section>
 
@@ -452,7 +508,7 @@ console.log(found.tickets.map((ticket) =&gt; ticket.title)); <span class="c">// 
         </div>
         <ul class="plain">
           <li>The agent adapters, Claude Code's included, have so far run only against Clara's scripted stand-in, so starting agents is experimental.</li>
-          <li>Versions 0.1.0, 0.2.0 and 0.3.0 are published to npm by hand. The release workflow, which publishes later versions with provenance, has never run.</li>
+          <li>Versions 0.1.0 and 0.2.0 are published to npm by hand; 0.3.0 is built and tested here, and not yet published. The release workflow, which publishes later versions with provenance, has never run.</li>
           <li>The web board is tested in Chromium only. Firefox and Safari have not been tried.</li>
           <li>The hosted board has not been deployed, and the GitHub Action's workflows have run only in tests.</li>
         </ul>
@@ -524,6 +580,7 @@ console.log(found.tickets.map((ticket) =&gt; ticket.title)); <span class="c">// 
       <h2>Product</h2>
       <a href="#start">Get started</a>
       <a href="#loop">The loop</a>
+      <a href="#brain">Second brain</a>
       <a href="#agents">Agents</a>
       <a href="./board/">Clara's own board</a>
     </nav>
