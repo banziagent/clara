@@ -8213,3 +8213,64 @@ a.home-ticket:hover .home-title {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* A ticket written by hand that nobody refined: a quiet mark beside its description. */
+.panel-raw {
+  margin-left: var(--clara-space-2);
+  padding: 0 var(--clara-space-2);
+  border: 1px solid var(--clara-border);
+  border-radius: var(--clara-radius-sm);
+  color: var(--clara-text-3);
+  font: var(--clara-text-xs);
+  font-weight: 500;
+}
+
+.panel-section-actions {
+  display: flex;
+  gap: var(--clara-space-1);
+}
+
+/* What the person first wrote, folded under the refined text. */
+.panel-original {
+  border-top: 1px solid var(--clara-border);
+  padding-top: var(--clara-space-2);
+}
+
+.panel-original > summary {
+  cursor: pointer;
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+}
+
+.panel-original[open] > summary {
+  margin-bottom: var(--clara-space-2);
+}
+
+/* The fields a ticket leaves empty, folded: one quiet row that names them. */
+.props-more {
+  grid-column: 1 / -1;
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--clara-space-2);
+  min-height: var(--clara-control-sm);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--clara-text-2);
+  font: var(--clara-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.props-more:hover {
+  color: var(--clara-text);
+}
+
+.props-more-names {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--clara-text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

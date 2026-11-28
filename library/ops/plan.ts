@@ -8,7 +8,7 @@
 import { z } from 'zod';
 import { LOG_PATH, withLogEntry } from '../brain/wiki.js';
 import { fail } from '../errors.js';
-import { addCriteria, setPreamble } from '../format/body.js';
+import { addCriteria, isRaw, setPreamble } from '../format/body.js';
 import { slugify } from '../model/ids.js';
 import {
   PLAN_STATUSES,
@@ -817,6 +817,10 @@ export const planApply = defineOperation({
           ...(change.title !== undefined && { title: change.title }),
           ...(change.points !== undefined && { points: change.points }),
           ...(body !== ticket.body && { body }),
+          // Rewording a ticket a person wrote refines it, so what they first wrote is kept in
+          // its "Original" section (D-160), as `clara refine` promises.
+          ...(isRaw(ticket) &&
+            (change.title !== undefined || change.description !== undefined) && { refine: true }),
         }),
       );
       changed.push(ticket.id);

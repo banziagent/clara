@@ -195,10 +195,11 @@ export type PlanRunOutcome = (typeof PLAN_RUN_OUTCOMES)[number];
 
 /**
  * What a plan run is for: a plan from the idea (`clara plan`), a ticket split into smaller ones
- * (`clara split`), sizes for tickets (`clara estimate`), each proposed as a plan, or an answer
+ * (`clara split`), sizes for tickets (`clara estimate`), rewritten descriptions and acceptance
+ * criteria for tickets written by hand (`clara refine`), each proposed as a plan, or an answer
  * to a question about the project (`clara ask`), which proposes nothing.
  */
-export const PLAN_RUN_PURPOSES = ['plan', 'split', 'estimate', 'ask'] as const;
+export const PLAN_RUN_PURPOSES = ['plan', 'split', 'estimate', 'refine', 'ask'] as const;
 export type PlanRunPurpose = (typeof PLAN_RUN_PURPOSES)[number];
 
 /**

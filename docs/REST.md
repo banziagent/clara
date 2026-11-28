@@ -563,7 +563,7 @@ It takes an empty object, `{}`.
 
 ### session.open
 
-**Open a chat on a ticket in a terminal.** Opens a terminal on the machine serving the board and runs `clara start` there for the ticket, with the agent given (Claude Code when none is) and the model and effort given, or for Claude Code the ticket's own (D-159, D-169). An effort the agent does not take is refused. Only `clara serve` on macOS opens one; elsewhere, and on the hosted and static boards, the answer gives the command to run instead. The chat itself runs in that terminal, and is stopped there.
+**Open a chat on a ticket in a terminal.** Opens a terminal on the machine serving the board and runs `clara start` there for the ticket, with the agent given (Claude Code when none is) and the model and effort given, or for Claude Code the ticket's own (D-159, D-169). An effort the agent does not take is refused. With `refine`, it runs `clara refine` for the ticket instead, whose rewrite comes back as a plan to review. `clara serve` opens one on macOS, Linux and Windows (D-172); on the hosted and static boards the answer gives the command to run instead. The chat itself runs in that terminal, and is stopped there.
 
 `POST /api/ops/session.open`. Reads only. Only a person may call it, as the local server does.
 
@@ -573,6 +573,7 @@ It takes an empty object, `{}`.
 | `agent` | one of `claude`, `codex`, `gemini`, `cursor`, `copilot`, `antigravity` |  | The agent, by the name of its profile, such as claude. |
 | `model` | string |  | The model the agent was told to use. |
 | `effort` | one of `low`, `medium`, `high`, `xhigh`, `max` |  | How hard Claude thinks on it: low, medium, high, xhigh or max. `clara start` uses it. |
+| `refine` | true or false |  | True to run `clara refine` for the ticket instead of a chat: its rewrite comes back as a plan to review. |
 
 ### pr.list
 

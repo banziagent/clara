@@ -64,6 +64,7 @@ Planning
   plan                             Ask an agent for a plan from the idea, to review and apply
   split <id>                       Ask an agent to split a large ticket into smaller ones, to review and apply
   estimate [ids...]                Ask an agent to size tickets, each with its reason, to review and apply
+  refine [ids...]                  Ask an agent to rewrite tickets people wrote, with acceptance criteria, to review and apply
   plan show [id]                   Show a plan
   plan edit <item>                 Edit a plan
   plan apply [id]                  Apply a plan

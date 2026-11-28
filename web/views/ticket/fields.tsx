@@ -4,7 +4,8 @@
  * card at once and comes with an undo. An archived ticket's fields only show, and on a board
  * that cannot be changed every field is plain text.
  */
-import type { ComponentChildren } from 'preact';
+import { type ComponentChildren, Fragment } from 'preact';
+import { useState } from 'preact/hooks';
 import { TICKET_TYPES } from '../../../library/model/types.js';
 import type { Card } from '../../client/types.js';
 import { PullRequest } from '../../components/pull-request.js';
@@ -219,33 +220,51 @@ function ReadFields({ front }: { front: Front }) {
           <Value text={epic === undefined ? front.epic : `${epic.id} · ${epic.title}`} />
         </Row>
       )}
-      <Row label="Release">
-        <Value
-          text={release?.name === undefined ? front.release : `${release.id} · ${release.name}`}
-        />
-      </Row>
-      <Row label="Due">
-        <Value text={front.due === undefined ? undefined : shortDate(front.due)} />
-      </Row>
-      <Row label="Parent">
-        <Value text={front.parent} />
-      </Row>
-      <Row label="Branch">
-        <Value text={front.branch} />
-      </Row>
-      <Row label="Pull request">
-        {front.pr === undefined ? (
-          <Value text={undefined} />
-        ) : (
+      {front.release === undefined ? null : (
+        <Row label="Release">
+          <Value
+            text={release?.name === undefined ? front.release : `${release.id} · ${release.name}`}
+          />
+        </Row>
+      )}
+      {front.due === undefined ? null : (
+        <Row label="Due">
+          <Value text={shortDate(front.due)} />
+        </Row>
+      )}
+      {front.parent === undefined ? null : (
+        <Row label="Parent">
+          <Value text={front.parent} />
+        </Row>
+      )}
+      {front.branch === undefined ? null : (
+        <Row label="Branch">
+          <Value text={front.branch} />
+        </Row>
+      )}
+      {front.pr === undefined ? null : (
+        <Row label="Pull request">
           <PullRequest ticket={front.id} pr={front.pr} />
-        )}
-      </Row>
-      <Row label="Repositories">
-        <Value text={reposText(front)} />
-      </Row>
+        </Row>
+      )}
+      {reposText(front) === undefined ? null : (
+        <Row label="Repositories">
+          <Value text={reposText(front)} />
+        </Row>
+      )}
     </div>
   );
 }
+
+/** The fields that fold behind "More fields" when empty, as the button names them. */
+const FIELD_NAMES: Record<string, string> = {
+  release: 'Release',
+  due: 'Due',
+  parent: 'Parent',
+  branch: 'Branch',
+  pr: 'Pull request',
+  repos: 'Repositories',
+};
 
 /** A ticket's repositories as one line, or nothing (D-165). */
 function reposText(front: Front): string | undefined {
@@ -255,6 +274,9 @@ function reposText(front: Front): string | undefined {
 
 export function Fields({ front, live }: { front: Front; live: boolean }) {
   const clara = useClara();
+  // Opened for one ticket only: the next ticket opens folded again.
+  const [moreFor, setMoreFor] = useState<string | undefined>(undefined);
+  const more = moreFor === front.id;
   if (!canChange(clara)) return <ReadFields front={front} />;
   const { store } = clara;
   const board = store.board.value;
@@ -435,54 +457,110 @@ export function Fields({ front, live }: { front: Front; live: boolean }) {
           />
         </Row>
       )}
-      <Row label="Release" htmlFor={field('release')}>
-        <InlineSelect
-          id={field('release')}
-          value={front.release ?? NONE}
-          disabled={!live}
-          options={[
-            { value: NONE, label: 'None' },
-            ...releases.map((release) => ({
-              value: release.id,
-              label: release.name === undefined ? release.id : `${release.id} · ${release.name}`,
-            })),
-          ]}
-          onSave={(release) =>
-            saveField(
-              clara,
-              front,
-              'release',
-              clearable(release),
-              release === NONE ? `Took ${id} out of its release.` : `Put ${id} in ${release}.`,
-            )
-          }
-        />
-      </Row>
-      {text('due', 'Due', 'No date', 'date')}
-      {text('parent', 'Parent', 'A ticket id')}
-      {text('branch', 'Branch', 'A git branch')}
-      {text('pr', 'Pull request', 'A number or address')}
-      <Row label="Repositories" htmlFor={field('repos')}>
-        <InlineInput
-          id={field('repos')}
-          value={reposText(front) ?? ''}
-          placeholder={live ? 'acme/api, acme/web' : 'None'}
-          readOnly={!live}
-          onSave={(value) => {
-            const repos = value
-              .split(/[,\s]+/)
-              .map((repo) => repo.trim())
-              .filter((repo) => repo !== '');
-            return updateTicket(
-              clara,
-              id,
-              { repos },
-              { repos } as Partial<Card>,
-              repos.length === 0 ? `Cleared the repositories on ${id}.` : `Saved ${id}.`,
-            );
-          }}
-        />
-      </Row>
+      {(() => {
+        // Fields most tickets leave empty fold behind "More fields", so the ones in use stand out.
+        const rows = [
+          {
+            key: 'release',
+            filled: front.release !== undefined,
+            node: (
+              <Row label="Release" htmlFor={field('release')}>
+                <InlineSelect
+                  id={field('release')}
+                  value={front.release ?? NONE}
+                  disabled={!live}
+                  options={[
+                    { value: NONE, label: 'None' },
+                    ...releases.map((release) => ({
+                      value: release.id,
+                      label:
+                        release.name === undefined ? release.id : `${release.id} · ${release.name}`,
+                    })),
+                  ]}
+                  onSave={(release) =>
+                    saveField(
+                      clara,
+                      front,
+                      'release',
+                      clearable(release),
+                      release === NONE
+                        ? `Took ${id} out of its release.`
+                        : `Put ${id} in ${release}.`,
+                    )
+                  }
+                />
+              </Row>
+            ),
+          },
+          {
+            key: 'due',
+            filled: front.due !== undefined,
+            node: text('due', 'Due', 'No date', 'date'),
+          },
+          {
+            key: 'parent',
+            filled: front.parent !== undefined,
+            node: text('parent', 'Parent', 'A ticket id'),
+          },
+          {
+            key: 'branch',
+            filled: front.branch !== undefined,
+            node: text('branch', 'Branch', 'A git branch'),
+          },
+          {
+            key: 'pr',
+            filled: front.pr !== undefined,
+            node: text('pr', 'Pull request', 'A number or address'),
+          },
+          {
+            key: 'repos',
+            filled: reposText(front) !== undefined,
+            node: (
+              <Row label="Repositories" htmlFor={field('repos')}>
+                <InlineInput
+                  id={field('repos')}
+                  value={reposText(front) ?? ''}
+                  placeholder={live ? 'acme/api, acme/web' : 'None'}
+                  readOnly={!live}
+                  onSave={(value) => {
+                    const repos = value
+                      .split(/[,\s]+/)
+                      .map((repo) => repo.trim())
+                      .filter((repo) => repo !== '');
+                    return updateTicket(
+                      clara,
+                      id,
+                      { repos },
+                      { repos } as Partial<Card>,
+                      repos.length === 0 ? `Cleared the repositories on ${id}.` : `Saved ${id}.`,
+                    );
+                  }}
+                />
+              </Row>
+            ),
+          },
+        ];
+        const empty = rows.filter((row) => !row.filled);
+        return (
+          <>
+            {rows
+              .filter((row) => row.filled)
+              .map((row) => (
+                <Fragment key={row.key}>{row.node}</Fragment>
+              ))}
+            {empty.length === 0 ? null : more ? (
+              empty.map((row) => <Fragment key={row.key}>{row.node}</Fragment>)
+            ) : (
+              <button type="button" class="props-more" onClick={() => setMoreFor(front.id)}>
+                More fields
+                <span class="props-more-names">
+                  {empty.map((row) => FIELD_NAMES[row.key]).join(', ')}
+                </span>
+              </button>
+            )}
+          </>
+        );
+      })()}
     </div>
   );
 }

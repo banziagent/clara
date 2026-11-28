@@ -186,6 +186,48 @@ describe('opening a chat in a terminal', () => {
     expect(script.join('\n')).not.toContain('APP-1');
   });
 
+  it('runs clara refine instead when the board asks to refine the ticket', async () => {
+    const r = await landingRepo();
+    const fake = recorder();
+    const open = terminalOpener({
+      root: r.root,
+      self: SELF,
+      platform: 'darwin',
+      spawn: fake.spawn,
+    });
+    const result = await open(
+      { session: r.session, actor: BY },
+      { id: 'app-1', refine: true, model: 'haiku' },
+    );
+    expect(result.value).toMatchObject({
+      id: 'APP-1',
+      refine: true,
+      command: 'npx clara refine APP-1 --model haiku',
+      opened: true,
+      note: 'Opened Terminal with clara refine on APP-1.',
+    });
+    expect(fake.calls[0]?.args.slice(-2)).toEqual([
+      r.root,
+      '/usr/local/bin/node /opt/clara/dist/cli/main.js refine APP-1 --model haiku',
+    ]);
+
+    const linux = launcher();
+    const onLinux = terminalOpener({
+      root: r.root,
+      self: SELF,
+      platform: 'linux',
+      launch: linux.launch,
+      has: (command) => command === 'xterm',
+    });
+    await onLinux({ session: r.session, actor: BY }, { id: 'APP-1', refine: true });
+    expect(linux.calls[0]?.args.slice(-4)).toEqual([
+      '/usr/local/bin/node',
+      '/opt/clara/dist/cli/main.js',
+      'refine',
+      'APP-1',
+    ]);
+  });
+
   it('keeps the CLARA_HOME serve runs with, which a new terminal would not inherit', async () => {
     const r = await landingRepo();
     const fake = recorder();

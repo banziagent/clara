@@ -24,6 +24,7 @@ import { planGuideMarkdown } from '../context/plan-guide.js';
 import { oneLine } from '../context/render.js';
 import { isoSeconds } from '../env.js';
 import { fail } from '../errors.js';
+import { isRaw } from '../format/body.js';
 import type { Board } from '../model/board.js';
 import { normalizeTicketId } from '../model/ids.js';
 import type { Plan } from '../model/plan.js';
@@ -57,6 +58,8 @@ import {
   type PlanJob,
   PURPOSE_COMMANDS,
   QUESTION_LIMIT,
+  REFINE_LIMIT,
+  refinePrompt,
   relevantToQuestion,
   splitPrompt,
   ticketLine,
@@ -270,11 +273,59 @@ function ticketsToSize(loaded: Board, inputs: readonly string[]): Ticket[] {
   return unsized.slice(0, ESTIMATE_LIMIT);
 }
 
+/**
+ * The tickets a refine run rewrites: the ones named, or else the raw ones in backlog and todo
+ * that nobody holds, oldest first, up to the limit.
+ */
+function ticketsToRefine(loaded: Board, inputs: readonly string[]): Ticket[] {
+  if (inputs.length > 0) {
+    const named = [
+      ...new Map(inputs.map((input) => boardTicket(loaded, input)).map((t) => [t.id, t])).values(),
+    ];
+    for (const ticket of named) {
+      if (ticket.type === 'epic' || ticket.status === 'done') {
+        throw fail(
+          'INVALID_INPUT',
+          `${ticket.id} is ${ticket.type === 'epic' ? 'an epic' : 'done'}, so there is nothing to refine.`,
+          'Name stories, tasks or bugs that are not done.',
+          { ticket: ticket.id },
+        );
+      }
+    }
+    if (named.length > REFINE_LIMIT) {
+      throw fail(
+        'INVALID_INPUT',
+        `That is ${named.length} tickets; one refine rewrites at most ${REFINE_LIMIT}.`,
+        'Name fewer, and refine the rest in another run.',
+        { tickets: named.length },
+      );
+    }
+    return named;
+  }
+  const raw = [...loaded.tickets.values()]
+    .filter(
+      (ticket) =>
+        isRaw(ticket) &&
+        ticket.assignee === undefined &&
+        (ticket.status === 'backlog' || ticket.status === 'todo'),
+    )
+    .sort(byNumber);
+  if (raw.length === 0) {
+    throw fail(
+      'INVALID_INPUT',
+      'Every ticket in backlog and todo has acceptance criteria or was refined, so there is nothing to refine.',
+      'Name the tickets to refine again, as in `clara refine 4 7`.',
+    );
+  }
+  return raw.slice(0, REFINE_LIMIT);
+}
+
 /** What the run is for, as Clara's refusals say it: `to plan`, `to answer`. */
 const PURPOSE_VERBS: Record<PlanJob['purpose'], string> = {
   plan: 'plan',
   split: 'split a ticket',
   estimate: 'size tickets',
+  refine: 'refine tickets',
   ask: 'answer a question',
 };
 
@@ -283,6 +334,7 @@ const PROPOSAL_NOUNS: Record<PlanJob['purpose'], string> = {
   plan: 'a plan',
   split: 'a split',
   estimate: 'the sizes',
+  refine: 'the rewrites',
   ask: 'an answer',
 };
 
@@ -325,6 +377,7 @@ export async function planRun(options: PlanRunOptions): Promise<PlanRunResult> {
   // as such, whatever agents this machine has.
   const split = job.purpose === 'split' ? ticketToSplit(loaded, job.ticket) : undefined;
   const sizing = job.purpose === 'estimate' ? ticketsToSize(loaded, job.tickets) : undefined;
+  const refining = job.purpose === 'refine' ? ticketsToRefine(loaded, job.tickets) : undefined;
   const question = job.purpose === 'ask' ? job.question.trim() : undefined;
   if (question !== undefined && (question === '' || question.length > QUESTION_LIMIT)) {
     throw fail(
@@ -416,6 +469,7 @@ export async function planRun(options: PlanRunOptions): Promise<PlanRunResult> {
     update: job.purpose === 'plan' && job.update,
     ...(split !== undefined && { tickets: [split.id] }),
     ...(sizing !== undefined && { tickets: sizing.map((ticket) => ticket.id) }),
+    ...(refining !== undefined && { tickets: refining.map((ticket) => ticket.id) }),
     agent: name,
     adapter: adapter.id,
     model: options.model ?? profile.model ?? null,
@@ -501,6 +555,11 @@ export async function planRun(options: PlanRunOptions): Promise<PlanRunResult> {
       } else if (sizing !== undefined) {
         const sized = tickets.filter((ticket) => ticket.points !== undefined);
         prompt = estimatePrompt({ tickets: sizing, sized });
+      } else if (refining !== undefined) {
+        const shaped = tickets.filter(
+          (ticket) => ticket.refined !== undefined && ticket.status !== 'done',
+        );
+        prompt = refinePrompt({ tickets: refining, shaped, idea });
       } else if (question !== undefined) {
         const relevant = relevantToQuestion(question, loaded.config.key, tickets, notes);
         const read: AskNote[] = [];
@@ -652,7 +711,7 @@ export async function planRun(options: PlanRunOptions): Promise<PlanRunResult> {
           'limit',
           job.purpose === 'ask'
             ? `The run reached ${which} before it answered.`
-            : `The plan run reached ${which} before ${noun} ${job.purpose === 'estimate' ? 'were' : 'was'} proposed.`,
+            : `The plan run reached ${which} before ${noun} ${job.purpose === 'estimate' || job.purpose === 'refine' ? 'were' : 'was'} proposed.`,
         );
       }
       if (outcome.result === undefined || stop === 'error') {

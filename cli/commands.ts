@@ -705,6 +705,29 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara estimate', 'clara estimate 12 14 15', 'clara estimate --agent claude'],
   },
   {
+    name: 'refine',
+    group: 'Planning',
+    summary:
+      'Ask an agent to rewrite tickets people wrote, with acceptance criteria, to review and apply',
+    description:
+      'Starts an agent, read-only, with the tickets to refine and the code they touch, and asks it for a plain description and acceptance criteria for each, with the reason. With no ids, it refines every ticket in backlog and todo that nobody holds and nobody has refined, with no acceptance criteria, up to 20. The rewrites are a plan of changes, reviewed like any: read them with `clara plan show`, change or leave one out with `clara plan edit`, then `clara plan apply` sets them in one commit and keeps what each person first wrote in the ticket\'s "Original" section. The board\'s "Refine with Claude" button runs it in a terminal. Exits 0 when the agent proposed rewrites.',
+    args: [{ key: 'ids', rest: true, optional: true }],
+    uses: ['idea.get', 'knowledge.list', 'plan.show'],
+    flags: [
+      {
+        key: 'agent',
+        kind: 'text',
+        description: 'The agent that refines them, by name, such as claude.',
+      },
+      {
+        key: 'model',
+        kind: 'text',
+        description: "The model it uses, instead of its profile's.",
+      },
+    ],
+    examples: ['clara refine', 'clara refine 12', 'clara refine 12 14 --model haiku'],
+  },
+  {
     name: 'plan show',
     group: 'Planning',
     op: 'plan.show',

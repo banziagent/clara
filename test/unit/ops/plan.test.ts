@@ -328,7 +328,7 @@ describe('plan.apply', () => {
         sprints: ['S1', 'S2'],
       },
     });
-    // 2 sprints, 4 tickets, 1 change, 1 archive and the plan's own event.
+    // 2 sprints, 4 tickets, 1 change (a refine), 1 archive and the plan's own event.
     expect(events.map((event) => event.kind)).toEqual([
       'sprint_created',
       'sprint_created',
@@ -336,7 +336,8 @@ describe('plan.apply', () => {
       'created',
       'created',
       'created',
-      'updated',
+      // GEN-1 was written by hand, so rewording it refines it and keeps the original.
+      'refined',
       'archived',
       'plan_applied',
     ]);
@@ -379,6 +380,17 @@ describe('plan.apply', () => {
     expect(applied?.actor).toBe(AGENT);
     expect(applied?.data?.said).toBe('Yes, apply it.');
     expect((await board.board()).tickets.has('GEN-5')).toBe(true);
+  });
+
+  it('keeps what a person first wrote when it rewords their ticket, as `clara refine` does', async () => {
+    const board = await seeded();
+    await proposed(board);
+    const { events } = await board.run(planApply, PERSON, {});
+    const ticket = await board.ticket('GEN-1');
+    expect(ticket.refined).toEqual(expect.stringMatching(/Z$/));
+    expect(ticket.body).toContain('Sign in with a link sent by email.');
+    expect(ticket.body).toMatch(/## Original[\s\S]*Sign in with a password\./);
+    expect(events.some((event) => event.kind === 'refined' && event.ticket === 'GEN-1')).toBe(true);
   });
 
   it('puts new tickets in the backlog when asked, and leaves the sprints out', async () => {

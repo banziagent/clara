@@ -1412,6 +1412,11 @@ const estimate: Custom = async (context, input) => {
   return runEstimate(context, input);
 };
 
+const refine: Custom = async (context, input) => {
+  const { runRefine } = await import('./plan.js');
+  return runRefine(context, input);
+};
+
 const ask: Custom = async (context, input) => {
   const { runAsk } = await import('./plan.js');
   return runAsk(context, input);
@@ -1555,4 +1560,5 @@ export const CUSTOM: Record<string, Custom> = {
   attach,
   split,
   estimate,
+  refine,
 };

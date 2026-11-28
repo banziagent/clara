@@ -97,7 +97,14 @@ async function copy(clara: Clara, command: string): Promise<void> {
   }
 }
 
-async function open(clara: Clara, input: Record<string, string>): Promise<void> {
+/**
+ * Asks the machine serving the board to open a terminal: a chat on the ticket, or with
+ * `refine`, \`clara refine\` for it. A board that cannot says the command to run instead.
+ */
+export async function openInTerminal(
+  clara: Clara,
+  input: Record<string, string | boolean>,
+): Promise<void> {
   const answer = await clara.store.read<Opened>('session.open', input);
   if (isRefusal(answer)) {
     clara.store.notify({
@@ -223,7 +230,7 @@ export function Work({ front }: { front: Front }) {
               onClick={async () => {
                 setOpening(true);
                 try {
-                  await open(clara, {
+                  await openInTerminal(clara, {
                     id: front.id,
                     ...(!claude && { agent }),
                     ...(chosenModel !== undefined && { model: chosenModel }),

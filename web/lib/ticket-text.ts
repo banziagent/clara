@@ -6,6 +6,7 @@
 import {
   getSection,
   HANDOFF_TITLE,
+  ORIGINAL_TITLE,
   parseCriteria,
   sectionRange,
 } from '../../library/format/body.js';
@@ -28,6 +29,27 @@ export function splitHandoff(body: string): SplitText {
   return {
     rest: body.slice(0, range.start) + body.slice(range.end),
     handoff: handoff === '' ? undefined : handoff,
+    whole: (offset) => (offset >= range.start ? offset + cut : offset),
+  };
+}
+
+/**
+ * The text without its `## Original` section, which the panel shows folded on its own: what a
+ * person first wrote, kept when the ticket was refined (D-160). `whole` maps a place in the
+ * rest back to the text it came from, as `splitHandoff`'s does.
+ */
+export function splitOriginal(text: string): {
+  rest: string;
+  original: string | undefined;
+  whole(offset: number): number;
+} {
+  const range = sectionRange(text, ORIGINAL_TITLE);
+  if (range === undefined) return { rest: text, original: undefined, whole: (offset) => offset };
+  const original = getSection(text, ORIGINAL_TITLE)?.trim() ?? '';
+  const cut = range.end - range.start;
+  return {
+    rest: text.slice(0, range.start) + text.slice(range.end),
+    original: original === '' ? undefined : original,
     whole: (offset) => (offset >= range.start ? offset + cut : offset),
   };
 }

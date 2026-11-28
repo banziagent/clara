@@ -10,6 +10,7 @@
  * save over someone else's newer text is refused rather than taking it away.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { isRaw } from '../../../library/format/body.js';
 import type { Card, Event, TicketDetail } from '../../client/types.js';
 import { loadMarkdown, Markdown, setTask } from '../../components/markdown.js';
 import { Reply } from '../../components/reply.js';
@@ -17,7 +18,7 @@ import { ReviewActions } from '../../components/review-actions.js';
 import { Button, EmptyState, Hidden, Time } from '../../components/ui.js';
 import { AlertIcon, CloseIcon, StatusIcon } from '../../icons.js';
 import { actorName, criteriaMet, isAgent, shortDate, statusLabel } from '../../lib/format.js';
-import { criteriaOf, splitHandoff } from '../../lib/ticket-text.js';
+import { criteriaOf, splitHandoff, splitOriginal } from '../../lib/ticket-text.js';
 import { answerTicket, archiveTicket, saveBody, updateTicket } from '../../state/actions.js';
 import { canChange, useClara } from '../../state/context.js';
 import { isRefusal } from '../../state/store.js';
@@ -27,7 +28,7 @@ import { Fields } from './fields.js';
 import { Links } from './links.js';
 import { allowDrop, attachImages } from './paste.js';
 import { CommentBox, TIMELINE_LIMIT, Timeline } from './timeline.js';
-import { Work } from './work.js';
+import { openInTerminal, Work } from './work.js';
 
 /** A ticket's fields, from its card on the board or, archived, from the ticket itself. */
 export type Front = Card | TicketDetail['ticket'];
@@ -270,15 +271,35 @@ function Description({
     return false;
   };
 
+  // Written by hand and never refined: the mark says so, and an agent can refine it (D-160).
+  const raw =
+    body !== undefined &&
+    isRaw({ type: front.type, status: front.status, body, refined: front.refined });
   const head = (
     <div class="panel-section-head">
       <h3 class="panel-section-title" id={`${id}-title`}>
         Description
+        {raw ? (
+          <span class="panel-raw" title="Written by hand, with no acceptance criteria yet">
+            Not refined yet
+          </span>
+        ) : null}
       </h3>
       {live && !editing && body !== undefined ? (
-        <Button ref={opener} size="sm" kind="quiet" onClick={open}>
-          {body.trim() === '' ? 'Write' : 'Edit'}
-        </Button>
+        <div class="panel-section-actions">
+          {raw ? (
+            <Button
+              size="sm"
+              kind="quiet"
+              onClick={() => void openInTerminal(clara, { id: front.id, refine: true })}
+            >
+              Refine with Claude
+            </Button>
+          ) : null}
+          <Button ref={opener} size="sm" kind="quiet" onClick={open}>
+            {body.trim() === '' ? 'Write' : 'Edit'}
+          </Button>
+        </div>
       ) : null}
     </div>
   );
@@ -350,7 +371,17 @@ function Description({
     );
   }
 
-  const parts = body === undefined ? undefined : splitHandoff(body);
+  const handoff = body === undefined ? undefined : splitHandoff(body);
+  const kept = handoff === undefined ? undefined : splitOriginal(handoff.rest);
+  const parts =
+    handoff === undefined || kept === undefined
+      ? undefined
+      : {
+          handoff: handoff.handoff,
+          rest: kept.rest,
+          original: kept.original,
+          whole: (offset: number) => handoff.whole(kept.whole(offset)),
+        };
   return (
     <>
       {parts?.handoff === undefined ? null : (
@@ -376,6 +407,12 @@ function Description({
                 }
               : {})}
           />
+        )}
+        {parts?.original === undefined ? null : (
+          <details class="panel-original">
+            <summary>Original, as first written</summary>
+            <Markdown text={parts.original} />
+          </details>
         )}
       </section>
     </>

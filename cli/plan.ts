@@ -35,6 +35,10 @@ function doing(run: PlanRunRecord): string {
       return tickets.length <= 5
         ? `sizes ${tickets.join(', ')}`
         : `sizes ${tickets.length} tickets, ${tickets.slice(0, 3).join(', ')} and more`;
+    case 'refine':
+      return tickets.length <= 5
+        ? `refines ${tickets.join(', ')}`
+        : `refines ${tickets.length} tickets, ${tickets.slice(0, 3).join(', ')} and more`;
     case 'ask':
       return 'looks into your question';
   }
@@ -45,6 +49,7 @@ const PROPOSALS: Record<PlanRunRecord['purpose'], string> = {
   plan: 'a plan',
   split: 'a split',
   estimate: 'sizes',
+  refine: 'rewrites',
   ask: 'an answer',
 };
 
@@ -91,6 +96,7 @@ function emptyLines(context: Context, run: PlanRunRecord, stoppedHere: boolean):
     plan: 'Say more in the idea with clara idea, then clara plan again.',
     split: `Say more in the ticket with clara edit ${target}, then clara split ${target} again.`,
     estimate: 'Say more in the tickets with clara edit, then clara estimate again.',
+    refine: 'Say more in the tickets with clara edit, then clara refine again.',
     ask: 'Ask it another way, or name the tickets or files it is about.',
   };
   switch (run.outcome) {
@@ -254,6 +260,16 @@ export async function runEstimate(
   // The ids come as the words after the command, joined; commas between them are fine too.
   const ids = typeof input.ids === 'string' ? input.ids.split(/[\s,]+/).filter(Boolean) : [];
   const job: PlanJob = { purpose: 'estimate', tickets: ids };
+  return printProposal(context, await startPlanRun(context, job, input));
+}
+
+/**
+ * `clara refine [ids...]`: an agent proposes a description and acceptance criteria for each
+ * ticket written by hand, with its reason. Applying keeps what the person first wrote.
+ */
+export async function runRefine(context: Context, input: Record<string, unknown>): Promise<number> {
+  const ids = typeof input.ids === 'string' ? input.ids.split(/[\s,]+/).filter(Boolean) : [];
+  const job: PlanJob = { purpose: 'refine', tickets: ids };
   return printProposal(context, await startPlanRun(context, job, input));
 }
 

@@ -8,6 +8,8 @@
  *   it (`clara split`).
  * - `estimate`: a size for each ticket named, proposed as a plan of changes, each with its
  *   reason (`clara estimate`).
+ * - `refine`: a description and acceptance criteria for each ticket written by hand, proposed as
+ *   a plan of changes; applying one keeps what the person first wrote (`clara refine`).
  * - `ask`: an answer to a person's question about the project, which proposes nothing
  *   (`clara ask`).
  *
@@ -29,12 +31,15 @@ export type PlanJob =
   | { purpose: 'plan'; update: boolean }
   | { purpose: 'split'; ticket: string }
   | { purpose: 'estimate'; tickets: readonly string[] }
+  | { purpose: 'refine'; tickets: readonly string[] }
   | { purpose: 'ask'; question: string };
 
 /** The longest question `clara ask` takes. */
 export const QUESTION_LIMIT = 4000;
 /** The most tickets one `clara estimate` sizes: a plan holds no more changes than this. */
 export const ESTIMATE_LIMIT = 100;
+/** The most tickets one `clara refine` rewrites: each is read with the code it touches. */
+export const REFINE_LIMIT = 20;
 /** The characters of project context a `clara ask` run is given; it reads the rest itself. */
 export const ASK_BUDGET = 24_000;
 
@@ -43,6 +48,7 @@ export const PURPOSE_COMMANDS: Record<PlanRunPurpose, string> = {
   plan: 'clara plan',
   split: 'clara split',
   estimate: 'clara estimate',
+  refine: 'clara refine',
   ask: 'clara ask',
 };
 
@@ -68,6 +74,8 @@ function task(job: PlanJob): string {
       return `split ${job.ticket} into smaller tickets and propose them as a plan`;
     case 'estimate':
       return 'size tickets on the board and propose the sizes as a plan';
+    case 'refine':
+      return 'refine tickets people wrote by hand and propose the rewrites as a plan';
     case 'ask':
       return 'answer a question about this project';
   }
@@ -88,9 +96,13 @@ export function jobRules(job: PlanJob): string {
       '4. Answer in your last message, in plain words. Name tickets by their ids and files by their paths, and say what you could not find out rather than guess.',
     ].join('\n');
   }
-  const what = job.purpose === 'plan' ? 'plan' : job.purpose === 'split' ? 'split' : 'sizes';
-  const doing =
-    job.purpose === 'plan' ? 'plan' : job.purpose === 'split' ? 'split the ticket' : 'size them';
+  const what = { plan: 'plan', split: 'split', estimate: 'sizes', refine: 'rewrites' }[job.purpose];
+  const doing = {
+    plan: 'plan',
+    split: 'split the ticket',
+    estimate: 'size them',
+    refine: 'refine them',
+  }[job.purpose];
   return [
     ...first,
     `2. Do not create, claim or change tickets. Propose the ${what} with \`clara_plan_propose\`; a person reviews it, edits it and applies it.`,
@@ -221,6 +233,60 @@ export function estimatePrompt(input: {
     '- `summary`: how you sized them, in a sentence or two.',
     '- `changes`: one for each ticket above, with its `id`, its `points` and the `reason`.',
     '- Nothing else: no `epics`, `stories`, `sprints` or `obsolete`.',
+    '',
+    'Propose it with `clara_plan_propose`, as your rules say.',
+  );
+  return lines.join('\n');
+}
+
+/** What a refine run is given: the tickets people wrote, and some refined ones for the shape. */
+export function refinePrompt(input: {
+  tickets: readonly Ticket[];
+  shaped: readonly Ticket[];
+  idea: string;
+}): string {
+  const shown = [...input.tickets].sort(byNumber).map((ticket) => ticketText(ticket, 4000));
+  const lines = [
+    `Refine ${input.tickets.length === 1 ? 'this ticket' : `these ${input.tickets.length} tickets`}, which people wrote by hand, into work an agent can pick up, for a person to review and apply.`,
+    '',
+    FENCED,
+    '',
+    '## The tickets to refine',
+    '',
+    fence('tickets to refine', shown.join('\n\n---\n\n')),
+  ];
+  const shaped = [...input.shaped].sort(byNumber).slice(-3);
+  if (shaped.length > 0) {
+    lines.push(
+      '',
+      'Tickets on the board already refined, for the shape the team uses:',
+      '',
+      fence(
+        'refined tickets',
+        shaped.map((ticket) => ticketText(ticket, 1500)).join('\n\n---\n\n'),
+      ),
+    );
+  }
+  const opening = ideaOpening(input.idea);
+  if (opening !== '') {
+    lines.push('', '## The idea, in short', '', fence('idea.md', cutText(opening, 1500)));
+  }
+  lines.push(
+    '',
+    '## How to refine',
+    '',
+    '- Keep what the person meant. Say it plainly: what to build or fix, where in the code, and anything the ticket must not break. Read the code it touches first, and name files by their paths.',
+    '- Give each ticket two to six acceptance criteria a reviewer can check by looking or running something.',
+    '- Retitle only a title that does not say what the work is; a new title starts with a verb.',
+    '- A ticket too large for one working session is not refined: say so in its reason and suggest `clara split`.',
+    '',
+    'Propose the rewrites with `clara_plan_propose`, as a plan with:',
+    '',
+    '- `summary`: what you changed across them, in a sentence or two.',
+    '- `changes`: one for each ticket above, with its `id`, the new `description`, its `criteria`, a `title` only when it changes, and the `reason`: what was unclear and what you made of it.',
+    '- Nothing else: no `epics`, `stories`, `sprints` or `obsolete`.',
+    '',
+    'Applying it keeps what the person first wrote in the ticket\'s "Original" section.',
     '',
     'Propose it with `clara_plan_propose`, as your rules say.',
   );

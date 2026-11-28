@@ -97,6 +97,8 @@ const OVERRIDES: Record<string, string> = {
     'The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it.',
   'ticket.update.model':
     'The Claude model to work on it with: haiku, sonnet, opus, fable or a claude- model id. `clara start` uses it.',
+  'session.open.refine':
+    'True to run `clara refine` for the ticket instead of a chat: its rewrite comes back as a plan to review.',
   'session.list.ticket': 'Only the chats on this ticket.',
   'session.list.live': 'Only the chats open now.',
   'session.list.limit': 'At most this many chats.',

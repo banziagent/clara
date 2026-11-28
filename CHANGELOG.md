@@ -27,6 +27,13 @@ is written by release-please from the commit history.
   with the person's words, which the log shows.
 - Start in terminal opens a terminal on Linux and a console on Windows (D-172).
 - The Plan page says what to tell Claude Code to plan, with a button that copies it.
+- `clara refine [ids]` asks an agent to rewrite tickets people wrote, with acceptance criteria,
+  as a plan to review; applying it keeps the first wording in the ticket's Original section.
+  With no ids it takes the unassigned raw tickets in the backlog and todo, up to twenty.
+- The ticket page marks a ticket nobody refined, has a "Refine with Claude" button that runs
+  `clara refine` in a terminal, and folds the original wording under the description.
+- Release, Due, Parent, Branch, Pull request and Repositories fold behind "More fields" on a
+  ticket that leaves them empty.
 
 ### Changed
 

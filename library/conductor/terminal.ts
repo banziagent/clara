@@ -180,6 +180,23 @@ export function startWords(
   ];
 }
 
+/** What the terminal runs for what `session.open` checked: `clara refine` or `clara start`. */
+function openWords(
+  self: Program,
+  value: { id: string; agent: ChatAgent; model?: string; effort?: string; refine?: boolean },
+): string[] {
+  if (value.refine === true) {
+    return [
+      self.command,
+      ...self.args,
+      'refine',
+      value.id,
+      ...(value.model === undefined ? [] : ['--model', value.model]),
+    ];
+  }
+  return startWords(self, value.id, value.model, value.effort, value.agent);
+}
+
 /**
  * The words of `clara start` for a checked ticket, agent, model and effort, in this machine's
  * Clara.
@@ -209,7 +226,9 @@ export function terminalOpener(options: TerminalOptions) {
   ): Promise<Result<Opened>> => {
     // The plain operation checks the caller, the ticket and every word first.
     const result = await execute(sessionOpen, caller.session, caller.actor, input);
-    const { id, agent, model, effort } = result.value;
+    const { id } = result.value;
+    const what = result.value.refine === true ? `clara refine on ${id}` : `the chat on ${id}`;
+    const words = openWords(options.self, result.value);
     const said = (opened: boolean, note: string) => ({
       ...result,
       value: { ...result.value, opened, note },
@@ -222,7 +241,6 @@ export function terminalOpener(options: TerminalOptions) {
           'No terminal was found to open (x-terminal-emulator, gnome-terminal, konsole or xterm). Run the command in the project instead.',
         );
       }
-      const words = startWords(options.self, id, model, effort, agent);
       const code = await launch(
         terminal.command,
         [
@@ -238,14 +256,13 @@ export function terminalOpener(options: TerminalOptions) {
         {},
       );
       return code === 0
-        ? said(true, `Opened ${terminal.command} with the chat on ${id}.`)
+        ? said(true, `Opened ${terminal.command} with ${what}.`)
         : said(
             false,
             `${terminal.command} could not be opened. Run the command in the project instead.`,
           );
     }
     if (platform === 'win32') {
-      const words = startWords(options.self, id, model, effort, agent);
       if ([options.root, ...words].some((word) => CMD_SPECIAL.test(word))) {
         return said(
           false,
@@ -259,7 +276,7 @@ export function terminalOpener(options: TerminalOptions) {
         env: options.home === undefined ? env : { ...env, CLARA_HOME: options.home },
       });
       return code === 0
-        ? said(true, `Opened a console with the chat on ${id}.`)
+        ? said(true, `Opened a console with ${what}.`)
         : said(false, 'A console could not be opened. Run the command in the project instead.');
     }
     if (platform !== 'darwin') {
@@ -268,7 +285,9 @@ export function terminalOpener(options: TerminalOptions) {
         'Opening a terminal from the board works on macOS, Linux and Windows. Run the command in the project instead.',
       );
     }
-    const line = startLine(options.self, id, model, effort, options.home, agent);
+    const quoted = words.map(shellQuote).join(' ');
+    const line =
+      options.home === undefined ? quoted : `CLARA_HOME=${shellQuote(options.home)} ${quoted}`;
     const iterm = options.terminal === 'iTerm.app';
     const script = (iterm ? ITERM : TERMINAL).flatMap((part) => ['-e', part]);
     const code = await spawn('osascript', [...script, options.root, line]);
@@ -277,7 +296,7 @@ export function terminalOpener(options: TerminalOptions) {
       ...result,
       value:
         code === 0
-          ? { ...result.value, opened: true, note: `Opened ${app} with the chat on ${id}.` }
+          ? { ...result.value, opened: true, note: `Opened ${app} with ${what}.` }
           : {
               ...result.value,
               opened: false,

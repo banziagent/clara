@@ -217,6 +217,11 @@ export function checkChatChoice(agent: ChatAgent, model?: string, effort?: strin
   }
 }
 
+/** The command that refines a ticket, as a person types it: from a checked id and model. */
+export function refineCommand(id: string, model?: string): string {
+  return ['npx clara refine', id, ...(model === undefined ? [] : ['--model', model])].join(' ');
+}
+
 /**
  * The command that opens a chat on a ticket, as a person types it. Every word comes from a
  * checked id, agent, model or effort: nothing a ticket's text says reaches it.
@@ -240,13 +245,15 @@ export const sessionOpen = defineOperation({
   name: 'session.open',
   title: 'Open a chat on a ticket in a terminal',
   description:
-    "Opens a terminal on the machine serving the board and runs `clara start` there for the ticket, with the agent given (Claude Code when none is) and the model and effort given, or for Claude Code the ticket's own (D-159, D-169). An effort the agent does not take is refused. Only `clara serve` on macOS opens one; elsewhere, and on the hosted and static boards, the answer gives the command to run instead. The chat itself runs in that terminal, and is stopped there.",
+    "Opens a terminal on the machine serving the board and runs `clara start` there for the ticket, with the agent given (Claude Code when none is) and the model and effort given, or for Claude Code the ticket's own (D-159, D-169). An effort the agent does not take is refused. With `refine`, it runs `clara refine` for the ticket instead, whose rewrite comes back as a plan to review. `clara serve` opens one on macOS, Linux and Windows (D-172); on the hosted and static boards the answer gives the command to run instead. The chat itself runs in that terminal, and is stopped there.",
   input: z.strictObject({
     id: idIn,
     /** The agent to chat with; Claude Code when not given (D-169). */
     agent: chatAgentSchema.optional(),
     model: chatModelSchema.optional(),
     effort: effortSchema.optional(),
+    /** Runs `clara refine` for the ticket instead of opening a chat on it. */
+    refine: z.boolean().optional(),
   }),
   output: z.strictObject({
     id: z.string(),
@@ -257,6 +264,8 @@ export const sessionOpen = defineOperation({
      */
     model: chatModelSchema.optional(),
     effort: effortSchema.optional(),
+    /** True when the terminal runs `clara refine` rather than a chat. */
+    refine: z.boolean().optional(),
     /** The command a person runs in the project to open the same chat. */
     command: z.string(),
     /** True when a terminal was opened on the machine serving the board. */
@@ -276,6 +285,26 @@ export const sessionOpen = defineOperation({
         `Reopen it first with \`clara move ${ticket.id} todo\`.`,
         { ticket: ticket.id },
       );
+    }
+    if (input.refine === true) {
+      if (ticket.type === 'epic') {
+        throw fail(
+          'INVALID_INPUT',
+          `${ticket.id} is an epic; refine its stories, or split it with \`clara split ${ticket.id}\`.`,
+          `Refine a story with \`clara refine <id>\`.`,
+          { ticket: ticket.id },
+        );
+      }
+      const model = input.model ?? ticket.model;
+      return {
+        id: ticket.id,
+        agent: 'claude' as const,
+        ...(model !== undefined && { model }),
+        refine: true,
+        command: refineCommand(ticket.id, model),
+        opened: false,
+        note: 'This board cannot open a terminal. Run the command in the project instead.',
+      };
     }
     const agent = input.agent ?? 'claude';
     const claude = agent === 'claude';
