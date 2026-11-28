@@ -185,6 +185,15 @@ settled, and you can see at a glance where the project's knowledge lives and whe
   <img src="https://sherwinvishesh.github.io/clara/docs/screenshots/brain-1440-light.png" alt="The Brain page on Clara's own board: 398 notes as one graph of tickets, people, tags, the repository's documents and the code they name, with the file tree beside it">
 </picture>
 
+- **It remembers by itself.** Handing a ticket in writes a note in `conversations/`: what the
+  chat did, the files, the checks, the questions and their answers, and the review notes,
+  linked to the ticket, its epic and the people. Starting a sprint writes its planning note in
+  `meetings/` and closing it a retro; applying a plan writes a note in `phases/` for each
+  sprint; `clara standup --save` writes the day in `daily/`. The next chat on related work
+  starts with those notes in its first message. `brain.remember: false` turns it off.
+- **Meetings go in too.** `clara meeting "Sprint 2 planning" --type planning --with ana,raj
+  --from notes.md` files a meeting linked to the people and tickets it names, and a chat can
+  file the notes you paste into it.
 - **It is a wiki the agents keep.** After Andrej Karpathy's LLM wiki: `index.md` lists every
   page with a line on each and `log.md` records what changed and when. A chat reads the index
   first. When it settles something, it writes the page, links it with `[[wikilinks]]` and runs

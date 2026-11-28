@@ -199,9 +199,10 @@ name, so all of this waits for step 1.
 
 ## 10. The one real Claude Code run
 
-The build may run Claude Code once for real, capped, but only on a sign-in it has, and it may
-not use yours (D-113). Until this step is done, Clara labels its Claude Code adapter
-"experimental, not tested against the real CLI".
+Done once on 2026-11-28, with the owner's yes: a headless run with Haiku went from claim to
+review (`docs/VERIFIED.md`, "One real headless run"), and the Claude Code adapter is no longer
+labelled as not yet run. The smoke script adds a send-back and a second start; run it again
+before a release that changes the adapter.
 
 - [ ] On a machine where `claude` is installed and signed in, from a clone of the repository:
       `npm ci --ignore-scripts && npm run build && node scripts/claude-smoke.mjs --yes`. It
@@ -210,5 +211,18 @@ not use yours (D-113). Until this step is done, Clara labels its Claude Code ada
       capped at 12 turns, $0.40 and 10 minutes. It exits 0 when both runs reach review.
 - [ ] Paste the report it prints (also written next to the throwaway repository as
       `report.md`) into `docs/EVIDENCE/M5.md`, and check it for anything you would not publish.
-- [ ] If it passed, set `experimental: false` in `library/conductor/adapters/claude.ts`, update
-      the Claude Code row of `docs/STATUS.md`, and run `npm run ci`.
+- [ ] If it failed, set `experimental: true` again in `library/conductor/adapters/claude.ts`,
+      update the Claude Code row of `docs/STATUS.md`, and run `npm run ci`.
+
+## 11. Publishing the skill
+
+`npm run docs` writes the main skill, its tools reference and its query guide to
+`skills/clara/` (D-167). `npx skills add` reads a skill from a public GitHub repository, so
+the skill can be installed this way only once this repository is public.
+
+- [ ] Make the repository public (Settings, General, Danger zone, Change visibility).
+- [ ] From an empty folder, check it installs: `npx skills add sherwinvishesh/clara`. It should
+      find `skills/clara/SKILL.md` and copy the three files.
+- [ ] skills.sh lists a skill from the installs it counts; there is no form to submit. Search
+      for "clara" there after the first installs.
+- [ ] Then, and not before, say in the README and the website that the skill is on skills.sh.

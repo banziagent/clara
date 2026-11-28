@@ -29,6 +29,13 @@ and write it back, and the bytes must not change.
   docs/conventions.md      how the project works, free Markdown
   docs/sign-in-spec.md     one file per spec, retro or other page, free Markdown
   idea.md                  what the project is for, free Markdown
+  Home.md, index.md, log.md            the brain's home, its index and its log
+  conversations/2026-11-28-GEN-12-sign-in.md  what a ticket's chats did, one note per ticket
+  meetings/2026-11-28-sprint-2-planning.md    one note per meeting
+  daily/2026-11-28.md      one note per day
+  phases/S2-checkout.md    one note per stage of the plan
+  people/ana.md            one note per person
+  notes/anything.md        any other note
   attachments/GEN-12/screen-shot.png   images pasted into a ticket
   activity/2026-11.jsonl   the activity log, one file per month
   .gitignore

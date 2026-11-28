@@ -266,6 +266,14 @@ clara request-changes APP-1 "what to fix"</code></pre>
       <p class="caption">Clara's own brain: 398 notes, from its 72 tickets, 30 labels and 27 documents to the 266 files of code they name. Tickets that touch the same file meet, and decisions link to the work they settled.</p>
       <div class="brain-points">
         <div>
+          <h3>It remembers by itself</h3>
+          <p>Handing a ticket in writes a note in <code>conversations/</code>: what the chat did, the files, the checks, the questions and their answers, and the review notes, linked to the ticket, its epic and the people. The next chat on related work starts with those notes in its first message.</p>
+        </div>
+        <div>
+          <h3>Meetings and the day</h3>
+          <p>Starting a sprint writes its planning note and closing it a retro, in <code>meetings/</code>. <code>clara meeting</code> files any other meeting, linked to the people and tickets it names, and <code>clara standup --save</code> writes the day in <code>daily/</code>.</p>
+        </div>
+        <div>
           <h3>A wiki the agents keep</h3>
           <p>After Andrej Karpathy's LLM wiki: <code>index.md</code> lists every page with a line on each, and <code>log.md</code> says what changed and when. A chat reads the index first, and when it settles something it writes the page, links it with <code>[[wikilinks]]</code> and runs <code>clara brain index</code>.</p>
         </div>

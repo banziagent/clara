@@ -189,6 +189,14 @@ is about, and runs `clara brain index`, which rewrites the index and adds a line
 nothing links, tickets in no epic, labels on three tickets or more with no page, decisions no
 ticket names, documents nothing links, and an index that is out of date.
 
+The brain remembers without being asked (D-171). Handing a ticket in writes its note in
+`conversations/`, with a round for each hand-in; starting a sprint writes its planning note in
+`meetings/` and closing it a retro; applying a plan writes a note in `phases/` for each sprint;
+`clara standup --save` writes the day in `daily/`; and `clara meeting` files any other meeting.
+A chat's first message carries the status page's `## Now` and the notes that bear on its
+ticket, inside the context budget. `brain.remember: false` stops the notes, and
+`brain.private: true` keeps the whole board out of git (`clara init --private`).
+
 ## Routines
 
 `routines` in `config.json` make tickets on a schedule (`daily`, `weekly:<day>`,

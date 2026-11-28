@@ -14,8 +14,8 @@ depending on what else the machine is doing.
 | Packed npm tarball | 3 MB | 0.19 MB | M1 |
 | `clara list` on 1,000 tickets | 200 ms | 141 ms | M2 |
 | Board data for 10,000 tickets, warm | 500 ms | 72 ms | M1 |
-| Web first load, gzipped | 100 KB | not measured yet | M4 |
-| Any lazy web chunk, gzipped | 60 KB | not measured yet | M4 |
+| Web first load, gzipped | 100 KB | 91.0 KB | M4 |
+| Any lazy web chunk, gzipped | 60 KB | 27.6 KB (`lib/markdown.ts`) | M4 |
 
 ## What each one measures
 
@@ -44,6 +44,14 @@ types, priorities, people, agents, labels, sprints and dependencies spread over 
 generator. It is read once to fill the cache. The measured step is `ticket.list` over every
 live ticket, which the web board runs whenever the board changes: it lists the folder,
 checks each file's tag against the cache, then queries and sorts the result.
+
+**Web first load, gzipped** (`scripts/build-web.mjs`). The script, the styles and the page
+the board's first screen needs, gzipped as a browser receives them, after `npm run build`. The
+build fails when it is over the limit. Measured on 2026-11-28 at 91.0 KB.
+
+**Any lazy web chunk, gzipped.** Each page past the first screen is its own chunk, loaded when
+it is opened. The largest is the Markdown renderer, 27.6 KB; then the Brain page, 18.4 KB, and
+Home, 10.9 KB. Every other page is under 10 KB.
 
 ## On the hosted CI
 
