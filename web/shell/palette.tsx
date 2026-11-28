@@ -1,25 +1,48 @@
 /**
- * The command palette (`Ctrl K`, `⌘ K`): every view, every action and every ticket, found by
- * typing. It is the picker over a longer list, so it reads and moves the same way.
+ * The command palette (`Ctrl K`, `⌘ K`): every view, every action, every ticket and epic, the
+ * sprints, the brain's notes and the sections of Settings, found by typing. It is the picker
+ * over a longer list, so it reads and moves the same way.
  */
-import { useComputed } from '@preact/signals';
+import { useComputed, useSignal } from '@preact/signals';
+import { useEffect } from 'preact/hooks';
 import { Picker } from '../components/picker.js';
 import {
   CommandIcon,
   KeyboardIcon,
   MoonIcon,
   NeedsIcon,
+  NoteIcon,
   PlusIcon,
+  SettingsIcon,
+  SprintIcon,
   StatusIcon,
   SunIcon,
 } from '../icons.js';
 import { statusLabel } from '../lib/format.js';
 import type { Clara } from '../state/context.js';
 import { canChange, useClara } from '../state/context.js';
+import { isRefusal } from '../state/store.js';
 import type { Choice } from '../state/ui.js';
 import type { ViewEntry } from '../views/registry.js';
+import { SETTINGS_SECTIONS } from '../views/settings/sections.js';
+import { sprintsInOrder } from '../views/sprint/facts.js';
 
-export function paletteChoices(clara: Clara, views: readonly ViewEntry[]): Choice[] {
+/** A note of the brain, as much of it as the palette needs. */
+export interface PaletteNote {
+  path: string;
+  title: string;
+  kind: string;
+  virtual?: true;
+}
+
+const SPRINT_WORDS = { active: 'Active', planned: 'Planned', closed: 'Closed' } as const;
+
+export function paletteChoices(
+  clara: Clara,
+  views: readonly ViewEntry[],
+  notes: readonly PaletteNote[] = [],
+): Choice[] {
+  const has = (name: string) => views.some((view) => view.name === name);
   const { store, router, ui } = clara;
   const choices: Choice[] = [];
   const close = () => {
@@ -111,15 +134,57 @@ export function paletteChoices(clara: Clara, views: readonly ViewEntry[]): Choic
     });
   }
   for (const card of store.cards.value) {
+    const epic = card.type === 'epic';
     choices.push({
       id: `ticket-${card.id}`,
       label: `${card.id} ${card.title}`,
-      keywords: `${card.status} ${statusLabel(card.status)} ${card.labels.join(' ')}`,
-      group: 'Tickets',
+      keywords: `${epic ? 'epic ' : ''}${card.status} ${statusLabel(card.status)} ${card.labels.join(' ')}`,
+      group: epic ? 'Epics' : 'Tickets',
       icon: <StatusIcon status={card.status} />,
       hint: statusLabel(card.status),
       run: () => router.openTicket(card.id),
     });
+  }
+  if (has('sprint')) {
+    // In the order the sprint page lists them: the active one, then the planned, then the closed.
+    for (const sprint of sprintsInOrder(store.board.value?.sprints ?? [])) {
+      choices.push({
+        id: `sprint-${sprint.id}`,
+        label: `${sprint.id} ${sprint.name}`,
+        keywords: `sprint ${sprint.status}`,
+        group: 'Sprints',
+        icon: <SprintIcon />,
+        hint: SPRINT_WORDS[sprint.status],
+        run: () => router.go({ view: 'sprint', sprint: sprint.id, params: {} }),
+      });
+    }
+  }
+  if (has('brain')) {
+    // A ticket is already listed as a ticket, and a page the board makes has no file to open.
+    for (const note of notes) {
+      if (note.kind === 'ticket' || note.virtual === true) continue;
+      choices.push({
+        id: `note-${note.path}`,
+        label: note.title,
+        keywords: `note ${note.kind} ${note.path}`,
+        group: 'Notes',
+        icon: <NoteIcon />,
+        hint: note.kind,
+        run: () => router.go({ view: 'brain', params: { note: note.path } }),
+      });
+    }
+  }
+  if (has('settings')) {
+    for (const section of SETTINGS_SECTIONS) {
+      choices.push({
+        id: `setting-${section.id}`,
+        label: `Settings: ${section.title}`,
+        keywords: `settings ${section.keywords}`,
+        group: 'Settings',
+        icon: <SettingsIcon />,
+        run: () => router.go({ view: 'settings', params: { section: section.id } }),
+      });
+    }
   }
   return choices;
 }
@@ -127,12 +192,27 @@ export function paletteChoices(clara: Clara, views: readonly ViewEntry[]): Choic
 export function Palette({ views }: { views: readonly ViewEntry[] }) {
   const clara = useClara();
   const open = clara.ui.palette.value;
-  const choices = useComputed(() => (clara.ui.palette.value ? paletteChoices(clara, views) : []));
+  const notes = useSignal<readonly PaletteNote[]>([]);
+  const hasBrain = views.some((view) => view.name === 'brain');
+  // The notes are read each time the palette opens, since the board does not hold them.
+  useEffect(() => {
+    if (!open || !hasBrain) return;
+    let live = true;
+    void clara.store.read<{ notes: PaletteNote[] }>('brain.map', {}).then((answer) => {
+      if (live && !isRefusal(answer)) notes.value = answer.notes;
+    });
+    return () => {
+      live = false;
+    };
+  }, [open, hasBrain, clara, notes]);
+  const choices = useComputed(() =>
+    clara.ui.palette.value ? paletteChoices(clara, views, notes.value) : [],
+  );
   return (
     <Picker
       open={open}
       title="Command palette"
-      placeholder="Go to a view, run an action or find a ticket…"
+      placeholder="Go to a view, run an action, or find a ticket, sprint or note…"
       choices={choices.value}
       limit={60}
       class="palette"

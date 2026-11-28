@@ -12,7 +12,7 @@
  * which are read here and written in config.json (routines.tsx). Only people change
  * the board's settings; an agent sees them read-only.
  */
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { SETUP_AGENT_INFO, SETUP_AGENTS, setupCommand } from '../../../library/setup.js';
 import type { Config } from '../../client/types.js';
 import { lazy } from '../../components/lazy.js';
@@ -376,8 +376,19 @@ function Limits({ clara, config, locked }: { clara: Clara; config: Config; locke
 
 export function SettingsView() {
   const clara = useClara();
-  const { store } = clara;
+  const { store, router } = clara;
   const board = store.board.value;
+  const section = router.route.value.params.section;
+  const ready = board !== undefined;
+  // Opened at a section, from the palette, the page starts at its heading.
+  useEffect(() => {
+    if (section === undefined || !ready) return;
+    // Only the view scrolls; scrolling the heading into view would move the page around it too.
+    const heading = document.getElementById(section);
+    const view = heading?.closest('main');
+    if (heading == null || view == null) return;
+    view.scrollTop += heading.getBoundingClientRect().top - view.getBoundingClientRect().top;
+  }, [section, ready]);
   if (board === undefined) return null;
   const { config, agents } = board;
   const me = store.me.value;
