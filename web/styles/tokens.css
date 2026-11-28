@@ -88,6 +88,8 @@
   --clara-brain-note: 480px;
   --clara-column: 288px;
   --clara-column-narrow: 85vw;
+  /* The least a board column shrinks to before the row scrolls: six fit at 1440 wide. */
+  --clara-column-min: 176px;
   --clara-measure: 72ch;
   --clara-chart-height: 200px;
 

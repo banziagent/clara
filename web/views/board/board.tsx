@@ -30,9 +30,9 @@ import {
   carry,
   type Direction,
   dropSteps,
-  GROUPINGS,
   type Grouping,
   groupingOf,
+  groupingsFor,
   type Lane,
   lanesOf,
   neighbour,
@@ -141,6 +141,7 @@ export function BoardView() {
   const query = (params.q ?? '').trim();
   const grouping = groupingOf(params.group);
   const all = store.cards.value;
+  const groupings = useMemo(() => groupingsFor(all, grouping), [all, grouping]);
   const board = store.board.value;
   const filter = useFilter(clara, query, board?.version);
   const [carried, setCarried] = useState<Carried>();
@@ -396,23 +397,25 @@ export function BoardView() {
             </Button>
           </p>
         ) : null}
-        <label class="board-group">
-          <span class="board-group-label">Lanes</span>
-          <select
-            class="select select-sm"
-            value={grouping}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              router.setParams({ group: value === 'none' ? '' : value });
-            }}
-          >
-            {GROUPINGS.map((value) => (
-              <option key={value} value={value}>
-                {GROUPING_LABELS[value]}
-              </option>
-            ))}
-          </select>
-        </label>
+        {groupings.length < 2 ? null : (
+          <label class="board-group">
+            <span class="board-group-label">Lanes</span>
+            <select
+              class="select select-sm"
+              value={grouping}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                router.setParams({ group: value === 'none' ? '' : value });
+              }}
+            >
+              {groupings.map((value) => (
+                <option key={value} value={value}>
+                  {GROUPING_LABELS[value]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       <div class="board-scroll" ref={scroller}>
         <div class="board-heads">

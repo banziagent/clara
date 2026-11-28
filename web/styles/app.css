@@ -1626,12 +1626,18 @@ code {
     linear-gradient(var(--clara-ink), var(--clara-ink));
 }
 
+/*
+ * The six columns share the width, each at most a column wide and at least the floor; below
+ * the floor the row scrolls, with its bar.
+ */
 .board-heads,
 .lane-columns {
   display: grid;
-  grid-template-columns: repeat(6, var(--clara-column));
+  grid-template-columns: repeat(6, minmax(var(--clara-column-min), var(--clara-column)));
   gap: var(--clara-space-3);
-  width: max-content;
+  width: 100%;
+  min-width: calc(var(--clara-column-min) * 6 + var(--clara-space-3) * 5);
+  max-width: calc(var(--clara-column) * 6 + var(--clara-space-3) * 5);
 }
 
 .board-heads {
@@ -1681,8 +1687,7 @@ code {
   display: flex;
   flex: none;
   flex-direction: column;
-  width: max-content;
-  min-width: 100%;
+  min-width: min-content;
 }
 
 .board-flat .lane {
@@ -2043,6 +2048,8 @@ code {
   .board-heads,
   .lane-columns {
     grid-template-columns: repeat(6, var(--clara-column-narrow));
+    width: max-content;
+    max-width: none;
   }
 
   .column-head,

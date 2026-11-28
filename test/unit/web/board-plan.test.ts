@@ -4,6 +4,7 @@ import {
   carry,
   dropSteps,
   groupingOf,
+  groupingsFor,
   lanesOf,
   neighbour,
   placeCarried,
@@ -224,5 +225,26 @@ describe('spotOf and placeCarried', () => {
     const [far] = placeCarried(lanes, 'CLA-1', { status: 'done', lane: null, index: 9 });
     expect(ids(far?.columns.done ?? [])).toEqual(['CLA-1']);
     expect(placeCarried(lanes, 'CLA-404', { status: 'done', lane: null, index: 0 })).toEqual(lanes);
+  });
+});
+
+describe('groupingsFor', () => {
+  it('offers no lanes for cards that are alike, so the board shows no select', () => {
+    expect(groupingsFor([card('CLA-1'), card('CLA-2')])).toEqual(['none']);
+  });
+
+  it('offers each grouping the cards differ in, and the one in use', () => {
+    expect(
+      groupingsFor([
+        card('CLA-1', { type: 'epic' }),
+        card('CLA-2', { assignee: 'ana', priority: 'p1' }),
+        card('CLA-3'),
+      ]),
+    ).toEqual(['none', 'epic', 'assignee', 'priority']);
+    expect(groupingsFor([card('CLA-1', { priority: 'p1' }), card('CLA-2')])).toEqual([
+      'none',
+      'priority',
+    ]);
+    expect(groupingsFor([card('CLA-1')], 'assignee')).toEqual(['none', 'assignee']);
   });
 });

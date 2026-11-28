@@ -21,6 +21,24 @@ export function groupingOf(value: string | undefined): Grouping {
   return (GROUPINGS as readonly string[]).includes(value ?? '') ? (value as Grouping) : 'none';
 }
 
+/**
+ * The lanes worth offering for these cards: by epic when there is an epic, and by holder or
+ * priority when the cards differ in it. The grouping in use is always offered, so the select
+ * can leave it. With nothing but `none`, the board shows no Lanes select at all.
+ */
+export function groupingsFor(cards: readonly Card[], current: Grouping = 'none'): Grouping[] {
+  const work = cards.filter((card) => card.type !== 'epic');
+  const differ = (value: (card: Card) => string | null) =>
+    new Set(work.map((card) => value(card))).size > 1;
+  const useful: Record<Grouping, boolean> = {
+    none: true,
+    epic: cards.some((card) => card.type === 'epic'),
+    assignee: differ((card) => card.assignee ?? null),
+    priority: differ((card) => card.priority),
+  };
+  return GROUPINGS.filter((value) => useful[value] || value === current);
+}
+
 export interface Lane {
   /** Unique among the lanes; `value` with a prefix, since `null` is a lane too. */
   key: string;
