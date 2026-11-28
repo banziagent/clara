@@ -629,7 +629,34 @@
         },
         "estimates": [],
         "sprints": [],
-        "chats": []
+        "chats": [],
+        "waiting": {
+          "count": 1,
+          "p50": 0,
+          "p85": 0,
+          "p95": 0
+        },
+        "tokens": {
+          "per_ticket": {
+            "count": 0,
+            "p50": null,
+            "p85": null,
+            "p95": null
+          },
+          "weeks": [
+            {
+              "week": "2026-11-02",
+              "models": {},
+              "total": 0
+            },
+            {
+              "week": "2026-11-09",
+              "models": {},
+              "total": 0
+            }
+          ],
+          "models": []
+        }
       }
     },
     "insights.flow {\"days\":28}": {
@@ -1027,7 +1054,44 @@
         },
         "estimates": [],
         "sprints": [],
-        "chats": []
+        "chats": [],
+        "waiting": {
+          "count": 1,
+          "p50": 0,
+          "p85": 0,
+          "p95": 0
+        },
+        "tokens": {
+          "per_ticket": {
+            "count": 0,
+            "p50": null,
+            "p85": null,
+            "p95": null
+          },
+          "weeks": [
+            {
+              "week": "2026-10-19",
+              "models": {},
+              "total": 0
+            },
+            {
+              "week": "2026-10-26",
+              "models": {},
+              "total": 0
+            },
+            {
+              "week": "2026-11-02",
+              "models": {},
+              "total": 0
+            },
+            {
+              "week": "2026-11-09",
+              "models": {},
+              "total": 0
+            }
+          ],
+          "models": []
+        }
       }
     },
     "insights.flow {\"days\":90}": {
@@ -2028,7 +2092,89 @@
         },
         "estimates": [],
         "sprints": [],
-        "chats": []
+        "chats": [],
+        "waiting": {
+          "count": 1,
+          "p50": 0,
+          "p85": 0,
+          "p95": 0
+        },
+        "tokens": {
+          "per_ticket": {
+            "count": 0,
+            "p50": null,
+            "p85": null,
+            "p95": null
+          },
+          "weeks": [
+            {
+              "week": "2026-08-17",
+              "models": {},
+              "total": 0
+            },
+            {
+              "week": "2026-08-24",
+              "models": {},
+              "total": 0
+            },
+            {
+              "week": "2026-08-31",
+              "models": {},
+              "total": 0
+            },
+            {
+              "week": "2026-09-07",
+              "models": {},
+              "total": 0
+            },
+            {
+              "week": "2026-09-14",
+              "models": {},
+              "total": 0
+            },
+            {
+              "week": "2026-09-21",
+              "models": {},
+              "total": 0
+            },
+            {
+              "week": "2026-09-28",
+              "models": {},
+              "total": 0
+            },
+            {
+              "week": "2026-10-05",
+              "models": {},
+              "total": 0
+            },
+            {
+              "week": "2026-10-12",
+              "models": {},
+              "total": 0
+            },
+            {
+              "week": "2026-10-19",
+              "models": {},
+              "total": 0
+            },
+            {
+              "week": "2026-10-26",
+              "models": {},
+              "total": 0
+            },
+            {
+              "week": "2026-11-02",
+              "models": {},
+              "total": 0
+            },
+            {
+              "week": "2026-11-09",
+              "models": {},
+              "total": 0
+            }
+          ],
+          "models": []
+        }
       }
     },
     "sprint.burndown {\"id\":\"S1\"}": {
