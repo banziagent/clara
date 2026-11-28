@@ -16,7 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { CallError } from '../../client/types.js';
 import { Button, EmptyState, Skeleton } from '../../components/ui.js';
 import { ViewTabs } from '../../components/view-tabs.js';
-import { RefreshIcon, SearchIcon, SettingsIcon } from '../../icons.js';
+import { PlusIcon, RefreshIcon, SearchIcon, SettingsIcon } from '../../icons.js';
 import { plural } from '../../lib/format.js';
 import { canChange, useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
@@ -37,6 +37,7 @@ import {
   treeOf,
   wikiTargets,
 } from './facts.js';
+import { NewNoteDialog } from './manage.js';
 import { NotePane } from './note.js';
 import { GraphPanel } from './panel.js';
 import { DEFAULT_SETTINGS, type GraphSettings, loadSettings, saveSettings } from './settings.js';
@@ -73,6 +74,9 @@ export function BrainView() {
     gear.current?.focus();
   }, []);
   const [replay, setReplay] = useState(0);
+  const [newShown, setNewShown] = useState(false);
+  // A note just made from the New menu opens to be written.
+  const [fresh, setFresh] = useState<string>();
 
   const changeSettings = useCallback((next: GraphSettings) => {
     setSettings(next);
@@ -274,6 +278,11 @@ export function BrainView() {
           {kept === undefined ? plural(notes, 'note') : `${kept.size} of ${plural(notes, 'note')}`}
         </span>
         {changes ? (
+          <Button size="sm" icon={<PlusIcon />} onClick={() => setNewShown(true)}>
+            New note
+          </Button>
+        ) : null}
+        {changes ? (
           <Button
             size="sm"
             icon={<RefreshIcon class={pulling ? 'brain-spin' : undefined} />}
@@ -383,12 +392,28 @@ export function BrainView() {
               path={chosen}
               wikilink={wikilink}
               graph={graph}
+              fresh={fresh === chosen}
+              onFreshOpened={() => setFresh(undefined)}
               onSaved={() => setAgain((count) => count + 1)}
+              onMoved={(to) => {
+                setAgain((count) => count + 1);
+                openNote(to);
+              }}
               onClose={() => openNote(undefined)}
             />
           )}
         </div>
       )}
+      <NewNoteDialog
+        open={newShown}
+        onClose={() => setNewShown(false)}
+        onCreated={(path) => {
+          setNewShown(false);
+          setFresh(path);
+          setAgain((count) => count + 1);
+          openNote(path);
+        }}
+      />
     </div>
   );
 }

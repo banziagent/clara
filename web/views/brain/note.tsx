@@ -33,6 +33,7 @@ import {
   ticketOf,
   withoutTitle,
 } from './facts.js';
+import { DeleteNoteDialog, RenameNoteDialog } from './manage.js';
 
 interface LinkOut {
   path: string;
@@ -83,6 +84,11 @@ export interface NotePaneProps {
   graph?: BrainGraph;
   /** The vault changed, as a save here does: the map is read again. */
   onSaved(): void;
+  /** The note was just made, so it opens to be written; told once it has. */
+  fresh?: boolean;
+  onFreshOpened?(): void;
+  /** The note was renamed or moved, to `to`, or deleted, with none. */
+  onMoved(to: string | undefined): void;
   onClose(): void;
 }
 
@@ -132,7 +138,16 @@ function LocalGraph({ graph, path }: { graph: BrainGraph; path: string }) {
   );
 }
 
-export function NotePane({ path, wikilink, graph, onSaved, onClose }: NotePaneProps) {
+export function NotePane({
+  path,
+  wikilink,
+  graph,
+  onSaved,
+  fresh = false,
+  onFreshOpened,
+  onMoved,
+  onClose,
+}: NotePaneProps) {
   const clara = useClara();
   const { store, router } = clara;
   const version = store.board.value?.version ?? '';
@@ -143,6 +158,7 @@ export function NotePane({ path, wikilink, graph, onSaved, onClose }: NotePanePr
   const [tab, setTab] = useState<'code' | 'preview'>('code');
   const [saving, setSaving] = useState(false);
   const code = useRef<HTMLTextAreaElement>(null);
+  const [managing, setManaging] = useState<'rename' | 'delete'>();
 
   useEffect(() => {
     let live = true;
@@ -158,6 +174,7 @@ export function NotePane({ path, wikilink, graph, onSaved, onClose }: NotePanePr
   useEffect(() => {
     setDraft(undefined);
     setTab('code');
+    setManaging(undefined);
   }, [path]);
 
   const writable =
@@ -238,6 +255,13 @@ export function NotePane({ path, wikilink, graph, onSaved, onClose }: NotePanePr
   }, [typed, preview]);
 
   const read = reading === undefined || isRefusal(reading) ? undefined : reading;
+
+  // A note just made opens to be written, once its first text is read.
+  useEffect(() => {
+    if (!fresh || read === undefined || read.note.path !== path || draft !== undefined) return;
+    onFreshOpened?.();
+    edit(read.text, read.version);
+  });
   const shown = useMemo(() => splitFront(read?.text ?? ''), [read?.text]);
   const previewed = useMemo(() => splitFront(preview), [preview]);
 
@@ -315,14 +339,45 @@ export function NotePane({ path, wikilink, graph, onSaved, onClose }: NotePanePr
                 Write a page
               </Button>
             ) : writable && read !== undefined ? (
-              <Button size="sm" icon={<EditIcon />} onClick={() => edit(read.text, read.version)}>
-                Edit
-              </Button>
+              <>
+                <Button size="sm" kind="quiet" onClick={() => setManaging('rename')}>
+                  Rename
+                </Button>
+                <Button size="sm" kind="quiet" onClick={() => setManaging('delete')}>
+                  Delete
+                </Button>
+                <Button size="sm" icon={<EditIcon />} onClick={() => edit(read.text, read.version)}>
+                  Edit
+                </Button>
+              </>
             ) : null}
             {close}
           </>
         ) : null}
       </div>
+      {managing === 'rename' && read !== undefined ? (
+        <RenameNoteDialog
+          path={path}
+          version={read.version}
+          onClose={() => setManaging(undefined)}
+          onRenamed={(to) => {
+            setManaging(undefined);
+            onMoved(to);
+          }}
+        />
+      ) : null}
+      {managing === 'delete' && read !== undefined ? (
+        <DeleteNoteDialog
+          path={path}
+          version={read.version}
+          linkedFrom={read.backlinks.length}
+          onClose={() => setManaging(undefined)}
+          onDeleted={() => {
+            setManaging(undefined);
+            onMoved(undefined);
+          }}
+        />
+      ) : null}
 
       {draft === undefined ? (
         <div class="brain-note-body">
