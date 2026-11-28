@@ -7,6 +7,7 @@ import { useSignalEffect } from '@preact/signals';
 import type { ComponentType } from 'preact';
 import { useEffect, useMemo } from 'preact/hooks';
 import { Announcer, Toasts } from '../components/toasts.js';
+import { tabTitle } from '../lib/format.js';
 import { applyTheme } from '../lib/theme.js';
 import { type Clara, ClaraContext, canChange, useClara } from '../state/context.js';
 import type { ViewEntry } from '../views/registry.js';
@@ -102,10 +103,27 @@ function Theme({ root, storage }: Pick<AppProps, 'root' | 'storage'>) {
   return null;
 }
 
+/** The tab's title follows the tickets waiting on the person; it is put back when the page goes. */
+function TabTitle() {
+  const { store } = useClara();
+  // First, so it keeps the title the page had before this one set it.
+  useEffect(() => {
+    const before = document.title;
+    return () => {
+      document.title = before;
+    };
+  }, []);
+  useSignalEffect(() => {
+    document.title = tabTitle(store.needsCount.value, store.board.value?.config.name);
+  });
+  return null;
+}
+
 export function App({ clara, views, panel, storage, root }: AppProps) {
   return (
     <ClaraContext.Provider value={clara}>
       <Theme root={root} storage={storage} />
+      <TabTitle />
       <Shell views={views} panel={panel} />
     </ClaraContext.Provider>
   );

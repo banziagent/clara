@@ -17,6 +17,7 @@ import {
   spans,
   stampTime,
   statusLabel,
+  tabTitle,
   utcStamp,
 } from '../../../web/lib/format.js';
 import { HUES, hueOf } from '../../../web/lib/hue.js';
@@ -167,5 +168,14 @@ describe('filterChoices', () => {
     expect(filterChoices(all, 'new').map((c) => c.label)).toEqual(['Add ticket']);
     expect(filterChoices(all, 'actions').map((c) => c.label)).toEqual(['Add ticket']);
     expect(filterChoices(all, 'nothing like it')).toEqual([]);
+  });
+});
+
+describe('tabTitle', () => {
+  it('names the project, with the tickets waiting on the person in front', () => {
+    expect(tabTitle(0, 'fresh')).toBe('fresh · Clara');
+    expect(tabTitle(2, 'fresh')).toBe('(2) fresh · Clara');
+    expect(tabTitle(1)).toBe('(1) Clara');
+    expect(tabTitle(0, '')).toBe('Clara');
   });
 });

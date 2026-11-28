@@ -125,6 +125,15 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+/**
+ * The browser tab's title: the project, and in front the number of tickets waiting on the
+ * person, so a tab in the background still says when it is wanted.
+ */
+export function tabTitle(waiting: number, project?: string): string {
+  const name = project === undefined || project === '' ? 'Clara' : `${project} · Clara`;
+  return waiting > 0 ? `(${waiting}) ${name}` : name;
+}
+
 /** How many of a ticket's acceptance criteria are ticked, as a sentence for a reviewer. */
 export function criteriaMet(done: number, total: number): string {
   if (total === 0) return 'No acceptance criteria.';
