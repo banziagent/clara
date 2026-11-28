@@ -18,6 +18,7 @@ import {
   HOME_PATH,
   isNotePath,
   kindOf,
+  moveRefusal,
   type NoteFile,
   REPO_FOLDER,
   SOURCE_FOLDERS,
@@ -486,6 +487,20 @@ function mayWrite(tx: Transaction, path: string): void {
   });
 }
 
+/** Refuses moving or deleting a note the board reads by its fixed name. */
+function mayMove(path: string): void {
+  const why = moveRefusal(path);
+  if (why === undefined) return;
+  throw fail(
+    'INVALID_INPUT',
+    `Clara does not move or delete ${path}: ${why}.`,
+    'Edit it in place instead.',
+    {
+      path,
+    },
+  );
+}
+
 /** The note at a path as it is now, refused when it is not there or changed since it was read. */
 async function noteNow(tx: Transaction, path: string, version: string | undefined) {
   const file = await tx.storage.read(path);
@@ -543,6 +558,7 @@ export const brainRename = defineOperation({
     const to = notePathOf(input.to);
     mayWrite(tx, from);
     mayWrite(tx, to);
+    mayMove(from);
     const file = await noteNow(tx, from, input.version);
     if (to.toLowerCase() === from.toLowerCase() && to === from) {
       return { path: from, to, relinked: [], left: [] };
@@ -611,6 +627,7 @@ export const brainDelete = defineOperation({
   async run(tx, input) {
     const path = notePathOf(input.path);
     mayWrite(tx, path);
+    mayMove(path);
     const file = await noteNow(tx, path, input.version);
     const { notes } = await vaultOf(tx, { sources: false });
     const linkedFrom = backlinksOf(notes, path)

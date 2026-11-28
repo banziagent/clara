@@ -272,6 +272,18 @@ describe('brain.delete', () => {
     );
     expect(board.storage.snapshot()['notes/a.md']).toBe('A\n');
   });
+
+  it('keeps the notes the board reads by name where they are', async () => {
+    const board = testBoard();
+    for (const path of ['idea.md', 'docs/conventions.md', 'docs/status.md', 'index.md', 'log.md']) {
+      await board.run(brainWrite, PERSON, { path, text: 'Kept' });
+      const deleted = await board.refuse(brainDelete, PERSON, { path });
+      expect(deleted.message, path).toContain('never moved or deleted');
+      const moved = await board.refuse(brainRename, PERSON, { path, to: 'notes/elsewhere' });
+      expect(moved.message, path).toContain('never moved or deleted');
+      expect(board.storage.snapshot()[path], path).toBe('Kept\n');
+    }
+  });
 });
 
 describe('brain.read and brain.map', () => {

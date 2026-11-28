@@ -25,6 +25,19 @@ const DRAFT_FOLDERS = ['playbooks/', 'docs/decisions/'];
  */
 const PEOPLE_ONLY = ['idea.md', 'docs/conventions.md'];
 
+/**
+ * Notes the board reads by their fixed name: the brief, the conventions, the status, and the
+ * wiki's index and log. They are edited in place; renamed or deleted, the board loses them.
+ */
+const FIXED_NAMES = ['idea.md', 'docs/conventions.md', 'docs/status.md', 'index.md', 'log.md'];
+
+/** Why a note may not be renamed or deleted, or undefined when it may. */
+export function moveRefusal(path: string): string | undefined {
+  return FIXED_NAMES.includes(path.toLowerCase())
+    ? 'the board reads it by that name, so it is edited in place and never moved or deleted'
+    : undefined;
+}
+
 /** Whether a board path is a note of the vault. */
 export function isNotePath(path: string): boolean {
   // A disk that ignores case, as a Mac's does, reads `Activity/` as `activity/`.

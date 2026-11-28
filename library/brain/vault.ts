@@ -22,7 +22,7 @@ import {
   wikilinks,
 } from './links.js';
 
-export { isNotePath, writeRefusal } from './writers.js';
+export { isNotePath, moveRefusal, writeRefusal } from './writers.js';
 
 /** What a note is, read from where it sits. */
 export const VAULT_KINDS = [
