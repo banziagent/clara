@@ -5,7 +5,13 @@
  * checked id, model and effort, reaches the command.
  */
 import { describe, expect, it } from 'vitest';
-import { type Spawner, shellQuote, terminalOpener } from '../../library/conductor/terminal.js';
+import {
+  type Launcher,
+  LINUX_SCRIPT,
+  type Spawner,
+  shellQuote,
+  terminalOpener,
+} from '../../library/conductor/terminal.js';
 import { isClaraError } from '../../library/errors.js';
 import { sessionOpen } from '../../library/ops/chats.js';
 import { execute } from '../../library/ops/engine.js';
@@ -22,6 +28,15 @@ function recorder(code = 0) {
     return code;
   };
   return { calls, spawn };
+}
+
+function launcher(code = 0) {
+  const calls: { command: string; args: readonly string[]; env?: NodeJS.ProcessEnv }[] = [];
+  const launch: Launcher = async (command, args, options) => {
+    calls.push({ command, args, ...(options.env !== undefined && { env: options.env }) });
+    return code;
+  };
+  return { calls, launch };
 }
 
 async function refusal(promise: Promise<unknown>): Promise<string> {
@@ -202,20 +217,102 @@ describe('opening a chat in a terminal', () => {
     expect(fake.calls[0]?.args.join('\n')).toContain('tell application "iTerm"');
   });
 
-  it('opens nothing off macOS, or for a refused ask, and says so when the terminal fails', async () => {
+  it('opens the first terminal Linux has, each word its own argument to a fixed script (D-172)', async () => {
     const r = await landingRepo();
-    const fake = recorder();
-    const linux = terminalOpener({
+    const fake = launcher();
+    const open = terminalOpener({
       root: r.root,
       self: SELF,
+      home: '/tmp/clara home',
       platform: 'linux',
-      spawn: fake.spawn,
+      launch: fake.launch,
+      has: (command) => command === 'konsole' || command === 'xterm',
     });
-    expect((await linux({ session: r.session, actor: BY }, { id: 'APP-1' })).value).toMatchObject({
+    const result = await open(
+      { session: r.session, actor: BY },
+      { id: 'APP-1', agent: 'codex', effort: 'high' },
+    );
+    expect(result.value).toMatchObject({
+      opened: true,
+      note: 'Opened konsole with the chat on APP-1.',
+    });
+    expect(fake.calls).toEqual([
+      {
+        command: 'konsole',
+        args: [
+          '-e',
+          'sh',
+          '-c',
+          LINUX_SCRIPT,
+          'sh',
+          r.root,
+          'env',
+          'CLARA_HOME=/tmp/clara home',
+          '/usr/local/bin/node',
+          '/opt/clara/dist/cli/main.js',
+          'start',
+          'APP-1',
+          '--agent',
+          'codex',
+          '--effort',
+          'high',
+        ],
+      },
+    ]);
+    // The script names no word of its own: the project and the command come after it.
+    expect(LINUX_SCRIPT).not.toContain('APP-1');
+
+    const none = terminalOpener({ root: r.root, self: SELF, platform: 'linux', has: () => false });
+    expect((await none({ session: r.session, actor: BY }, { id: 'APP-1' })).value).toMatchObject({
       opened: false,
       command: 'npx clara start APP-1',
-      note: expect.stringContaining('macOS'),
+      note: expect.stringContaining('No terminal was found'),
     });
+  });
+
+  it('opens a console on Windows, and nothing when a folder name has a character cmd reads', async () => {
+    const r = await landingRepo();
+    const fake = launcher();
+    const self = { command: 'C:\\Program Files\\nodejs\\node.exe', args: ['C:\\clara\\main.js'] };
+    const open = terminalOpener({
+      root: 'C:\\work\\app',
+      self,
+      home: 'C:\\clara-home',
+      platform: 'win32',
+      launch: fake.launch,
+      env: { PATH: 'C:\\Windows' },
+    });
+    const result = await open({ session: r.session, actor: BY }, { id: 'APP-1', model: 'sonnet' });
+    expect(result.value).toMatchObject({ opened: true });
+    expect(fake.calls[0]?.command).toBe('cmd.exe');
+    expect(fake.calls[0]?.args).toEqual([
+      '/d',
+      '/c',
+      'start "Clara" /D "C:\\work\\app" cmd /k "C:\\Program Files\\nodejs\\node.exe" "C:\\clara\\main.js" "start" "APP-1" "--model" "sonnet"',
+    ]);
+    expect(fake.calls[0]?.env).toEqual({ PATH: 'C:\\Windows', CLARA_HOME: 'C:\\clara-home' });
+
+    for (const root of ['C:\\a&calc', 'C:\\100%', 'C:\\"x"', 'C:\\a|b']) {
+      const unsafe = launcher();
+      const refused = terminalOpener({
+        root,
+        self,
+        platform: 'win32',
+        launch: unsafe.launch,
+      });
+      expect(
+        (await refused({ session: r.session, actor: BY }, { id: 'APP-1' })).value,
+      ).toMatchObject({
+        opened: false,
+        note: expect.stringContaining('Run the command in the project'),
+      });
+      expect(unsafe.calls).toEqual([]);
+    }
+  });
+
+  it('opens nothing for a refused ask, and says so when the terminal fails', async () => {
+    const r = await landingRepo();
+    const fake = recorder();
     const mac = terminalOpener({ root: r.root, self: SELF, platform: 'darwin', spawn: fake.spawn });
     expect(
       await refusal(mac({ session: r.session, actor: BY }, { id: 'APP-1', model: '`reboot`' })),
