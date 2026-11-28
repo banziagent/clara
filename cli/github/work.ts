@@ -24,7 +24,7 @@
  */
 
 import { resolve } from 'node:path';
-import { EXPERIMENTAL } from '../../library/conductor/adapter.js';
+import { UNTRIED } from '../../library/conductor/adapter.js';
 import { builtInAdapters } from '../../library/conductor/adapters/index.js';
 import { runStore } from '../../library/conductor/runs.js';
 import { trustStore } from '../../library/conductor/trust.js';
@@ -241,7 +241,7 @@ export async function workMode(
         const { title, experimental } = notice.notice.adapter;
         if (experimental && !labelled.has(title)) {
           labelled.add(title);
-          say([`  ${title}'s adapter is ${EXPERIMENTAL}.`]);
+          say([`  ${title}'s adapter is ${UNTRIED}.`]);
         }
       }
     },

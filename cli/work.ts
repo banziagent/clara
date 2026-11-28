@@ -6,7 +6,7 @@
  * With --dry-run it prints the plan instead: waves of tickets that can run together.
  */
 
-import { EXPERIMENTAL } from '../library/conductor/adapter.js';
+import { UNTRIED } from '../library/conductor/adapter.js';
 import { builtInAdapters } from '../library/conductor/adapters/index.js';
 import { runStore } from '../library/conductor/runs.js';
 import { planWork, type WorkNotice, type WorkPlan, work } from '../library/conductor/work.js';
@@ -374,7 +374,7 @@ export async function runWork(context: Context, input: Record<string, unknown>):
         const { title, experimental } = notice.notice.adapter;
         if (experimental && !labelled.has(title)) {
           labelled.add(title);
-          context.out([context.printer.paint.yellow(`  ${title}'s adapter is ${EXPERIMENTAL}.`)]);
+          context.out([context.printer.paint.yellow(`  ${title}'s adapter is ${UNTRIED}.`)]);
         }
       }
     },

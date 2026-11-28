@@ -126,7 +126,7 @@ it in through Clara's tools. [MCP.md](MCP.md) lists them.
 
 The other agents are `codex`, `cursor`, `gemini`, `antigravity`, `opencode` and `copilot`.
 Their setup is built from each agent's documentation and has not been tried against the real
-program, so it is labelled experimental. See [STATUS.md](STATUS.md).
+program, so `clara agents` marks it as not yet run. See [STATUS.md](STATUS.md).
 
 ## Trust the board's commands
 
@@ -188,8 +188,7 @@ is never touched. When the agent ends, the board's checks run on its last commit
 pass the ticket goes to review. Follow runs with `clara runs`, `clara top` and `clara logs 1 -f`.
 
 Agent runs cost money on the agent's own account. The board sets limits on time, turns, spend
-per run and spend per day. The Claude Code adapter is experimental until a real run is
-recorded. [CONDUCTOR.md](CONDUCTOR.md) explains all of this.
+per run and spend per day. [CONDUCTOR.md](CONDUCTOR.md) explains all of this.
 
 If the agent asks a question, the ticket is blocked and shows in what needs you. Answer it and
 start the ticket again:

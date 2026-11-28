@@ -273,6 +273,13 @@ describe('clara start at a terminal', { timeout: 60_000 }, () => {
     expect(result.out).toContain('Nothing was started.');
     expect(b.s.chats).toEqual([]);
     expect((await show(b)).status).toBe('todo');
+
+    // A chat's command is not what --headless would run, so the two together are refused.
+    const both = await b.s.clara(['start', 'APP-1', '--headless', '--dry-run'], { env: b.env });
+    expect(both.code).toBe(2);
+    expect(both.err).toContain('--dry-run is for a chat');
+    expect(both.out).not.toContain('would open in');
+    expect((await show(b)).status).toBe('todo');
   });
 
   it('works in this checkout with --here, and when there is no commit to branch from', async () => {

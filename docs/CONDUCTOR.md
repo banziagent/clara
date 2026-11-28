@@ -159,17 +159,17 @@ refused.
 
 | Adapter | Program | State |
 | --- | --- | --- |
-| `claude` | Claude Code | Experimental until a real run is recorded. Its setup and MCP server were started by Claude Code 2.1.327; a capped real run (`scripts/claude-smoke.mjs`) is a person's step. |
-| `codex` | Codex CLI | Experimental: built from its documentation, never run here. |
-| `gemini` | Gemini CLI | Experimental, as above. |
-| `antigravity` | Antigravity CLI (`agy`) | Experimental, as above. |
-| `cursor` | Cursor CLI | Experimental, as above. |
-| `opencode` | OpenCode | Experimental, as above. |
-| `copilot` | Copilot CLI | Experimental, as above. |
+| `claude` | Claude Code | Run for real with Claude Code 2.1.332 and Haiku on 2026-11-28, from claim to review ([VERIFIED.md](VERIFIED.md)). `scripts/claude-smoke.mjs` repeats a capped run. |
+| `codex` | Codex CLI | Built from its documentation, not yet run here. |
+| `gemini` | Gemini CLI | As above. |
+| `antigravity` | Antigravity CLI (`agy`) | As above. |
+| `cursor` | Cursor CLI | As above. |
+| `opencode` | OpenCode | As above. |
+| `copilot` | Copilot CLI | As above. |
 | `custom` | Any command line | Built and tested with a stand-in command. |
 | `demo` | The scripted agent of `clara demo` | For the demo only. |
 
-Experimental adapters are labelled so in `clara agents`, `clara start` and `clara work`.
+An adapter not yet run is labelled so in `clara agents`, `clara start` and `clara work`.
 [VERIFIED.md](VERIFIED.md) records what was checked against each agent's documentation.
 [SECURITY-MODEL.md](SECURITY-MODEL.md#agents) has a table of what holds each agent in each
 profile. Enforcement depends on each agent's own controls as documented.

@@ -5,7 +5,7 @@
  * the terminal first, prints the run as it goes, and stops it on Ctrl-C.
  */
 
-import { EXPERIMENTAL } from '../library/conductor/adapter.js';
+import { UNTRIED } from '../library/conductor/adapter.js';
 import { builtInAdapters } from '../library/conductor/adapters/index.js';
 import { type DispatchNotice, dispatch } from '../library/conductor/dispatch.js';
 import type { ReviewResult } from '../library/conductor/review.js';
@@ -49,7 +49,7 @@ function noticeLines(context: Context, notice: DispatchNotice): string[] {
         p.dim(`  branch ${run.branch}, in ${run.worktree}`),
         ...(notice.resumes ? [p.dim('  It carries on the session of its last run.')] : []),
         ...(notice.adapter.experimental
-          ? [p.yellow(`  ${notice.adapter.title}'s adapter is ${EXPERIMENTAL}.`)]
+          ? [p.yellow(`  ${notice.adapter.title}'s adapter is ${UNTRIED}.`)]
           : []),
       ];
     }

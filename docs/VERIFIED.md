@@ -585,6 +585,22 @@ transcript this machine wrote.
 | Subagents' messages | partly | In the transcript seen, a subagent's lines were in the same file with their own model; a newer Claude Code may keep them in files of their own, which Clara does not read, so a chat's tokens can be short of the true count, never over it |
 | A turn's cost in money | not given | Claude Code reports no cost for an interactive chat; Clara reports tokens only |
 
+### One real headless run, 2026-11-28
+
+`clara start ADD-1 --headless --model haiku` on a scratch repository, with `CLARA_HOME` in a
+scratch folder and the real Claude Code 2.1.332 signed in. The ticket: `add()` subtracted, and
+the board's one check was `node add.test.js`.
+
+| Fact | Status | Detail |
+|---|---|---|
+| The adapter's flags start `claude -p` and its stream reads to the end | confirmed | The run printed each tool call as it came: ToolSearch, `clara_claim`, `clara_context`, a Bash read, an Edit, a Bash commit, `clara_checkpoint` |
+| The agent reaches Clara's tools through the run's own MCP config | confirmed | It claimed the ticket as `agent:claude`, read its context and handed it in with a summary |
+| The commit lands on the ticket's branch in a worktree under `CLARA_HOME` | confirmed | `clara/ADD-1-fix-add-so-it-adds`, one commit; the base branch was not touched |
+| The checks run on the last commit and move the ticket to review | confirmed | `test` passed in 0.3 s; the ticket went to `in_review` |
+| Usage is reported | confirmed | 8 turns, 187,339 input tokens (with the cache), 1,673 output, $0.0064; 39 s in all |
+| The trust guard | confirmed | The first start was refused until `clara trust --yes`, as designed |
+| What it showed to fix | fixed | `--headless --dry-run` printed a chat's command instead of refusing; the run warned that the adapter was untested, which this run ends |
+
 
 ---
 

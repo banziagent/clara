@@ -2,7 +2,7 @@
  * `clara agents` (D8): the agent programs Clara can start and whether each is on this machine,
  * then every agent the board names and what would stop it from starting here.
  */
-import { EXPERIMENTAL } from '../library/conductor/adapter.js';
+import { UNTRIED } from '../library/conductor/adapter.js';
 import { builtInAdapters } from '../library/conductor/adapters/index.js';
 import { type AdapterReport, type AgentReport, agentsReport } from '../library/conductor/agents.js';
 import { loadBoard } from '../library/ops/load.js';
@@ -44,7 +44,7 @@ export async function runAgents(context: Context): Promise<number> {
   const programs = table(
     report.adapters.map((adapter) => [
       p.bold(adapter.id),
-      `${adapter.title}${adapter.experimental ? p.dim(' (experimental)') : ''}`,
+      `${adapter.title}${adapter.experimental ? p.dim(' (not yet run)') : ''}`,
       found(context, adapter),
     ]),
     columns,
@@ -54,7 +54,7 @@ export async function runAgents(context: Context): Promise<number> {
   const note = report.adapters.some((adapter) => adapter.experimental)
     ? [
         p.dim(
-          `  Experimental: ${EXPERIMENTAL.replace(/^experimental, /, '')}, written from its documentation.`,
+          `  Not yet run: ${UNTRIED}.`,
         ),
       ]
     : [];

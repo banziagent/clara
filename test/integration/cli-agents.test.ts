@@ -28,10 +28,9 @@ describe('clara agents', { timeout: 60_000 }, () => {
     await s.ok(['config', 'routing', '[]'], { env });
     const out = await s.ok(['agents'], { env });
     expect(out).toContain('Agent programs');
-    expect(out).toMatch(/claude\s+Claude Code \(experimental\)\s+9\.9\.9-fake, signed in/);
-    expect(out).toContain(
-      'Experimental: not tested against the real CLI, written from its documentation.',
-    );
+    expect(out).toMatch(/claude\s+Claude Code\s+9\.9\.9-fake, signed in/);
+    // Claude Code's adapter has run against the real CLI, and no other agent is installed here.
+    expect(out).not.toContain('not yet run');
     expect(out).toMatch(/custom\s+A command of the board’s own\s+each profile names its program/);
     expect(out).toContain('This board names no agents yet.');
     expect(out).toContain('Assign a ticket to agent:claude');

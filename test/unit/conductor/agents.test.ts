@@ -82,7 +82,7 @@ describe('the agents report', () => {
       {
         id: 'claude',
         title: 'Claude Code',
-        experimental: true,
+        experimental: false,
         capabilities: expect.objectContaining({ permissions: true, mcp: true }),
         detection: { installed: true, version: '2.1.327', signedIn: true },
       },

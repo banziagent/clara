@@ -8,7 +8,7 @@
  * proposed as a tree, or what it answered.
  */
 
-import { EXPERIMENTAL } from '../library/conductor/adapter.js';
+import { UNTRIED } from '../library/conductor/adapter.js';
 import { builtInAdapters } from '../library/conductor/adapters/index.js';
 import { type PlanJob, PURPOSE_COMMANDS } from '../library/conductor/plan-jobs.js';
 import { type PlanNotice, type PlanRunResult, planRun } from '../library/conductor/planner.js';
@@ -189,7 +189,7 @@ export async function startPlanRun(
           if (adapter?.experimental) {
             context.out([
               ...noticeLines(context, notice),
-              context.printer.paint.yellow(`  ${adapter.title}'s adapter is ${EXPERIMENTAL}.`),
+              context.printer.paint.yellow(`  ${adapter.title}'s adapter is ${UNTRIED}.`),
             ]);
             return;
           }

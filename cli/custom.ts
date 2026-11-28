@@ -1086,12 +1086,13 @@ const start: Custom = async (context, input) => {
   // At a terminal the ticket becomes a chat, on Claude Code or another agent that has one
   // (D-158, D-169); anywhere else, or when asked, an agent runs it to the end without one.
   const agent = input.agent;
+  // --dry-run prints a chat's command, so with --headless it is refused below, not ignored.
   const chat =
-    input.dry_run === true ||
-    (input.headless !== true &&
-      !context.globals.json &&
-      context.io.ask !== undefined &&
-      (agent === undefined || (CHAT_AGENTS as readonly unknown[]).includes(agent)));
+    input.headless !== true &&
+    (input.dry_run === true ||
+      (!context.globals.json &&
+        context.io.ask !== undefined &&
+        (agent === undefined || (CHAT_AGENTS as readonly unknown[]).includes(agent))));
   if (chat) {
     const { runChat } = await import('./chat.js');
     return runChat(context, input);

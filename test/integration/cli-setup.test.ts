@@ -345,7 +345,7 @@ describe('clara setup, in a repository', () => {
     const s = await repository();
     expect(await s.ok(['setup', 'claude'])).not.toContain('Experimental');
     expect(await s.ok(['setup', 'cursor'])).toContain(
-      "Experimental: written from Cursor's documentation, read 2026-11-16, and not tested against the real CLI.",
+      "Written from Cursor's documentation, read 2026-11-16, and not yet run against the real CLI.",
     );
   });
 });

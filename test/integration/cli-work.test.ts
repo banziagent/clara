@@ -123,11 +123,8 @@ describe('clara work', { timeout: 180_000 }, () => {
       expect(result.out).toContain(`${id} goes to agent:claude (a routing rule chose it)`);
       expect(result.out).toMatch(new RegExp(`${id} ✓ handed in · 1 attempt, `));
     }
-    // An experimental adapter says so once, however many runs it starts (B5).
-    expect(
-      result.out.split("Claude Code's adapter is experimental, not tested against the real CLI.")
-        .length,
-    ).toBe(2);
+    // Claude Code's adapter has run against the real CLI, so no run of it warns (B5).
+    expect(result.out).not.toContain('not yet run against the real CLI');
     // APP-3 starts only after both of the runs it waits on have ended.
     const out = result.out;
     expect(out.indexOf('APP-3 goes to')).toBeGreaterThan(out.indexOf('APP-1 ✓ handed in'));

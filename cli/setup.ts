@@ -805,7 +805,7 @@ export async function runSetup(context: Context, input: Record<string, unknown>)
     ...(agent.tried
       ? []
       : [
-          `Experimental: written from ${agent.name}'s documentation, read ${DOCUMENTATION_READ}, and not tested against the real CLI.`,
+          `Written from ${agent.name}'s documentation, read ${DOCUMENTATION_READ}, and not yet run against the real CLI.`,
         ]),
     ...(scope === 'project' && changed && !dryRun
       ? ['Commit these files so everyone who works on the repository gets them.']
