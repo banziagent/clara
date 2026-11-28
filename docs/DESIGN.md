@@ -482,7 +482,8 @@ announced ("CLA-12, In progress, position 2 of 5").
 ## Screenshots
 
 Every view, a ticket open and the palette are captured at 1440, 1024 and 390 pixels wide, in
-light and dark, by `npm run screenshots`: 54 pictures named `<view>-<width>-<theme>.png`. They
+light and dark, by `npm run screenshots`, as pictures named `<view>-<width>-<theme>.png`. The
+Brain page and an open brain note are also kept at 1440 in both themes: 124 pictures in all. They
 are taken against the same sample board as the browser journeys, made with the CLI as people
 and agents would make it: an agent working, one blocked on a question, work in review, a
 sprint and a backlog. The captures were reviewed in two rounds; what each round changed is in
