@@ -14,7 +14,7 @@
  * links of it.
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { writeRefusal } from '../../../library/brain/writers.js';
+import { moveRefusal, writeRefusal } from '../../../library/brain/writers.js';
 import type { CallError } from '../../client/types.js';
 import { Markdown } from '../../components/markdown.js';
 import { Button, EmptyState, Kbd, Skeleton } from '../../components/ui.js';
@@ -34,6 +34,7 @@ import {
   withoutTitle,
 } from './facts.js';
 import { DeleteNoteDialog, RenameNoteDialog } from './manage.js';
+import { finishLink, linkChoices, linkQuery, linkTargetFor } from './suggest.js';
 
 interface LinkOut {
   path: string;
@@ -52,6 +53,7 @@ export interface NoteRead {
 
 /** The longest note the board takes, as `brain.write` holds it. */
 const NOTE_LIMIT = 200_000;
+const NO_NOTES: readonly MapNote[] = [];
 const PREVIEW_MS = 150;
 
 function Links({ title, links }: { title: string; links: LinkOut[] }) {
@@ -82,6 +84,8 @@ export interface NotePaneProps {
   wikilink: (target: string) => { href: string; ghost: boolean };
   /** The graph the page draws, which the note's local graph is cut from. */
   graph?: BrainGraph;
+  /** Every note, which `[[` offers while the note is written. */
+  notes?: readonly MapNote[];
   /** The vault changed, as a save here does: the map is read again. */
   onSaved(): void;
   /** The note was just made, so it opens to be written; told once it has. */
@@ -142,6 +146,7 @@ export function NotePane({
   path,
   wikilink,
   graph,
+  notes = NO_NOTES,
   onSaved,
   fresh = false,
   onFreshOpened,
@@ -159,6 +164,53 @@ export function NotePane({
   const [saving, setSaving] = useState(false);
   const code = useRef<HTMLTextAreaElement>(null);
   const [managing, setManaging] = useState<'rename' | 'delete'>();
+  // The link being typed after `[[`, and which offer is picked.
+  const [linking, setLinking] = useState<{ start: number; query: string; active: number }>();
+  const choices = useMemo(
+    () => (linking === undefined ? [] : linkChoices(notes, linking.query)),
+    [notes, linking],
+  );
+  const targetOf = useMemo(() => linkTargetFor(notes.map((note) => note.path)), [notes]);
+  const lookForLink = (area: HTMLTextAreaElement) => {
+    const found =
+      area.selectionStart === area.selectionEnd
+        ? linkQuery(area.value, area.selectionStart)
+        : undefined;
+    setLinking((was) =>
+      found === undefined
+        ? undefined
+        : { ...found, active: was?.start === found.start ? Math.min(was.active, 7) : 0 },
+    );
+  };
+  const pickLink = (path: string) => {
+    const area = code.current;
+    if (area === null || linking === undefined || draft === undefined) return;
+    const done = finishLink(area.value, linking.start, area.selectionStart, targetOf(path));
+    setDraft({ ...draft, text: done.text });
+    setLinking(undefined);
+    requestAnimationFrame(() => {
+      area.focus();
+      area.setSelectionRange(done.caret, done.caret);
+    });
+  };
+  const onCodeKey = (event: KeyboardEvent) => {
+    if (linking === undefined || choices.length === 0) return;
+    const move = (by: number) => {
+      event.preventDefault();
+      setLinking({ ...linking, active: (linking.active + by + choices.length) % choices.length });
+    };
+    if (event.key === 'ArrowDown') move(1);
+    else if (event.key === 'ArrowUp') move(-1);
+    else if (event.key === 'Enter' || event.key === 'Tab') {
+      event.preventDefault();
+      const choice = choices[Math.min(linking.active, choices.length - 1)];
+      if (choice !== undefined) pickLink(choice.path);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      setLinking(undefined);
+    }
+  };
 
   useEffect(() => {
     let live = true;
@@ -175,6 +227,7 @@ export function NotePane({
     setDraft(undefined);
     setTab('code');
     setManaging(undefined);
+    setLinking(undefined);
   }, [path]);
 
   const writable =
@@ -340,12 +393,17 @@ export function NotePane({
               </Button>
             ) : writable && read !== undefined ? (
               <>
-                <Button size="sm" kind="quiet" onClick={() => setManaging('rename')}>
-                  Rename
-                </Button>
-                <Button size="sm" kind="quiet" onClick={() => setManaging('delete')}>
-                  Delete
-                </Button>
+                {/* The brief, the status, the index and the log are read by name: edited, never moved. */}
+                {moveRefusal(path) === undefined ? (
+                  <>
+                    <Button size="sm" kind="quiet" onClick={() => setManaging('rename')}>
+                      Rename
+                    </Button>
+                    <Button size="sm" kind="quiet" onClick={() => setManaging('delete')}>
+                      Delete
+                    </Button>
+                  </>
+                ) : null}
                 <Button size="sm" icon={<EditIcon />} onClick={() => edit(read.text, read.version)}>
                   Edit
                 </Button>
@@ -467,11 +525,56 @@ export function NotePane({
                 class="brain-code"
                 spellcheck={false}
                 aria-label={`Markdown of ${path}`}
-                value={draft.text}
-                onInput={(event) =>
-                  setDraft({ ...draft, text: (event.currentTarget as HTMLTextAreaElement).value })
+                aria-autocomplete="list"
+                aria-controls={choices.length > 0 ? 'brain-suggest' : undefined}
+                aria-activedescendant={
+                  linking !== undefined && choices.length > 0
+                    ? `brain-suggest-${Math.min(linking.active, choices.length - 1)}`
+                    : undefined
                 }
+                value={draft.text}
+                onInput={(event) => {
+                  const area = event.currentTarget as HTMLTextAreaElement;
+                  setDraft({ ...draft, text: area.value });
+                  lookForLink(area);
+                }}
+                onKeyDown={onCodeKey}
+                onClick={(event) => lookForLink(event.currentTarget as HTMLTextAreaElement)}
+                onBlur={() => setLinking(undefined)}
               />
+              {linking !== undefined && choices.length > 0 ? (
+                <div
+                  class="brain-suggest"
+                  id="brain-suggest"
+                  role="listbox"
+                  aria-label="Notes to link"
+                >
+                  {choices.map((choice, at) => (
+                    // The textarea keeps the keyboard and points at the active option
+                    // (aria-activedescendant), so an option takes only the pointer.
+                    // biome-ignore lint/a11y/useKeyWithClickEvents: the textarea handles keys.
+                    <div
+                      key={choice.path}
+                      id={`brain-suggest-${at}`}
+                      role="option"
+                      tabIndex={-1}
+                      aria-selected={at === linking.active}
+                      class={
+                        at === linking.active
+                          ? 'brain-suggest-option brain-suggest-here'
+                          : 'brain-suggest-option'
+                      }
+                      // Keeps the focus, and the caret, in the textarea.
+                      onPointerDown={(event) => event.preventDefault()}
+                      onPointerMove={() => setLinking({ ...linking, active: at })}
+                      onClick={() => pickLink(choice.path)}
+                    >
+                      <span class="brain-suggest-title">{choice.title}</span>
+                      <span class="brain-suggest-path">{choice.path}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           ) : (
             <div

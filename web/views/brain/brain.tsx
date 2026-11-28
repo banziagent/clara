@@ -392,6 +392,7 @@ export function BrainView() {
               path={chosen}
               wikilink={wikilink}
               graph={graph}
+              notes={value.notes}
               fresh={fresh === chosen}
               onFreshOpened={() => setFresh(undefined)}
               onSaved={() => setAgain((count) => count + 1)}

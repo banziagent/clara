@@ -7031,6 +7031,49 @@ a.plan-ref,
   outline-offset: calc(var(--clara-ring) * -1);
 }
 
+.brain-suggest {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--clara-space-8) * 4);
+  margin: 0;
+  padding: var(--clara-space-1);
+  overflow-y: auto;
+  background: var(--clara-surface);
+  border-top: 1px solid var(--clara-border);
+}
+
+.brain-suggest-option {
+  display: flex;
+  gap: var(--clara-space-3);
+  align-items: baseline;
+  padding: var(--clara-space-1) var(--clara-space-3);
+  border-radius: var(--clara-radius-sm);
+  cursor: pointer;
+}
+
+.brain-suggest-option:hover,
+.brain-suggest-here {
+  background: var(--clara-sunken);
+}
+
+.brain-suggest-here {
+  box-shadow: inset 1px 0 0 var(--clara-focus);
+}
+
+.brain-suggest-title {
+  font: var(--clara-text-md);
+  color: var(--clara-text);
+}
+
+.brain-suggest-path {
+  overflow: hidden;
+  font: var(--clara-text-sm);
+  font-family: var(--clara-font-mono);
+  color: var(--clara-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .brain-edit-actions {
   display: flex;
   align-items: center;
