@@ -37,11 +37,14 @@ const CLI = join(root, 'dist', 'cli.js');
 /** The window the board is recorded in: the size the README's screenshots are read at. */
 const SIZE = { width: 1440, height: 900 };
 /** The GIF is narrower than the video, so it stays small enough for a README. */
-const GIF_WIDTH = 960;
-/** GitHub shows a README's images up to 10 MB; this keeps well clear of it. */
-const GIF_LIMIT = 6 * 1024 * 1024;
+const GIF_WIDTH = 800;
+/**
+ * GitHub and npmjs.com show a README's images through an image proxy that refuses anything
+ * over 5 MB, and the image is then broken on both. This keeps clear of it.
+ */
+const GIF_LIMIT = 4 * 1024 * 1024;
 /** The frame rates the GIF is tried at, best first, until it fits under GIF_LIMIT. */
-const GIF_RATES = [12, 10, 8, 6];
+const GIF_RATES = [8, 6, 5, 4];
 
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= join(root, '.playwright-browsers');
 
@@ -420,15 +423,16 @@ function convert(raw, spans, folder) {
   for (const rate of GIF_RATES) {
     const scale = `fps=${rate},scale=${GIF_WIDTH}:-2:flags=lanczos`;
     // One palette for the whole film, from what changes, so the board's few colours stay
-    // exact and the moving parts do not shimmer.
-    ffmpeg(['-i', mp4, '-vf', `${scale},palettegen=max_colors=128:stats_mode=diff`, palette]);
+    // exact and the moving parts do not shimmer. No dither: a board is flat colour, and
+    // dithering only adds bytes.
+    ffmpeg(['-i', mp4, '-vf', `${scale},palettegen=max_colors=64:stats_mode=diff`, palette]);
     ffmpeg([
       '-i',
       mp4,
       '-i',
       palette,
       '-lavfi',
-      `${scale}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle`,
+      `${scale}[x];[x][1:v]paletteuse=dither=none:diff_mode=rectangle`,
       '-loop',
       '0',
       gif,

@@ -32,7 +32,7 @@ of code it names.
 
 <br>
 
-![A tour of Clara: the demo board as agents work, then Clara's own board with its second brain](https://sherwinvishesh.github.io/clara/docs/media/demo.gif)
+[![A tour of Clara: the demo board as agents work, then Clara's own board with its second brain](https://sherwinvishesh.github.io/clara/docs/media/demo.gif)](https://sherwinvishesh.github.io/clara/docs/media/demo.mp4)
 
 </div>
 
