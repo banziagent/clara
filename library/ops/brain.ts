@@ -901,15 +901,23 @@ export const brainIndex = defineOperation({
 
 export const brainPull = defineOperation({
   name: 'brain.pull',
-  title: 'Bring in the team’s changes',
+  title: 'Sync the board with the team',
   description:
-    'Pulls the repository the board is in, fast-forward only, so the notes and tickets others pushed show here (D-165). Only `clara serve` pulls; elsewhere, and on the hosted and static boards, the answer says to run `clara sync` instead.',
+    'Pulls the repository the board is in, fast-forward only, so the notes and tickets others pushed show here, then commits the board’s waiting files and pushes them when the branch tracks a remote one and every commit it lacks is the board’s (D-165). A board kept on this machine (`brain.private`) is only pulled. Only `clara serve` syncs; elsewhere, and on the hosted and static boards, the answer says to run `clara sync` instead.',
   input: z.strictObject({}),
   output: z.object({
     /** True when git pulled. */
     pulled: z.boolean(),
     /** The remote branch pulled from, such as `origin/main`. */
     from: z.string().optional(),
+    /** The commit the board's waiting files went into. */
+    committed: z.string().optional(),
+    /** How many board files that commit took. */
+    files: z.number().int().optional(),
+    /** The remote branch pushed to. */
+    pushed: z.string().optional(),
+    /** True when the board is kept on this machine, out of git. */
+    kept: z.boolean().optional(),
     /** What happened, in a sentence. */
     note: z.string(),
   }),
@@ -919,7 +927,7 @@ export const brainPull = defineOperation({
   async run() {
     return {
       pulled: false,
-      note: 'This board cannot pull. Run `clara sync` in the project to bring in the team’s changes.',
+      note: 'This board cannot sync. Run `clara sync --push` in the project to bring in the team’s changes and share yours.',
     };
   },
 });

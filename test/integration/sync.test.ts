@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { boardPuller } from '../../cli/sync.js';
+import { boardSyncer } from '../../cli/sync.js';
 import { systemEnv } from '../../library/env.js';
 import { brainPull } from '../../library/ops/brain.js';
 import { execute, type Session } from '../../library/ops/engine.js';
@@ -508,7 +508,7 @@ describe('clara sync', { timeout: 60_000 }, () => {
 describe('the board pulls the team’s changes', { timeout: 60_000 }, () => {
   it('pulls a teammate’s note, and says when there is nothing to pull from', async () => {
     const b = await board();
-    expect(boardPuller(b.s.dir)()).toEqual({
+    expect(boardSyncer(b.s.dir)()).toEqual({
       pulled: false,
       note: 'Nothing to pull: this branch tracks no remote branch.',
     });
@@ -526,18 +526,41 @@ describe('the board pulls the team’s changes', { timeout: 60_000 }, () => {
     // A comment waits uncommitted here, and is carried across the pull.
     await b.s.ok(['comment', 'APP-1', 'Postmark is wired up'], { env: b.env });
 
-    expect(boardPuller(b.s.dir)()).toEqual({
+    const synced = boardSyncer(b.s.dir)();
+    expect(synced).toMatchObject({
       pulled: true,
       from: 'origin/main',
-      note: 'Pulled from origin/main.',
+      pushed: 'origin/main',
+      committed: b.head(),
     });
+    expect(synced.files).toBeGreaterThan(0);
+    expect(synced.note).toMatch(
+      /^Pulled from origin\/main\. Committed \d+ board files?\. Pushed to origin\/main\.$/,
+    );
     expect(b.s.file('people/grace.md')).toContain('Owns [[APP-2]]');
     expect(b.events('commented')).toHaveLength(1);
+    // The comment reached the remote, in a commit of the board's alone.
+    gitAs(theirs, ['pull', '-q', '--ff-only']);
+    expect(readFileSync(join(theirs, '.clara', 'activity', '2026-11.jsonl'), 'utf8')).toContain(
+      'Postmark is wired up',
+    );
+    expect(b.s.git('status', '--porcelain', '--', '.clara').trim()).toBe('');
+
+    // A commit of the person's own is theirs to push: Sync commits the board and stops there.
+    writeFileSync(join(b.s.dir, 'app.js'), 'export {};\n');
+    gitAs(b.s.dir, ['add', 'app.js']);
+    gitAs(b.s.dir, ['commit', '-q', '-m', 'Some code']);
+    await b.s.ok(['comment', 'APP-2', 'Started on it'], { env: b.env });
+    const held = boardSyncer(b.s.dir)();
+    expect(held.pushed).toBeUndefined();
+    expect(held.committed).toBe(b.head());
+    expect(held.note).toContain('the push is yours');
+    expect(b.s.git('rev-list', '--count', '@{upstream}..HEAD').trim()).toBe('2');
 
     // The server answers brain.pull with the puller, for a person only.
     const pull = async (caller: { session: Session; actor: string }, input: unknown) => {
       const checked = await execute(brainPull, caller.session, caller.actor, input);
-      return { ...checked, value: boardPuller(b.s.dir)() };
+      return { ...checked, value: boardSyncer(b.s.dir)() };
     };
     const dir = join(b.s.dir, '.clara');
     const local = {
@@ -551,5 +574,37 @@ describe('the board pulls the team’s changes', { timeout: 60_000 }, () => {
     // Without a puller, as on the hosted board, the answer says what to run instead.
     const plain = await testServer(local).op('brain.pull', {});
     expect(plain.body.value).toMatchObject({ pulled: false });
+  });
+
+  it('keeps a private board on this machine: init --private, Sync only pulls, and config shares it again', async () => {
+    const s = cliSession({ git: true });
+    s.git('config', 'commit.gpgsign', 'false');
+    const env = { CLARA_HOME: tempDir('clara-private-') };
+    writeFileSync(join(s.dir, '.gitignore'), 'node_modules/');
+    const made = await s.ok(['init', '--yes', '--key', 'APP', '--private'], { env });
+    expect(made).toContain('Added /.clara/ to .gitignore');
+    expect(readFileSync(join(s.dir, '.gitignore'), 'utf8')).toBe(
+      'node_modules/\n\n# The Clara board, kept on this machine (brain.private)\n/.clara/\n',
+    );
+    expect(JSON.parse(s.file('config.json')).brain).toEqual({ private: true });
+    gitAs(s.dir, ['add', '-A']);
+    gitAs(s.dir, ['commit', '-q', '-m', 'Ignore the board']);
+    expect(s.git('ls-files', '--', '.clara').trim()).toBe('');
+
+    await s.ok(['add', 'Sign in with email'], { env });
+    const before = s.git('rev-parse', 'HEAD').trim();
+    const synced = boardSyncer(s.dir)();
+    expect(synced).toEqual({
+      pulled: false,
+      kept: true,
+      note: 'The board is kept on this machine, so there is nothing to commit or push.',
+    });
+    expect(s.git('rev-parse', 'HEAD').trim()).toBe(before);
+
+    const shared = await s.ok(['config', 'brain.private', 'false'], { env });
+    expect(shared).toContain('Took /.clara/ out of .gitignore');
+    expect(readFileSync(join(s.dir, '.gitignore'), 'utf8')).toBe('node_modules/\n');
+    expect(boardSyncer(s.dir)()).toMatchObject({ pulled: false, files: expect.any(Number) });
+    expect(s.git('ls-files', '--', '.clara').trim()).not.toBe('');
   });
 });

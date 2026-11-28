@@ -77,8 +77,8 @@ export interface AppOptions {
    */
   openChat?(caller: Caller, input: unknown): Promise<Result<unknown>>;
   /**
-   * Pulls the repository the board is in, in place of the plain operation, which only says how
-   * (D-165). `clara serve` gives one; the hosted and static boards do not.
+   * Syncs the repository the board is in, pulling, committing the board and pushing, in place of
+   * the plain operation, which only says how (D-165). `clara serve` gives one; the hosted and static boards do not.
    */
   pull?(caller: Caller, input: unknown): Promise<Result<unknown>>;
   /**

@@ -151,7 +151,7 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`brain.init`](#braininit) | Start the second brain |  |
 | [`brain.lint`](#brainlint) | Check the second brain | yes |
 | [`brain.index`](#brainindex) | Write the index |  |
-| [`brain.pull`](#brainpull) | Bring in the team’s changes | yes |
+| [`brain.pull`](#brainpull) | Sync the board with the team | yes |
 | [`brain.capture`](#braincapture) | Write down a meeting, a chat or the day |  |
 | [`brain.rename`](#brainrename) | Rename or move a note |  |
 | [`brain.delete`](#braindelete) | Delete a note |  |
@@ -972,7 +972,7 @@ It takes an empty object, `{}`.
 
 ### brain.pull
 
-**Bring in the team’s changes.** Pulls the repository the board is in, fast-forward only, so the notes and tickets others pushed show here (D-165). Only `clara serve` pulls; elsewhere, and on the hosted and static boards, the answer says to run `clara sync` instead.
+**Sync the board with the team.** Pulls the repository the board is in, fast-forward only, so the notes and tickets others pushed show here, then commits the board’s waiting files and pushes them when the branch tracks a remote one and every commit it lacks is the board’s (D-165). A board kept on this machine (`brain.private`) is only pulled. Only `clara serve` syncs; elsewhere, and on the hosted and static boards, the answer says to run `clara sync` instead.
 
 `POST /api/ops/brain.pull`. Reads only. Only a person may call it, as the local server does.
 

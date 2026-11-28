@@ -75,10 +75,12 @@ Creates `.clara/` with the board settings, finds the checks your project already
 | `--name <text>` | The project name. Default: the folder name. |
 | `--workspace <text>` | Keep the board in this workspace folder, with other projects, and point the repository at it with `.clara.json`. Made when it does not exist; with `--key` naming a project the workspace has, the repository joins it. |
 | `--template <template>` | Start from a project template: starting work-in-progress limits, ticket templates (bug, feature, chore) and a view. hackathon also adds an epic and its stories for a 48-hour build. The checks and setup are still found as without one. One of `web`, `library`, `cli`, `hackathon`. |
+| `--private` | Keep the board on this machine: adds `.clara/` to the repository's .gitignore and sets brain.private, so git leaves the board out. `clara config brain.private false` shares it again. |
 | `-y, --yes` | Take every default without asking. |
 
 ```sh
 clara init
+clara init --private
 clara init --key WEB --name "Web app" --yes
 clara init --template hackathon --yes
 clara init --workspace ../boards --key WEB
@@ -148,6 +150,7 @@ clara config review.mode
 clara config review.mode agent
 clara config wip_limits.in_progress 3
 clara config wip_limits.in_progress --unset
+clara config brain.private true
 ```
 
 Runs `config.get`, `config.set`.

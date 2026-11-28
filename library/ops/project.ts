@@ -78,6 +78,8 @@ const initInput = z.strictObject({
   agent: agentNameSchema.optional(),
   /** What approval lands: `merge` for a repository with nowhere to open a pull request. */
   on_approve: z.enum(ON_APPROVE).optional(),
+  /** Keeps the board on this machine: `brain.private`, which the CLI adds to `.gitignore`. */
+  private: z.boolean().optional(),
 });
 
 /**
@@ -139,6 +141,7 @@ export const projectInit = defineOperation({
       ...(input.on_approve !== undefined && {
         conductor: { ...config.conductor, setup: input.setup, on_approve: input.on_approve },
       }),
+      ...(input.private === true && { brain: { ...config.brain, private: true } }),
     };
   },
   async run(tx, input) {

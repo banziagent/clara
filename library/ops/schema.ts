@@ -123,6 +123,8 @@ const OVERRIDES: Record<string, string> = {
     'The agent tickets nobody is assigned go to, written as one routing rule, such as claude.',
   'project.init.on_approve':
     'What approving a ticket lands: pr opens a pull request on origin, merge merges into this checkout, none lands nothing.',
+  'project.init.private':
+    "Keep the board on this machine: sets brain.private, and the CLI adds the board's folder to the repository's .gitignore.",
   'project.init.template':
     'A project template: web, library, cli or hackathon. It sets starting work-in-progress limits and writes ticket templates and views; hackathon also adds an epic and its stories for a 48-hour build.',
   'ticket.create.type':

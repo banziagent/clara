@@ -450,6 +450,8 @@ const brainShape = {
   sources: z.array(sourceGlobSchema).max(50).optional(),
   // False keeps a hand-in from writing its conversation note in `conversations/` (D-171).
   remember: z.boolean().optional(),
+  // True keeps the board on this machine: the repository's .gitignore names its folder.
+  private: z.boolean().optional(),
 };
 
 const configShape = {

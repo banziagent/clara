@@ -499,6 +499,7 @@ occurrence missed.
 | --- | --- | --- | --- |
 | `sources` | list of at most 50 patterns | `["README.md", "CHANGELOG.md", "docs/**/*.md"]` | The repository's documents the brain reads as its sources (D-170). `[]` reads none. |
 | `remember` | boolean | `true` | Handing work in writes the chat's note in `conversations/`, one note per ticket with a round per hand-in, and a line in `log.md` (D-171). `false` turns it off. |
+| `private` | boolean | `false` | Keeps the board on this machine. `clara init --private` and `clara config brain.private true` add the board's folder to the repository's `.gitignore`, and `false` takes that line out again; git then leaves the board alone, and Sync only pulls. |
 
 A pattern is relative to the top of the repository, with `/` between folders, `*` within a
 name and `**` across folders. A pattern that starts with `/`, holds a backslash or has an

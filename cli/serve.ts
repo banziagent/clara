@@ -30,7 +30,7 @@ import type { AppOptions } from '../server/app.js';
 import { findWebBuild, loadAssets, type RunningServer, startServer } from '../server/index.js';
 import { markProject } from './cache.js';
 import { type Context, contextIn } from './run.js';
-import { boardPuller } from './sync.js';
+import { boardSyncer } from './sync.js';
 import { boardCheckout } from './where.js';
 
 const PORT_LIMIT = 65_535;
@@ -237,12 +237,13 @@ async function serveBoard(
         ...(context.io.env.TERM_PROGRAM !== undefined && { terminal: context.io.env.TERM_PROGRAM }),
       }),
     }),
-    // The brain's Refresh pulls the team's changes, fast-forward only, as `clara sync` does
-    // (D-165). A board in no repository has nothing to pull, and the plain operation says so.
+    // The brain's Sync pulls the team's changes, fast-forward only, as `clara sync` does, then
+    // commits and pushes the board's (D-165). A board in no repository has nothing to sync,
+    // and the plain operation says so.
     ...(checkout !== undefined && {
       pull: async (caller: { session: typeof session; actor: string }, input: unknown) => {
         const checked = await execute(brainPull, caller.session, caller.actor, input);
-        return { ...checked, value: boardPuller(checkout.root, checkout.board)() };
+        return { ...checked, value: boardSyncer(checkout.root, checkout.board)() };
       },
     }),
     ...(await workspaceHomeOf(context, actor, session.env)),

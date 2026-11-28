@@ -11,6 +11,7 @@ import { type GitRan, gitSaid, runGit } from '../library/git/exec.js';
 import { type AnyOperation, findOperation } from '../library/ops/registry.js';
 import type { LinkedCommit } from '../library/rules/sync.js';
 import { plural } from './print.js';
+import { boardIgnored } from './private.js';
 import type { Context } from './run.js';
 import { boardCheckout } from './where.js';
 
@@ -108,19 +109,92 @@ export function fastForward(
   }
 }
 
-/** Pulls for the board's Refresh button: what `clara sync` pulls, and nothing else. */
-export function boardPuller(root: string, board = '.clara') {
-  return (): { pulled: boolean; from?: string; note: string } => {
+/** What the board's Sync button did, in figures and in a sentence. */
+export interface BoardSynced {
+  pulled: boolean;
+  /** The remote branch pulled from, such as `origin/main`. */
+  from?: string;
+  /** The commit the board's waiting files went into. */
+  committed?: string;
+  /** How many board files that commit took. */
+  files?: number;
+  /** The remote branch pushed to. */
+  pushed?: string;
+  /** True when the board is kept on this machine, out of git (`brain.private`). */
+  kept?: boolean;
+  note: string;
+}
+
+/**
+ * The board's Sync button (D-165): pulls fast-forward as `clara sync` does, commits the board's
+ * waiting files, and pushes when the branch tracks a remote one. It pushes only when every
+ * commit the remote lacks touches the board alone: a person's own commits are theirs to push.
+ * A board kept on this machine is only pulled.
+ */
+export function boardSyncer(root: string, board = '.clara') {
+  return (): BoardSynced => {
     const from = upstream(root);
-    if (from === undefined) {
-      return { pulled: false, note: 'Nothing to pull: this branch tracks no remote branch.' };
+    if (from !== undefined) fastForward(root, board, from);
+    const said: string[] = from === undefined ? [] : [`Pulled from ${from}.`];
+    const pulled = { pulled: from !== undefined, ...(from !== undefined && { from }) };
+    if (boardIgnored(root, board)) {
+      said.push('The board is kept on this machine, so there is nothing to commit or push.');
+      return { ...pulled, kept: true, note: said.join(' ') };
     }
-    fastForward(root, board, from);
-    return { pulled: true, from, note: `Pulled from ${from}.` };
+    const status = git(root, ['status', '--porcelain', '--untracked-files=all', '--', board]);
+    const files = status.ok ? status.stdout.split('\n').filter((line) => line !== '').length : 0;
+    let committed: string | undefined;
+    if (files > 0) {
+      const added = git(root, ['add', '--all', '--', board]);
+      const made = added.ok
+        ? git(root, ['commit', '--quiet', '-m', 'clara: board changes', '--', board])
+        : added;
+      if (!made.ok) {
+        throw fail(
+          'GIT_ERROR',
+          `Committing the board failed: ${gitSaid(made)}`,
+          `The board's changes wait in ${board}, not committed. Fix what git says, then Sync again.`,
+        );
+      }
+      committed = git(root, ['rev-parse', 'HEAD']).stdout.trim();
+      said.push(`Committed ${plural(files, 'board file')}.`);
+    }
+    const done = { ...pulled, ...(committed !== undefined && { committed, files }) };
+    if (from === undefined) {
+      said.push(
+        committed === undefined
+          ? 'Nothing to pull: this branch tracks no remote branch.'
+          : 'Nothing to push to: this branch tracks no remote branch.',
+      );
+      return { ...done, note: said.join(' ') };
+    }
+    const ahead = git(root, ['log', '--format=', '--name-only', '@{upstream}..HEAD']);
+    const touched = ahead.ok ? ahead.stdout.split('\n').filter((line) => line !== '') : [];
+    if (touched.length === 0) {
+      if (committed === undefined) said.push('Nothing waited to be shared.');
+      return { ...done, note: said.join(' ') };
+    }
+    const inBoard = (path: string) => path === board || path.startsWith(`${board}/`);
+    if (!touched.every(inBoard)) {
+      said.push(
+        `Your branch has commits of your own that ${from} lacks, so the push is yours: run \`git push\`, or \`clara sync --push\`.`,
+      );
+      return { ...done, note: said.join(' ') };
+    }
+    const ran = git(root, ['push', '--quiet'], NETWORK_MS);
+    if (!ran.ok) {
+      throw fail(
+        'GIT_ERROR',
+        `Pushing to ${from} failed: ${gitSaid(ran)}`,
+        'When someone pushed first, Sync again: it pulls their work before it pushes.',
+        { stage: 'push', committed: committed ?? null },
+      );
+    }
+    said.push(`Pushed to ${from}.`);
+    return { ...done, pushed: from, note: said.join(' ') };
   };
 }
 
-/** One line per ticket, as the commit message's body and the terminal show it. */
 function ticketLine(ticket: Synced['tickets'][number]): string {
   const parts: string[] = [];
   if (ticket.closed !== undefined) {

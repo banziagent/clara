@@ -43,7 +43,9 @@ import type { FoundExport } from './detect.js';
 import { fitSections } from './live.js';
 import { readable } from './output.js';
 import { colourStatus, heading, plural, table, ticketTable } from './print.js';
+import { keepPrivate, keptLines } from './private.js';
 import type { CallOptions, Context } from './run.js';
+import { boardCheckout } from './where.js';
 
 export type Custom = (context: Context, input: Record<string, unknown>) => Promise<number>;
 
@@ -309,6 +311,7 @@ const init: Custom = async (context, input) => {
       setup,
       ...(template !== undefined && { template }),
       ...(agent !== undefined && { agent }),
+      ...(input.private === true && { private: true }),
       // Approval opens a pull request by default; with no origin to push to, it merges here.
       ...(!hasRemote(root, REMOTE) && { on_approve: 'merge' as const }),
     },
@@ -322,6 +325,12 @@ const init: Custom = async (context, input) => {
   // Another tool's board in the repository (D14): offered at a terminal, named otherwise. Its
   // tickets are made only when someone says so, as `clara import` makes them only with --apply.
   const exports = findExports(root);
+  // A private board is left out of git by the repository's .gitignore. A workspace's board is
+  // in no checkout's folder, so there is nothing to leave out.
+  const kept =
+    input.private === true && workspace === undefined
+      ? keepPrivate(root, boardCheckout(context.place)?.board ?? '.clara', true)
+      : undefined;
   if (context.globals.json) {
     context.json({
       ...result.value,
@@ -351,6 +360,7 @@ const init: Custom = async (context, input) => {
     }`,
   ];
   if (linked !== undefined) lines.push(`Linked this repository to it with ${LINK_FILE}.`);
+  if (kept !== undefined) lines.push(...keptLines(kept, '.clara', true));
   if (context.globals.quiet) {
     context.out(lines);
     return 0;
@@ -401,9 +411,11 @@ const init: Custom = async (context, input) => {
       : templates.includes('feature')
         ? `  clara add "The first thing to do" --template feature`
         : `  clara add "The first thing to do"`,
-    workspace === undefined
-      ? '  git add .clara && git commit -m "chore: set up Clara"'
-      : `  git add ${LINK_FILE} && git commit -m "chore: keep the board in a Clara workspace"`,
+    kept !== undefined
+      ? `  git add .gitignore && git commit -m "chore: keep the Clara board on this machine"`
+      : workspace === undefined
+        ? '  git add .clara && git commit -m "chore: set up Clara"'
+        : `  git add ${LINK_FILE} && git commit -m "chore: keep the board in a Clara workspace"`,
   );
   const offered: FoundExport[] = [];
   for (const found of exports) {
@@ -606,12 +618,20 @@ const config: Custom = async (context, input) => {
   const change =
     input.unset === true ? { key, unset: true } : { key, value: settingValue(raw as string) };
   const result = await value<{ config: Value }>(context, 'config.set', change);
+  // brain.private is kept by the repository's .gitignore, which Clara edits as it is switched.
+  const checkout = key === 'brain.private' ? boardCheckout(context.place) : undefined;
+  const on = (result.config.brain as Value | undefined)?.private === true;
+  const kept =
+    checkout === undefined || context.place.workspace !== undefined
+      ? undefined
+      : keepPrivate(checkout.root, checkout.board, on);
   if (context.globals.json) context.json(result);
   else
     context.out([
       input.unset === true
         ? `Removed ${p.bold(key)}.`
         : `Set ${p.bold(key)} to ${shown(settingValue(raw as string))}.`,
+      ...(kept === undefined || checkout === undefined ? [] : keptLines(kept, checkout.board, on)),
     ]);
   return 0;
 };

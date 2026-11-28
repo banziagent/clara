@@ -355,6 +355,11 @@ export interface BrainConfig {
    * means it does.
    */
   remember?: boolean;
+  /**
+   * Whether the board is kept on this machine: the repository's `.gitignore` names its folder,
+   * so git leaves it out and Sync only pulls. Absent means it is committed with the code.
+   */
+  private?: boolean;
 }
 
 /** A saved filter: `.clara/views/<name>.json`. */

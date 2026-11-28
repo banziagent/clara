@@ -6,8 +6,9 @@
  * The note open is in the address (`#/brain?note=people/ada.md`), so a link opens it. The
  * graph of what each ticket waits for stays a tab away, under Dependencies.
  *
- * Refresh brings in what the team pushed, fast-forward only; a board that cannot pull says how
- * to do it from the terminal instead.
+ * Sync brings in what the team pushed, fast-forward only, then commits the board's own changes
+ * and pushes them; a board kept on this machine is only pulled, and a board that cannot sync
+ * says how to do it from the terminal instead.
  *
  * The gear opens the graph's settings, as Obsidian's (D-170): what it leaves out, how it is
  * drawn and how it pulls. Each viewer keeps their own in the browser.
@@ -326,9 +327,9 @@ export function BrainView() {
             icon={<RefreshIcon class={pulling ? 'brain-spin' : undefined} />}
             disabled={pulling}
             onClick={() => void pull()}
-            title="Bring in what the team pushed, fast-forward only"
+            title="Pull what the team pushed, then commit and push the board's changes"
           >
-            Refresh
+            Sync
           </Button>
         ) : null}
       </div>
