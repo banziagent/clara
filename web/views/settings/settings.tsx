@@ -418,13 +418,10 @@ export function SettingsView() {
           field="settings-key"
           help="Every ticket id, link and branch name carries the key, so it stays as it is."
         >
-          <input
-            id="settings-key"
-            class="input input-sm settings-mono"
-            value={config.key}
-            readOnly
-            aria-describedby="settings-key-help"
-          />
+          {/* Plain text, not a field that cannot be typed in: the key is shown, never changed. */}
+          <output id="settings-key" class="settings-key" aria-describedby="settings-key-help">
+            {config.key}
+          </output>
         </Row>
       </Section>
 
@@ -511,7 +508,13 @@ export function SettingsView() {
       <Section
         id="settings-setup"
         title="Set up an agent"
-        intro="Run one of these in the repository. It adds Clara's MCP server, its skill and the working agreement where that agent reads them, and leaves everything else as it was."
+        intro={
+          <>
+            Run one of these in the repository. It adds Clara's MCP server, its skill and the
+            working agreement where that agent reads them, and leaves everything else as it was.
+            Which agents have been run for real is in <code>docs/CONDUCTOR.md</code>.
+          </>
+        }
       >
         <ul class="settings-setups">
           {SETUP_AGENTS.map((agent) => {
@@ -519,14 +522,7 @@ export function SettingsView() {
             const command = setupCommand(agent);
             return (
               <li key={agent} class="settings-setup">
-                <span class="settings-setup-name">
-                  {info.name}
-                  {info.tried ? null : (
-                    <span class="settings-setup-note">
-                      Experimental, not tested against the real CLI
-                    </span>
-                  )}
-                </span>
+                <span class="settings-setup-name">{info.name}</span>
                 <code class="settings-command">{command}</code>
                 <Button
                   size="sm"

@@ -4903,6 +4903,14 @@ a.plan-ref,
   font-family: var(--clara-font-mono);
 }
 
+.settings-key {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--clara-control-sm);
+  font-family: var(--clara-font-mono);
+  font-weight: 500;
+}
+
 .settings-grow {
   flex: 1 1 calc(var(--clara-column) * 1.5);
   min-width: 0;
@@ -5249,11 +5257,6 @@ a.plan-ref,
   flex-direction: column;
   font: var(--clara-text-md);
   font-weight: 500;
-}
-
-.settings-setup-note {
-  color: var(--clara-text-3);
-  font: var(--clara-text-sm);
 }
 
 .settings-command {
@@ -7669,6 +7672,10 @@ a.home-ticket:hover .home-title {
   padding: var(--clara-space-4);
 }
 
+.project-brief {
+  max-width: calc(var(--clara-measure) + var(--clara-space-4) * 2);
+}
+
 .agents-empty {
   display: flex;
   flex: 1;
@@ -7781,8 +7788,9 @@ a.home-ticket:hover .home-title {
   margin-bottom: var(--clara-space-3);
 }
 
-.project-text {
-  max-width: var(--clara-column);
+/* The brief reads as a page does: one column at reading width. */
+.project-brief-text {
+  max-width: var(--clara-measure);
 }
 
 /* The kinds D-170 adds: labels, the repository's documents and its code. */

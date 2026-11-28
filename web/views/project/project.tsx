@@ -83,7 +83,7 @@ function Brief() {
         {writes ? edit : null}
         {plan}
       </div>
-      <article class="project-text">
+      <article class="project-brief-text">
         <Markdown text={idea.text} />
       </article>
     </div>

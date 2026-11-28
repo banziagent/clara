@@ -281,9 +281,9 @@ said before. The three actions stay at the foot of the room: Approve (primary), 
 changes (a text box) and Reject (a confirming dialog). Approve says what landing will do, as
 the board's `conductor.on_approve` sets it.
 
-A diff is drawn in neutrals, not red and green, because neither colour means failed or
-passed here: a sign column says added or removed, added lines sit on `--clara-sunken`, and
-every line is text, never markup. A file of more than 300 changed lines starts folded.
+A diff marks an added line with `--clara-success-tint` and a removed one with
+`--clara-danger-tint`, as the tokens above say, and a sign column says added or removed, so
+the colour is never the only sign; every line is text, never markup. A file of more than 300 changed lines starts folded.
 
 ### Settings
 

@@ -90,7 +90,7 @@ export const VIEWS: readonly View[] = [
     name: 'project',
     ready: (page) =>
       expect(
-        page.locator('.project-text').getByRole('heading', { name: 'Who it is for' }),
+        page.locator('.project-brief-text').getByRole('heading', { name: 'Who it is for' }),
       ).toBeVisible(),
   },
   {
