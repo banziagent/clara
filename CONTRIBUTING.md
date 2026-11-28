@@ -29,6 +29,14 @@ real `~/.clara-pm`:
 CLARA_HOME=/tmp/clara-home node --import tsx cli/main.ts init --yes
 ```
 
+To see the website as it is published, build it into `_site/` and open `_site/index.html`. The
+landing page in `website/` links the docs as Markdown; the build renders them and points the
+links at the pages:
+
+```sh
+npm run site
+```
+
 The browser journeys need Chromium, kept inside the project:
 
 ```sh

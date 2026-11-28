@@ -404,10 +404,14 @@ function summary(text) {
 
 /** The landing page, as written in website/, with its links into the repository made the site's. */
 function landing(text) {
-  return text
-    .replace(/(href|src|srcset)="\.\.\/docs\/([^"]*?)\.md(#[^"]*)?"/g, '$1="docs/$2.html$3"')
-    .replaceAll('"../docs/', '"docs/')
-    .replaceAll(' ../docs/', ' docs/');
+  return (
+    text
+      .replace(/(href|src|srcset)="\.\.\/docs\/([^"]*?)\.md(#[^"]*)?"/g, '$1="docs/$2.html$3"')
+      // The docs' home by its file, so the link works from disk too, where a folder is a listing.
+      .replaceAll('href="../docs/"', 'href="docs/index.html"')
+      .replaceAll('"../docs/', '"docs/')
+      .replaceAll(' ../docs/', ' docs/')
+  );
 }
 
 /** A table in a doc scrolls on its own on a narrow screen, not the page. */
