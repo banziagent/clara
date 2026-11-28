@@ -21,6 +21,7 @@ import {
   chatWords,
   columnsOf,
   dateWord,
+  daysWithWork,
   daysWord,
   type FlowDay,
   type FlowReport,
@@ -33,6 +34,7 @@ import {
   MAX_COLUMNS,
   oddsOf,
   percentWord,
+  roughWord,
   type ScorecardRow,
   type Spread,
   scopeWord,
@@ -232,6 +234,12 @@ describe('tickets by state', () => {
     });
   });
 
+  it('counts the days with work on them, so one alone can be said', () => {
+    const columns = columnsOf([day('2026-11-17'), day('2026-11-18', { todo: 2, in_progress: 1 })]);
+    expect(daysWithWork(columns)).toBe(1);
+    expect(daysWithWork(columnsOf([day('2026-11-17')]))).toBe(0);
+  });
+
   it('draws a column a day while they fit, then one at the end of each week and of the window', () => {
     const days = (count: number) =>
       Array.from({ length: count }, (_, index) => day(addDays('2026-08-21', index)));
@@ -295,6 +303,13 @@ describe('the forecast', () => {
   it('says where its numbers come from', () => {
     expect(basisOf(FORECAST)).toBe(
       'From the 11 tickets done in the last 28 days, over 10,000 simulated futures with seed 1. The same log, seed and day give the same dates.',
+    );
+  });
+
+  it('calls a forecast from fewer than three tickets done a rough guess', () => {
+    expect(roughWord(FORECAST)).toBeUndefined();
+    expect(roughWord({ ...FORECAST, done_in_history: 1 })).toBe(
+      'With 1 ticket done, this is a rough guess. It firms up after a few days of work.',
     );
   });
 

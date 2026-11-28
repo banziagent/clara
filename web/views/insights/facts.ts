@@ -317,6 +317,23 @@ export function forecastHint(forecast: Forecast, days: number, changes = true): 
 }
 
 /** Where the forecast's numbers come from, so a reader can trust or doubt them. */
+/** Fewer tickets done than this and a forecast is a guess, and says so. */
+export const FEW_DONE = 3;
+
+/** "From one ticket done this is a rough guess…", while the history is that thin. */
+export function roughWord(forecast: Forecast): string | undefined {
+  if ('cannot' in forecast || forecast.done_in_history >= FEW_DONE) return undefined;
+  return `With ${plural(forecast.done_in_history, 'ticket')} done, this is a rough guess. It firms up after a few days of work.`;
+}
+
+/** The days a chart has anything on: one alone draws a single column, not a trend. */
+export function daysWithWork(columns: readonly Column[]): number {
+  return columns.filter((column) => column.total > 0).length;
+}
+
+/** Said under a chart that has one day on it so far. */
+export const FEW_DAYS = 'One day of work so far. The chart shows a trend after a few days.';
+
 export function basisOf(forecast: Forecast): string {
   const history = `${plural(forecast.done_in_history, 'ticket')} done in the last ${plural(forecast.history_days, 'day')}`;
   if ('cannot' in forecast) return `From the ${history}.`;

@@ -8,6 +8,7 @@ import type { Forecast } from '../../../library/insights/forecast.js';
 import type { Card, Run, Runs, Sprint } from '../../client/types.js';
 import { andList, plural } from '../../lib/format.js';
 import { dollars } from '../../lib/runs.js';
+import { FEW_DONE } from '../insights/facts.js';
 import { shownSprint, sprintsInOrder } from '../sprint/facts.js';
 import { type Layout, layout, type Slot } from './layout.js';
 
@@ -224,7 +225,7 @@ export function forecastInput(
  * by, and for a sprint with an end, the chance of finishing by it. A sentence instead when
  * there is no pace to forecast from, and nothing once the work is done.
  */
-export type Outlook = { date: string; by?: number } | { none: string } | undefined;
+export type Outlook = { date: string; by?: number; rough: boolean } | { none: string } | undefined;
 
 export function outlookOf(forecast: Forecast): Outlook {
   if (forecast.remaining === 0) return undefined;
@@ -237,6 +238,7 @@ export function outlookOf(forecast: Forecast): Outlook {
   return {
     date: forecast.p80.date,
     ...(forecast.by !== undefined && { by: Math.round(forecast.by.chance * 100) }),
+    rough: forecast.done_in_history < FEW_DONE,
   };
 }
 

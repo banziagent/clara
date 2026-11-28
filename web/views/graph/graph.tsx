@@ -211,6 +211,7 @@ function Outlook({ forecast, today }: { forecast: ForecastReading; today: string
     <span class="graph-outlook">
       80% likely done by <time dateTime={outlook.date}>{dateWord(outlook.date, today)}</time>
       {outlook.by === undefined ? null : `, ${outlook.by}% by the sprint’s end`}
+      {outlook.rough ? ', a rough guess from little done so far' : null}
       <Hidden>.</Hidden>
     </span>
   );

@@ -425,6 +425,11 @@ function Progress({ sprint, days }: { sprint: Sprint; days: SprintDay[] | undefi
               unit={unit}
             />
           </div>
+          {charts.last === 0 ? (
+            <p class="insights-chart-note">
+              The sprint’s first day. The lines take shape after a few days.
+            </p>
+          ) : null}
           <details class="report-numbers">
             <summary>Show the numbers</summary>
             <table class="report-table">

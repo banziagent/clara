@@ -31,6 +31,8 @@ import {
   type Column,
   columnsOf,
   DEFAULT_WINDOW,
+  daysWithWork,
+  FEW_DAYS,
   type FlowReport,
   type ForecastReading,
   figuresOf,
@@ -38,6 +40,7 @@ import {
   forecastHint,
   hoursWord,
   oddsOf,
+  roughWord,
   type ScorecardReading,
   spanWord,
   spentWord,
@@ -490,6 +493,7 @@ function CumulativeFlow({ flow }: { flow: FlowReport }) {
       <p class="insights-chart-note">
         The backlog is left out: work joins the chart once it is ready to be done.
         {weekly ? ' Each column is the end of a week.' : null}
+        {daysWithWork(columns) === 1 ? ` ${FEW_DAYS}` : null}
       </p>
       <details class="report-numbers">
         <summary>Show the numbers</summary>
@@ -636,6 +640,7 @@ function ForecastBody({
     );
   }
   const by = byWord(forecast, today);
+  const rough = roughWord(forecast);
   return (
     <>
       {scope}
@@ -649,7 +654,10 @@ function ForecastBody({
         ))}
       </dl>
       {by === undefined ? null : <p class="insights-by">{by}</p>}
-      <p class="insights-about">{basisOf(forecast)}</p>
+      <p class="insights-about">
+        {basisOf(forecast)}
+        {rough === undefined ? null : ` ${rough}`}
+      </p>
     </>
   );
 }

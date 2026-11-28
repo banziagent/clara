@@ -416,10 +416,27 @@ describe('the forecast on the flight deck', () => {
       p80: point(8, '2026-11-27'),
       p95: point(12, '2026-12-01'),
     };
-    expect(outlookOf(forecast)).toEqual({ date: '2026-11-27' });
+    expect(outlookOf(forecast)).toEqual({ date: '2026-11-27', rough: false });
     expect(outlookOf({ ...forecast, by: { date: '2026-11-26', chance: 0.416 } })).toEqual({
       date: '2026-11-27',
       by: 42,
+      rough: false,
+    });
+  });
+
+  it('calls a forecast from fewer than three tickets done a rough guess', () => {
+    const forecast = {
+      ...base,
+      done_in_history: 2,
+      remaining: 4,
+      p50: point(5, '2026-11-24'),
+      p80: point(8, '2026-11-27'),
+      p95: point(12, '2026-12-01'),
+    };
+    expect(outlookOf(forecast)).toEqual({ date: '2026-11-27', rough: true });
+    expect(outlookOf({ ...forecast, done_in_history: 3 })).toEqual({
+      date: '2026-11-27',
+      rough: false,
     });
   });
 
