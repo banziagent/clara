@@ -292,6 +292,14 @@ export const KeyboardIcon: Icon = (p) => (
   </Svg>
 );
 
+/** Clara's own mark, an open ring, for the link to Clara's website. */
+export const ClaraIcon: Icon = (p) => (
+  <Svg {...p}>
+    <path d="M12.25 4.5a5.25 5.25 0 1 0 0 7" />
+    <circle cx="12.25" cy="8" r=".75" />
+  </Svg>
+);
+
 export const CheckIcon: Icon = (p) => (
   <Svg {...p}>
     <path d="m3.5 8.5 3 3 6-7" />
