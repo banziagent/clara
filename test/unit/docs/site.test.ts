@@ -18,9 +18,11 @@ const landing = read('website/index.html');
 const styles = read('website/assets/site.css');
 const REPOSITORY = 'https://github.com/sherwinvishesh/clara/blob/main/';
 
-/** Every `href`, `src` and `srcset` in a page, in the order they appear. */
+/** Every `href`, `src`, `srcset` and `poster` in a page, in the order they appear. */
 function references(html: string): string[] {
-  return [...html.matchAll(/\b(?:href|src|srcset)="([^"]*)"/g)].map((match) => match[1] ?? '');
+  return [...html.matchAll(/\b(?:href|src|srcset|poster)="([^"]*)"/g)].map(
+    (match) => match[1] ?? '',
+  );
 }
 
 const external = (ref: string): boolean => /^[a-z][a-z0-9+.-]*:/i.test(ref) || ref.startsWith('//');
@@ -79,14 +81,41 @@ describe('website/index.html', () => {
     );
   });
 
-  it('shows the recording, a GIF small enough for a README, with the video beside it', () => {
-    // scripts/record-demo.mjs makes both, and keeps the GIF under 6 MB.
+  it('opens on the trailer, playing muted with its controls, and links the full tour', () => {
+    // scripts/film.mjs cuts the trailer and its poster from the tour that scripts/record-demo.mjs films.
+    expect(statSync(join(root, 'docs', 'media', 'film.mp4')).size).toBeGreaterThan(0);
+    expect(existsSync(join(root, 'docs', 'media', 'film-poster.png'))).toBe(true);
+    expect(statSync(join(root, 'docs', 'media', 'demo.mp4')).size).toBeGreaterThan(0);
+    const video = landing.match(/<video [^>]*>/)?.[0] ?? '';
+    expect(video).toContain('src="../docs/media/film.mp4"');
+    expect(video).toContain('poster="../docs/media/film-poster.png"');
+    for (const attribute of ['autoplay', 'muted', 'loop', 'playsinline', 'controls']) {
+      expect(video).toMatch(new RegExp(`\\s${attribute}[\\s>]`));
+    }
+    expect(video).toMatch(/aria-describedby="([^"]+)"/);
+    const described = video.match(/aria-describedby="([^"]+)"/)?.[1];
+    expect(landing).toContain(`id="${described}"`);
+    expect(landing).toContain('href="../docs/media/demo.mp4"');
+  });
+
+  it("keeps the README's GIF under the 5 MB that GitHub's and npm's image proxy will show", () => {
     const gif = join(root, 'docs', 'media', 'demo.gif');
     expect(readFileSync(gif).subarray(0, 6).toString('latin1')).toBe('GIF89a');
-    expect(statSync(gif).size).toBeLessThan(6 * 1024 * 1024);
-    expect(statSync(join(root, 'docs', 'media', 'demo.mp4')).size).toBeGreaterThan(0);
-    expect(landing).toContain('src="../docs/media/demo.gif"');
-    expect(landing).toContain('href="../docs/media/demo.mp4"');
+    expect(statSync(gif).size).toBeLessThan(5 * 1024 * 1024);
+    expect(read('README.md')).toContain('docs/media/demo.gif');
+  });
+
+  it('names the five rules a team of agents works under, each with how the board holds them to it', () => {
+    const rules = [
+      ...landing.matchAll(/<li class="agent-rule">\s*<h3>([^<]+)<\/h3>\s*<p>[^<]{40,}<\/p>/g),
+    ];
+    expect(rules.map((rule) => rule[1])).toEqual([
+      "Don't overwrite each other's work.",
+      'Respect dependencies.',
+      "Don't silently violate acceptance criteria.",
+      'Produce reviewable changes.',
+      'Recover gracefully from failures.',
+    ]);
   });
 
   it('gives every picture words', () => {
@@ -168,6 +197,8 @@ describe('scripts/site.mjs', () => {
         expect(pages, doc).toContain(`docs/${doc.replace(/\.md$/, '.html')}`);
       }
       expect(existsSync(join(out, 'docs', 'media', 'demo.gif'))).toBe(true);
+      expect(existsSync(join(out, 'docs', 'media', 'film.mp4'))).toBe(true);
+      expect(existsSync(join(out, 'docs', 'media', 'film-poster.png'))).toBe(true);
       expect(existsSync(join(out, 'docs', 'screenshots', 'board-1440-dark.png'))).toBe(true);
       expect(files(join(out, 'docs')).some((path) => path.endsWith('.md'))).toBe(false);
     });
@@ -217,7 +248,10 @@ describe('scripts/site.mjs', () => {
       expect(html).not.toContain('../docs/');
       expect(html).not.toMatch(/href="docs\/[^"]*\.md/);
       expect(html).toContain('href="docs/STATUS.html"');
-      expect(html).toContain('src="docs/media/demo.gif"');
+      expect(html).toContain('href="docs/index.html"');
+      expect(html).not.toContain('href="docs/"');
+      expect(html).toContain('src="docs/media/film.mp4"');
+      expect(html).toContain('poster="docs/media/film-poster.png"');
     });
 
     it('publishes the assets of the landing page, and gives every doc its styles and mark', () => {

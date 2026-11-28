@@ -64,73 +64,104 @@
 </header>
 
 <main id="main">
-  <section class="hero" aria-labelledby="pitch">
-    <div class="wrap hero-grid">
-      <div class="hero-copy">
-        <h1 id="pitch">Jira tracks work. Clara ships it.</h1>
-        <p class="lede">Project management for software teams that work with coding agents. The board is a folder of Markdown files in your repository, so there is no server, no database and no account.</p>
-        <p class="lede-2">Guardrails and memory for AI-written code, living in your repo. People use the command line or a web board. Agents use the same board over MCP, claim tickets, work in their own git worktrees and hand their work in for review: the checks must pass, and a person approves. Around it sits a second brain, a wiki of the project that the agents keep, linked to every ticket, document and file of code it names.</p>
-        <div class="command" role="group" aria-label="Run the demo">
+  <section class="stage" aria-labelledby="pitch">
+    <div class="wrap stage-head">
+      <h1 id="pitch">Jira tracks work. Clara ships it.</h1>
+      <p class="stage-lede">Your coding agents write the code. Clara runs the project.</p>
+      <p class="stage-text">Project management for software teams that work with coding agents. The board is a folder of Markdown files in your repository, so there is no server, no database and no account.</p>
+      <div class="stage-cta">
+        <div class="command command-stage" role="group" aria-label="Run the demo">
           <span class="command-prompt" aria-hidden="true">$</span>
           <code class="command-text">npx clara-ipm demo</code>
         </div>
-        <p class="hero-actions">
-          <a class="button button-ink" href="#start">Get started</a>
-          <a class="button" href="https://github.com/sherwinvishesh/clara">Source on GitHub</a>
-        </p>
-        <ul class="facts" aria-label="Facts">
-          <li>Node 22 or later</li>
-          <li>Apache-2.0</li>
-          <li>No account</li>
-          <li>No telemetry</li>
-        </ul>
+        <a class="button button-ghost" href="#start">Get started</a>
+        <a class="button button-ghost" href="https://github.com/sherwinvishesh/clara">Source on GitHub</a>
       </div>
+      <ul class="facts" aria-label="Facts">
+        <li>Free and open source, Apache-2.0</li>
+        <li>No account</li>
+        <li>No telemetry</li>
+        <li>Node 22 or later</li>
+      </ul>
+    </div>
 
-      <figure class="hero-board">
-        <div class="board" aria-hidden="true">
-          <div class="board-bar">
-            <span class="board-name">Ledger</span>
-            <span class="board-sprint">First release</span>
-            <span class="board-sim">Simulation</span>
-            <span class="board-needs"><span class="needs-dot"></span>Needs you <b>1</b></span>
-          </div>
-          <div class="board-cols">
-            <div class="col">
-              <p class="col-head">To do <span>2</span></p>
-              <div class="card c1"><span class="card-id">LED-5</span><span class="card-title">Allocate an amount by ratio</span></div>
-              <div class="card c2"><span class="card-id">LED-7</span><span class="card-title">Support currencies with no minor unit, such as yen</span></div>
-            </div>
-            <div class="col">
-              <p class="col-head">In progress <span>2</span></p>
-              <div class="card card-agent hue-5 c3"><span class="card-id">LED-3</span><span class="card-title">Add amounts without floating point</span><span class="card-who"><span class="mark">J</span>juniper</span></div>
-              <div class="card card-agent card-blocked hue-1 c4"><span class="card-id">LED-4</span><span class="card-title">Split a bill evenly</span><span class="card-ask">When a bill does not divide evenly, who pays the extra cents?</span><span class="card-who"><span class="mark">A</span>atlas asks you</span></div>
-            </div>
-            <div class="col">
-              <p class="col-head">Review <span>1</span></p>
-              <div class="card card-agent hue-1 c5"><span class="card-id">LED-2</span><span class="card-title">Format cents for display</span><span class="card-checks">Checks passed</span><span class="card-who"><span class="mark">A</span>atlas</span></div>
-            </div>
-            <div class="col">
-              <p class="col-head">Done <span>1</span></p>
-              <div class="card c6"><span class="card-id">LED-1</span><span class="card-title">Parse amounts into integer cents</span><span class="card-who"><span class="mark mark-person">M</span>mira</span></div>
-            </div>
-          </div>
+    <div class="wrap">
+      <figure class="film">
+        <div class="film-frame">
+          <video class="film-video" src="../docs/media/film.mp4" poster="../docs/media/film-poster.png" width="1280" height="800" autoplay muted loop playsinline controls preload="metadata" aria-describedby="film-words"></video>
         </div>
-        <figcaption>A moment from <code>clara demo</code>, drawn. Ledger is a made-up project, atlas, juniper and sage are scripted agents, and the question is the one the demo asks.</figcaption>
+        <div class="lanes" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <figcaption id="film-words">Half a minute of Clara: agents claim tickets on a live board, each step lands on the ticket, several work at once in their own worktrees, a person approves and the work lands, then the sprint, the second brain, insights and the command palette. The board shots are <code>clara demo</code>, which says on every screen that it is a simulation: scripted agents, a made-up project, no model called. The brain and insights are Clara's own board. <a href="../docs/media/demo.mp4">Watch the full minute-long tour</a>.</figcaption>
       </figure>
+    </div>
+
+    <div class="wrap">
+      <p class="works-title">Works with the agents you already use</p>
+      <ul class="works" aria-label="Agents Clara sets up">
+        <li>Claude Code</li>
+        <li>Codex</li>
+        <li>Cursor</li>
+        <li>Gemini CLI</li>
+        <li>Antigravity</li>
+        <li>OpenCode</li>
+        <li>Copilot CLI</li>
+      </ul>
     </div>
   </section>
 
-  <section class="section" id="see" aria-labelledby="see-title">
+  <section class="section pitch" aria-labelledby="claims-title">
     <div class="wrap">
-      <div class="section-head">
-        <h2 id="see-title">Watch three agents work a board</h2>
-        <p><code>clara demo</code> makes a throwaway project in a temporary folder and works its board with scripted agents and Clara's real work loop. Each agent claims a ticket and works in a worktree of its own, one asks its lead a question, the checks fail once and pass on the second try, and each ticket reaches review and is merged.</p>
+      <h2 id="claims-title" class="pitch-title">Guardrails and memory for AI-written code, living in your repo.</h2>
+      <p class="pitch-text">People use the command line or a web board. Agents use the same board over MCP, claim tickets, work in their own git worktrees and hand their work in for review: the checks must pass, and a person approves. Around it sits a second brain, a wiki of the project that the agents keep, linked to every ticket, document and file of code it names.</p>
+      <div class="claims">
+        <div class="claim">
+          <h3>Agents pick up the work</h3>
+          <p>They claim tickets over MCP, each in a git worktree of its own, so several work at once and none steps on another.</p>
+        </div>
+        <div class="claim">
+          <h3>Nothing lands without you</h3>
+          <p>The board's checks must pass, and a person approves. An agent cannot move its own work to done.</p>
+        </div>
+        <div class="claim">
+          <h3>Every chat starts where the last one ended</h3>
+          <p>Handing a ticket in writes a note to the second brain, and the next chat on related work opens with it.</p>
+        </div>
+        <div class="claim">
+          <h3>Your repo is the database</h3>
+          <p>The board is Markdown in <code>.clara/</code>, reviewed and merged by git like the code. Nothing leaves your machine unless you set it up.</p>
+        </div>
       </div>
-      <figure class="window demo">
-        <div class="window-bar" aria-hidden="true"><span></span><span></span><span></span></div>
-        <img src="../docs/media/demo.gif" width="960" height="600" alt="A minute-long tour of Clara in a browser. First clara demo, marked as a simulation: scripted agents claim tickets in a made-up project, one ticket opens with its activity, the work speeds by as a time-lapse into review, the lead approves it and it lands in Done, then the project Home and the sprint burndown. Then Clara's own board in the dark theme: its Home, the second brain as a graph of 477 notes, zoomed in, its settings, a note open on its local graph, insights with a forecast, the activity log replayed, and the command palette.">
-      </figure>
-      <p class="caption">Two parts. First <code>clara demo</code>, which says on every screen that it is a simulation: no model is called, no keys are needed and nothing leaves your machine; the stretches where the agents work are sped up five times. Then the board Clara was built on, with its second brain. <a href="../docs/media/demo.mp4">The same as a video</a>.</p>
+    </div>
+  </section>
+
+  <section class="agent-rules" id="rules" aria-labelledby="rules-title">
+    <div class="wrap">
+      <div class="agent-rules-head">
+        <h2 id="rules-title">Five rules for a team of agents.</h2>
+        <p>Clara holds every agent to them on the board itself, not only in a prompt it may forget.</p>
+      </div>
+      <ul class="agent-rules-list">
+        <li class="agent-rule">
+          <h3>Don't overwrite each other's work.</h3>
+          <p>Each ticket gets a git worktree and branch of its own, and one holder at a time. Of two agents claiming a ticket at the same moment, exactly one gets it.</p>
+        </li>
+        <li class="agent-rule">
+          <h3>Respect dependencies.</h3>
+          <p>A ticket cannot be claimed until every ticket it depends on is done. When one finishes, the conductor starts the work it unblocked.</p>
+        </li>
+        <li class="agent-rule">
+          <h3>Don't silently violate acceptance criteria.</h3>
+          <p>Handing in with criteria left unticked is flagged on the hand-in. The reviewer reads the diff against each criterion, and a person approves.</p>
+        </li>
+        <li class="agent-rule">
+          <h3>Produce reviewable changes.</h3>
+          <p>Work arrives in review as one branch with a summary of what changed. The board's checks must pass on its last commit, and an agent cannot move its own work to done.</p>
+        </li>
+        <li class="agent-rule">
+          <h3>Recover gracefully from failures.</h3>
+          <p>Failed checks send the agent back with their output, a set number of times, then a person takes over. A run lost to a crash is closed with the reason, and the ticket's handoff says what is done and what is next.</p>
+        </li>
+      </ul>
     </div>
   </section>
 
@@ -560,16 +591,17 @@ console.log(found.tickets.map((ticket) =&gt; ticket.title)); <span class="c">// 
 
   <section class="close" aria-labelledby="close-title">
     <div class="wrap close-inner">
-      <h2 id="close-title">Try it on a project that is not yours</h2>
-      <p>The demo needs no keys, agent or model, and removes its folder when you stop it.</p>
-      <div class="command command-lg" role="group" aria-label="Run the demo">
+      <h2 id="close-title">Give your agents a board.</h2>
+      <p>See it work first. The demo needs no keys, agent or model, and removes its folder when you stop it.</p>
+      <div class="command command-stage command-lg" role="group" aria-label="Run the demo">
         <span class="command-prompt" aria-hidden="true">$</span>
         <code class="command-text">npx clara-ipm demo</code>
       </div>
       <p class="hero-actions">
-        <a class="button button-ink" href="../docs/GETTING-STARTED.md">Read getting started</a>
-        <a class="button" href="./board/">See Clara's own board</a>
+        <a class="button button-ghost" href="../docs/GETTING-STARTED.md">Read getting started</a>
+        <a class="button button-ghost" href="./board/">See Clara's own board</a>
       </p>
+      <div class="lanes lanes-close" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
     </div>
   </section>
 </main>

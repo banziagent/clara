@@ -1537,7 +1537,7 @@ change shows in a diff.
 
 ### D-153. The website is static HTML with no script
 
-**What.** `site/` holds the landing page. When `pages.yml` runs, `scripts/site.mjs` renders `docs/**/*.md` with marked into `_site/docs/`, and the Action's `publish` mode writes Clara's own board into `_site/board/`; the three are deployed together. Every page carries a content security policy of `default-src 'none'`, allowing only the site's own styles, images and media, and raw HTML in a doc shows as text. `npm run demo:record` drives `clara demo` in a browser and records `docs/media/demo.gif` and `demo.mp4`.
+**What.** `site/` holds the landing page. When `pages.yml` runs, `scripts/site.mjs` renders `docs/**/*.md` with marked into `_site/docs/`, and the Action's `publish` mode writes Clara's own board into `_site/board/`; the three are deployed together. Every page carries a content security policy of `default-src 'none'`, allowing only the site's own styles, images and media, and raw HTML in a doc shows as text. `npm run demo:record` drives `clara demo` in a browser and records `docs/media/demo.mp4`, which `npm run demo:film` cuts into the trailer and the GIF (D-177).
 **Why.** E3 asks for a landing page deployed with the docs and the live demo board. Static pages have nothing to load, track or run, and the docs stay the Markdown in the repository.
 **Rejected.** A docs framework: more dependencies and a build that runs their scripts. Serving the `.md` files as they are: unreadable as pages.
 
@@ -1687,3 +1687,10 @@ change shows in a diff.
 **Why.** The owner asked for what a team running agents asks first: what the work used, and how long it waited on people. D-168 refused a cost per chat because nothing reported one; tokens are reported, so they are counted, not guessed.
 **Limits.** Only Claude Code chats report tokens; a chat on another agent does not. A subagent kept in a transcript of its own is not read, so a chat's count can be short, never over.
 **Rejected.** A dollar figure (prices change and differ by plan; a figure from a price table would be the guess D-168 refused). Reading the transcript at the end of the chat only (a chat left open would report nothing). Reading any path the hook is given (the hook's input is not trusted with a file to read beyond the chat's own transcript).
+
+### D-177. The landing page opens on the trailer
+
+**What.** `npm run demo:film` (`scripts/film.mjs`) cuts the minute-long tour into a thirty-second trailer: title cards, then a few seconds of each shot with one line saying what it shows, the board shots marked as `clara demo`, simulated and sped up. It writes `docs/media/film.mp4` and `film-poster.png`, and `demo.gif` from the same cut, kept under 5 MB. The landing page's first screen is the pitch, the command, and the trailer in a `<video>` that plays muted and looped with its controls, its caption saying what is simulated and linking the full tour. The drawn board it replaces is gone. Below it, four claims say what Clara does, and the page ends on the command again.
+**Why.** The owner asked for a page and a GIF that make someone want to try Clara. The real product moving says more than a drawing of it. GitHub's and npm's image proxy refuses images over 5 MB, so the README's GIF must stay under that size, which a minute-long tour cannot. A video is allowed by the page's policy (`media-src 'self'`) and needs no script.
+**Limits.** The board shots are the demo's scripted agents, not a real run, and the trailer says so. With reduced motion asked for, the browser still plays a video set to autoplay; the controls stop it.
+**Rejected.** A drawn or animated product shot made in HTML: the page runs no script, and footage of the real board is more convincing. A GIF on the website: several times the size of the video, for a worse picture.
