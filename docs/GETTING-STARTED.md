@@ -155,7 +155,7 @@ carry the chat on, or add `--new` for a fresh one. The board's Agents page and `
 show every chat, and whether Claude Code is working or waiting for you.
 
 On the board, a ticket's page has the same thing as a button: choose the agent, model and
-effort, then Start in terminal (macOS), or copy the command.
+effort, then Start in terminal (macOS, Linux and Windows), or copy the command.
 
 Other agents open a chat the same way:
 
@@ -214,6 +214,8 @@ can merge locally instead, or land nothing. [REVIEW.md](REVIEW.md) has the detai
 
 ## Where next
 
+- [WORKFLOW.md](WORKFLOW.md): the day-to-day loop, from planning to review.
+- [BRAIN.md](BRAIN.md): the project's memory, and how agents read it.
 - [CONCEPTS.md](CONCEPTS.md): tickets, statuses, claims, epics, sprints and the rest.
 - [GITHUB.md](GITHUB.md): close tickets from commits, and the GitHub workflows.
 - [FAQ.md](FAQ.md): common questions.

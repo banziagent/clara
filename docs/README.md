@@ -9,6 +9,8 @@ Start with [GETTING-STARTED.md](GETTING-STARTED.md). What exists today, and what
 | --- | --- |
 | [GETTING-STARTED.md](GETTING-STARTED.md) | Install, make a board, add tickets, connect an agent, review its work: the first ten minutes. |
 | [CONCEPTS.md](CONCEPTS.md) | Tickets, statuses, the board's rules, claims, epics, sprints, the log, plans and more. |
+| [WORKFLOW.md](WORKFLOW.md) | Day to day: plan in a chat, run a sprint, work tickets, review, and keep the memory. |
+| [BRAIN.md](BRAIN.md) | The second brain: its notes and links, what Clara writes by itself, the Brain page, sync and privacy. |
 | [CONDUCTOR.md](CONDUCTOR.md) | Running agents with `clara start` and `clara work`: routing, worktrees, adapters, limits, permissions. |
 | [REVIEW.md](REVIEW.md) | Checks, trust, review modes, approving, sending back, rejecting, and landing as a pull request or a merge. |
 | [GITHUB.md](GITHUB.md) | `clara sync`, git hooks, the badge, the static board, the six workflows and the GitHub Action. |
