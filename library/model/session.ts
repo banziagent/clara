@@ -38,6 +38,25 @@ export type ChatRole = (typeof CHAT_ROLES)[number];
 /** Claude Code's own session id, a UUID, which `--resume` takes. */
 export const CLAUDE_SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
+/** Tokens of each kind the API reported, all together (D-176). */
+export const tokenCountSchema = z.strictObject({
+  input: z.number().int().min(0),
+  output: z.number().int().min(0),
+  /** Read from the prompt cache, and written to it. */
+  cache_read: z.number().int().min(0),
+  cache_write: z.number().int().min(0),
+});
+export type TokenCount = z.output<typeof tokenCountSchema>;
+
+/** A chat's tokens, by the model that used them, as its transcript reports them. */
+export const chatTokensSchema = z.record(chatModelSchema, tokenCountSchema);
+export type ChatTokens = z.output<typeof chatTokensSchema>;
+
+/** Every token of a count, of all four kinds. */
+export function sumTokens(tokens: TokenCount): number {
+  return tokens.input + tokens.output + tokens.cache_read + tokens.cache_write;
+}
+
 export const chatSchema = z.strictObject({
   v: z.literal(1),
   id: z.string().regex(ULID),
@@ -75,6 +94,10 @@ export const chatSchema = z.strictObject({
   calls: z.number().int().min(0),
   /** How the process that kept it open exited, for a chat `clara start` made. */
   exit_code: z.number().int().optional(),
+  /** The tokens it used so far, by model, from Claude Code's transcript at each turn's end. */
+  tokens: chatTokensSchema.optional(),
+  /** Seconds it spent waiting for the person: from a turn's end to their next prompt. */
+  waited_s: z.number().int().min(0).optional(),
 });
 export type Chat = z.output<typeof chatSchema>;
 

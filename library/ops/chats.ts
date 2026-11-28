@@ -149,7 +149,7 @@ export const sessionEnd = defineOperation({
   name: 'session.end',
   title: 'Record that a chat ended',
   description:
-    "Marks a Claude Code chat as ended and, for a ticket's chat, records a `chat_ended` event with how long it was open.",
+    "Marks a Claude Code chat as ended and, for a ticket's chat, records a `chat_ended` event with how long it was open, how long it waited for the person and the tokens its transcript reported.",
   input: z.strictObject({
     chat: chatIdIn,
     exit_code: z.number().int().optional(),
@@ -178,6 +178,9 @@ export const sessionEnd = defineOperation({
           calls: chat.calls,
           ...(chat.model !== undefined && { model: chat.model }),
           ...(chat.effort !== undefined && { effort: chat.effort }),
+          // What the chat's transcript reported, never an estimate (D-176).
+          ...(chat.tokens !== undefined && { tokens: chat.tokens }),
+          ...(chat.waited_s !== undefined && { waited_s: chat.waited_s }),
         },
       });
     }

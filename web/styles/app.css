@@ -3875,6 +3875,26 @@ code {
   fill: var(--clara-flow-done);
 }
 
+.insights-series-1 {
+  fill: var(--clara-series-1);
+}
+
+.insights-series-2 {
+  fill: var(--clara-series-2);
+}
+
+.insights-series-3 {
+  fill: var(--clara-series-3);
+}
+
+.insights-series-4 {
+  fill: var(--clara-series-4);
+}
+
+.insights-series-5 {
+  fill: var(--clara-series-5);
+}
+
 /* While a column is picked, the others step back. */
 .insights-column-quiet {
   opacity: 0.35;

@@ -41,6 +41,11 @@
   --clara-flow-progress: #2a78d6;
   --clara-flow-review: #1c5cab;
   --clara-flow-done: #0d366b;
+  --clara-series-1: #257de0;
+  --clara-series-2: #f47230;
+  --clara-series-3: #00b894;
+  --clara-series-4: #f2a600;
+  --clara-series-5: #ee7fac;
 
   --clara-shadow-float: 0 1px 2px rgb(0 0 0 / 6%), 0 8px 24px rgb(0 0 0 / 10%);
   --clara-scrim: rgb(24 24 27 / 24%);
@@ -151,6 +156,11 @@
     --clara-flow-progress: #256abf;
     --clara-flow-review: #3987e5;
     --clara-flow-done: #86b6ef;
+    --clara-series-1: #338ced;
+    --clara-series-2: #e76624;
+    --clara-series-3: #00a888;
+    --clara-series-4: #d28e05;
+    --clara-series-5: #e24d8b;
 
     --clara-shadow-float: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 50%);
     --clara-scrim: rgb(0 0 0 / 50%);
@@ -193,6 +203,11 @@
   --clara-flow-progress: #256abf;
   --clara-flow-review: #3987e5;
   --clara-flow-done: #86b6ef;
+  --clara-series-1: #338ced;
+  --clara-series-2: #e76624;
+  --clara-series-3: #00a888;
+  --clara-series-4: #d28e05;
+  --clara-series-5: #e24d8b;
 
   --clara-shadow-float: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 50%);
   --clara-scrim: rgb(0 0 0 / 50%);

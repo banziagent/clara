@@ -384,6 +384,8 @@ export async function secondOpinion(options: ReviewOptions): Promise<ReviewResul
       outcome,
       duration_s: Math.max(0, Math.round((Date.now() - startedMs) / 1000)),
       cost_usd: record.usage.cost_usd,
+      input_tokens: record.usage.input_tokens,
+      output_tokens: record.usage.output_tokens,
       attempts: record.attempts.length,
       ...(record.reason !== null && { reason: record.reason }),
     });

@@ -7,8 +7,13 @@
 import type { FlowDay, FlowReport, Spread } from '../../../library/insights/flow.js';
 import type { Forecast } from '../../../library/insights/forecast.js';
 import type { ScorecardRow } from '../../../library/insights/scorecard.js';
-import type { ChatRow, SprintScope, WorkReport } from '../../../library/insights/work.js';
-import { actorName, plural } from '../../lib/format.js';
+import type {
+  ChatRow,
+  SprintScope,
+  TokenReport,
+  WorkReport,
+} from '../../../library/insights/work.js';
+import { actorName, plural, tokenAmount } from '../../lib/format.js';
 import { addDays, dayLabel } from '../sprint/chart.js';
 
 export type {
@@ -398,12 +403,13 @@ export function percentWord(rate: number | null): string {
 }
 
 /**
- * The headline figure of the retro: how much finished work was sent back. How long the work
- * waited in review or blocked is in the table of statuses under it, and in the row above.
+ * The headline figures of the retro: how much finished work was sent back, then, once any
+ * ticket done has them, how long the work waited for a person and the tokens a ticket took.
+ * How long the work waited in review or blocked is in the table of statuses under it.
  */
 export function workFiguresOf(report: WorkReport): Figure[] {
-  const { rework } = report;
-  return [
+  const { rework, waiting, tokens } = report;
+  const figures: Figure[] = [
     {
       key: 'sent_back',
       label: 'Sent back',
@@ -416,6 +422,23 @@ export function workFiguresOf(report: WorkReport): Figure[] {
             : `${rework.sent_back} of ${rework.done} done, ${plural(rework.rounds, 'time')} in all`,
     },
   ];
+  if (waiting.count > 0) {
+    figures.push({
+      key: 'waiting',
+      label: 'Waiting for a person',
+      value: tookWord(waiting.p50),
+      note: `Median of ${plural(waiting.count, 'ticket')}: in review, blocked, or a chat waiting`,
+    });
+  }
+  if (tokens.per_ticket.count > 0 && tokens.per_ticket.p50 !== null) {
+    figures.push({
+      key: 'tokens',
+      label: 'Tokens per ticket',
+      value: tokenAmount(tokens.per_ticket.p50),
+      note: `Median of ${plural(tokens.per_ticket.count, 'ticket')} that reported them`,
+    });
+  }
+  return figures;
 }
 
 /** How far a closed sprint moved from what it started with: "10 to 13 points, 3 more". */
@@ -434,4 +457,41 @@ export function chatWords(row: ChatRow): { model: string; effort: string } {
 export function chatPassWord(row: ChatRow): string {
   if (row.first_pass_rate === null) return '–';
   return `${percentWord(row.first_pass_rate)} (${row.first_pass} of ${row.judged})`;
+}
+
+// -----------------------------------------------------------------------------------------
+// Tokens (D-176)
+// -----------------------------------------------------------------------------------------
+
+/** The most series a chart colours; a sixth model and on fold into Other, in the fifth colour. */
+export const SERIES = 5;
+
+export interface TokenColumn {
+  /** The Monday the week starts on. */
+  date: string;
+  /** Each series' tokens that week, in the order `series` names them. */
+  values: number[];
+  total: number;
+}
+
+/**
+ * The weeks of the token report as stacked columns: a series for each model, most tokens
+ * first, and past five the rest together as Other.
+ */
+export function tokenColumnsOf(tokens: TokenReport): { series: string[]; columns: TokenColumn[] } {
+  const models = tokens.models.map((row) => row.model);
+  const folds = models.length > SERIES;
+  const named = folds ? models.slice(0, SERIES - 1) : models;
+  const series = folds ? [...named, 'Other'] : named;
+  const columns = tokens.weeks.map((week) => {
+    const values = named.map((model) => week.models[model] ?? 0);
+    if (folds) {
+      const rest = Object.entries(week.models)
+        .filter(([model]) => !named.includes(model))
+        .reduce((sum, [, value]) => sum + value, 0);
+      values.push(rest);
+    }
+    return { date: week.week, values, total: week.total };
+  });
+  return { series, columns };
 }

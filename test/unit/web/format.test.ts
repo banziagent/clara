@@ -18,6 +18,8 @@ import {
   stampTime,
   statusLabel,
   tabTitle,
+  tokenAmount,
+  tokenWord,
   utcStamp,
 } from '../../../web/lib/format.js';
 import { HUES, hueOf } from '../../../web/lib/hue.js';
@@ -100,6 +102,21 @@ describe('format', () => {
     expect(plural(1, 'ticket')).toBe('1 ticket');
     expect(plural(3, 'ticket')).toBe('3 tickets');
     expect(plural(2, 'query', 'queries')).toBe('2 queries');
+  });
+
+  it('writes a count of tokens short, as a person reads it (D-176)', () => {
+    expect(tokenAmount(0)).toBe('0');
+    expect(tokenAmount(850)).toBe('850');
+    expect(tokenAmount(999)).toBe('999');
+    expect(tokenAmount(1000)).toBe('1k');
+    expect(tokenAmount(1240)).toBe('1.2k');
+    expect(tokenAmount(48_300)).toBe('48k');
+    expect(tokenAmount(999_400)).toBe('999k');
+    expect(tokenAmount(999_600)).toBe('1M');
+    expect(tokenAmount(3_420_000)).toBe('3.4M');
+    expect(tokenAmount(25_600_000)).toBe('26M');
+    expect(tokenWord(1)).toBe('1 token');
+    expect(tokenWord(1240)).toBe('1.2k tokens');
     expect(fieldLabel('blocked_reason')).toBe('Blocked reason');
   });
 

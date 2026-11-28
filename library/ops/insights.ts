@@ -99,7 +99,7 @@ export const insightsWork = defineOperation({
   name: 'insights.work',
   title: 'Measure how the work went',
   description:
-    'How the work itself went over recent days, read from the log: how many tickets done were sent back and how often, how long the tickets done spent in each status on the way (in progress, blocked, in review), how long each size of estimate took from first in progress to done, how far the last closed sprints moved from what they started with and what they handed back, and, for each model and effort the chats ran on, the chats started, the tickets they finished, the share approved the first time and the hours they were open. A chat reports time, not money. Durations are the 50th, 85th and 95th percentile in hours.',
+    'How the work itself went over recent days, read from the log: how many tickets done were sent back and how often, how long the tickets done spent in each status on the way (in progress, blocked, in review), how long each size of estimate took from first in progress to done, how far the last closed sprints moved from what they started with and what they handed back, and, for each model and effort the chats ran on, the chats started, the tickets they finished, the share approved the first time and the hours they were open; the hours each ticket done waited for a person (in review, blocked, and its chats waiting for the next prompt); and the tokens the chats and runs reported, per ticket done, each week and for each model. A chat reports time and tokens, not money: the tokens are what Claude Code wrote down for each message, never an estimate. Durations are the 50th, 85th and 95th percentile in hours.',
   input: z.strictObject({
     days: z.number().int().min(1).max(MAX_FLOW_DAYS).default(28),
   }),
@@ -142,6 +142,29 @@ export const insightsWork = defineOperation({
         hours: spreadOut,
       }),
     ),
+    waiting: spreadOut,
+    tokens: z.object({
+      per_ticket: spreadOut,
+      weeks: z.array(
+        z.object({
+          week: z.string(),
+          models: z.record(z.string(), z.number()),
+          total: z.number(),
+        }),
+      ),
+      models: z.array(
+        z.object({
+          model: z.string(),
+          chats: z.number(),
+          runs: z.number(),
+          input: z.number(),
+          output: z.number(),
+          cache_read: z.number(),
+          cache_write: z.number(),
+          total: z.number(),
+        }),
+      ),
+    }),
   }),
   callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,

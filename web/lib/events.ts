@@ -3,7 +3,7 @@
  * a card and the live region say it. The CLI says the same things (`cli/print.ts`).
  */
 import type { Card, Event } from '../client/types.js';
-import { actorName, plural, statusLabel } from './format.js';
+import { actorName, plural, statusLabel, tokenWord } from './format.js';
 import { duration } from './runs.js';
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -36,6 +36,19 @@ const OUTCOME_WORDS: Record<string, string> = {
   stopped: 'stopped',
   crashed: 'crashed',
 };
+
+/** The tokens a chat's end names, every model and kind together (D-176). */
+export function tokensIn(tokens: unknown): number {
+  if (tokens === null || typeof tokens !== 'object') return 0;
+  let sum = 0;
+  for (const count of Object.values(tokens as Record<string, unknown>)) {
+    if (count === null || typeof count !== 'object') continue;
+    for (const value of Object.values(count as Record<string, unknown>)) {
+      if (typeof value === 'number' && Number.isFinite(value) && value > 0) sum += value;
+    }
+  }
+  return sum;
+}
 
 /**
  * `claimed`, `moved to In review`, `commented: "…"`. With `quote` false the words an event
@@ -141,10 +154,13 @@ export function eventText(event: Event, max = 80, quote = true): string {
       const on = [text('model'), text('effort')].filter((word) => word !== '').join(', ');
       return `${data.resumes === true ? 'went back to' : 'opened'} a chat${on === '' ? '' : ` (${on})`}`;
     }
-    case 'chat_ended':
+    case 'chat_ended': {
+      const used = tokensIn(data.tokens);
+      const spent = used === 0 ? '' : `, ${tokenWord(used)} used`;
       return typeof data.duration_s === 'number'
-        ? `closed a chat after ${duration(data.duration_s * 1000)}`
-        : 'closed a chat';
+        ? `closed a chat after ${duration(data.duration_s * 1000)}${spent}`
+        : `closed a chat${spent}`;
+    }
     case 'refined': {
       const fields = (Array.isArray(data.fields) ? (data.fields as string[]) : []).filter(
         (field) => field !== 'body',

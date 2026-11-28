@@ -3,7 +3,7 @@
  * stand-in that records what it was started with, and acts from inside the chat as the real
  * one would: its hooks run `clara chat-hook`, and Clara's board shows the chat while it runs.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ChatSpawn } from '../../cli/chat.js';
@@ -155,6 +155,61 @@ describe('clara start at a terminal', { timeout: 60_000 }, () => {
     // The hook changes nothing once the chat ended, and says nothing without a chat.
     const quiet = await b.s.clara(['chat-hook', 'working'], { env: b.env });
     expect(quiet).toEqual({ code: 0, out: '', err: '' });
+  });
+
+  it('keeps the tokens the transcript names at the end of a turn, and the time waiting (D-176)', async () => {
+    const b = await board();
+    const dir = tempDir('clara-transcript-');
+    let during: Awaited<ReturnType<typeof chats>> | undefined;
+    const result = await b.s.clara(['start', 'APP-1'], {
+      tty: true,
+      env: b.env,
+      chat: async (spec) => {
+        const env = { ...b.env, ...clean(spec.env) };
+        const transcript = join(dir, `${flag(spec, '--session-id')}.jsonl`);
+        copyFileSync(join(import.meta.dirname, '../fixtures/claude/transcript.jsonl'), transcript);
+        const stop = JSON.stringify({
+          session_id: flag(spec, '--session-id'),
+          transcript_path: transcript,
+          hook_event_name: 'Stop',
+          stop_hook_active: false,
+        });
+        await b.s.ok(['chat-hook', 'waiting'], { env, stdin: stop });
+        // The person answers twenty minutes later.
+        b.s.clock.advance(20 * 60 * 1000);
+        await b.s.ok(['chat-hook', 'working'], {
+          env,
+          stdin: JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt: 'Go on.' }),
+        });
+        // A transcript that is not the chat's own is never read.
+        const other = join(dir, 'other.jsonl');
+        copyFileSync(transcript, other);
+        await b.s.ok(['chat-hook', 'waiting'], {
+          env,
+          stdin: JSON.stringify({ hook_event_name: 'Stop', transcript_path: other }),
+        });
+        during = await chats(b);
+        return 0;
+      },
+    });
+    expect(result.code).toBe(0);
+    const record = during?.chats[0] as unknown as {
+      tokens?: Record<string, { output: number }>;
+      waited_s?: number;
+    };
+    expect(record.tokens?.['claude-sonnet-5-5']?.output).toBe(240);
+    expect(record.tokens?.['claude-haiku-5-5']?.output).toBe(40);
+    // The fixed clock moves a second each time it is read.
+    expect(record.waited_s).toBeGreaterThanOrEqual(20 * 60);
+    expect(record.waited_s).toBeLessThan(21 * 60);
+    const log = await b.s.ok(['log', 'APP-1', '--json'], { env: b.env });
+    const ended = (
+      JSON.parse(log) as { events: { kind: string; data?: Record<string, unknown> }[] }
+    ).events.find((event) => event.kind === 'chat_ended');
+    expect(ended?.data?.tokens).toMatchObject({ 'claude-sonnet-5-5': { input: 15 } });
+    const retro = await b.s.ok(['retro'], { env: { ...b.env, NO_COLOR: '1' } });
+    expect(retro).toContain('Tokens by agent and model');
+    expect(retro).toMatch(/claude-sonnet-5-5\s+1\s+0\s+15\s+240\s+20k\s+20k\s+41k/);
   });
 
   it("carries on the ticket's last chat, and --new opens a fresh one", async () => {

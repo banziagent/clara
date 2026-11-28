@@ -19,6 +19,8 @@ import {
 import type { Chat } from '../../client/types.js';
 import { Button, Time } from '../../components/ui.js';
 import { CopyIcon, PlayIcon } from '../../icons.js';
+import { tokensIn } from '../../lib/events.js';
+import { tokenWord } from '../../lib/format.js';
 import { type Clara, canChange, useClara } from '../../state/context.js';
 import { isRefusal } from '../../state/store.js';
 import type { Front } from './panel.js';
@@ -254,6 +256,11 @@ export function Work({ front }: { front: Front }) {
           </span>
           {chat.model === undefined && chat.agent === undefined ? null : (
             <span class="work-when">{chatModel(chat)}</span>
+          )}
+          {tokensIn(chat.tokens) === 0 ? null : (
+            <span class="work-when">
+              {tokenWord(tokensIn(chat.tokens))} {chat.state === 'ended' ? 'used' : 'so far'}
+            </span>
           )}
         </p>
       )}

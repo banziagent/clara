@@ -98,13 +98,42 @@ export interface Segment {
  * beneath it, and only the top one is rounded. A band with nothing in it draws nothing.
  */
 export function segmentsOf(column: Column, slots: Slots, index: number): Segment[] {
-  const stack = stackOf(column).filter((band) => band.to > band.from);
-  const top = stack.at(-1)?.key;
-  return stack
+  const stack = stackOf(column);
+  return stackPaths(
+    stack.map((band) => band.to - band.from),
+    slots,
+    index,
+  ).map(({ series, path }) => ({ key: (stack[series] as { key: BandKey }).key, path }));
+}
+
+/**
+ * Any stack of values in one slot as paths, from the bottom up, each with the place of the
+ * value it draws: the gap beneath each one that sits on another, the top one rounded.
+ */
+export function stackPaths(
+  values: readonly number[],
+  slots: Slots,
+  index: number,
+): { series: number; path: string }[] {
+  let from = 0;
+  const stack = values.map((value, series) => {
+    const band = { series, from, to: from + Math.max(0, value) };
+    from = band.to;
+    return band;
+  });
+  const shown = stack.filter((band) => band.to > band.from);
+  const top = shown.at(-1)?.series;
+  return shown
     .map((band) => {
       const foot = slots.y(band.from) - (band.from > 0 ? GAP : 0);
-      const path = barPath(slots.x(index), slots.y(band.to), slots.width, foot, band.key === top);
-      return { key: band.key, path };
+      const path = barPath(
+        slots.x(index),
+        slots.y(band.to),
+        slots.width,
+        foot,
+        band.series === top,
+      );
+      return { series: band.series, path };
     })
     .filter((segment) => segment.path !== '');
 }

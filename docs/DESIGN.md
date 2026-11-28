@@ -100,6 +100,11 @@ are written in text colours beside a short key of the line, never in the line's 
 | `--clara-flow-progress` | `#2A78D6` | `#256ABF` | Cumulative flow: in progress or blocked |
 | `--clara-flow-review` | `#1C5CAB` | `#3987E5` | Cumulative flow: in review |
 | `--clara-flow-done` | `#0D366B` | `#86B6EF` | Cumulative flow: done |
+| `--clara-series-1` | `#257DE0` | `#338CED` | A chart's first series, blue |
+| `--clara-series-2` | `#F47230` | `#E76624` | A chart's second series, orange |
+| `--clara-series-3` | `#00B894` | `#00A888` | A chart's third series, green |
+| `--clara-series-4` | `#F2A600` | `#D28E05` | A chart's fourth series, amber |
+| `--clara-series-5` | `#EE7FAC` | `#E24D8B` | A chart's fifth series, pink; the fifth is Other |
 
 The cumulative flow stacks four states of the work, so it needs four colours that read in
 order. They are steps of the same blue, the work done the strongest, darkest on the light

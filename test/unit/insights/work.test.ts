@@ -1,9 +1,11 @@
 /** How the work went, counted from a log the real operations wrote (D11). */
 import { describe, expect, it } from 'vitest';
+import { chatStore } from '../../../library/conductor/chats.js';
 import { ticketHistories } from '../../../library/insights/history.js';
 import { workReport } from '../../../library/insights/work.js';
 import { sessionBegin, sessionEnd } from '../../../library/ops/chats.js';
 import { insightsWork } from '../../../library/ops/insights.js';
+import { runFinish, runStart } from '../../../library/ops/runs.js';
 import {
   sprintClose,
   sprintCreate,
@@ -212,6 +214,133 @@ describe('workReport', () => {
     expect(value.chats).toEqual([]);
     // A closed sprint is shown whatever the window.
     expect(value.sprints).toHaveLength(1);
+  });
+});
+
+describe('tokens and waiting (D-176)', () => {
+  it('adds up what chats and runs reported, per ticket, each week and by model', async () => {
+    const board = testBoard();
+    board.env.set('2026-11-02T09:00:00Z');
+    const a = await board.create('Split a bill evenly');
+    const b = await board.create('Export a month as CSV');
+    await board.run(sessionBegin, AGENT, {
+      chat: chat(1),
+      role: 'ticket',
+      id: a,
+      model: 'sonnet',
+      cwd: '/home/dev/app',
+      host: 'laptop',
+      pid: 4242,
+    });
+    await board.run(ticketClaim, AGENT, { id: a });
+    // What `clara chat-hook` keeps on the chat from its transcript.
+    await chatStore(board.local).update(chat(1), (record) => ({
+      ...record,
+      waited_s: 1800,
+      tokens: {
+        'claude-sonnet-5-5': { input: 100, output: 400, cache_read: 9000, cache_write: 500 },
+        'claude-haiku-5-5': { input: 1000, output: 0, cache_read: 0, cache_write: 0 },
+      },
+    }));
+    board.env.set('2026-11-02T11:00:00Z');
+    await board.run(ticketComplete, AGENT, { id: a, summary: 'Splits evenly.' });
+    const ended = await board.run(sessionEnd, AGENT, { chat: chat(1) });
+    expect(ended.value.chat?.tokens?.['claude-haiku-5-5']?.input).toBe(1000);
+    board.env.set('2026-11-02T13:00:00Z');
+    await board.run(ticketApprove, PERSON, { id: a });
+
+    // A headless run the next week reports what it read and wrote.
+    board.env.set('2026-11-10T09:00:00Z');
+    const run = '01M7Q9CE0TDSHBV9061GZ2B301';
+    await board.run(runStart, PERSON, {
+      id: b,
+      run,
+      agent: 'codex',
+      adapter: 'codex',
+      model: 'gpt-5-codex',
+      branch: `clara/${b}-work`,
+    });
+    await board.run(ticketClaim, 'agent:codex', { id: b });
+    board.env.set('2026-11-10T10:00:00Z');
+    await board.run(ticketComplete, 'agent:codex', { id: b, summary: 'CSV.' });
+    await board.run(runFinish, PERSON, {
+      id: b,
+      run,
+      agent: 'codex',
+      outcome: 'review',
+      duration_s: 3600,
+      cost_usd: 0,
+      input_tokens: 4000,
+      output_tokens: 1000,
+      attempts: 1,
+    });
+    board.env.set('2026-11-10T12:00:00Z');
+    await board.run(ticketApprove, PERSON, { id: b });
+
+    const events = await board.events();
+    const finished = events.find((event) => event.kind === 'run_finished');
+    expect(finished?.data?.tokens).toEqual({ input: 4000, output: 1000 });
+    const value = workReport({
+      histories: ticketHistories(events),
+      events,
+      sprints: [],
+      days: 14,
+      now: new Date('2026-11-12T09:00:00Z'),
+    });
+    // A used 11000 tokens, B 5000.
+    expect(value.tokens.per_ticket).toEqual({ count: 2, p50: 5000, p85: 11000, p95: 11000 });
+    expect(value.tokens.models).toEqual([
+      {
+        model: 'claude-sonnet-5-5',
+        chats: 1,
+        runs: 0,
+        input: 100,
+        output: 400,
+        cache_read: 9000,
+        cache_write: 500,
+        total: 10000,
+      },
+      {
+        model: 'codex gpt-5-codex',
+        chats: 0,
+        runs: 1,
+        input: 4000,
+        output: 1000,
+        cache_read: 0,
+        cache_write: 0,
+        total: 5000,
+      },
+      {
+        model: 'claude-haiku-5-5',
+        chats: 1,
+        runs: 0,
+        input: 1000,
+        output: 0,
+        cache_read: 0,
+        cache_write: 0,
+        total: 1000,
+      },
+    ]);
+    // Every week of the window, the quiet ones too.
+    expect(value.tokens.weeks).toEqual([
+      { week: '2026-10-26', models: {}, total: 0 },
+      {
+        week: '2026-11-02',
+        models: { 'claude-sonnet-5-5': 10000, 'claude-haiku-5-5': 1000 },
+        total: 11000,
+      },
+      { week: '2026-11-09', models: { 'codex gpt-5-codex': 5000 }, total: 5000 },
+    ]);
+    // A waited two hours in review and half an hour for the person in its chat; B two hours.
+    expect(value.waiting).toEqual({ count: 2, p50: 2, p85: 2.5, p95: 2.5 });
+  });
+
+  it('counts nothing for a chat whose transcript was never read', async () => {
+    const { board } = await workedBoard();
+    const value = await report(board);
+    expect(value.tokens.models).toEqual([]);
+    expect(value.tokens.per_ticket.count).toBe(0);
+    expect(value.tokens.weeks.every((week) => week.total === 0)).toBe(true);
   });
 });
 

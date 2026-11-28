@@ -60,7 +60,8 @@ export const runStart = defineOperation({
 export const runFinish = defineOperation({
   name: 'run.finish',
   title: 'Record how a run ended',
-  description: 'Records on the board how a run ended, how long it took and what it spent.',
+  description:
+    'Records on the board how a run ended, how long it took, and the money and tokens it spent.',
   input: z.strictObject({
     id: idIn,
     run: runIdIn,
@@ -68,6 +69,8 @@ export const runFinish = defineOperation({
     outcome: z.enum(RUN_OUTCOMES),
     duration_s: z.number().int().min(0),
     cost_usd: z.number().min(0),
+    input_tokens: z.number().int().min(0).optional(),
+    output_tokens: z.number().int().min(0).optional(),
     attempts: z.number().int().min(0),
     reason: z.string().trim().min(1).max(2000).optional(),
   }),
@@ -86,6 +89,10 @@ export const runFinish = defineOperation({
         duration_s: input.duration_s,
         // Cents are what a person reads; more digits are noise in a committed log.
         cost_usd: Math.round(input.cost_usd * 10_000) / 10_000,
+        // What the agent reported (D-176); an agent that reports none leaves them out.
+        ...((input.input_tokens ?? 0) + (input.output_tokens ?? 0) > 0 && {
+          tokens: { input: input.input_tokens ?? 0, output: input.output_tokens ?? 0 },
+        }),
         attempts: input.attempts,
         // The log is committed: a reason quoting an agent's output keeps no secret in it.
         ...(input.reason !== undefined && { reason: redact(input.reason) }),

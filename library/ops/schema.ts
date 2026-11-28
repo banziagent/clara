@@ -152,6 +152,8 @@ const OVERRIDES: Record<string, string> = {
   'ticket.approve.note': 'A note for the log.',
   'ticket.request_changes.note': 'What must change, so the next attempt gets it right.',
   'ticket.reject.note': 'Why the work is not wanted.',
+  'run.finish.input_tokens': 'The tokens the agent reported reading, when it reports them.',
+  'run.finish.output_tokens': 'The tokens the agent reported writing, when it reports them.',
   'run.finish.reason': 'Why the run ended as it did, when it did not end in review.',
   'run.answer.id': 'The ticket the run is working on: 12, gen-12 or GEN-12.',
   'run.answer.note': 'A word for the agent: why it is denied, or what to watch for.',

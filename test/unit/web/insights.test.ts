@@ -41,6 +41,7 @@ import {
   spanWord,
   spentWord,
   stackOf,
+  tokenColumnsOf,
   tookWord,
   unitOf,
   type WorkReport,
@@ -367,6 +368,8 @@ function work(extra: Partial<WorkReport> = {}): WorkReport {
     estimates: [],
     sprints: [],
     chats: [],
+    waiting: NONE,
+    tokens: { per_ticket: { count: 0, p50: null, p85: null, p95: null }, weeks: [], models: [] },
     ...extra,
   };
 }
@@ -412,6 +415,70 @@ describe('how the work went', () => {
       }),
     );
     expect(clean.map((figure) => figure.note)).toEqual(['None of 4 tickets done']);
+  });
+
+  it('adds the time waiting for a person and the tokens a ticket took, once there are any (D-176)', () => {
+    const figures = workFiguresOf(
+      work({
+        rework: { done: 3, sent_back: 0, rounds: 0, rate: 0 },
+        waiting: { count: 3, p50: 5, p85: 20, p95: 20 },
+        tokens: {
+          per_ticket: { count: 2, p50: 1_240_000, p85: 3_000_000, p95: 3_000_000 },
+          weeks: [],
+          models: [],
+        },
+      }),
+    );
+    expect(figures.map((figure) => [figure.label, figure.value, figure.note])).toEqual([
+      ['Sent back', '0%', 'None of 3 tickets done'],
+      [
+        'Waiting for a person',
+        '5 hours',
+        'Median of 3 tickets: in review, blocked, or a chat waiting',
+      ],
+      ['Tokens per ticket', '1.2M', 'Median of 2 tickets that reported them'],
+    ]);
+  });
+
+  it('stacks the weeks of tokens by model, and past five models folds the rest into Other', () => {
+    const row = (model: string, total: number) => ({
+      model,
+      chats: 1,
+      runs: 0,
+      input: total,
+      output: 0,
+      cache_read: 0,
+      cache_write: 0,
+      total,
+    });
+    const few = tokenColumnsOf({
+      per_ticket: NONE,
+      models: [row('claude-sonnet-5-5', 30), row('claude-haiku-5-5', 10)],
+      weeks: [
+        { week: '2026-11-02', models: { 'claude-haiku-5-5': 10 }, total: 10 },
+        { week: '2026-11-09', models: { 'claude-sonnet-5-5': 30 }, total: 30 },
+      ],
+    });
+    expect(few.series).toEqual(['claude-sonnet-5-5', 'claude-haiku-5-5']);
+    expect(few.columns.map((column) => column.values)).toEqual([
+      [0, 10],
+      [30, 0],
+    ]);
+    const names = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const many = tokenColumnsOf({
+      per_ticket: NONE,
+      models: names.map((name, at) => row(name, 60 - at)),
+      weeks: [
+        {
+          week: '2026-11-09',
+          models: Object.fromEntries(names.map((name, at) => [name, 60 - at])),
+          total: 345,
+        },
+      ],
+    });
+    expect(many.series).toEqual(['a', 'b', 'c', 'd', 'Other']);
+    expect(many.columns[0]?.values).toEqual([60, 59, 58, 57, 56 + 55]);
+    expect(many.columns[0]?.total).toBe(345);
   });
 
   it('says how far a sprint moved from what it started with', () => {

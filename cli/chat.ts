@@ -59,6 +59,7 @@ import { boardCommands, ensureTrusted, everything } from './gates.js';
 import { refuseRunStartingRuns } from './nested.js';
 import { checkLines, span } from './print.js';
 import type { Context } from './run.js';
+import { readTranscriptTokens } from './transcript.js';
 
 /** Who a chat `clara start` opens on Claude Code acts as on the board. */
 export const CHAT_ACTOR = 'agent:claude';
@@ -605,6 +606,31 @@ export function claudeArgs(options: {
   ];
 }
 
+/** What Claude Code writes to a hook's standard input: at most this much is read. */
+const HOOK_INPUT_BYTES = 64 * 1024;
+
+/** The JSON Claude Code gives the hook, or undefined at a terminal or when it is not JSON. */
+async function hookInput(
+  context: Context,
+): Promise<{ hook_event_name?: unknown; transcript_path?: unknown } | undefined> {
+  const streams = context.io.streams?.();
+  if (streams === undefined || streams.interactive) return undefined;
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of streams.stdin) {
+    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    size += bytes.length;
+    if (size > HOOK_INPUT_BYTES) return undefined;
+    chunks.push(bytes);
+  }
+  try {
+    const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return typeof parsed === 'object' && parsed !== null ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * `clara chat-hook <state>`: what Claude Code's hooks run in a chat `clara start` opened. It
  * changes only the record CLARA_SESSION names, and never fails the hook: a chat must not stop
@@ -619,12 +645,32 @@ export async function runChatHook(
   if (chat === undefined || !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(chat)) return 0;
   if (state !== 'working' && state !== 'waiting') return 0;
   try {
+    const said = await hookInput(context);
     const session = context.session();
     if (session.local === undefined) return 0;
-    const now = isoSeconds(session.env.clock.now());
-    await chatStore(session.local).update(chat, (record) =>
-      record.state === 'ended' ? undefined : { ...record, state, seen: now },
-    );
+    const at = session.env.clock.now();
+    const now = isoSeconds(at);
+    const store = chatStore(session.local);
+    // At a turn's end Claude Code names the transcript, which holds the tokens used so far.
+    const tokens =
+      said?.hook_event_name === 'Stop'
+        ? await readTranscriptTokens(said.transcript_path, (await store.get(chat))?.claude_session)
+        : undefined;
+    await store.update(chat, (record) => {
+      if (record.state === 'ended') return undefined;
+      // Time from the end of a turn, or a question, to whatever comes next is time waiting.
+      const waited =
+        record.state === 'waiting'
+          ? Math.max(0, Math.round((at.getTime() - Date.parse(record.seen)) / 1000))
+          : 0;
+      return {
+        ...record,
+        state,
+        seen: now,
+        ...(waited > 0 && { waited_s: (record.waited_s ?? 0) + waited }),
+        ...(tokens !== undefined && Object.keys(tokens).length > 0 && { tokens }),
+      };
+    });
   } catch {
     // Nothing to tell: the hook's output would land in the chat.
   }

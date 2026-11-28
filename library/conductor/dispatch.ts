@@ -314,6 +314,8 @@ export async function reconcile(
       outcome: run.outcome ?? 'crashed',
       duration_s: Math.max(0, Math.round(seconds)),
       cost_usd: run.usage.cost_usd,
+      input_tokens: run.usage.input_tokens,
+      output_tokens: run.usage.output_tokens,
       attempts: run.attempts.length,
       ...(run.reason !== null && run.reason !== '' && { reason: clip(run.reason, 2000) }),
     }).catch((error: unknown) => {
@@ -640,6 +642,8 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
         outcome,
         duration_s: Math.max(0, duration),
         cost_usd: record.usage.cost_usd,
+        input_tokens: record.usage.input_tokens,
+        output_tokens: record.usage.output_tokens,
         attempts: record.attempts.length,
         ...(record.reason !== null && { reason: record.reason }),
       });

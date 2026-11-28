@@ -8,6 +8,10 @@ is written by release-please from the commit history.
 
 ### Added
 
+- Insights counts tokens (D-176): each ticket's, each week's by model as a chart, and a table
+  per agent and model joining chats and headless runs, as Claude Code's transcript and the
+  runs reported them, never an estimate. It also gives how long the work waited for a person.
+  The ticket's chat line and the log say what a chat used.
 - A new board's Home lists the first steps, each with its button, ticked from the board as
   they are done (D-175). `clara init` names `clara serve --open` first.
 - The brain remembers by itself (D-171). Handing a ticket in writes a conversation note in

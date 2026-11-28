@@ -29,6 +29,18 @@ describe('eventText', () => {
   it('says what happened in a few words', () => {
     expect(eventText(event('moved', { from: 'todo', to: 'in_review' }))).toBe('moved to In review');
     expect(eventText(event('claimed'))).toBe('claimed');
+    expect(eventText(event('chat_ended', { duration_s: 600 }))).toBe('closed a chat after 10 min');
+    expect(
+      eventText(
+        event('chat_ended', {
+          duration_s: 600,
+          tokens: {
+            'claude-sonnet-5-5': { input: 1000, output: 200, cache_read: 40_000, cache_write: 0 },
+            'claude-haiku-5-5': { input: 50, output: 10, cache_read: 0, cache_write: 0 },
+          },
+        }),
+      ),
+    ).toBe('closed a chat after 10 min, 41k tokens used');
     expect(eventText(event('released'))).toBe('let go');
     expect(eventText(event('checkpointed', { note: 'x' }))).toBe('saved a checkpoint');
     expect(eventText(event('blocked', { reason: 'r', question: 'Which API?' }))).toBe(

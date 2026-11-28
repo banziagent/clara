@@ -1,9 +1,10 @@
 /**
- * How the work itself went (`insights.work`, D-168): how much finished work was sent back, how
+ * How the work itself went (`insights.work`, D-168, D-176): how much finished work was sent back, how
  * long the work done waited in each status, how long each size of estimate took, how far the
- * last closed sprints moved from what they started with, and what the chats on each model and
- * effort finished. Every number is the library's; this only lays them out. Tables, not charts:
- * a few rows of percentiles read faster as numbers, and a screen reader reads them as they are.
+ * last closed sprints moved from what they started with, what the chats on each model and
+ * effort finished, and the tokens they used (D-176, in tokens.tsx). Every number is the
+ * library's; this only lays them out. Tables, not charts, but for the tokens each week: a few
+ * rows of percentiles read faster as numbers, and a screen reader reads them as they are.
  */
 import type { CallError } from '../../client/types.js';
 import { EmptyState, Skeleton } from '../../components/ui.js';
@@ -20,6 +21,7 @@ import {
   type WorkReport,
   workFiguresOf,
 } from './facts.js';
+import { Tokens } from './tokens.js';
 
 const STATUSES = Object.keys(WAY_WORDS) as (keyof typeof WAY_WORDS)[];
 
@@ -51,6 +53,7 @@ export function WorkPart({
       </section>
       {isRefusal(reading) ? null : <Scope report={reading} />}
       {isRefusal(reading) ? null : <Chats report={reading} days={days} />}
+      {isRefusal(reading) ? null : <Tokens report={reading} days={days} />}
     </>
   );
 }
@@ -227,8 +230,8 @@ function Chats({ report, days }: { report: WorkReport; days: number }) {
             </table>
           </section>
           <p class="insights-about">
-            A ticket counts for the model and effort of its last chat. A chat reports the time it
-            was open, not what it cost.
+            A ticket counts for the model and effort of its last chat. The tokens its chats used are
+            under Tokens.
           </p>
         </>
       )}

@@ -4,6 +4,7 @@
  * what it found in sentences and small tables; `--json` gives the operation's value as it is.
  */
 import { fail } from '../library/errors.js';
+import { tokenAmount } from '../library/format/tokens.js';
 import type { FlowReport, Spread } from '../library/insights/flow.js';
 import type { Forecast, ForecastPoint } from '../library/insights/forecast.js';
 import type { Scorecard, ScorecardRow } from '../library/insights/scorecard.js';
@@ -166,6 +167,16 @@ export async function retro(context: Context, input: Input): Promise<number> {
         : `${plural(rework.done, 'ticket')} done; ${rework.sent_back} sent back (${percent(rework.rate)}), ${plural(rework.rounds, 'time')} in all.`,
     );
     const cell = (found: number | null) => (found === null ? p.dim('-') : took(found));
+    if (report.waiting.count > 0 && report.waiting.p50 !== null) {
+      lines.push(
+        `Waiting for a person, median a ticket: ${took(report.waiting.p50)} ${p.dim('(in review, blocked, or a chat waiting)')}.`,
+      );
+    }
+    if (report.tokens.per_ticket.count > 0 && report.tokens.per_ticket.p50 !== null) {
+      lines.push(
+        `Tokens, median a ticket: ${tokenAmount(report.tokens.per_ticket.p50)} ${p.dim(`(of ${plural(report.tokens.per_ticket.count, 'ticket')} that reported them)`)}.`,
+      );
+    }
     lines.push('', heading(p, 'Time in each status, for the tickets done'));
     lines.push(
       ...table(
@@ -245,7 +256,41 @@ export async function retro(context: Context, input: Input): Promise<number> {
         0,
       ),
     );
-    lines.push(p.dim('  A chat reports the time it was open, not what it cost.'));
+    lines.push(p.dim('  A ticket counts for the model and effort of its last chat.'));
+  }
+  if (report.tokens.models.length > 0) {
+    lines.push('', heading(p, 'Tokens by agent and model'));
+    lines.push(
+      ...table(
+        [
+          [
+            '',
+            p.dim('chats'),
+            p.dim('runs'),
+            p.dim('input'),
+            p.dim('output'),
+            p.dim('cache read'),
+            p.dim('cache write'),
+            p.dim('all'),
+          ],
+          ...report.tokens.models.map((row) => [
+            `  ${row.model}`,
+            String(row.chats),
+            String(row.runs),
+            tokenAmount(row.input),
+            tokenAmount(row.output),
+            tokenAmount(row.cache_read),
+            tokenAmount(row.cache_write),
+            tokenAmount(row.total),
+          ]),
+        ],
+        columns,
+        0,
+      ),
+    );
+    lines.push(
+      p.dim('  As Claude Code and the runs reported them; never an estimate, never money.'),
+    );
   }
   context.out(lines);
   return 0;

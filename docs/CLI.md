@@ -2508,7 +2508,7 @@ How the work went: rework, time in each status, estimates, sprint scope, chats b
 clara retro [flags]
 ```
 
-How the work itself went over recent days, read from the log: how many tickets done were sent back and how often, how long the tickets done spent in each status on the way (in progress, blocked, in review), how long each size of estimate took from first in progress to done, how far the last closed sprints moved from what they started with and what they handed back, and, for each model and effort the chats ran on, the chats started, the tickets they finished, the share approved the first time and the hours they were open. A chat reports time, not money. Durations are the 50th, 85th and 95th percentile in hours.
+How the work itself went over recent days, read from the log: how many tickets done were sent back and how often, how long the tickets done spent in each status on the way (in progress, blocked, in review), how long each size of estimate took from first in progress to done, how far the last closed sprints moved from what they started with and what they handed back, and, for each model and effort the chats ran on, the chats started, the tickets they finished, the share approved the first time and the hours they were open; the hours each ticket done waited for a person (in review, blocked, and its chats waiting for the next prompt); and the tokens the chats and runs reported, per ticket done, each week and for each model. A chat reports time and tokens, not money: the tokens are what Claude Code wrote down for each message, never an estimate. Durations are the 50th, 85th and 95th percentile in hours.
 
 | Flag | What it does |
 | --- | --- |

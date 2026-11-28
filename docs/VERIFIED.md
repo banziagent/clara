@@ -570,6 +570,21 @@ Not found in docs:
 - Specific exit code numbers for max turns and budget exceeded (only "nonzero").
 - The contents of a file passed to `--mcp-config`.
 
+### The transcript a Stop hook names (D-176), read 2026-11-28
+
+Checked against Claude Code 2.1.332's hook documentation and the keys (not the text) of a
+transcript this machine wrote.
+
+| Fact | Status | Detail |
+|---|---|---|
+| The Stop hook's stdin carries `transcript_path` and `hook_event_name: "Stop"` | confirmed | `transcript_path` is common to every hook's input, as are `session_id` and `cwd` |
+| The transcript is JSON Lines, named `<session id>.jsonl` | confirmed | Under `~/.claude/projects/<folder>/`; `clara chat-hook` reads it only when the name is the chat's own session id |
+| An assistant line has `message.id`, `message.model` and `message.usage` | confirmed | `usage` holds `input_tokens`, `output_tokens`, `cache_read_input_tokens` and `cache_creation_input_tokens`, among others |
+| One message is written as several lines with the same `message.id` | confirmed | One line per part of the message (text, each tool call); the usage on each is the message's, so Clara counts the last line of each id once |
+| A `<synthetic>` model line carries a usage of noughts | confirmed | Counted for nothing |
+| Subagents' messages | partly | In the transcript seen, a subagent's lines were in the same file with their own model; a newer Claude Code may keep them in files of their own, which Clara does not read, so a chat's tokens can be short of the true count, never over it |
+| A turn's cost in money | not given | Claude Code reports no cost for an interactive chat; Clara reports tokens only |
+
 
 ---
 

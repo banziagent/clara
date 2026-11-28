@@ -2,6 +2,8 @@
  * Words and numbers as the web app writes them (docs/DESIGN.md, "Words"): statuses named the
  * way the CLI names them, agents by their profile name, recent times relative.
  */
+
+import { tokenAmount } from '../../library/format/tokens.js';
 import { PRIORITIES, STATUSES, type Status } from '../../library/model/types.js';
 
 export type { Status };
@@ -123,6 +125,13 @@ export function andList(items: readonly string[]): string {
 
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
+}
+
+export { tokenAmount };
+
+/** "1 token", "1.2k tokens". */
+export function tokenWord(count: number): string {
+  return `${tokenAmount(count)} ${count === 1 ? 'token' : 'tokens'}`;
 }
 
 /**

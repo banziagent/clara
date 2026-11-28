@@ -7,11 +7,14 @@
  * A chat's model and effort are what its `chat_started` event names. A ticket done in the
  * window counts for the model and effort of the last chat started on it before it was done;
  * a ticket no chat worked on counts for none. A chat reports time, not money: Claude Code does
- * not tell anyone what an interactive chat cost.
+ * not tell anyone what an interactive chat cost. It does write down the tokens each message
+ * used, which `chat_ended` carries, as `run_finished` carries a headless run's (D-176); the
+ * report adds them up and estimates nothing.
  */
 import { replayer } from '../log/replay.js';
+import { type ChatTokens, chatTokensSchema, sumTokens, type TokenCount } from '../model/session.js';
 import type { Event, Sprint, Status } from '../model/types.js';
-import { DAY, MAX_FLOW_DAYS, type Spread, spread, startOfDay } from './flow.js';
+import { DAY, MAX_FLOW_DAYS, percentile, type Spread, spread, startOfDay, weekOf } from './flow.js';
 import { doneAt, startedAt, type TicketHistory, timeIn } from './history.js';
 
 /** The statuses a done ticket passed through on its way, in the board's order. */
@@ -70,6 +73,33 @@ export interface ChatRow {
   hours: Spread;
 }
 
+/** Tokens of every kind, all together, on one model, as the chats and runs reported them. */
+export interface TokenRow extends TokenCount {
+  /** The model as the transcript names it, or the run: an agent's other than Claude's after it. */
+  model: string;
+  /** Chats that ended, and runs that finished, in the window, having used it. */
+  chats: number;
+  runs: number;
+  total: number;
+}
+
+export interface TokenWeek {
+  /** The Monday the week starts on. */
+  week: string;
+  /** Each model's tokens that week, by the name the rows use. */
+  models: Record<string, number>;
+  total: number;
+}
+
+export interface TokenReport {
+  /** Of the tickets done in the window that reported any, the tokens each used in all. */
+  per_ticket: { count: number; p50: number | null; p85: number | null; p95: number | null };
+  /** Each week of the window, oldest first, by when the chat ended or the run finished. */
+  weeks: TokenWeek[];
+  /** Each model, most tokens first. */
+  models: TokenRow[];
+}
+
 export interface WorkReport {
   from: string;
   to: string;
@@ -80,6 +110,12 @@ export interface WorkReport {
   estimates: EstimateRow[];
   sprints: SprintScope[];
   chats: ChatRow[];
+  /**
+   * For each ticket done in the window, the hours it waited for a person: in review, blocked,
+   * and its chats waiting for the person's next prompt.
+   */
+  waiting: Spread;
+  tokens: TokenReport;
 }
 
 export interface WorkOptions {
@@ -95,8 +131,39 @@ interface TicketWork {
   verdicts: string[];
   /** Each chat started on it, oldest first, with its time. */
   chats: { time: number; model: string | null; effort: string | null }[];
-  /** Seconds its chats were open, all together. */
+  /** Seconds its chats were open, and waited for the person, all together. */
   open: number;
+  waited: number;
+  /** Tokens its chats and runs reported, all together. */
+  tokens: number;
+}
+
+/** A chat's tokens as `chat_ended` carries them, or none when they do not read as tokens. */
+function chatTokensOf(value: unknown): ChatTokens {
+  const read = chatTokensSchema.safeParse(value);
+  return read.success ? read.data : {};
+}
+
+/** A run's tokens as `run_finished` carries them: it reports what it read and wrote. */
+function runTokensOf(value: unknown): TokenCount | undefined {
+  const tokens = value as { input?: unknown; output?: unknown } | null | undefined;
+  const count = (each: unknown) =>
+    typeof each === 'number' && Number.isInteger(each) && each > 0 ? each : 0;
+  if (tokens === null || typeof tokens !== 'object') return undefined;
+  const read = {
+    input: count(tokens.input),
+    output: count(tokens.output),
+    cache_read: 0,
+    cache_write: 0,
+  };
+  return sumTokens(read) === 0 ? undefined : read;
+}
+
+/** A headless run's model as the rows name it: Claude's as it is, another agent's after it. */
+function runModelWord(agent: string | null, model: string | null): string {
+  const name = agent?.replace(/^agent:/u, '') ?? null;
+  if (name === null || name === 'claude') return model ?? 'claude';
+  return model === null ? name : `${name} ${model}`;
 }
 
 function text(value: unknown): string | null {
@@ -123,7 +190,7 @@ function workByTicket(events: readonly Event[]): Map<string, TicketWork> {
   const of = (id: string) => {
     let found = work.get(id);
     if (found === undefined) {
-      found = { verdicts: [], chats: [], open: 0 };
+      found = { verdicts: [], chats: [], open: 0, waited: 0, tokens: 0 };
       work.set(id, found);
     }
     return found;
@@ -148,11 +215,103 @@ function workByTicket(events: readonly Event[]): Map<string, TicketWork> {
         if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
           of(event.ticket).open += seconds;
         }
+        const waited = event.data?.waited_s;
+        if (typeof waited === 'number' && Number.isFinite(waited) && waited > 0) {
+          of(event.ticket).waited += waited;
+        }
+        for (const count of Object.values(chatTokensOf(event.data?.tokens))) {
+          of(event.ticket).tokens += sumTokens(count);
+        }
+        break;
+      }
+      case 'run_finished': {
+        const count = runTokensOf(event.data?.tokens);
+        if (count !== undefined) of(event.ticket).tokens += sumTokens(count);
         break;
       }
     }
   }
   return work;
+}
+
+/** The tokens the chats and runs that ended in the window reported, by week and by model. */
+function tokenReport(
+  events: readonly Event[],
+  first: number,
+  now: number,
+  perTicket: number[],
+): TokenReport {
+  const runs = new Map<string, string>();
+  const rows = new Map<string, TokenRow>();
+  const weeks = new Map<string, TokenWeek>();
+  for (let day = first; day <= now; day += 7 * DAY) {
+    const week = weekOf(day);
+    weeks.set(week, { week, models: {}, total: 0 });
+  }
+  const weekAt = (time: number) => {
+    const week = weekOf(time);
+    let found = weeks.get(week);
+    if (found === undefined) {
+      found = { week, models: {}, total: 0 };
+      weeks.set(week, found);
+    }
+    return found;
+  };
+  const add = (model: string, count: TokenCount, time: number, by: 'chats' | 'runs') => {
+    const row =
+      rows.get(model) ??
+      ({
+        model,
+        chats: 0,
+        runs: 0,
+        input: 0,
+        output: 0,
+        cache_read: 0,
+        cache_write: 0,
+        total: 0,
+      } satisfies TokenRow);
+    row[by] += 1;
+    row.input += count.input;
+    row.output += count.output;
+    row.cache_read += count.cache_read;
+    row.cache_write += count.cache_write;
+    const total = sumTokens(count);
+    row.total += total;
+    rows.set(model, row);
+    const week = weekAt(time);
+    week.models[model] = (week.models[model] ?? 0) + total;
+    week.total += total;
+  };
+  for (const event of events) {
+    if (event.kind === 'run_started' && typeof event.data?.run === 'string') {
+      runs.set(event.data.run, runModelWord(text(event.data.agent), text(event.data.model)));
+      continue;
+    }
+    const time = Date.parse(event.ts);
+    if (!(time >= first && time <= now)) continue;
+    if (event.kind === 'chat_ended') {
+      for (const [model, count] of Object.entries(chatTokensOf(event.data?.tokens))) {
+        if (sumTokens(count) > 0) add(model, count, time, 'chats');
+      }
+    } else if (event.kind === 'run_finished') {
+      const count = runTokensOf(event.data?.tokens);
+      const run = event.data?.run;
+      if (count === undefined) continue;
+      const started = typeof run === 'string' ? runs.get(run) : undefined;
+      add(started ?? runModelWord(text(event.data?.agent), null), count, time, 'runs');
+    }
+  }
+  const sorted = [...perTicket].sort((a, b) => a - b);
+  return {
+    per_ticket: {
+      count: sorted.length,
+      p50: percentile(sorted, 50),
+      p85: percentile(sorted, 85),
+      p95: percentile(sorted, 95),
+    },
+    weeks: [...weeks.values()].sort((a, b) => a.week.localeCompare(b.week)),
+    models: [...rows.values()].sort((a, b) => b.total - a.total || a.model.localeCompare(b.model)),
+  };
 }
 
 function sprintScopes(sprints: readonly Sprint[], events: readonly Event[]): SprintScope[] {
@@ -195,6 +354,8 @@ export function workReport(options: WorkOptions): WorkReport {
   let rounds = 0;
   const inStatus = new Map<Status, number[]>(WAY.map((status) => [status, []]));
   const byPoints = new Map<number, number[]>();
+  const waiting: number[] = [];
+  const perTicket: number[] = [];
   const rows = new Map<string, ChatRow & { open: number[] }>();
   const rowOf = (model: string | null, effort: string | null) => {
     const key = `${model ?? ''}\u0000${effort ?? ''}`;
@@ -228,6 +389,12 @@ export function workReport(options: WorkOptions): WorkReport {
         (inStatus.get(status) as number[]).push(timeIn(history, status, now));
       }
     }
+    waiting.push(
+      timeIn(history, 'in_review', now) +
+        timeIn(history, 'blocked', now) +
+        (ticket?.waited ?? 0) * 1000,
+    );
+    if (ticket !== undefined && ticket.tokens > 0) perTicket.push(ticket.tokens);
     const started = startedAt(history);
     if (history.points !== undefined && started !== undefined && started <= at) {
       const list = byPoints.get(history.points) ?? [];
@@ -283,5 +450,7 @@ export function workReport(options: WorkOptions): WorkReport {
           (a.model ?? '').localeCompare(b.model ?? '') ||
           (a.effort ?? '').localeCompare(b.effort ?? ''),
       ),
+    waiting: hours(waiting),
+    tokens: tokenReport(options.events, first, now, perTicket),
   };
 }

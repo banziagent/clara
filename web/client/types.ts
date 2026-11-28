@@ -83,6 +83,13 @@ export interface Chat {
   last?: string;
   calls: number;
   exit_code?: number;
+  /** The tokens it used by model, as Claude Code's transcript reported them (D-176). */
+  tokens?: Record<
+    string,
+    { input: number; output: number; cache_read: number; cache_write: number }
+  >;
+  /** The seconds it waited for the person, in all. */
+  waited_s?: number;
   /** True while the process that keeps it open is running. */
   live: boolean;
 }
