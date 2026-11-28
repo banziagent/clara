@@ -105,8 +105,11 @@ npx clara add "Send sign-in links" --points 3
 npx clara serve          # the web board on 127.0.0.1
 ```
 
-The package is `clara-ipm`, short for Clara Intelligent Project Management; the command it
-installs is `clara`.
+The package is `clara-ipm`, short for Clara Intelligent Project Management. It installs one
+program under two names, `clara` and `clara-ipm`, so `clara serve` and `clara-ipm serve` do the
+same thing; type whichever you like. Before Clara is installed, run it as `npx clara-ipm …`:
+on npm, `clara` is another package's name, so `npx clara` only finds Clara once it is
+installed.
 
 Then, day to day (put `npx` in front of each while Clara is installed in the project):
 
@@ -280,7 +283,7 @@ repairs what a merge leaves behind, such as one ticket number used on two branch
 ## Set up your agent
 
 ```sh
-npx clara setup claude     # or codex, cursor, gemini, antigravity, opencode, copilot
+npx clara-ipm setup claude # or codex, cursor, gemini, antigravity, opencode, copilot
 ```
 
 This writes Clara's MCP server into the agent's settings, Clara's skill where it reads skills,

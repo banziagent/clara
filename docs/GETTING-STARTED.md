@@ -14,15 +14,17 @@ Every command here is in [CLI.md](CLI.md), with all its flags.
 
 ## Install
 
-The package is `clara-ipm` and the command it installs is `clara`. Install it in the
-repository whose board it keeps:
+The package is `clara-ipm`. It installs one program under two names, `clara` and
+`clara-ipm`, so either works in every example here. Install it in the repository whose board
+it keeps:
 
 ```sh
 npm install --save-dev clara-ipm
 npx clara --version
 ```
 
-To try it once without installing anything, `npx clara-ipm demo` works too.
+To try it once without installing anything, use the package's name: `npx clara-ipm demo`.
+`npx clara` finds Clara only once it is installed, because `clara` on npm is another package.
 
 Installing it in the project matters for agents: `clara setup` writes `npx -y clara-ipm mcp`
 into the agent's settings, and that finds the copy your project installed, at the version you

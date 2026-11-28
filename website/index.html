@@ -153,6 +153,7 @@ npx clara init
 npx clara add "Send sign-in links" --points 3
 npx clara serve</code></pre>
           <p><code>clara init</code> writes the board into <code>.clara/</code>, a folder you commit. <code>clara serve</code> shows it on 127.0.0.1, in your browser only.</p>
+          <p>The package installs one program under two names, <code>clara</code> and <code>clara-ipm</code>: type whichever you like. Before it is installed, run it as <code>npx clara-ipm</code>, since <code>clara</code> on npm is another package.</p>
         </div>
         <div class="start">
           <h3>Run it from a clone</h3>
@@ -418,7 +419,7 @@ test/unit/ops/migrate.test.ts ...</code></pre>
         <div class="section-head">
           <h2 id="agents-title">Set up your agent</h2>
           <p>One command writes Clara's MCP server into the agent's settings, Clara's skill where it reads skills, and a short block about the board into <code>CLAUDE.md</code>, <code>AGENTS.md</code> or <code>GEMINI.md</code>. Running it again changes nothing; <code>--dry-run</code> shows what it would write.</p>
-          <pre class="code"><code>npx clara setup claude
+          <pre class="code"><code>npx clara-ipm setup claude
 # or codex, cursor, gemini, antigravity, opencode, copilot</code></pre>
           <p><code>clara agents</code> shows which agent programs are installed, signed in and ready to start.</p>
         </div>
