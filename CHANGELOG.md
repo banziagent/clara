@@ -4,6 +4,34 @@ All notable changes to Clara. The format follows [Keep a Changelog](https://keep
 and versions follow [Semantic Versioning](https://semver.org). Once releases begin, this file
 is written by release-please from the commit history.
 
+## Unreleased
+
+### Added
+
+- The brain remembers by itself (D-171). Handing a ticket in writes a conversation note in
+  `conversations/`: the summary, files, checks, the questions and their answers, and the review
+  notes, linked to the ticket, its epic and the people, with a round for each hand-in. Starting
+  a sprint writes its planning note in `meetings/`, closing it a retro note, applying a plan a
+  note in `phases/` for each sprint, and `clara standup --save` the day's note in `daily/`.
+  `brain.remember: false` turns them off.
+- `clara meeting "Sprint 2 planning" --type planning --with ana,raj --from notes.md` files a
+  meeting in the brain, linked to the people and tickets it names; `clara_brain` takes it as
+  `capture`, for notes a person pastes into a chat.
+- A chat's first message carries the brain: the status page's `## Now` and the notes that bear
+  on the ticket, its epic and what it builds on, inside the context budget.
+- `clara start` on a chat that was closed tells it what people did on the ticket meanwhile.
+- `clara brain init` lays down a note in each folder and one per repository the tickets name,
+  and a chat can run it; the Brain page has a "Set up the brain" button.
+- `clara_schedule` lets a planning chat move tickets, apply the plan the person agreed to, and
+  make, start and close sprints, each logged as the agent (D-173). An agent applies a plan only
+  with the person's words, which the log shows.
+- Start in terminal opens a terminal on Linux and a console on Windows (D-172).
+- The Plan page says what to tell Claude Code to plan, with a button that copies it.
+
+### Changed
+
+- `clara_knowledge_propose` is `clara_brain` with action `propose`, so the tools stay twenty.
+
 ## 0.4.0 (2026-11-26)
 
 ### Changed
