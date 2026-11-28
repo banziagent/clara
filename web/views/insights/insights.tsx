@@ -12,7 +12,7 @@
  */
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { CallError } from '../../client/types.js';
-import { EmptyState, Hidden, Mark } from '../../components/ui.js';
+import { EmptyState, Hidden, Mark, Skeleton } from '../../components/ui.js';
 import { plural } from '../../lib/format.js';
 import { canChange, useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
@@ -124,7 +124,11 @@ function Refused({ error }: { error: CallError }) {
 function FlowPart({ flow }: { flow: FlowReport | CallError | undefined }) {
   // Until the first reading arrives the place is kept, so nothing below jumps.
   if (flow === undefined) {
-    return <section class="report-section insights-waiting" aria-busy="true" />;
+    return (
+      <section class="report-section insights-waiting" aria-busy="true">
+        <Skeleton />
+      </section>
+    );
   }
   if (isRefusal(flow)) {
     return (
@@ -583,7 +587,11 @@ function ForecastPart({
   days: number;
 }) {
   if (reading === undefined) {
-    return <section class="report-section insights-waiting-short" aria-busy="true" />;
+    return (
+      <section class="report-section insights-waiting-short" aria-busy="true">
+        <Skeleton />
+      </section>
+    );
   }
   return (
     <section class="report-section" aria-labelledby="insights-forecast">
@@ -659,7 +667,11 @@ function AgentsPart({
 }) {
   const changes = canChange(useClara());
   if (reading === undefined) {
-    return <section class="report-section insights-waiting-short" aria-busy="true" />;
+    return (
+      <section class="report-section insights-waiting-short" aria-busy="true">
+        <Skeleton />
+      </section>
+    );
   }
   return (
     <section class="report-section" aria-labelledby="insights-agents">

@@ -10,7 +10,7 @@
  */
 import { useEffect, useState } from 'preact/hooks';
 import { CallError, type Home, type HomeItem, type HomeProject } from '../../client/types.js';
-import { Actor, Button, EmptyState } from '../../components/ui.js';
+import { Actor, Button, EmptyState, Skeleton } from '../../components/ui.js';
 import { useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
 import { ProjectHome } from './project-home.js';
@@ -136,7 +136,12 @@ export function WorkspaceHome() {
 
   const again = <Button onClick={() => setAsked((n) => n + 1)}>Read again</Button>;
   if (home === undefined) {
-    if (problem === undefined) return <div class="home" aria-busy="true" />;
+    if (problem === undefined)
+      return (
+        <div class="home" aria-busy="true">
+          <Skeleton />
+        </div>
+      );
     return (
       <div class="home">
         <EmptyState title="The workspace could not be read." action={again}>

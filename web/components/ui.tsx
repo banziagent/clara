@@ -79,6 +79,21 @@ export function Actor({ actor }: { actor: string }) {
   );
 }
 
+/**
+ * The shape of a part of the page while its reading is on the way: grey bars, shown only
+ * after a moment so a quick answer never flashes them. The place around it carries
+ * `aria-busy`; the bars themselves are hidden from screen readers.
+ */
+export function Skeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div class="skeleton" aria-hidden="true">
+      {Array.from({ length: rows }, (_, row) => (
+        <span key={row} class="skeleton-row" />
+      ))}
+    </div>
+  );
+}
+
 /** One sentence on what the view is for and one thing to do next; never an illustration. */
 export function EmptyState({
   title,

@@ -14,7 +14,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { CallError } from '../../client/types.js';
 import { Markdown } from '../../components/markdown.js';
-import { Button, EmptyState, Kbd } from '../../components/ui.js';
+import { Button, EmptyState, Kbd, Skeleton } from '../../components/ui.js';
 import { isAgent, plural } from '../../lib/format.js';
 import { MAC, MOD_KEY } from '../../lib/platform.js';
 import { useClara } from '../../state/context.js';
@@ -156,7 +156,12 @@ export function IdeaView() {
     return () => clearTimeout(timer);
   }, [text, preview]);
 
-  if (reading === undefined) return <div class="idea" aria-busy="true" />;
+  if (reading === undefined)
+    return (
+      <div class="idea" aria-busy="true">
+        <Skeleton />
+      </div>
+    );
   if (isRefusal(reading.idea)) {
     return (
       <div class="idea">

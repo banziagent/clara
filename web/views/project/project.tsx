@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { CallError } from '../../client/types.js';
 import { Markdown } from '../../components/markdown.js';
-import { Button, EmptyState } from '../../components/ui.js';
+import { Button, EmptyState, Skeleton } from '../../components/ui.js';
 import { ViewTabs } from '../../components/view-tabs.js';
 import { isAgent } from '../../lib/format.js';
 import { canChange, useClara } from '../../state/context.js';
@@ -37,7 +37,12 @@ function Brief() {
       live = false;
     };
   }, [store, version, again]);
-  if (idea === undefined) return <div class="project-brief" aria-busy="true" />;
+  if (idea === undefined)
+    return (
+      <div class="project-brief" aria-busy="true">
+        <Skeleton />
+      </div>
+    );
   if (isRefusal(idea)) {
     return (
       <div class="project-brief">

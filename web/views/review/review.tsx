@@ -12,7 +12,7 @@
 import type { CallError, Card, Changes, ReviewRoom, Runs } from '../../client/types.js';
 import { knownFor, PullRequest } from '../../components/pull-request.js';
 import { ReviewActions } from '../../components/review-actions.js';
-import { Actor, EmptyState, Hidden, Time } from '../../components/ui.js';
+import { Actor, EmptyState, Hidden, Skeleton, Time } from '../../components/ui.js';
 import {
   AlertIcon,
   ArrowLeftIcon,
@@ -276,7 +276,12 @@ function FileDiff({ file }: { file: DiffFile }) {
 }
 
 function Diff({ changes }: { changes: Changes | CallError | undefined }) {
-  if (changes === undefined) return <section class="room-section" aria-busy="true" />;
+  if (changes === undefined)
+    return (
+      <section class="room-section" aria-busy="true">
+        <Skeleton />
+      </section>
+    );
   if (isRefusal(changes)) {
     return (
       <section class="room-section" aria-labelledby="room-changes">
@@ -371,7 +376,9 @@ function Room({ card }: { card: Card }) {
         <Working card={card} runs={lands ? runs : undefined} />
       </header>
       {room === undefined ? (
-        <div class="room-section" aria-busy="true" />
+        <div class="room-section" aria-busy="true">
+          <Skeleton />
+        </div>
       ) : isRefusal(room) ? (
         <p class="room-warn" role="status">
           <AlertIcon size={14} />
@@ -440,7 +447,12 @@ function Room({ card }: { card: Card }) {
 export function ReviewView() {
   const { store, router } = useClara();
   const chosen = router.route.value.params.ticket;
-  if (store.board.value === undefined) return <div class="review" aria-busy="true" />;
+  if (store.board.value === undefined)
+    return (
+      <div class="review" aria-busy="true">
+        <Skeleton />
+      </div>
+    );
   const queue = reviewQueue(store.byId.value.values());
   const card = chosen === undefined ? undefined : store.byId.value.get(chosen);
   if (queue.length === 0 && card === undefined) {

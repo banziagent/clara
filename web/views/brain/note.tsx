@@ -17,7 +17,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { writeRefusal } from '../../../library/brain/writers.js';
 import type { CallError } from '../../client/types.js';
 import { Markdown } from '../../components/markdown.js';
-import { Button, EmptyState, Kbd } from '../../components/ui.js';
+import { Button, EmptyState, Kbd, Skeleton } from '../../components/ui.js';
 import { CloseIcon, EditIcon } from '../../icons.js';
 import { isAgent, plural } from '../../lib/format.js';
 import { MOD_KEY } from '../../lib/platform.js';
@@ -251,7 +251,12 @@ export function NotePane({ path, wikilink, graph, onSaved, onClose }: NotePanePr
     />
   );
 
-  if (reading === undefined) return <aside class="brain-note" aria-busy="true" aria-label="Note" />;
+  if (reading === undefined)
+    return (
+      <aside class="brain-note" aria-busy="true" aria-label="Note">
+        <Skeleton />
+      </aside>
+    );
 
   const missing = isRefusal(reading) && reading.code === 'NOT_FOUND';
   if (isRefusal(reading) && !(missing && draft !== undefined)) {

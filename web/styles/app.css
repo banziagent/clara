@@ -7135,7 +7135,48 @@ a.plan-ref,
  * Nothing slides, rises or pulses. Last in the file, so it wins over every rule that sets
  * motion; a rule placed after it would move again (test/unit/web/styles.test.ts holds this).
  */
+/*
+ * A part of the page on its way: bars where its lines will be. They fade in after a moment,
+ * so a reading that answers quickly never shows them, and they breathe while they wait.
+ */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--clara-space-3);
+  padding: var(--clara-space-4) 0;
+  animation: clara-late var(--clara-motion-base) ease-out 400ms both;
+}
+
+.skeleton-row {
+  display: block;
+  width: 100%;
+  height: var(--clara-space-3);
+  border-radius: var(--clara-radius-sm);
+  background: var(--clara-sunken);
+  animation: clara-pulse 1600ms ease-in-out infinite;
+}
+
+.skeleton-row:nth-child(2) {
+  width: 88%;
+}
+
+.skeleton-row:nth-child(3) {
+  width: 72%;
+}
+
+.skeleton-row:nth-child(4) {
+  width: 80%;
+}
+
+@keyframes clara-late {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .skeleton-row,
   .dialog-box,
   .toast,
   .panel,

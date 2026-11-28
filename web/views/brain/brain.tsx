@@ -14,7 +14,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { CallError } from '../../client/types.js';
-import { Button, EmptyState } from '../../components/ui.js';
+import { Button, EmptyState, Skeleton } from '../../components/ui.js';
 import { ViewTabs } from '../../components/view-tabs.js';
 import { RefreshIcon, SearchIcon, SettingsIcon } from '../../icons.js';
 import { plural } from '../../lib/format.js';
@@ -214,7 +214,12 @@ export function BrainView() {
     />
   );
 
-  if (map === undefined) return <div class="brain" aria-busy="true" />;
+  if (map === undefined)
+    return (
+      <div class="brain" aria-busy="true">
+        <Skeleton />
+      </div>
+    );
   if (isRefusal(map) || value === undefined || graph === undefined) {
     const refusal = isRefusal(map) ? map : undefined;
     return (

@@ -15,7 +15,7 @@ import type { NoteOut, NoteSummary, PageOut, PageSummary } from '../../../librar
 import type { CallError } from '../../client/types.js';
 import { Dialog } from '../../components/dialog.js';
 import { Markdown } from '../../components/markdown.js';
-import { Actor, Button, Chip, EmptyState, Hidden, Time } from '../../components/ui.js';
+import { Actor, Button, Chip, EmptyState, Hidden, Skeleton, Time } from '../../components/ui.js';
 import { ArrowLeftIcon, CheckIcon } from '../../icons.js';
 import { isAgent } from '../../lib/format.js';
 import { canChange, useClara } from '../../state/context.js';
@@ -406,7 +406,12 @@ function DocReader({ doc, version }: { doc: DocRef; version: string }) {
     doc.kind === 'page' ? { name: doc.name } : { kind: doc.kind, name: doc.name },
     version,
   );
-  if (reading === undefined) return <section class="run-detail" aria-busy="true" />;
+  if (reading === undefined)
+    return (
+      <section class="run-detail" aria-busy="true">
+        <Skeleton />
+      </section>
+    );
   if (isRefusal(reading)) return <Unread doc={doc} error={reading} />;
   const me = store.me.value;
   const changes = canChange(clara);
@@ -480,7 +485,12 @@ export function DocsView() {
   const notes = useReading<{ notes: NoteSummary[] }>(clara, 'docs', 'knowledge.list', {}, version);
   const pages = useReading<{ pages: PageSummary[] }>(clara, 'docs', 'knowledge.pages', {}, version);
   const asked = router.route.value.params.doc;
-  if (notes === undefined || pages === undefined) return <div class="docs" aria-busy="true" />;
+  if (notes === undefined || pages === undefined)
+    return (
+      <div class="docs" aria-busy="true">
+        <Skeleton />
+      </div>
+    );
   if (isRefusal(notes) || isRefusal(pages)) {
     const refusal = isRefusal(notes) ? notes : (pages as CallError);
     return (

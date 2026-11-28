@@ -11,7 +11,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { CallError, Run, RunLogLine, RunPage, Runs } from '../../client/types.js';
 import { AskItem } from '../../components/ask.js';
-import { Actor, Button, EmptyState, Hidden, Mark, Time } from '../../components/ui.js';
+import { Actor, Button, EmptyState, Hidden, Mark, Skeleton, Time } from '../../components/ui.js';
 import { ArrowLeftIcon, RunIcon } from '../../icons.js';
 import {
   dollars,
@@ -232,7 +232,12 @@ function RunDetail({ id, listed }: { id: string; listed: Run | undefined }) {
   const { page, lines, error } = useRunLog(clara, id);
   const run = page?.run ?? listed;
   if (run === undefined) {
-    if (error === undefined) return <section class="run-detail" aria-busy="true" />;
+    if (error === undefined)
+      return (
+        <section class="run-detail" aria-busy="true">
+          <Skeleton />
+        </section>
+      );
     return (
       <section class="run-detail">
         <EmptyState
@@ -345,7 +350,12 @@ export function RunsView() {
   const { store, router } = useClara();
   const runs = store.runs.value;
   const chosen = router.route.value.params.run;
-  if (runs === undefined) return <div class="runs" aria-busy="true" />;
+  if (runs === undefined)
+    return (
+      <div class="runs" aria-busy="true">
+        <Skeleton />
+      </div>
+    );
   if (isRefusal(runs)) {
     return (
       <div class="runs">

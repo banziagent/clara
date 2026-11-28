@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Event } from '../../client/types.js';
-import { Button, Chip, EmptyState, Hidden, Mark } from '../../components/ui.js';
+import { Button, Chip, EmptyState, Hidden, Mark, Skeleton } from '../../components/ui.js';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -281,7 +281,9 @@ export function Replay({
         {shownStop === undefined ? null : <Changes stop={shownStop} titles={titles} />}
       </section>
       {reading === undefined ? (
-        <div class="replay-board" aria-busy="true" />
+        <div class="replay-board" aria-busy="true">
+          <Skeleton />
+        </div>
       ) : (
         <PastBoard tickets={reading.tickets} changed={changedAt(shownStop)} />
       )}

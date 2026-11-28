@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { CallError, type ProjectCard } from '../../client/types.js';
 import { FlowBar } from '../../components/flow.js';
-import { Button, EmptyState } from '../../components/ui.js';
+import { Button, EmptyState, Skeleton } from '../../components/ui.js';
 import { plural, relativeTime } from '../../lib/format.js';
 import { useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
@@ -138,7 +138,12 @@ export function ProjectsView() {
 
   const again = <Button onClick={() => setAsked((n) => n + 1)}>Read again</Button>;
   if (cards === undefined) {
-    if (problem === undefined) return <div class="projects" aria-busy="true" />;
+    if (problem === undefined)
+      return (
+        <div class="projects" aria-busy="true">
+          <Skeleton />
+        </div>
+      );
     return (
       <div class="projects">
         <EmptyState title="The projects could not be read." action={again}>

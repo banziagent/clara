@@ -6,7 +6,7 @@
  * a few rows of percentiles read faster as numbers, and a screen reader reads them as they are.
  */
 import type { CallError } from '../../client/types.js';
-import { EmptyState } from '../../components/ui.js';
+import { EmptyState, Skeleton } from '../../components/ui.js';
 import { plural } from '../../lib/format.js';
 import { canChange, useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
@@ -31,7 +31,11 @@ export function WorkPart({
   days: number;
 }) {
   if (reading === undefined) {
-    return <section class="report-section insights-waiting-short" aria-busy="true" />;
+    return (
+      <section class="report-section insights-waiting-short" aria-busy="true">
+        <Skeleton />
+      </section>
+    );
   }
   return (
     <>

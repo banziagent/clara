@@ -12,7 +12,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Sprint } from '../../client/types.js';
 import { Dialog } from '../../components/dialog.js';
 import { Markdown } from '../../components/markdown.js';
-import { Button, EmptyState, Hidden, Mark } from '../../components/ui.js';
+import { Button, EmptyState, Hidden, Mark, Skeleton } from '../../components/ui.js';
 import { ChevronDownIcon, PlusIcon, StatusIcon } from '../../icons.js';
 import { actorName, dateSpan, plural, shortDate, statusLabel } from '../../lib/format.js';
 import { type Clara, canChange, useClara } from '../../state/context.js';
@@ -374,7 +374,11 @@ function Progress({ sprint, days }: { sprint: Sprint; days: SprintDay[] | undefi
   }
   // Until the first reading arrives the section keeps its place, so nothing below jumps.
   if (days === undefined) {
-    return <section class="report-section sprint-progress-waiting" aria-busy="true" />;
+    return (
+      <section class="report-section sprint-progress-waiting" aria-busy="true">
+        <Skeleton />
+      </section>
+    );
   }
   const hasPoints = unitOf(days) === 'points';
   const unit: Unit = hasPoints ? (chosen ?? 'points') : 'tickets';

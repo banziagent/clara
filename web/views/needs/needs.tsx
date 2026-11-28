@@ -13,7 +13,7 @@ import { useState } from 'preact/hooks';
 import type { Card, Event } from '../../client/types.js';
 import { AskItem } from '../../components/ask.js';
 import { Reply } from '../../components/reply.js';
-import { Actor, Button, EmptyState, Hidden, Time } from '../../components/ui.js';
+import { Actor, Button, EmptyState, Hidden, Skeleton, Time } from '../../components/ui.js';
 import { CheckIcon, StatusIcon } from '../../icons.js';
 import { actorName, criteriaMet, isAgent } from '../../lib/format.js';
 import { answerTicket, approveTicket, commentOn, requestChanges } from '../../state/actions.js';
@@ -198,7 +198,11 @@ export function NeedsView() {
   // Until the inbox first answers there is nothing to say either way.
   const { asks, questions, reviews, mentions } = store.needs.value;
   if (store.inbox.value === undefined && asks.length === 0) {
-    return <div class="needs" aria-busy="true" />;
+    return (
+      <div class="needs" aria-busy="true">
+        <Skeleton />
+      </div>
+    );
   }
   if (asks.length + questions.length + reviews.length + mentions.length === 0) {
     return (

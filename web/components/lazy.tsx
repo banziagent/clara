@@ -5,7 +5,7 @@
  */
 import type { ComponentType } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { Button, EmptyState } from './ui.js';
+import { Button, EmptyState, Skeleton } from './ui.js';
 
 export function lazy<P extends object>(
   load: () => Promise<ComponentType<P>>,
@@ -62,7 +62,11 @@ export function lazy<P extends object>(
         </EmptyState>
       );
     }
-    return <div class="lazy" aria-busy="true" />;
+    return (
+      <div class="lazy" aria-busy="true">
+        <Skeleton />
+      </div>
+    );
   }
   return Object.assign(Lazy, { preload: () => fetchIt().catch(() => undefined) });
 }

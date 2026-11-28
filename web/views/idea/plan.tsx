@@ -25,7 +25,7 @@ import type {
   PlanSummary,
 } from '../../client/types.js';
 import { Dialog } from '../../components/dialog.js';
-import { Actor, Button, EmptyState, Field, Time } from '../../components/ui.js';
+import { Actor, Button, EmptyState, Field, Skeleton, Time } from '../../components/ui.js';
 import { CopyIcon } from '../../icons.js';
 import { copyFirstWords, FIRST_WORDS } from '../../lib/first-words.js';
 import { isAgent, PRIORITIES, plural, priorityLabel, shortDate } from '../../lib/format.js';
@@ -134,7 +134,12 @@ export function PlanPane() {
     };
   }, [store, chosen, version, tick]);
 
-  if (list === undefined) return <div class="plan" aria-busy="true" />;
+  if (list === undefined)
+    return (
+      <div class="plan" aria-busy="true">
+        <Skeleton />
+      </div>
+    );
   if (isRefusal(list)) {
     return (
       <div class="plan">
@@ -166,7 +171,11 @@ export function PlanPane() {
     );
   }
   if (shown === undefined || (!isRefusal(shown) && shown.plan.id !== chosen)) {
-    return <div class="plan" aria-busy="true" />;
+    return (
+      <div class="plan" aria-busy="true">
+        <Skeleton />
+      </div>
+    );
   }
   if (isRefusal(shown)) {
     return (

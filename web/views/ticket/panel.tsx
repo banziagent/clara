@@ -15,7 +15,7 @@ import type { Card, Event, TicketDetail } from '../../client/types.js';
 import { loadMarkdown, Markdown, setTask } from '../../components/markdown.js';
 import { Reply } from '../../components/reply.js';
 import { ReviewActions } from '../../components/review-actions.js';
-import { Button, EmptyState, Hidden, Time } from '../../components/ui.js';
+import { Button, EmptyState, Hidden, Skeleton, Time } from '../../components/ui.js';
 import { AlertIcon, CloseIcon, StatusIcon } from '../../icons.js';
 import { actorName, criteriaMet, isAgent, shortDate, statusLabel } from '../../lib/format.js';
 import { criteriaOf, splitHandoff, splitOriginal } from '../../lib/ticket-text.js';
@@ -395,7 +395,9 @@ function Description({
       <section class="panel-section" aria-labelledby={`${id}-title`}>
         {head}
         {parts === undefined ? (
-          <div class="prose" aria-busy="true" />
+          <div class="prose" aria-busy="true">
+            <Skeleton />
+          </div>
         ) : parts.rest.trim() === '' ? (
           <p class="panel-none">No description.</p>
         ) : (
