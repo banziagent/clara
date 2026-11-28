@@ -248,6 +248,7 @@ async function serveBoard(
     }),
     ...(await workspaceHomeOf(context, actor, session.env)),
     ...(projects !== undefined && { projects }),
+    folder: context.place.dir,
     onBug: (error) =>
       context.io.stderr(
         `clara serve hit a bug, and carried on: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,

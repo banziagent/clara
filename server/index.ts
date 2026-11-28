@@ -38,12 +38,14 @@ export interface StartOptions {
   approve?: AppOptions['approve'];
   /** Opens a chat in a terminal in place of the plain operation (AppOptions.openChat). */
   openChat?: AppOptions['openChat'];
-  /** Pulls the repository in place of the plain operation (AppOptions.pull). */
+  /** Syncs the repository in place of the plain operation (AppOptions.pull). */
   pull?: AppOptions['pull'];
   /** In workspace mode, every project of the workspace (AppOptions.home). */
   home?: AppOptions['home'];
   /** Every Clara project on this machine, and opening one (AppOptions.projects). */
   projects?: AppOptions['projects'];
+  /** The board's folder on this machine (AppOptions.folder). */
+  folder?: string;
   onBug?(error: unknown): void;
 }
 
@@ -76,6 +78,7 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     ...(options.pull === undefined ? {} : { pull: options.pull }),
     ...(options.home === undefined ? {} : { home: options.home }),
     ...(options.projects === undefined ? {} : { projects: options.projects }),
+    ...(options.folder === undefined ? {} : { folder: options.folder }),
     ...(options.onBug === undefined ? {} : { onBug: options.onBug }),
   });
   const server = createAdaptorServer({ fetch: app.fetch });

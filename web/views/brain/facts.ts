@@ -288,6 +288,18 @@ export function noteHref(path: string): string {
   return formatRoute({ view: 'brain', params: { note: path } });
 }
 
+/**
+ * The link that opens a note in Obsidian, from the board's folder on this machine: Obsidian
+ * opens the vault the file is in, when that folder is one of its vaults. A document of the
+ * repository's (`@code/`) is outside the board's folder, so it has none.
+ */
+export function obsidianHref(folder: string, path: string): string | undefined {
+  if (path.startsWith('@code/') || path.split('/').some((part) => part === '..')) return undefined;
+  const slash = folder.includes('\\') && !folder.includes('/') ? '\\' : '/';
+  const file = `${folder.replace(/[\\/]+$/, '')}${slash}${path.split('/').join(slash)}`;
+  return `obsidian://open?path=${encodeURIComponent(file)}`;
+}
+
 /** Where a new note named by a link is written, when someone follows the link to make it. */
 export function newNotePath(target: string): string {
   const clean = target

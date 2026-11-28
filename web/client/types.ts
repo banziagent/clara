@@ -155,6 +155,8 @@ export interface Session {
   workspace?: string;
   /** Set by `clara serve`: the page can list every Clara project on this machine (D-166). */
   projects?: boolean;
+  /** Set by `clara serve`: the board's folder on this machine, for Open in Obsidian. */
+  folder?: string;
 }
 
 /** One ticket on the workspace's home. Text from the board, so shown as plain text. */

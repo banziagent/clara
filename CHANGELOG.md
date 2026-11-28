@@ -47,10 +47,24 @@ is written by release-please from the commit history.
 - A Clara link at the foot of the sidebar opens the website.
 - A chart with one day on it says the trend takes a few days, and a forecast from fewer than
   three tickets done says it is a rough guess.
+- The brain is an editor. New note starts a note, meeting, decision, person or phase from a
+  template; a note can be renamed or moved, and every `[[link]]` to it follows in the same
+  commit, or deleted, which Undo brings back. The brief, the status page, the index and the log
+  are edited in place, never moved. `brain.rename` and `brain.delete` are on every door.
+- Typing `[[` in a note offers the notes by name, chosen with the arrow keys and Enter.
+- Find in the brain reads what the notes say, and the tree and the graph keep what it finds.
+- The graph zooms with a pinch, pins a note where it is dropped with a double-click, and walks
+  from note to linked note with the arrow keys.
+- Open in Obsidian opens a note in Obsidian, when the board's folder is one of its vaults.
+- `clara init --private`, or `clara config brain.private true`, keeps the board on this
+  machine: the repository's `.gitignore` leaves it out.
 
 ### Changed
 
 - `clara_knowledge_propose` is `clara_brain` with action `propose`, so the tools stay twenty.
+- The brain's Refresh is Sync: it pulls what the team pushed, commits the board's waiting
+  files and pushes them when the branch tracks a remote one. A person's own commits are left
+  for them to push, and a private board is only pulled.
 - The board's six columns share the width, so all of them show at 1440 pixels; Lanes offers
   only what the cards differ in.
 - The project brief reads at a reading width, the Settings key shows as text rather than a

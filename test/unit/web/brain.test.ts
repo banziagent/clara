@@ -12,6 +12,7 @@ import {
   matches,
   neighbours,
   newNotePath,
+  obsidianHref,
   SHOW_EVERYTHING,
   splitFront,
   ticketOf,
@@ -506,5 +507,18 @@ describe('the graph’s settings', () => {
     expect(loadSettings(refusing)).toEqual(DEFAULT_SETTINGS);
     expect(() => saveSettings(refusing, changed)).not.toThrow();
     expect(loadSettings(undefined)).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+describe('opening a note in Obsidian', () => {
+  it('links the file under the board folder, and none for a document outside it', () => {
+    expect(obsidianHref('/Users/ana/app/.clara/', 'people/ana smith.md')).toBe(
+      `obsidian://open?path=${encodeURIComponent('/Users/ana/app/.clara/people/ana smith.md')}`,
+    );
+    expect(obsidianHref('C:\\work\\app\\.clara', 'docs/status.md')).toBe(
+      `obsidian://open?path=${encodeURIComponent('C:\\work\\app\\.clara\\docs\\status.md')}`,
+    );
+    expect(obsidianHref('/app/.clara', '@code/README.md')).toBeUndefined();
+    expect(obsidianHref('/app/.clara', '../secret.md')).toBeUndefined();
   });
 });

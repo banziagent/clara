@@ -96,6 +96,11 @@ export interface AppOptions {
     /** The link with the key to the board in `board`, which must be one `list` gives. */
     open(caller: Caller, board: string): Promise<{ link: string }>;
   };
+  /**
+   * The board's folder on this machine, for the brain's Open in Obsidian link. `clara serve`
+   * gives it; the hosted and static boards, which are on no one's disk, do not.
+   */
+  folder?: string;
   /** Told of anything that escaped an operation and was not a ClaraError: a bug. */
   onBug?(error: unknown): void;
 }
@@ -174,6 +179,7 @@ export function createApp(options: AppOptions): Hono {
         ...(options.account !== undefined && { account: options.account(caller) }),
         ...(options.home !== undefined && { workspace: options.home.name }),
         ...(options.projects !== undefined && { projects: true }),
+        ...(options.folder !== undefined && { folder: options.folder }),
       },
     });
   });

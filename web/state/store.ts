@@ -176,6 +176,8 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
   const account: Signal<Account | undefined> = signal(undefined);
   /** The workspace the board is a project of, when it is one (D13, 2). */
   const workspace: Signal<string | undefined> = signal(undefined);
+  /** The board's folder on this machine, when `clara serve` says it. */
+  const folder: Signal<string | undefined> = signal(undefined);
   /** Whether the server lists every Clara project on this machine (D-166). */
   const machine: Signal<boolean> = signal(false);
   const events: Signal<readonly Event[]> = signal([]);
@@ -514,6 +516,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
         simulation.value = session.simulation;
         account.value = session.account;
         workspace.value = session.workspace;
+        folder.value = session.folder;
         machine.value = session.projects === true && client.projects !== undefined;
       },
       (error: unknown) => {
@@ -658,6 +661,7 @@ export function createStore(client: ClaraClient, options: StoreOptions = {}) {
     simulation,
     account,
     workspace,
+    folder,
     /** Every project of the workspace, read afresh; refused when the board is in none. */
     home: (): Promise<Home> =>
       client.home === undefined

@@ -29,6 +29,7 @@ import {
   localGraph,
   type MapNote,
   noteHref,
+  obsidianHref,
   splitFront,
   ticketOf,
   withoutTitle,
@@ -157,6 +158,8 @@ export function NotePane({
   const { store, router } = clara;
   const version = store.board.value?.version ?? '';
   const me = store.me.value;
+  const folder = store.folder.value;
+  const obsidian = folder === undefined ? undefined : obsidianHref(folder, path);
   const [reading, setReading] = useState<NoteRead | CallError>();
   const [again, setAgain] = useState(0);
   const [draft, setDraft] = useState<{ text: string; from: string; version?: string }>();
@@ -408,6 +411,15 @@ export function NotePane({
                   Edit
                 </Button>
               </>
+            ) : null}
+            {obsidian !== undefined && read !== undefined && !unwritten ? (
+              <a
+                class="button button-quiet button-sm"
+                href={obsidian}
+                title="Opens the note in Obsidian, when the board's folder is one of its vaults"
+              >
+                <span>Open in Obsidian</span>
+              </a>
             ) : null}
             {close}
           </>
