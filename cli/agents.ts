@@ -52,11 +52,7 @@ export async function runAgents(context: Context): Promise<number> {
   );
   // The label in full under the table, where a narrow terminal cannot cut it short (B5).
   const note = report.adapters.some((adapter) => adapter.experimental)
-    ? [
-        p.dim(
-          `  Not yet run: ${UNTRIED}.`,
-        ),
-      ]
+    ? [p.dim(`  Not yet run: ${UNTRIED}.`)]
     : [];
   const lines = [p.bold('Agent programs'), ...programs.map((line) => `  ${line}`), ...note, ''];
 
