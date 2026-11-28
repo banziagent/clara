@@ -488,7 +488,7 @@ function hintFor(path: string): string {
     return 'Use `clara sprint` or `clara release`.';
   }
   if (path.startsWith('playbooks/') || path.startsWith('docs/decisions/')) {
-    return 'Propose it with clara_knowledge_propose; a person accepts it.';
+    return 'Propose it with clara_brain, action propose; a person accepts it.';
   }
   return 'Write Markdown files in folders such as docs, phases, people or conversations.';
 }

@@ -391,6 +391,11 @@ describe('eventText', () => {
       'applied a plan: 1 new ticket',
     ],
     ['plan_applied', undefined, 'applied a plan'],
+    [
+      'plan_applied',
+      { created: ['GEN-4'], said: 'Yes, apply it.\nAll of it.' },
+      'applied a plan: 1 new ticket, as asked: "Yes, apply it."',
+    ],
     ['claimed', undefined, 'claimed'],
     ['board_created', undefined, 'board created'],
     ['config_changed', { key: 'x' }, 'config changed'],

@@ -366,5 +366,11 @@ describe('eventParts', () => {
       'applied a plan: 1 new ticket',
     );
     expect(eventText(event('plan_applied', {}, 'ada', null))).toBe('applied a plan');
+    // An agent applies a plan only with the person's words, which the log shows (D-173).
+    expect(
+      eventText(
+        event('plan_applied', { created: ['CLA-4'], said: 'Yes, go.' }, 'agent:claude', null),
+      ),
+    ).toBe('applied a plan: 1 new ticket, as asked: “Yes, go.”');
   });
 });

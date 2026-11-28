@@ -938,7 +938,7 @@ What Clara can do for a custom agent, and what it cannot:
 
 Short Markdown notes agents learn from (D10). A playbook, `playbooks/<name>.md`, says how to do
 something in this project. A decision, `docs/decisions/<name>.md`, says what was chosen and why.
-Agents propose them with `clara_knowledge_propose`, which writes a draft; a person accepts or
+Agents propose them with `clara_brain`, action `propose`, which writes a draft; a person accepts or
 rejects it (`clara docs accept`, `clara docs reject`). Only an accepted note reaches an agent's
 context pack, and only when it bears on the ticket.
 
@@ -1167,7 +1167,7 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `knowledge_accepted` | `knowledge.accept` | no | `kind`, `name`, `title` |
 | `knowledge_rejected` | `knowledge.reject` | no | `kind`, `name`, `title`; `reason` when given |
 | `imported` | `board.import` with `apply`, last of the events it writes | no | `source`: where the export came from, such as `jira`, `name`: that source's name for people, `created`: the ids of the tickets it made, in the export's order, `existing`: how many items were on the board from an earlier import, `skipped`: how many it could not read |
-| `plan_applied` | `plan.apply`, last of the events it writes | no | `plan`: the plan's id, `created`, `changed` and `archived`: ticket ids, `sprints`: the sprint ids it created, `tickets`: each new epic's and story's ref and the ticket it became |
+| `plan_applied` | `plan.apply`, last of the events it writes | no | `plan`: the plan's id, `created`, `changed` and `archived`: ticket ids, `sprints`: the sprint ids it created, `tickets`: each new epic's and story's ref and the ticket it became, `said`: when an agent applied it, the words in which the person said to (D-173) |
 | `renumbered` | `doctor.fix` | the new id | see below |
 | `repaired` | `doctor.fix` | for `replay` and `conflict` | see below |
 | `migrated` | `project.migrate` | no | `from_version`, `to_version`, `steps`: one sentence per step, `files`: the files written |

@@ -164,7 +164,7 @@ written. `clara plan` turns the project's idea (`clara idea`) into epics and sto
 
 ## Playbooks, decisions and docs
 
-An agent may propose a playbook or a decision with `clara_knowledge_propose`. It stays a draft
+An agent may propose a playbook or a decision with `clara_brain`, action `propose`. It stays a draft
 until a person runs `clara docs accept` or `clara docs reject`. Free pages, such as specs and
 conventions, live in `.clara/docs/` and are read with `clara docs pages` and `clara docs page`.
 

@@ -119,9 +119,11 @@ describe('plan.propose', () => {
     expect(planPropose.callers).toContain('agent');
     expect(planPropose.doors).toContain('mcp');
     expect(planPropose.doors).not.toContain('cli');
-    for (const operation of [planShow, planList, planEdit, planDiscard, planApply]) {
+    for (const operation of [planShow, planList, planEdit, planDiscard]) {
       expect(operation.doors, operation.name).not.toContain('mcp');
     }
+    // A planning chat applies the plan the person agreed to, with their words (D-173).
+    expect(planApply.doors).toContain('mcp');
     for (const operation of [planEdit, planDiscard, planApply]) {
       expect(operation.callers, operation.name).toEqual(['person', 'agent']);
     }
@@ -363,6 +365,20 @@ describe('plan.apply', () => {
     expect(first).toContain('- [[GEN-5]] Show the account page');
     expect(first).not.toContain('GEN-6');
     expect(files['log.md']).toContain('phase | Email changes');
+  });
+
+  it('is applied by an agent only with the words in which a person said to (D-173)', async () => {
+    const board = await seeded();
+    await proposed(board);
+    const refused = await board.refuse(planApply, AGENT, {});
+    expect(refused.code).toBe('INVALID_INPUT');
+    expect(refused.message).toBe('An agent applies a plan only when a person said to.');
+    expect((await board.board()).tickets.has('GEN-5')).toBe(false);
+    const { events } = await board.run(planApply, AGENT, { said: 'Yes, apply it.' });
+    const applied = events.find((event) => event.kind === 'plan_applied');
+    expect(applied?.actor).toBe(AGENT);
+    expect(applied?.data?.said).toBe('Yes, apply it.');
+    expect((await board.board()).tickets.has('GEN-5')).toBe(true);
   });
 
   it('puts new tickets in the backlog when asked, and leaves the sprints out', async () => {

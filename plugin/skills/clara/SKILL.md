@@ -18,14 +18,14 @@ Clara is the project board for this repository: tickets, sprints and reviews, ke
 5. When only a person can decide, `clara_block` with one clear question, and stop work on that ticket. `clara_context` shows the answer once it comes.
 6. When every criterion is met, run the board's checks with `clara verify <id>` in the repository, then `clara_complete` with a summary of what changed and how it was tested, and the commit. A person, or the checks, approves it.
 7. Found more work on the way? `clara_create` a ticket for it instead of doing it quietly.
-8. Worked out something the next agent would have to work out again, such as how to run this project's migrations, or made a choice others should keep to? `clara_knowledge_propose` it as a short playbook or decision. A person accepts it before it reaches anyone.
+8. Worked out something the next agent would have to work out again, such as how to run this project's migrations, or made a choice others should keep to? Propose it as a short playbook or decision with `clara_brain`, action `propose`. A person accepts it before it reaches anyone.
 
 ## Running the board for the person
 
 - When they ask you to use Clara, do it yourself with `clara` in the repository (`npx -y clara-ipm` when it is not installed), rather than giving them commands to run.
 - `clara init` makes the board when there is no `.clara` folder, and `clara serve --open` opens it in their browser, so they watch the work move.
-- `clara idea --from <file>` writes down what the project is for. `clara_create` makes the tickets, and `clara move <id> todo` puts one up to be worked.
-- `clara config <key> <value>` changes a setting and `clara sprint create` plans a sprint. The board’s checks run only once the person trusted them: `clara trust` shows them, and you ask the person to run `clara trust --yes`, once per machine.
+- `clara idea --from <file>` writes down what the project is for. `clara_create` makes the tickets, and `clara_schedule` moves one (`move`, to `todo` to put it up to be worked), applies a plan, and makes, starts and closes sprints, each logged as you, with the person’s reason.
+- `clara config <key> <value>` changes a setting. The board’s checks run only once the person trusted them: `clara trust` shows them, and you ask the person to run `clara trust --yes`, once per machine.
 - `clara answer <id> "<answer>"` answers a blocked ticket with what the person told you.
 
 Approving stays the person’s: work in review reaches done only when they approve it, or, when they chose `review.mode: gates`, when the checks they trusted pass. Leave `review` as they set it, and tell them when work is waiting for them.
@@ -33,7 +33,7 @@ Approving stays the person’s: work in review reaches done only when they appro
 ## Planning the work
 
 - Before planning anything, get what the project is for into `.clara/idea.md`, in the person’s words: draft it with them, and save it with `clara idea --from <file>` once they say it is right.
-- `clara_plan_propose` the plan: epics, stories a chat can finish in one sitting, sprints in order, and for each story the model and effort it needs (a small model for a clear change, a large one with more effort for design or a hard bug). Nothing reaches the board until the person applies it on the board or tells you yes.
+- `clara_plan_propose` the plan: epics, stories a chat can finish in one sitting, sprints in order, and for each story the model and effort it needs (a small model for a clear change, a large one with more effort for design or a hard bug). Nothing reaches the board until the person applies it on the board, or tells you yes and you apply it with `clara_schedule`, action `apply_plan`, passing their words in `said`.
 - Before you start a ticket a person wrote, refine it with `clara_update` and `refine: true`: a clear title, a description, criteria that can be checked, and the model and effort. What they wrote is kept as the original.
 - When a person changes a sprint, points or priority, put their reason in `why`. If they gave none and the change matters, ask.
 - Each ticket is worked in a chat of its own: the person clicks Start in terminal on the ticket, or runs `clara start <id>`, which opens Claude Code on its branch with that ticket’s context; `clara start <id> --agent codex` (or `gemini`, `cursor`, `copilot`, `antigravity`) opens it on that agent. Point them there instead of working every ticket in this chat.
@@ -47,7 +47,7 @@ Approving stays the person’s: work in review reaches done only when they appro
 - Folders say what a note is: `phases/` for the stages of the work, `people/` a note per person, `conversations/` what a chat settled and why, `docs/decisions/` choices to keep to, `playbooks/` how to do something here, `repos/` a note per repository, `daily/` a day’s note, `docs/` and `notes/` for the rest.
 - Search before you decide something the team may have decided already. When a chat settles something, write a short conversation note that links the tickets and people it was about, and update `docs/status.md` when work lands.
 - Read a note before you change it, and pass back the version you read, so nobody loses a change they did not see.
-- Tickets, sprints and releases change only through their own tools, which keep the log. Decisions and playbooks you propose with `clara_knowledge_propose`. `idea.md` and `docs/conventions.md` are the person’s words, which every chat reads: suggest a change, and leave the writing to them.
+- Tickets, sprints and releases change only through their own tools, which keep the log. Decisions and playbooks you propose with `clara_brain`, action `propose`. `idea.md` and `docs/conventions.md` are the person’s words, which every chat reads: suggest a change, and leave the writing to them.
 - The board lives in git with the code. Add `.clara` to `.gitignore` only when the person asks for it to stay private.
 
 ## The working agreement
@@ -79,8 +79,8 @@ Approving stays the person’s: work in review reaches done only when they appro
 - `clara_comment`: Comment on a ticket.
 - `clara_complete`: Send a ticket to review.
 - `clara_review`: Review work.
-- `clara_knowledge_propose`: Propose a playbook or decision.
 - `clara_plan_propose`: Propose a plan.
+- `clara_schedule`: Move the work, apply a plan, run sprints.
 - `clara_sprint`: Show a sprint.
 - `clara_standup`: Report what moved.
 - `clara_brain`: The project’s second brain.

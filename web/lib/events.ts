@@ -190,7 +190,7 @@ export function eventText(event: Event, max = 80, quote = true): string {
     case 'knowledge_rejected':
       return `rejected the draft ${noteKind(text('kind'))}${quoted(text('title'))}`;
     case 'plan_applied':
-      return `applied a plan${planned(data)}`;
+      return `applied a plan${planned(data)}${text('said') === '' ? '' : `, as asked: “${firstLine(text('said'), max)}”`}`;
     case 'imported': {
       const from = text('name') === '' ? '' : ` from ${text('name')}`;
       if (!Array.isArray(data.created)) return `imported tickets${from}`;

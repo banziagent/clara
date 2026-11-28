@@ -439,7 +439,7 @@ Notes on the less obvious ones:
 
 One set of tools, generated from the operations registry, served over stdio (`clara mcp`) and over Streamable HTTP (hosted).
 
-Keep the tool list at twenty or fewer; more tools make agents worse. The set: `clara_project`, `clara_next`, `clara_list`, `clara_get`, `clara_context`, `clara_create`, `clara_update`, `clara_claim`, `clara_release`, `clara_checkpoint`, `clara_block`, `clara_comment`, `clara_complete`, `clara_review`, `clara_plan_propose`, `clara_knowledge_propose`, `clara_sprint`, `clara_standup`, and `clara_permission` (the approval bridge in D8, shown only inside dispatched runs).
+Keep the tool list at twenty or fewer; more tools make agents worse. The set: `clara_project`, `clara_next`, `clara_list`, `clara_get`, `clara_context`, `clara_create`, `clara_update`, `clara_claim`, `clara_release`, `clara_checkpoint`, `clara_block`, `clara_comment`, `clara_complete`, `clara_review`, `clara_plan_propose`, `clara_schedule` (D-173), `clara_sprint`, `clara_standup`, `clara_brain` (which proposes playbooks and decisions too), and `clara_permission` (the approval bridge in D8, shown only inside dispatched runs).
 
 Rules:
 - Everything arriving over MCP is an agent. The actor is `agent:<name>` from the environment, a header, or an `actor` argument. An MCP caller can never act as a person.
@@ -599,7 +599,7 @@ Checks, setup commands, hooks and custom adapters are commands from the repo's c
 - **Living plan.** `clara plan --update` compares the idea against existing tickets and proposes additions, changes and tickets that are now obsolete.
 - **`split`** and **`estimate`** ask an agent to break up a large ticket or size unsized ones, with reasons, for approval.
 - **Context packs.** `clara_context` assembles, within a size budget: a summary of the idea, the epic, the ticket, what each finished dependency built and which files it touched, matching decisions and playbooks, project conventions, the handoff note and open review comments. Relevance comes from explicit links, labels, epics and file overlap. No embeddings and no model call.
-- **Playbooks and decisions.** Short Markdown notes in `.clara/playbooks` and `.clara/docs/decisions`. Agents propose them through `clara_knowledge_propose`; they stay drafts until a person accepts them. Accepted ones flow into context packs.
+- **Playbooks and decisions.** Short Markdown notes in `.clara/playbooks` and `.clara/docs/decisions`. Agents propose them through `clara_brain`, action `propose`; they stay drafts until a person accepts them. Accepted ones flow into context packs.
 
 ## D11. Insights, replay and releases
 

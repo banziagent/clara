@@ -366,10 +366,11 @@ export function mcpConformance(name: string, harness: McpHarness): void {
       expect(await ok('clara_sprint')).toContain('Sign-in week');
       expect(await ok('clara_standup')).toContain('GEN-1');
       expect(
-        await ok('clara_knowledge_propose', {
+        await ok('clara_brain', {
+          action: 'propose',
           kind: 'playbook',
           title: 'Expire sign-in links',
-          body: 'Sign-in tokens expire after fifteen minutes; the expiry lives in `TOKEN_TTL` and its test.',
+          text: 'Sign-in tokens expire after fifteen minutes; the expiry lives in `TOKEN_TTL` and its test.',
           labels: ['auth'],
           tickets: ['GEN-1'],
         }),
@@ -390,6 +391,33 @@ export function mcpConformance(name: string, harness: McpHarness): void {
       });
       expect(proposed).toMatch(/^Proposed plan [0-9A-Z]{26}: 1 epic, 1 story/);
       expect(proposed).toContain('do not create its tickets yourself');
+      // The planning chat runs the board once the person says so, and the log keeps their words.
+      const unasked = await call(c, 'clara_schedule', { action: 'apply_plan' });
+      expect(unasked.isError).toBe(true);
+      expect(unasked.text).toContain('An agent applies a plan only when a person said to.');
+      expect(await ok('clara_schedule', { action: 'apply_plan', said: 'Yes, apply it.' })).toMatch(
+        /^Applied plan [0-9A-Z]{26}: 2 tickets made/,
+      );
+      expect(
+        await ok('clara_schedule', {
+          action: 'move',
+          ticket: 'GEN-3',
+          to: 'todo',
+          why: 'The guide is next week.',
+        }),
+      ).toContain('Moved GEN-3');
+      expect(
+        (await call(c, 'clara_schedule', { action: 'move', ticket: 'GEN-2', to: 'done' })).isError,
+      ).toBe(true);
+      expect(await ok('clara_schedule', { action: 'create_sprint', name: 'Accounts' })).toContain(
+        'Made S2: Accounts, in planning.',
+      );
+      expect(
+        await ok('clara_schedule', { action: 'close_sprint', sprint: 'S1', into: 'S2' }),
+      ).toContain('Closed S1.');
+      expect(await ok('clara_schedule', { action: 'start_sprint', sprint: 'S2' })).toContain(
+        'S2 is active.',
+      );
       // The second brain: a chat writes what it settled, then finds and reads it back.
       expect(
         await ok('clara_brain', {

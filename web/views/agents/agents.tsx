@@ -11,6 +11,7 @@ import type { Chat } from '../../client/types.js';
 import { Button, EmptyState, Time } from '../../components/ui.js';
 import { ViewTabs } from '../../components/view-tabs.js';
 import { CopyIcon } from '../../icons.js';
+import { copyFirstWords, FIRST_WORDS } from '../../lib/first-words.js';
 import { plural } from '../../lib/format.js';
 import { useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
@@ -21,7 +22,7 @@ import { chatModel, chatWords } from '../ticket/work.js';
 const ENDED_SHOWN = 20;
 
 /** What to say to Claude Code to start planning with Clara. */
-export const FIRST_WORDS = 'Use Clara to plan this project.';
+export { FIRST_WORDS };
 
 /** The open chats, those waiting for the person first, then the newest. */
 export function openFirst(chats: readonly Chat[]): Chat[] {
@@ -71,19 +72,6 @@ export function ChatRow({ chat }: { chat: Chat }) {
       </span>
     </li>
   );
-}
-
-async function copyFirstWords(notify: ReturnType<typeof useClara>['store']['notify']) {
-  try {
-    await navigator.clipboard.writeText(FIRST_WORDS);
-    notify({ tone: 'info', message: 'Copied. Paste it into Claude Code in this project.' });
-  } catch {
-    notify({
-      tone: 'error',
-      message: 'The browser did not let the page copy.',
-      hint: `Type it yourself: ${FIRST_WORDS}`,
-    });
-  }
 }
 
 function Chats() {

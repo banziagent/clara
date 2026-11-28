@@ -34,11 +34,11 @@ import {
 import { cutText, ideaGet, ideaOpening, ticketContext } from '../library/ops/context.js';
 import type { Operation } from '../library/ops/define.js';
 import { knowledgePropose } from '../library/ops/knowledge.js';
-import { planPropose } from '../library/ops/plan.js';
+import { planApply, planPropose } from '../library/ops/plan.js';
 import { projectShow, projectStandup } from '../library/ops/project.js';
 import type { AnyOperation } from '../library/ops/registry.js';
 import { inputJsonSchema, type JsonSchemaObject } from '../library/ops/schema.js';
-import { sprintShow } from '../library/ops/sprints.js';
+import { sprintClose, sprintCreate, sprintShow, sprintStart } from '../library/ops/sprints.js';
 import {
   ticketCreate,
   ticketGet,
@@ -53,6 +53,7 @@ import {
   ticketClaim,
   ticketComment,
   ticketComplete,
+  ticketMove,
   ticketRelease,
   ticketRequestChanges,
 } from '../library/ops/workflow.js';
@@ -291,7 +292,7 @@ const update = plain(
   (value) => `Updated ${ticketLine(value.ticket)}`,
   {
     description:
-      'Changes the fields given and leaves the rest. `null` clears a field. Claiming, blocking and completing have their own tools, so the log says what happened in words. You rewrite the body of a ticket nobody holds or one you hold, and keep its handoff note and its "Original" section as they are; you name a branch or pull request only on a ticket you hold and have not handed in. Set `refine: true` when you improve a ticket a person wrote: a clear title, a description, acceptance criteria that can be checked, and the model and effort it needs; what they wrote is kept. Put the reason the person gave in `why`, and ask for one before moving a ticket to another sprint or changing its points or priority when none was given.',
+      'Changes the fields given and leaves the rest. `null` clears a field. Claiming, blocking and completing have their own tools, so the log says what happened in words; a person in a planning chat moves tickets with clara_schedule. You rewrite the body of a ticket nobody holds or one you hold, and keep its handoff note and its "Original" section as they are; you name a branch or pull request only on a ticket you hold and have not handed in. Set `refine: true` when you improve a ticket a person wrote: a clear title, a description, acceptance criteria that can be checked, and the model and effort it needs; what they wrote is kept. Put the reason the person gave in `why`, and ask for one before moving a ticket to another sprint or changing its points or priority when none was given.',
     replaces: 'the value of each field it is given',
   },
 );
@@ -419,20 +420,6 @@ const review: ToolSpec = {
   },
 };
 
-const knowledge = plain(
-  'clara_knowledge_propose',
-  knowledgePropose,
-  (value) =>
-    [
-      `Proposed the ${value.note.kind} "${oneLine(value.note.title)}" as a draft, in .clara/${value.note.path}.`,
-      'A person accepts it before it reaches any context pack; until then nothing changes for other agents.',
-    ].join('\n'),
-  {
-    description:
-      'Proposes a short note for this project, as a draft a person accepts or rejects: a playbook, how to do something here that you had to work out, or a decision, a choice made and why. Propose one when you learned something the next agent would otherwise have to learn again; not for what the code or its comments already say. Name the tickets, labels and paths it is about, so it reaches the agents whose work it bears on.',
-  },
-);
-
 const plan = plain(
   'clara_plan_propose',
   planPropose,
@@ -457,6 +444,144 @@ const plan = plain(
       'Proposes a plan for this project, for a person to review, edit and apply: epics, and stories with acceptance criteria, sizes, labels and dependencies, a suggested sprint split, risks and open questions. Nothing reaches the board until a person applies it, in one commit. Read the idea (`clara://idea`) and the tickets already there first, and plan only what is not on the board; with the idea partly built, also give changes to tickets there and the tickets it no longer needs. Give each new epic and story a short ref of your own (E1, S1) so stories can name their epic and what they wait for. Keep stories to one working session, 1 to 5 points. A plan with a problem is refused with every problem listed: fix them all and propose it again.',
   },
 );
+
+/**
+ * What a planning chat does to the schedule once the person has said so (D-173): apply a plan
+ * they agreed to, make a sprint, start one, close one. Each field is the tool's own, because
+ * each action builds its operation's input itself.
+ */
+const scheduleInput: JsonSchemaObject = {
+  type: 'object',
+  properties: {
+    action: {
+      type: 'string',
+      enum: ['move', 'apply_plan', 'create_sprint', 'start_sprint', 'close_sprint'],
+      description:
+        'move puts a ticket in another status, as the person asked; apply_plan puts the plan in review on the board, with the person’s words in said; create_sprint makes a sprint in planning; start_sprint makes one active; close_sprint closes it and moves what is unfinished into another sprint, or out of any.',
+    },
+    ticket: {
+      type: 'string',
+      maxLength: 40,
+      description: 'For move: the ticket, such as GEN-12.',
+    },
+    to: {
+      type: 'string',
+      enum: [...STATUSES],
+      description:
+        'For move: backlog, todo, in_progress (which claims it), blocked, in_review or done. An agent never moves a ticket into review or to done; complete and review do that.',
+    },
+    why: {
+      type: 'string',
+      minLength: 1,
+      maxLength: 500,
+      description: 'For move: the reason the person gave, for the log.',
+    },
+    said: {
+      type: 'string',
+      minLength: 1,
+      maxLength: 1000,
+      description:
+        'For apply_plan: the words in which the person said to apply it, as they wrote them. Never apply a plan nobody agreed to.',
+    },
+    plan: {
+      type: 'string',
+      maxLength: 40,
+      description: 'For apply_plan: the plan’s id. Left out, the one plan in review.',
+    },
+    backlog: {
+      type: 'boolean',
+      description: 'For apply_plan: true puts the new tickets in the backlog instead of todo.',
+    },
+    sprint: {
+      type: 'string',
+      maxLength: 40,
+      description:
+        'For start_sprint and close_sprint: the sprint, such as S3. close_sprint left without it closes the active one.',
+    },
+    into: {
+      type: 'string',
+      maxLength: 40,
+      description: 'For close_sprint: the sprint that takes the unfinished tickets.',
+    },
+    name: { type: 'string', minLength: 1, maxLength: 200, description: 'For create_sprint.' },
+    goal: {
+      type: 'string',
+      maxLength: 2000,
+      description: 'For create_sprint: what the sprint is for, in a sentence.',
+    },
+    start: { type: 'string', maxLength: 10, description: 'For create_sprint: YYYY-MM-DD.' },
+    end: { type: 'string', maxLength: 10, description: 'For create_sprint: YYYY-MM-DD.' },
+  },
+  required: ['action'],
+  additionalProperties: false,
+};
+
+const schedule: ToolSpec = {
+  name: 'clara_schedule',
+  title: 'Move the work, apply a plan, run sprints',
+  description:
+    'Changes the schedule when the person says to, in the chat: moves a ticket to another status, applies the plan they agreed to, makes, starts or closes a sprint. Show them what will change and ask first; pass their words in `said` when you apply a plan, and their reason in `why` when you move a ticket. Put a ticket in a sprint with clara_update.',
+  operations: [ticketMove, planApply, sprintCreate, sprintStart, sprintClose],
+  input: scheduleInput,
+  own: Object.keys(scheduleInput.properties ?? {}),
+  async run(call, args) {
+    const { action, ...rest } = args;
+    const given = (keys: string[]) =>
+      Object.fromEntries(
+        keys.filter((key) => rest[key] !== undefined).map((key) => [key, rest[key]]),
+      );
+    if (action === 'move') {
+      const value = await call(ticketMove, {
+        id: rest.ticket,
+        to: rest.to,
+        ...(rest.why === undefined ? {} : { why: rest.why }),
+      });
+      return `Moved ${ticketLine(value.ticket)}`;
+    }
+    if (action === 'apply_plan') {
+      const value = await call(planApply, {
+        ...(rest.plan === undefined ? {} : { id: rest.plan }),
+        ...(rest.backlog === true ? { status: 'backlog' } : {}),
+        ...(rest.said === undefined ? {} : { said: rest.said }),
+      });
+      const parts = [
+        `${count(value.created.length, 'ticket')} made`,
+        `${count(value.changed.length, 'ticket')} changed`,
+        `${count(value.archived.length, 'ticket')} archived`,
+        `${count(value.sprints.length, 'sprint')} made`,
+      ];
+      return [
+        `Applied plan ${value.plan.id}: ${parts.join(', ')}.`,
+        value.created.length === 0 ? '' : `New: ${value.created.join(', ')}.`,
+        'People see it on the board now.',
+      ]
+        .filter((line) => line !== '')
+        .join('\n');
+    }
+    if (action === 'create_sprint') {
+      const value = await call(sprintCreate, given(['name', 'goal', 'start', 'end']));
+      return `Made ${value.sprint.id}: ${oneLine(value.sprint.name)}, in planning. Put tickets in it with clara_update and sprint: "${value.sprint.id}".`;
+    }
+    if (action === 'start_sprint') {
+      const value = await call(sprintStart, { id: rest.sprint });
+      return `${value.sprint.id} is active. When the person tells you what was said in planning, capture it with clara_brain.`;
+    }
+    if (action === 'close_sprint') {
+      const value = await call(sprintClose, {
+        ...(rest.sprint === undefined ? {} : { id: rest.sprint }),
+        ...(rest.into === undefined ? {} : { into: rest.into }),
+      });
+      return `Closed ${value.sprint.id}. Ask the team what went well and what to change, and capture it with clara_brain.`;
+    }
+    throw fail(
+      'INVALID_INPUT',
+      action === undefined
+        ? 'action is required.'
+        : 'action must be move, apply_plan, create_sprint, start_sprint or close_sprint.',
+      'Pass action: "move" with a ticket and to, "apply_plan" with said, "create_sprint" with a name, "start_sprint" or "close_sprint" with a sprint.',
+    );
+  },
+};
 
 const sprint = plain('clara_sprint', sprintShow, (value) => {
   const { sprint: s } = value;
@@ -508,21 +633,22 @@ const brainInput: JsonSchemaObject = {
   properties: {
     action: {
       type: 'string',
-      enum: ['search', 'read', 'write', 'capture', 'map', 'lint', 'index', 'init'],
+      enum: ['search', 'read', 'write', 'capture', 'propose', 'map', 'lint', 'index', 'init'],
       description:
-        'search finds notes by words; read gives one note whole, with its links and backlinks; write saves a note whole; capture files a meeting, a chat or the day as a new note with links; map lists every note by folder; lint finds what the brain has lost track of; index writes index.md again from the pages there are; init lays down the first notes where there are none.',
+        'search finds notes by words; read gives one note whole, with its links and backlinks; write saves a note whole; capture files a meeting, a chat or the day as a new note with links; propose drafts a playbook or decision a person accepts before it reaches any context pack; map lists every note by folder; lint finds what the brain has lost track of; index writes index.md again from the pages there are; init lays down the first notes where there are none.',
     },
     kind: {
       type: 'string',
-      enum: ['meeting', 'conversation', 'daily'],
+      enum: ['meeting', 'conversation', 'daily', 'playbook', 'decision'],
       description:
-        'For capture: a meeting goes to meetings/, a chat to conversations/, the day to daily/<date>.md.',
+        'For capture: a meeting goes to meetings/, a chat to conversations/, the day to daily/<date>.md. For propose: a playbook, how to do something here that you had to work out, or a decision, a choice made and why.',
     },
     title: {
       type: 'string',
       minLength: 1,
       maxLength: 200,
-      description: 'For capture: such as "Sprint 2 planning". A daily note needs none.',
+      description:
+        'For capture: such as "Sprint 2 planning"; a daily note needs none. For propose: what the note is about, which it needs.',
     },
     type: {
       type: 'string',
@@ -539,7 +665,19 @@ const brainInput: JsonSchemaObject = {
       type: 'array',
       maxItems: 100,
       items: { type: 'string', maxLength: 40 },
-      description: 'For capture: the tickets it was about, by id.',
+      description: 'For capture and propose: the tickets it was about, by id.',
+    },
+    labels: {
+      type: 'array',
+      maxItems: 20,
+      items: { type: 'string', maxLength: 40 },
+      description: 'For propose: the labels of the work it bears on, so it reaches those agents.',
+    },
+    files: {
+      type: 'array',
+      maxItems: 50,
+      items: { type: 'string', maxLength: 512 },
+      description: 'For propose: the paths or globs it is about, such as src/auth/**.',
     },
     query: {
       type: 'string',
@@ -558,7 +696,7 @@ const brainInput: JsonSchemaObject = {
       type: 'string',
       maxLength: 200_000,
       description:
-        'For write: the whole new text, in Markdown. For capture: what was said and decided. Link notes with [[their name]] and name tickets by id.',
+        'For write: the whole new text, in Markdown. For capture: what was said and decided. For propose: the playbook or decision, short and specific. Link notes with [[their name]] and name tickets by id.',
     },
     version: {
       type: 'string',
@@ -574,12 +712,13 @@ const brain: ToolSpec = {
   name: 'clara_brain',
   title: 'The project’s second brain',
   description:
-    'The project’s wiki: the notes in .clara (the brief, status, phases, people, decisions, conversations, every ticket) and the repository’s own documents under @repo/, read only, linked to each other. Read index.md first, then the pages you need; search before you decide something the team may have decided. When a ticket lands or a chat settles something, write it down: update the page it changes or write a new one, link it with [[its name]], then run index. When the person tells you about a meeting (planning, standup, retro) or pastes its notes, capture it. Handing a ticket in writes its conversation note by itself. Run lint at the end of a sprint and fix what it finds. Read a note before you change it and pass back its version.',
+    'The project’s wiki: the notes in .clara (the brief, status, phases, people, decisions, conversations, every ticket) and the repository’s own documents under @repo/, read only, linked to each other. Read index.md first, then the pages you need; search before you decide something the team may have decided. When a ticket lands or a chat settles something, write it down: update the page it changes or write a new one, link it with [[its name]], then run index. When the person tells you about a meeting (planning, standup, retro) or pastes its notes, capture it. Handing a ticket in writes its conversation note by itself. Worked out something the next agent would have to work out again, or made a choice others should keep to? Propose it as a playbook or decision; a person accepts it before it reaches anyone. Run lint at the end of a sprint and fix what it finds. Read a note before you change it and pass back its version.',
   operations: [
     brainSearch,
     brainRead,
     brainWrite,
     brainCapture,
+    knowledgePropose,
     brainMap,
     brainLint,
     brainIndex,
@@ -587,7 +726,20 @@ const brain: ToolSpec = {
   ],
   input: brainInput,
   // Each action builds its operation's input itself, so every field is the tool's own.
-  own: ['action', 'query', 'path', 'text', 'version', 'kind', 'title', 'type', 'people', 'tickets'],
+  own: [
+    'action',
+    'query',
+    'path',
+    'text',
+    'version',
+    'kind',
+    'title',
+    'type',
+    'people',
+    'tickets',
+    'labels',
+    'files',
+  ],
   replaces: 'the note at path, whole',
   async run(call, args) {
     const { action, ...rest } = args;
@@ -639,6 +791,20 @@ const brain: ToolSpec = {
         ...(rest.tickets === undefined ? {} : { tickets: rest.tickets }),
       });
       return `${value.created ? 'Wrote' : 'Added to'} .clara/${value.path}, and a line in log.md. Every chat and person can read it now.`;
+    }
+    if (action === 'propose') {
+      const value = await call(knowledgePropose, {
+        kind: rest.kind,
+        title: rest.title,
+        body: rest.text,
+        ...(rest.tickets === undefined ? {} : { tickets: rest.tickets }),
+        ...(rest.labels === undefined ? {} : { labels: rest.labels }),
+        ...(rest.files === undefined ? {} : { files: rest.files }),
+      });
+      return [
+        `Proposed the ${value.note.kind} "${oneLine(value.note.title)}" as a draft, in .clara/${value.note.path}.`,
+        'A person accepts it before it reaches any context pack; until then nothing changes for other agents.',
+      ].join('\n');
     }
     if (action === 'init') {
       const value = await call(brainInit, {});
@@ -694,8 +860,8 @@ const brain: ToolSpec = {
       'INVALID_INPUT',
       action === undefined
         ? 'action is required.'
-        : 'action must be search, read, write, capture, map, lint, index or init.',
-      'Pass action: "search" with a query, "read" or "write" with a path, "capture" with a kind and text, "map", "lint", "index" or "init".',
+        : 'action must be search, read, write, capture, propose, map, lint, index or init.',
+      'Pass action: "search" with a query, "read" or "write" with a path, "capture" or "propose" with a kind and text, "map", "lint", "index" or "init".',
     );
   },
 };
@@ -715,8 +881,8 @@ export const TOOLS: readonly ToolSpec[] = [
   comment,
   complete,
   review,
-  knowledge,
   plan,
+  schedule,
   sprint,
   standup,
   brain,

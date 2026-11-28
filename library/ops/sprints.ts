@@ -129,7 +129,7 @@ export const sprintCreate = defineOperation({
   }),
   output: sprintResultOut,
   callers: PEOPLE_AND_AGENTS,
-  doors: NO_MCP,
+  doors: EVERY_DOOR,
   readOnly: false,
   async run(tx, input) {
     checkWindow(input.start, input.end);
@@ -205,7 +205,7 @@ export const sprintStart = defineOperation({
   input: z.strictObject({ id: sprintIn }),
   output: sprintResultOut,
   callers: PEOPLE_AND_AGENTS,
-  doors: NO_MCP,
+  doors: EVERY_DOOR,
   readOnly: false,
   async run(tx, input) {
     const sprint = tx.sprint(input.id);
@@ -245,7 +245,7 @@ export const sprintClose = defineOperation({
   input: z.strictObject({ id: sprintIn.optional(), into: sprintIn.optional() }),
   output: sprintResultOut,
   callers: PEOPLE_AND_AGENTS,
-  doors: NO_MCP,
+  doors: EVERY_DOOR,
   readOnly: false,
   async run(tx, input) {
     const sprint = sprintOrActive(tx, input.id);

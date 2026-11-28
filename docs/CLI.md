@@ -1189,12 +1189,13 @@ Apply a plan.
 clara plan apply [id] [flags]
 ```
 
-Puts a plan on the board in one commit: the suggested sprints that hold kept stories, then the epics, then the stories in the order of what they wait for, then the changes, then the obsolete tickets archived. Items left out are not applied. New tickets are ready, in todo, unless `status` says backlog. A plan is applied once.
+Puts a plan on the board in one commit: the suggested sprints that hold kept stories, then the epics, then the stories in the order of what they wait for, then the changes, then the obsolete tickets archived. Items left out are not applied. New tickets are ready, in todo, unless `status` says backlog. A plan is applied once. An agent applies one only when a person said to, and passes their words in `said`, which the log keeps.
 
 | Flag | What it does |
 | --- | --- |
 | `--status <status>` | Where the new tickets go: todo, ready for work, or the backlog. |
 | `--sprints` | False leaves the suggested sprints out, and the stories in no sprint. |
+| `--said <text>` | The words in which the person said to apply it, as they wrote them. An agent must pass them. |
 
 ```sh
 clara plan apply

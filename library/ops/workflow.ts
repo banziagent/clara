@@ -653,7 +653,7 @@ export const ticketMove = defineOperation({
   input: z.strictObject({ id: idIn, to: z.enum(STATUSES), why: whySchema.optional() }),
   output: ticketResult,
   callers: PEOPLE_AND_AGENTS,
-  doors: NO_MCP,
+  doors: EVERY_DOOR,
   readOnly: false,
   async run(tx, input) {
     const ticket = tx.ticket(input.id);

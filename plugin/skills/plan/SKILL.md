@@ -20,6 +20,6 @@ Help me plan work on this project. What to plan for, if I said: "$ARGUMENTS". If
    - Do not plan work that is already on the board. Propose changes to the tickets the idea has moved past, and name the ones it no longer needs, each with its reason.
 
 3. Propose it with `clara_plan_propose`. If it is refused, fix every problem it lists and propose it again.
-4. Then tell me in a few lines what you proposed, the risks, and the questions I need to answer. I review, edit and apply it with `clara plan show`, `clara plan edit` and `clara plan apply`.
+4. Then tell me in a few lines what you proposed, the risks, and the questions I need to answer. I review and edit it on the board. When I tell you to apply it, do it with `clara_schedule`, action `apply_plan`, and my words in `said`.
 
-Do not create tickets yourself, and do not start any of the work.
+Do not create tickets yourself, do not apply the plan before I say so, and do not start any of the work.

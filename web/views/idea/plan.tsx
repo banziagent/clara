@@ -26,6 +26,8 @@ import type {
 } from '../../client/types.js';
 import { Dialog } from '../../components/dialog.js';
 import { Actor, Button, EmptyState, Field, Time } from '../../components/ui.js';
+import { CopyIcon } from '../../icons.js';
+import { copyFirstWords, FIRST_WORDS } from '../../lib/first-words.js';
 import { isAgent, PRIORITIES, plural, priorityLabel, shortDate } from '../../lib/format.js';
 import { useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
@@ -148,10 +150,17 @@ export function PlanPane() {
   if (chosen === undefined) {
     return (
       <div class="plan">
-        <EmptyState title="No plan yet.">
-          Save the idea, then run <code>clara plan</code> in a terminal. An agent reads the idea and
-          the board, changes neither, and proposes epics, stories and sprints, which show here for
-          you to edit and apply.
+        <EmptyState
+          title="No plan yet."
+          action={
+            <Button icon={<CopyIcon size={14} />} onClick={() => void copyFirstWords(store.notify)}>
+              Copy what to say
+            </Button>
+          }
+        >
+          Save the idea, then in Claude Code, in this project, say “{FIRST_WORDS}” Claude proposes
+          epics, stories and sprints, which show here for you to edit. Apply the plan here, or tell
+          the chat yes. Without a chat, <code>clara plan</code> in a terminal proposes one too.
         </EmptyState>
       </div>
     );

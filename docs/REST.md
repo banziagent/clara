@@ -1045,7 +1045,7 @@ It takes an empty object, `{}`.
 
 ### plan.apply
 
-**Apply a plan.** Puts a plan on the board in one commit: the suggested sprints that hold kept stories, then the epics, then the stories in the order of what they wait for, then the changes, then the obsolete tickets archived. Items left out are not applied. New tickets are ready, in todo, unless `status` says backlog. A plan is applied once.
+**Apply a plan.** Puts a plan on the board in one commit: the suggested sprints that hold kept stories, then the epics, then the stories in the order of what they wait for, then the changes, then the obsolete tickets archived. Items left out are not applied. New tickets are ready, in todo, unless `status` says backlog. A plan is applied once. An agent applies one only when a person said to, and passes their words in `said`, which the log keeps.
 
 `POST /api/ops/plan.apply`. Changes the board.
 
@@ -1054,6 +1054,7 @@ It takes an empty object, `{}`.
 | `id` | string |  | The plan: its id, or the first characters of it. Left out, the newest plan in review. |
 | `status` | one of `todo`, `backlog` |  | Where the new tickets go: todo, ready for work, or the backlog. |
 | `sprints` | true or false |  | False leaves the suggested sprints out, and the stories in no sprint. |
+| `said` | string, up to 1000 characters |  | The words in which the person said to apply it, as they wrote them. An agent must pass them. |
 
 ### plan.discard
 

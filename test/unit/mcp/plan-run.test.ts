@@ -30,7 +30,8 @@ describe('a plan run’s MCP server', () => {
       'clara_create',
       'clara_update',
       'clara_claim',
-      'clara_knowledge_propose',
+      'clara_brain',
+      'clara_schedule',
     ]) {
       expect(names, writer).not.toContain(writer);
     }

@@ -40,6 +40,7 @@ import type { Transaction } from './tx.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
 const NO_MCP = ['cli', 'rest', 'sdk'] as const;
+const EVERY_DOOR = ['cli', 'mcp', 'rest', 'sdk'] as const;
 
 // -----------------------------------------------------------------------------------------
 // Where plans are kept
@@ -690,7 +691,7 @@ export const planApply = defineOperation({
   name: 'plan.apply',
   title: 'Apply a plan',
   description:
-    'Puts a plan on the board in one commit: the suggested sprints that hold kept stories, then the epics, then the stories in the order of what they wait for, then the changes, then the obsolete tickets archived. Items left out are not applied. New tickets are ready, in todo, unless `status` says backlog. A plan is applied once.',
+    'Puts a plan on the board in one commit: the suggested sprints that hold kept stories, then the epics, then the stories in the order of what they wait for, then the changes, then the obsolete tickets archived. Items left out are not applied. New tickets are ready, in todo, unless `status` says backlog. A plan is applied once. An agent applies one only when a person said to, and passes their words in `said`, which the log keeps.',
   input: z.strictObject({
     id: planIdIn.optional(),
     status: z
@@ -701,14 +702,30 @@ export const planApply = defineOperation({
       .boolean()
       .default(true)
       .describe('False leaves the suggested sprints out, and the stories in no sprint.'),
+    said: z
+      .string()
+      .trim()
+      .min(1, 'must not be empty')
+      .max(1000, 'must be at most 1000 characters')
+      .optional()
+      .describe(
+        'The words in which the person said to apply it, as they wrote them. An agent must pass them.',
+      ),
   }),
   output: appliedOut,
   callers: PEOPLE_AND_AGENTS,
-  doors: NO_MCP,
+  doors: EVERY_DOOR,
   readOnly: false,
   async run(tx, input) {
     // `pick` asks the log: a plan whose application stands is applied whatever its file says,
     // and one whose application was undone is in review again, so it can be applied again.
+    if (tx.isAgent && input.said === undefined) {
+      throw fail(
+        'INVALID_INPUT',
+        'An agent applies a plan only when a person said to.',
+        'Show the person the plan and ask. When they agree, apply it again with `said`, their words; or leave it for them to apply beside the idea in the web app.',
+      );
+    }
     const { plan, text, store } = await pick(tx, input.id);
     mustBeInReview(plan, 'applied');
 
@@ -814,7 +831,15 @@ export const planApply = defineOperation({
     const sprints = [...sprintIds.values()];
     await phaseNotes(tx, plan, sprintIds, order, tickets);
     tx.emit('plan_applied', {
-      data: { plan: plan.id, created, changed, archived, sprints, tickets },
+      data: {
+        plan: plan.id,
+        created,
+        changed,
+        archived,
+        sprints,
+        tickets,
+        ...(input.said !== undefined && { said: input.said }),
+      },
     });
     const applied: Plan = {
       ...plan,
