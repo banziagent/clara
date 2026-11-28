@@ -19,7 +19,7 @@ import type { LocalStore, Storage } from '../storage/types.js';
 import type { Operation } from './define.js';
 import { derive } from './derive.js';
 import { type BoardCache, emptyBoard, loadBoard, loadConfig } from './load.js';
-import { type Plan, Transaction } from './tx.js';
+import { type Machine, type Plan, Transaction } from './tx.js';
 import { recordUndo, type UndoFile } from './undo-store.js';
 
 /** Everything an operation runs against. One session serves any number of operations. */
@@ -30,6 +30,8 @@ export interface Session {
   local?: LocalStore;
   /** The git checkout the board lives in, read for review. Without it, no diff is shown. */
   repo?: RepoReader;
+  /** The machine this runs on, for what asks after its processes. */
+  machine?: Machine;
   /** Keeps parsed files between operations. */
   cache?: BoardCache;
   /** Check every result against the operation's output schema. On in tests. */
@@ -233,6 +235,7 @@ export async function execute<I, O>(
       cache: session.cache,
       local: session.local,
       ...(session.repo === undefined ? {} : { repo: session.repo }),
+      ...(session.machine === undefined ? {} : { machine: session.machine }),
       ...(session.run === undefined ? {} : { run: session.run }),
       sleep,
     });

@@ -10,7 +10,7 @@ import type { Ask } from '../../../library/model/ask.js';
 import type { BranchChanges, RepoReader } from '../../../library/model/changes.js';
 import { liveKey, type RunRecord, runKeys } from '../../../library/model/run.js';
 import { ticketChanges } from '../../../library/ops/context.js';
-import { RUN_EVENTS_PAGE, runGet, runList } from '../../../library/ops/run-reads.js';
+import { RUN_EVENTS_PAGE, runGet, runList, runStop } from '../../../library/ops/run-reads.js';
 import { ticketUpdate } from '../../../library/ops/tickets.js';
 import { ticketClaim, ticketComplete } from '../../../library/ops/workflow.js';
 import { AGENT, PERSON, type TestBoard, testBoard } from '../../helpers/board.js';
@@ -182,6 +182,45 @@ describe('run.get', () => {
     const { board } = await withRuns();
     expect((await board.refuse(runGet, PERSON, { run: THIRD })).code).toBe('NO_RUN');
     expect((await board.refuse(runGet, PERSON, { run: '../config' })).code).toBe('INVALID_INPUT');
+  });
+});
+
+describe('run.stop', () => {
+  /** This machine, as the session tells it: `laptop`, where only `alive` runs. */
+  const here = (alive: number[]) => ({
+    host: 'laptop',
+    alive: (pid: number) => alive.includes(pid),
+  });
+
+  it('asks the conductor of a run going here to stop it, and says who asked', async () => {
+    const { board, second } = await withRuns();
+    board.session.machine = here([4242]);
+    const { value } = await board.run(runStop, PERSON, { run: SECOND });
+    expect(value.run.ticket).toBe(second);
+    expect(await runStore(board.local).stopRequest(SECOND)).toEqual({
+      by: PERSON,
+      at: expect.any(String),
+    });
+  });
+
+  it('leaves a run that ended, one on another machine or one whose process is gone', async () => {
+    const { board } = await withRuns();
+    board.session.machine = here([4242]);
+    expect((await board.refuse(runStop, PERSON, { run: FIRST })).message).toMatch(/ended already/);
+    expect((await board.refuse(runStop, PERSON, { run: THIRD })).code).toBe('NO_RUN');
+    board.session.machine = { host: 'desktop', alive: () => true };
+    const elsewhere = await board.refuse(runStop, PERSON, { run: SECOND });
+    expect(elsewhere.message).toMatch(/another machine, laptop/);
+    expect(elsewhere.hint).toMatch(/clara stop/);
+    board.session.machine = here([]);
+    expect((await board.refuse(runStop, PERSON, { run: SECOND })).message).toMatch(/is gone/);
+    expect(await runStore(board.local).stopRequest(SECOND)).toBeUndefined();
+  });
+
+  it('is for a person, not an agent', async () => {
+    const { board } = await withRuns();
+    board.session.machine = here([4242]);
+    expect((await board.refuse(runStop, AGENT, { run: SECOND })).code).toBe('PERSON_ONLY');
   });
 });
 

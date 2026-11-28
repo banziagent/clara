@@ -9,8 +9,8 @@
  * The summary, the checks' output and the diff are written by agents: each is shown as text,
  * never as markup, and nothing in them is run.
  */
-import type { CallError, Card, Changes, ReviewRoom } from '../../client/types.js';
-import { PullRequest } from '../../components/pull-request.js';
+import type { CallError, Card, Changes, ReviewRoom, Runs } from '../../client/types.js';
+import { knownFor, PullRequest } from '../../components/pull-request.js';
 import { ReviewActions } from '../../components/review-actions.js';
 import { Actor, EmptyState, Hidden, Time } from '../../components/ui.js';
 import {
@@ -19,6 +19,7 @@ import {
   BranchIcon,
   CheckIcon,
   PullRequestIcon,
+  RunIcon,
   StatusIcon,
 } from '../../icons.js';
 import { type DiffFile, FOLDED_LINES, splitDiff } from '../../lib/diff.js';
@@ -28,6 +29,7 @@ import { useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
 import { isRefusal } from '../../state/store.js';
 import { useReading } from '../reading.js';
+import { chatWords } from '../ticket/work.js';
 
 const reviewRoute = (ticket?: string) =>
   formatRoute({ view: 'review', params: ticket === undefined ? {} : { ticket } });
@@ -161,6 +163,82 @@ function Checks({ room }: { room: ReviewRoom }) {
   );
 }
 
+/** The chat open on the ticket, and the run going on it, each a link to where it is followed. */
+function Working({ card, runs }: { card: Card; runs: Runs | undefined }) {
+  const { store } = useClara();
+  const chat = store.chatOn.value.get(card.id);
+  const run = runs?.runs.find((one) => one.ticket === card.id && one.state !== 'finished');
+  if (chat === undefined && run === undefined) return null;
+  return (
+    <p class="room-working">
+      {chat === undefined ? null : (
+        <a
+          class={`room-link work-chat-${chat.state}`}
+          href={formatRoute({ view: 'agents', params: {} })}
+        >
+          <span class="work-dot" aria-hidden="true" />
+          {chatWords(chat)}
+        </a>
+      )}
+      {run === undefined ? null : (
+        <a class="room-link" href={formatRoute({ view: 'agents', params: { run: run.id } })}>
+          <RunIcon tone="going" size={14} />A run is going on it. Follow or stop it
+        </a>
+      )}
+    </p>
+  );
+}
+
+/** What GitHub's checks said of the ticket's pull request, by name, when gh last answered. */
+function GitHubChecks({ card }: { card: Card }) {
+  const { store } = useClara();
+  const known = knownFor(store.prs.value, card.id, card.pr);
+  const named = known?.named ?? [];
+  if (named.length === 0) return null;
+  return (
+    <section class="room-section" aria-labelledby="room-github">
+      <h3 class="room-heading" id="room-github">
+        On GitHub
+        <span
+          class={known?.checks === 'failing' ? 'room-count room-failed' : 'room-count room-passed'}
+        >
+          {known?.checks}
+        </span>
+      </h3>
+      <ul class="room-checks">
+        {named.map((check) => (
+          <li
+            key={check.name}
+            class={
+              check.result === 'passing'
+                ? 'gate gate-passed'
+                : check.result === 'failing'
+                  ? 'gate gate-failed'
+                  : 'gate gate-pending'
+            }
+          >
+            {check.result === 'failing' ? (
+              <AlertIcon size={14} />
+            ) : check.result === 'pending' ? (
+              <RunIcon tone="going" size={14} />
+            ) : (
+              <CheckIcon size={14} />
+            )}
+            <span class="gate-name">{check.name}</span>
+            <span class="gate-word">
+              {check.result === 'passing'
+                ? 'passed'
+                : check.result === 'failing'
+                  ? 'failed'
+                  : 'running'}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 const SIGN = { add: '+', remove: '−', context: ' ', hunk: '', note: '' } as const;
 
 function FileDiff({ file }: { file: DiffFile }) {
@@ -290,6 +368,7 @@ function Room({ card }: { card: Card }) {
             )}
           </p>
         )}
+        <Working card={card} runs={lands ? runs : undefined} />
       </header>
       {room === undefined ? (
         <div class="room-section" aria-busy="true" />
@@ -308,6 +387,7 @@ function Room({ card }: { card: Card }) {
           </section>
           <Criteria room={room} />
           <Checks room={room} />
+          <GitHubChecks card={card} />
         </>
       )}
       <Diff changes={changes} />

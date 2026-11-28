@@ -36,6 +36,8 @@ is written by release-please from the commit history.
   ticket that leaves them empty.
 - A Why line on the ticket page sends its reason with the next change to priority, points or
   sprint, and the activity shows it.
+- A going run has a Stop button on its page, and the review room lists GitHub's checks by name
+  and links to the ticket's chat and run.
 
 ### Changed
 

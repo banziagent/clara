@@ -175,6 +175,18 @@ export async function answerAsk(clara: Clara, ask: Ask, allow: boolean): Promise
   return true;
 }
 
+/** Asks a run going on the machine serving the page to stop; its conductor ends it. */
+export async function stopRun(clara: Clara, run: { id: string; ticket: string }): Promise<boolean> {
+  const result = await clara.store.act('run.stop', { run: run.id });
+  clara.store.refreshRuns();
+  if (isRefusal(result)) return false;
+  clara.store.notify({
+    tone: 'info',
+    message: `Asked ${run.ticket}'s run to stop. It ends when its agent next pauses.`,
+  });
+  return true;
+}
+
 /** Sends work in review back to its holder with a note on what to change. */
 export async function requestChanges(clara: Clara, card: Card, note: string): Promise<boolean> {
   const result = await clara.store.act(

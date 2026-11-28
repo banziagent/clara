@@ -9,10 +9,11 @@
  * 3 refused by a rule.
  */
 import { execFile } from 'node:child_process';
-import { userInfo } from 'node:os';
+import { hostname, userInfo } from 'node:os';
 import { resolve } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
 import type { AgentAdapter } from '../library/conductor/adapter.js';
+import { processAlive } from '../library/conductor/process.js';
 import { type Env, systemEnv } from '../library/env.js';
 import { type ClaraError, closest, fail, isClaraError, toClaraError } from '../library/errors.js';
 import { gitRepoReader } from '../library/git/reader.js';
@@ -290,6 +291,7 @@ function makeContext(io: CliIO, globals: Globals): Context {
         storage: diskStorage(place.dir),
         local: diskLocalStore(place.dir),
         repo: gitRepoReader(place.root, place.dir),
+        machine: { host: hostname(), alive: processAlive },
         env: io.clock ?? systemEnv(),
         cache: kept.cache,
         committed: sending.committed,

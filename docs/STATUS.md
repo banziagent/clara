@@ -125,6 +125,7 @@ Last updated for version **0.4.0** (2026-11-26). The brief's milestones ended wi
 | The brain remembers by itself (D-171): brain notes in a chat's first message, a conversation note on each hand-in, planning and retro notes for sprints, phase notes for a plan, the day's standup, `brain.capture` and `clara meeting`, `brain.init` on MCP, a carried-on chat told what changed | done | `test/unit/ops/remember.test.ts`, `test/unit/ops/brain.test.ts`, `test/unit/ops/sprints.test.ts`, `test/unit/ops/plan.test.ts`, `test/unit/context/since.test.ts`, `test/integration/cli-meeting.test.ts`, `test/integration/cli-chat.test.ts` |
 | Start in terminal on Linux and Windows (D-172) | done | `test/integration/terminal.test.ts` |
 | A planning chat runs the board (D-173): `clara_schedule` moves tickets, applies a plan with the person's words, and makes, starts and closes sprints | done | `test/unit/ops/plan.test.ts`, `test/conformance/mcp.ts`, `test/unit/mcp/plan-run.test.ts` |
+| Stop a run from the page, and GitHub's checks by name in the review room (D-174) | done | `test/unit/ops/run-reads.test.ts`, `test/unit/github/pr.test.ts`, `test/unit/web/actions.test.ts`, `test/unit/server/http.test.ts` |
 | A project's home (D-164): the brief, the flow of its work, up next or the sprint, its epics, this week against the last, the brain's most linked notes and the latest activity | done | `test/unit/web/home.test.ts`, `test/e2e/home.spec.ts`, `test/e2e/visual.spec.ts` |
 
 The operations run through the library and the command line. Each declares the doors it

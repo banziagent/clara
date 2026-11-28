@@ -6,12 +6,12 @@
  * events, and while one is going the store asks again every two seconds (web/state/store.ts).
  *
  * Everything an agent wrote, its log and its gates' output, is shown as text, never as markup.
- * Stopping a run is left to the terminal that can reach its process (`clara stop`).
+ * A person can stop a run going here (`run.stop`); its conductor ends it, as `clara stop` does.
  */
 import { useEffect, useState } from 'preact/hooks';
 import type { CallError, Run, RunLogLine, RunPage, Runs } from '../../client/types.js';
 import { AskItem } from '../../components/ask.js';
-import { Actor, EmptyState, Hidden, Mark, Time } from '../../components/ui.js';
+import { Actor, Button, EmptyState, Hidden, Mark, Time } from '../../components/ui.js';
 import { ArrowLeftIcon, RunIcon } from '../../icons.js';
 import {
   dollars,
@@ -23,8 +23,8 @@ import {
   runWord,
   sinceStart,
 } from '../../lib/runs.js';
-import type { Clara } from '../../state/context.js';
-import { useClara } from '../../state/context.js';
+import { stopRun } from '../../state/actions.js';
+import { type Clara, canChange, useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
 import { isRefusal } from '../../state/store.js';
 
@@ -308,12 +308,36 @@ function RunDetail({ id, listed }: { id: string; listed: Run | undefined }) {
           </p>
         )}
       </section>
-      {going ? (
-        <p class="run-quiet">
-          Stop it from a terminal on this machine with <code>clara stop {run.ticket}</code>.
-        </p>
-      ) : null}
+      {going ? <Stop clara={clara} run={run} /> : null}
     </section>
+  );
+}
+
+function Stop({ clara, run }: { clara: Clara; run: Run }) {
+  const [asked, setAsked] = useState(false);
+  if (!canChange(clara)) {
+    return (
+      <p class="run-quiet">
+        Stop it from a terminal on this machine with <code>clara stop {run.ticket}</code>.
+      </p>
+    );
+  }
+  return (
+    <p class="run-stop">
+      <Button
+        size="sm"
+        disabled={asked}
+        onClick={async () => {
+          setAsked(true);
+          if (!(await stopRun(clara, run))) setAsked(false);
+        }}
+      >
+        {asked ? 'Stopping…' : 'Stop this run'}
+      </Button>
+      <span class="run-quiet">
+        The ticket stays with the agent, so starting it again carries on.
+      </span>
+    </p>
   );
 }
 

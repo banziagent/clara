@@ -20,6 +20,15 @@ const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/;
 
 export const PR_STATES = ['open', 'merged', 'closed'] as const;
 export const PR_CHECKS = ['passing', 'failing', 'pending', 'none'] as const;
+/** At most this many checks are kept by name; the one word covers them all. */
+export const NAMED_CHECKS = 30;
+
+/** One of GitHub's checks on the pull request, by name, as the review room lists them. */
+export const namedCheckSchema = z.object({
+  name: z.string().min(1).max(100),
+  result: z.enum(['passing', 'failing', 'pending']),
+});
+export type NamedCheck = z.infer<typeof namedCheckSchema>;
 
 export const pullRequestStateSchema = z.object({
   number: z.number().int().min(1),
@@ -29,6 +38,8 @@ export const pullRequestStateSchema = z.object({
   /** The commit the pull request's branch is at. */
   head: z.string().regex(SHA).optional(),
   checks: z.enum(PR_CHECKS),
+  /** Each check by name, failed ones first. */
+  named: z.array(namedCheckSchema).max(NAMED_CHECKS).optional(),
   merged_by: z.string().regex(LOGIN).optional(),
   merged_at: z.string().optional(),
 });
@@ -50,6 +61,9 @@ export function ghReference(pr: string): string | undefined {
 
 const rollupItem = z.looseObject({
   __typename: z.string().optional(),
+  /** A check run's name; a commit status names itself by `context`. */
+  name: z.string().nullish(),
+  context: z.string().nullish(),
   status: z.string().nullish(),
   conclusion: z.string().nullish(),
   state: z.string().nullish(),
@@ -74,22 +88,46 @@ const FAILED = new Set([
   'STARTUP_FAILURE',
 ]);
 
+type RollupItem = z.infer<typeof rollupItem>;
+
+/** What one check came to: failed, still going, or passed. */
+function resultOf(item: RollupItem): NamedCheck['result'] {
+  const said = (item.conclusion || item.state || '').toUpperCase();
+  if (FAILED.has(said)) return 'failing';
+  const finished =
+    item.status === undefined || item.status === null
+      ? said !== 'PENDING' && said !== 'EXPECTED' && said !== ''
+      : item.status.toUpperCase() === 'COMPLETED';
+  return finished ? 'passing' : 'pending';
+}
+
 /** One word for a pull request's checks: any failed, else any still going, else passing. */
-export function summariseChecks(
-  rollup: readonly z.infer<typeof rollupItem>[],
-): PullRequestState['checks'] {
+export function summariseChecks(rollup: readonly RollupItem[]): PullRequestState['checks'] {
   if (rollup.length === 0) return 'none';
-  let pending = false;
+  const results = rollup.map(resultOf);
+  if (results.includes('failing')) return 'failing';
+  return results.includes('pending') ? 'pending' : 'passing';
+}
+
+const ORDER: Record<NamedCheck['result'], number> = { failing: 0, pending: 1, passing: 2 };
+
+/**
+ * GitHub's checks by name, failed first, then running, then passed, each kept to one line of
+ * plain text. A check with no name is left out; the summary word still counts it.
+ */
+export function namedChecks(rollup: readonly RollupItem[]): NamedCheck[] {
+  const named: NamedCheck[] = [];
   for (const item of rollup) {
-    const said = (item.conclusion || item.state || '').toUpperCase();
-    if (FAILED.has(said)) return 'failing';
-    const finished =
-      item.status === undefined || item.status === null
-        ? said !== 'PENDING' && said !== 'EXPECTED' && said !== ''
-        : item.status.toUpperCase() === 'COMPLETED';
-    if (!finished) pending = true;
+    const name = (item.name ?? item.context ?? '')
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is taken out
+      .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+      .trim()
+      .slice(0, 100);
+    if (name !== '') named.push({ name, result: resultOf(item) });
   }
-  return pending ? 'pending' : 'passing';
+  return named
+    .sort((a, b) => ORDER[a.result] - ORDER[b.result] || a.name.localeCompare(b.name))
+    .slice(0, NAMED_CHECKS);
 }
 
 /** Reads gh's answer to `pr view --json`; undefined when it is not one. */
@@ -112,6 +150,10 @@ export function parsePullRequest(text: string): PullRequestState | undefined {
     state: state as PullRequestState['state'],
     ...(pr.headRefOid != null && SHA.test(pr.headRefOid) && { head: pr.headRefOid }),
     checks: summariseChecks(pr.statusCheckRollup ?? []),
+    ...(() => {
+      const named = namedChecks(pr.statusCheckRollup ?? []);
+      return named.length === 0 ? {} : { named };
+    })(),
     ...(login !== undefined && LOGIN.test(login) && { merged_by: login }),
     ...(pr.mergedAt != null && { merged_at: pr.mergedAt }),
   };

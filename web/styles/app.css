@@ -5920,6 +5920,14 @@ a.plan-ref,
   font: var(--clara-text-sm);
 }
 
+.run-stop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--clara-space-2) var(--clara-space-3);
+  margin: 0;
+}
+
 .run-quiet,
 .room-quiet {
   color: var(--clara-text-2);
@@ -6184,6 +6192,30 @@ a.plan-ref,
   max-width: var(--clara-measure);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* The chat and the run on the ticket under review, each a link to where it is followed. */
+.room-working {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clara-space-1) var(--clara-space-4);
+  margin: 0;
+  font: var(--clara-text-sm);
+}
+
+.room-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--clara-space-1);
+  color: var(--clara-text-2);
+}
+
+.room-link:hover {
+  color: var(--clara-text);
+}
+
+.gate-pending > svg {
+  color: var(--clara-text-3);
 }
 
 .room-passed {

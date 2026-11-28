@@ -268,7 +268,7 @@ in the danger colour; the rest are neutral, with the tick in green for work hand
 The chosen run shows its facts (agent, model, permissions, branch, who started it, its limits
 against what it used), why it ended, each attempt and its checks, and its log: one line per
 thing the agent did, as plain text, newest at the bottom, following the run while it goes.
-Stopping a run is left to a terminal (`clara stop`), which the view says.
+A going run has Stop this run, which asks its conductor to stop it as `clara stop` does (D-174); where the page cannot change the board, the view gives the command instead.
 
 ### Review
 

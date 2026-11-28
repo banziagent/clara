@@ -185,6 +185,7 @@ export function statusOf(error: ClaraError): number {
     case 'NO_RUN':
     case 'NO_ASK':
     case 'NO_PLAN':
+    case 'NO_CHANGES':
       return 404;
     case 'NOT_SIGNED_IN':
       return 401;

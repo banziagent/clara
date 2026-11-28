@@ -148,3 +148,51 @@ export const runGet = defineOperation({
     };
   },
 });
+
+export const runStop = defineOperation({
+  name: 'run.stop',
+  title: 'Ask a run on this machine to stop',
+  description:
+    'Asks the conductor of a run going on this machine to stop it, as `clara stop` does, and answers at once: the conductor interrupts the agent, ends it if it has not stopped after a few seconds, and records the run as stopped. The ticket stays with the agent, so starting it again carries on. A run whose process is gone is left to `clara stop`, which closes it as crashed.',
+  input: z.strictObject({
+    run: z.string().regex(ULID, 'must be a run id, a ULID'),
+  }),
+  output: z.strictObject({ run: runRecordSchema }),
+  callers: ['person'],
+  doors: ['rest', 'sdk'],
+  readOnly: false,
+  async run(tx, input) {
+    tx.refuseInRun('stop runs');
+    const store = runsHere(tx);
+    const run = await store.runs.get(input.run);
+    if (run === undefined) {
+      throw fail(
+        'NO_RUN',
+        `No run on this machine has the id ${input.run}.`,
+        'The runs view, and `clara runs`, list the runs here.',
+        { run: input.run },
+      );
+    }
+    if (run.state === 'finished') {
+      throw fail(
+        'NO_RUN',
+        `The run ${run.id} of ${run.ticket} has ended already.`,
+        'Its record in the runs view shows how it went.',
+        { run: run.id, ticket: run.ticket },
+      );
+    }
+    const machine = tx.machine;
+    if (machine !== undefined && (run.host !== machine.host || !machine.alive(run.conductor_pid))) {
+      throw fail(
+        'NO_RUN',
+        run.host === machine.host
+          ? `The process running ${run.ticket}'s run is gone.`
+          : `The run of ${run.ticket} is going on another machine, ${run.host}.`,
+        `\`clara stop ${run.ticket}\` in a terminal on ${run.host} closes it.`,
+        { run: run.id, ticket: run.ticket, host: run.host },
+      );
+    }
+    await store.runs.requestStop(run.id, { by: tx.actor, at: tx.ts });
+    return { run };
+  },
+});

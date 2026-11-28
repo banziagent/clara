@@ -52,6 +52,13 @@ import type {
 import type { Change, LocalStore, Storage } from '../storage/types.js';
 import type { BoardCache } from './load.js';
 
+/** The machine the caller runs on, where processes can be asked after: a Node-only edge. */
+export interface Machine {
+  host: string;
+  /** Whether a process with this id is running. */
+  alive(pid: number): boolean;
+}
+
 export interface TransactionContext {
   board: Board;
   storage: Storage;
@@ -61,6 +68,7 @@ export interface TransactionContext {
   cache?: BoardCache;
   local?: LocalStore;
   repo?: RepoReader;
+  machine?: Machine;
   /** The run Clara started that the caller works in, if any. */
   run?: string;
   /** How an operation that waits on something waits. Tests pass one that moves a fake clock. */
@@ -113,6 +121,8 @@ export class Transaction {
   readonly local: LocalStore | undefined;
   /** The git checkout the board lives in, where there is one. */
   readonly repo: RepoReader | undefined;
+  /** The machine the caller runs on, where it is known. */
+  readonly machine: Machine | undefined;
   /** The run Clara started that the caller works in, if any. */
   readonly run: string | undefined;
   readonly sleep: (ms: number) => Promise<void>;
@@ -159,6 +169,7 @@ export class Transaction {
     this.cache = context.cache;
     this.local = context.local;
     this.repo = context.repo;
+    this.machine = context.machine;
     this.run = context.run;
     this.sleep = context.sleep ?? wait;
     this.now = context.env.clock.now();

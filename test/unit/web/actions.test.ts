@@ -15,6 +15,7 @@ import {
   requestChanges,
   setPriority,
   statusChoices,
+  stopRun,
   takeWhy,
 } from '../../../web/state/actions.js';
 import { board, card, fakePage, flush } from './fakes.js';
@@ -326,5 +327,33 @@ describe('answerAsk', () => {
     await flush();
     expect(page.calls.at(-1)?.name).toBe('run.list');
     expect(page.clara.store.toasts.value.at(-1)?.message).not.toMatch(/^Allowed/);
+  });
+});
+
+describe('stopRun', () => {
+  const run = { id: '01JD3K5Q7Z8X2M4N6P8R0T2V4X', ticket: 'CLA-1' };
+
+  it('asks for the run to stop by its id, says so, and asks for the runs again', async () => {
+    const { clara, calls } = await setup([card('CLA-1', { status: 'in_progress' })]);
+    expect(await stopRun(clara, run)).toBe(true);
+    expect(calls.filter((c) => c.name === 'run.stop')).toEqual([
+      { name: 'run.stop', input: { run: run.id } },
+    ]);
+    expect(clara.store.toasts.value.at(-1)?.message).toMatch(/^Asked CLA-1's run to stop/);
+    await flush();
+    expect(calls.at(-1)?.name).toBe('run.list');
+  });
+
+  it('says false when the run ended first', async () => {
+    const page = fakePage(board([card('CLA-1', { status: 'in_progress' })]), (name) => {
+      if (name === 'run.stop') {
+        throw new CallError('NO_RUN', 'The run has ended already.', 'See its record.', 409);
+      }
+      return {};
+    });
+    stop = page.stop;
+    await flush();
+    expect(await stopRun(page.clara, run)).toBe(false);
+    expect(page.clara.store.toasts.value.at(-1)?.message).not.toMatch(/^Asked/);
   });
 });

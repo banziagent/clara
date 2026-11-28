@@ -55,6 +55,8 @@ export interface KnownPullRequest {
   url: string;
   state: 'open' | 'merged' | 'closed';
   checks: 'none' | 'passing' | 'pending' | 'failing';
+  /** Each of GitHub's checks by name, failed first. */
+  named?: { name: string; result: 'passing' | 'pending' | 'failing' }[];
   head?: string;
   merged_by?: string;
   merged_at?: string;

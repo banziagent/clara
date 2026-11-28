@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ghReference, parsePullRequest, summariseChecks } from '../../../library/github/pr.js';
+import {
+  ghReference,
+  NAMED_CHECKS,
+  namedChecks,
+  parsePullRequest,
+  summariseChecks,
+} from '../../../library/github/pr.js';
 
 const PR = 'https://github.com/acme/app/pull/41';
 
@@ -68,6 +74,32 @@ describe("a pull request's checks", () => {
     for (const conclusion of ['FAILURE', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED']) {
       expect(summariseChecks([{ status: 'COMPLETED', conclusion }]), conclusion).toBe('failing');
     }
+  });
+
+  it('names each check, failed first, then running, then passed', () => {
+    expect(
+      namedChecks([
+        { name: 'lint', status: 'COMPLETED', conclusion: 'SUCCESS' },
+        { context: 'ci/deploy-preview', state: 'PENDING' },
+        { name: 'test (node 22)', status: 'COMPLETED', conclusion: 'FAILURE' },
+        { name: 'build', status: 'IN_PROGRESS', conclusion: '' },
+        { status: 'COMPLETED', conclusion: 'FAILURE' },
+      ]),
+    ).toEqual([
+      { name: 'test (node 22)', result: 'failing' },
+      { name: 'build', result: 'pending' },
+      { name: 'ci/deploy-preview', result: 'pending' },
+      { name: 'lint', result: 'passing' },
+    ]);
+  });
+
+  it('keeps a name to one line of plain text, and at most so many checks', () => {
+    expect(namedChecks([{ name: 'evil\u001b[31m\nname', state: 'SUCCESS' }])).toEqual([
+      { name: 'evil [31m name', result: 'passing' },
+    ]);
+    expect(namedChecks([{ name: 'x'.repeat(300), state: 'SUCCESS' }])[0]?.name).toHaveLength(100);
+    const many = Array.from({ length: 50 }, (_, n) => ({ name: `check ${n}`, state: 'SUCCESS' }));
+    expect(namedChecks(many)).toHaveLength(NAMED_CHECKS);
   });
 });
 

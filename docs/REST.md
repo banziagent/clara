@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. A [hosted board](HOSTED.md) adds `account`: `{ "repo", "signedIn" }`. |
-| `POST /api/ops/<name>` | Runs one of the 87 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 88 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 | `GET /api/attachments/<id>/<name>` | An attachment's bytes, such as `/api/attachments/GEN-12/shot.png`: `Content-Type` is the type read from the bytes (PNG, JPEG, GIF or WebP), with `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. A name that is not an attachment's is `400`, and a file that is missing or not one of those images is `404`. |
 
@@ -112,6 +112,7 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`run.answer`](#runanswer) | Answer a run that asked to use a tool |  |
 | [`run.list`](#runlist) | List the agent runs on this machine | yes |
 | [`run.get`](#runget) | Show what an agent did in a run | yes |
+| [`run.stop`](#runstop) | Ask a run on this machine to stop |  |
 | [`session.list`](#sessionlist) | List the chats on this machine | yes |
 | [`session.open`](#sessionopen) | Open a chat on a ticket in a terminal | yes |
 | [`pr.list`](#prlist) | List the tickets' pull requests | yes |
@@ -548,6 +549,16 @@ It takes an empty object, `{}`.
 | --- | --- | --- | --- |
 | `run` | string | yes | The run: its id, a ULID. |
 | `from` | whole number from 0 to 9007199254740991 |  | The first event to show, counted from 0: the next of the last answer. Default 0. |
+
+### run.stop
+
+**Ask a run on this machine to stop.** Asks the conductor of a run going on this machine to stop it, as `clara stop` does, and answers at once: the conductor interrupts the agent, ends it if it has not stopped after a few seconds, and records the run as stopped. The ticket stays with the agent, so starting it again carries on. A run whose process is gone is left to `clara stop`, which closes it as crashed.
+
+`POST /api/ops/run.stop`. Changes the board. Only a person may call it, as the local server does.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `run` | string | yes | The run: its id, a ULID. |
 
 ### session.list
 

@@ -194,6 +194,7 @@ runGet
 runList
 runQuery
 runStart
+runStop
 seededRandom
 serializeAgent
 serializeConfig

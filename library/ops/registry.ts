@@ -52,7 +52,7 @@ import {
 } from './project.js';
 import { prList, ticketMerged } from './prs.js';
 import { routineList, routineRun } from './routines.js';
-import { runGet, runList } from './run-reads.js';
+import { runGet, runList, runStop } from './run-reads.js';
 import { runFinish, runStart } from './runs.js';
 import { boardScan } from './scan.js';
 import {
@@ -141,6 +141,7 @@ export const OPERATIONS: readonly AnyOperation[] = [
   runAnswer,
   runList,
   runGet,
+  runStop,
   sessionList,
   sessionOpen,
   sessionBegin,
