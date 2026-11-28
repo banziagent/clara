@@ -193,9 +193,11 @@ test('an edge with columns past it fades, and the fade follows a scroll', async 
   page,
   board,
 }) => {
+  // The six columns share 1440 between them; at 900 they reach their least width, and In
+  // review and Done are past the end.
+  await page.setViewportSize({ width: 900, height: 900 });
   await board.open(page, 'board');
   const scroller = page.locator('.board-scroll');
-  // At 1440 wide four of the six columns show: In review and Done are past the end.
   await expect(scroller).toHaveAttribute('data-more', 'end');
   const masked = () => scroller.evaluate((element) => getComputedStyle(element).maskImage);
   expect(await masked()).toContain('linear-gradient');

@@ -37,9 +37,10 @@ test('the sprint is drawn in the order its work can be done, and read by keyboar
   await expect(page.getByRole('heading', { name: 'Checkout' })).toBeVisible();
   const progress = page.locator('.graph-progress');
   await expect(progress).toContainText('1 of 6 tickets done, 2 of 19 points.');
-  // The forecast's day four in five futures beat, and the odds of the sprint's end.
+  // The forecast's day four in five futures beat, and the odds of the sprint's end. With one
+  // ticket done, it says it is a rough guess.
   await expect(page.locator('.graph-outlook')).toHaveText(
-    /^80% likely done by \w{3} \d{1,2} \w{3}( \d{4})?, \d{1,3}% by the sprint’s end\.$/,
+    /^80% likely done by \w{3} \d{1,2} \w{3}( \d{4})?, \d{1,3}% by the sprint’s end, a rough guess from little done so far\.$/,
   );
 
   // Each ticket says where it is, and what its lines draw.
@@ -82,9 +83,9 @@ test('the sprint is drawn in the order its work can be done, and read by keyboar
   await expect(page).toHaveURL(/#\/graph\?epic=PAY-2$/);
   await expect(page.getByRole('heading', { name: 'Refunds' })).toBeVisible();
   await expect(progress).toContainText('0 of 3 tickets done, 0 of 8 points.');
-  // An epic has no end date, so only its day.
+  // An epic has no end date, so only its day; nothing in it is done, so it is a rough guess.
   await expect(page.locator('.graph-outlook')).toHaveText(
-    /^80% likely done by \w{3} \d{1,2} \w{3}( \d{4})?\.$/,
+    /^80% likely done by \w{3} \d{1,2} \w{3}( \d{4})?, a rough guess from little done so far\.$/,
   );
   await expect(node(page, 'PAY-4')).toContainText('Outside this epic');
   await page.reload();

@@ -5603,10 +5603,16 @@ a.plan-ref,
     height: var(--clara-touch);
   }
 
-  :is(.input, .select, .textarea, .reply-box, .filter-input, .picker-input, .work-select):not(
-    .sprint-name-field,
-    .panel-title-input
-  ) {
+  :is(
+    .input,
+    .select,
+    .textarea,
+    .reply-box,
+    .filter-input,
+    .picker-input,
+    .work-select,
+    .prop-why
+  ):not(.sprint-name-field, .panel-title-input) {
     font: var(--clara-text-touch);
   }
 
@@ -8512,6 +8518,13 @@ a.home-ticket:hover .home-title {
   background: none;
   color: var(--clara-text);
   font: var(--clara-text-sm);
+}
+
+/* After the field's own size, so a finger's height wins on a phone. */
+@media (pointer: coarse) {
+  .prop-why {
+    min-height: var(--clara-touch);
+  }
 }
 
 .prop-why::placeholder {

@@ -245,6 +245,9 @@ function seed(): Folder {
   };
 
   as(ME, 'init', '--yes', '--key', 'PAY', '--name', 'Payments');
+  // The same board on every machine: init routes to an agent CLI it finds on the PATH, and the
+  // sample board starts with no rule whatever is installed here.
+  as(ME, 'config', 'routing', '[]');
   as(ME, 'config', 'people', '["ada","bharat"]');
   // Approved work is merged here, never sent to GitHub: the board has no remote.
   as(ME, 'config', 'conductor.on_approve', 'merge');
