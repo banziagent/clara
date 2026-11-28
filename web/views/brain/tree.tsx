@@ -4,30 +4,31 @@
  * to every note the graph draws, so each folder is a button and each note a link in a list.
  */
 import { ChevronDownIcon, ChevronRightIcon, FolderIcon, NoteIcon } from '../../icons.js';
-import { type MapNote, matches, noteHref, type TreeEntry } from './facts.js';
+import { type MapNote, noteHref, type TreeEntry } from './facts.js';
 
-function count(entry: TreeEntry, filter: string): number {
-  if (entry.note !== undefined) return matches(entry.note, filter) ? 1 : 0;
-  return entry.children.reduce((sum, child) => sum + count(child, filter), 0);
+function count(entry: TreeEntry, kept: ReadonlySet<string> | undefined): number {
+  if (entry.note !== undefined) return kept === undefined || kept.has(entry.path) ? 1 : 0;
+  return entry.children.reduce((sum, child) => sum + count(child, kept), 0);
 }
 
 export interface FileTreeProps {
   entries: TreeEntry[];
   open: ReadonlySet<string>;
   selected: string | undefined;
-  filter: string;
+  /** The notes the find box keeps, or undefined when nothing is being found. */
+  kept: ReadonlySet<string> | undefined;
   onToggle(path: string): void;
   onPick(note: MapNote, event: MouseEvent): void;
 }
 
 function Entries({ entries, depth, ...props }: FileTreeProps & { depth: number }) {
-  const filtering = props.filter.trim() !== '';
+  const { kept } = props;
   return (
     <ul class="brain-tree-list">
       {entries.map((entry) => {
         const indent = { '--brain-depth': String(depth) };
         if (entry.note !== undefined) {
-          if (!matches(entry.note, props.filter)) return null;
+          if (kept !== undefined && !kept.has(entry.path)) return null;
           const here = entry.path === props.selected;
           const note = entry.note;
           return (
@@ -57,9 +58,9 @@ function Entries({ entries, depth, ...props }: FileTreeProps & { depth: number }
             </li>
           );
         }
-        const holds = count(entry, props.filter);
-        if (filtering && holds === 0) return null;
-        const expanded = filtering || props.open.has(entry.path);
+        const holds = count(entry, kept);
+        if (kept !== undefined && holds === 0) return null;
+        const expanded = kept !== undefined || props.open.has(entry.path);
         return (
           <li key={entry.path}>
             <button

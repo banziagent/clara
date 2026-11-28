@@ -125,10 +125,35 @@ export function BrainView() {
     [value, shown, settings.filters],
   );
   const tree = useMemo(() => (value === undefined ? [] : treeOf(value.notes)), [value]);
+  // What the notes say, not only their titles: the server's search, asked once typing pauses.
+  const [said, setSaid] = useState<{ query: string; paths: ReadonlySet<string> }>();
+  useEffect(() => {
+    const query = filter.trim();
+    if (query === '') return;
+    let live = true;
+    const wait = setTimeout(() => {
+      void store
+        .read<{ hits: { path: string }[] }>('brain.search', { query, limit: 100 })
+        .then((answer) => {
+          if (live && !isRefusal(answer)) {
+            setSaid({ query, paths: new Set(answer.hits.map((hit) => hit.path)) });
+          }
+        });
+    }, 200);
+    return () => {
+      live = false;
+      clearTimeout(wait);
+    };
+  }, [store, filter, version, again]);
   const kept = useMemo(() => {
-    if (value === undefined || filter.trim() === '') return undefined;
-    return new Set(value.notes.filter((note) => matches(note, filter)).map((note) => note.path));
-  }, [value, filter]);
+    const query = filter.trim();
+    if (value === undefined || query === '') return undefined;
+    const found = new Set(
+      value.notes.filter((note) => matches(note, filter)).map((note) => note.path),
+    );
+    if (said?.query === query) for (const path of said.paths) found.add(path);
+    return found;
+  }, [value, filter, said]);
   const wikilink = useMemo(
     () => wikiTargets(value === undefined ? [] : value.notes.map((note) => note.path)),
     [value],
@@ -321,7 +346,7 @@ export function BrainView() {
             entries={tree}
             open={open}
             selected={chosen}
-            filter={filter}
+            kept={kept}
             onToggle={toggleFolder}
             onPick={() => setTreeShown(false)}
           />
