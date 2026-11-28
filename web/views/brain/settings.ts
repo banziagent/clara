@@ -5,7 +5,7 @@
  * draw a broken graph. Pure, so it is tested without a page.
  */
 import { type GraphFilters, SHOW_EVERYTHING } from './facts.js';
-import { FORCE_RANGES, FORCES, type Forces } from './force.js';
+import { FORCE_RANGES, FORCES, type Forces, type Pins } from './force.js';
 
 export interface Display {
   /** An arrow on each line, at the note it points to. */
@@ -22,7 +22,14 @@ export interface GraphSettings {
   filters: GraphFilters;
   display: Display;
   forces: Forces;
+  /** The notes a person pinned with a double-click, where they pinned them. */
+  pins: Pins;
 }
+
+/** The most pins kept, so a stored value can never grow without end. */
+export const MOST_PINS = 300;
+/** How far from the centre a pin may sit. */
+const PIN_REACH = 100_000;
 
 export const DISPLAY: Display = { arrows: false, textAt: 0.75, size: 1, thickness: 1 };
 
@@ -39,6 +46,7 @@ export const DEFAULT_SETTINGS: GraphSettings = {
   filters: SHOW_EVERYTHING,
   display: DISPLAY,
   forces: FORCES,
+  pins: {},
 };
 
 /** Where a browser keeps a viewer's settings. */
@@ -56,6 +64,31 @@ function flag(value: unknown, fallback: boolean): boolean {
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+}
+
+/** Pins read back: each one a sound place, and no more than `MOST_PINS` of them. */
+function pinsFrom(value: unknown): Pins {
+  const pins: Record<string, { x: number; y: number }> = {};
+  const reach = { min: -PIN_REACH, max: PIN_REACH };
+  for (const [id, raw] of Object.entries(record(value)).slice(0, MOST_PINS)) {
+    const at = record(raw);
+    if (id.length > 500 || typeof at.x !== 'number' || typeof at.y !== 'number') continue;
+    if (!Number.isFinite(at.x) || !Number.isFinite(at.y)) continue;
+    pins[id] = { x: within(at.x, reach, 0), y: within(at.y, reach, 0) };
+  }
+  return pins;
+}
+
+/** The pins with one note pinned at a place, or let go when the place is undefined. */
+export function pinned(pins: Pins, id: string, at: { x: number; y: number } | undefined): Pins {
+  const { [id]: _was, ...rest } = pins;
+  if (at === undefined) return rest;
+  const next = { ...rest, [id]: { x: Math.round(at.x * 10) / 10, y: Math.round(at.y * 10) / 10 } };
+  const ids = Object.keys(next);
+  // The oldest pin gives way to a new one past the most kept.
+  return ids.length > MOST_PINS
+    ? pinsFrom(Object.fromEntries(ids.slice(-MOST_PINS).map((key) => [key, next[key]])))
+    : next;
 }
 
 /** Settings read back from storage: each value kept when it is sound, the default when not. */
@@ -88,6 +121,7 @@ export function settingsFrom(stored: string | null | undefined): GraphSettings {
       link: within(forces.link, FORCE_RANGES.link, FORCES.link),
       distance: within(forces.distance, FORCE_RANGES.distance, FORCES.distance),
     },
+    pins: pinsFrom(all.pins),
   };
 }
 

@@ -7986,6 +7986,10 @@ a.home-ticket:hover .home-title {
 }
 
 .brain-set-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--clara-space-2);
+  justify-content: space-between;
   padding: var(--clara-space-2) var(--clara-space-3);
   border-top: 1px solid var(--clara-border);
 }

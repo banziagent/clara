@@ -6,6 +6,7 @@
 import type { ComponentChildren } from 'preact';
 import { useId, useState } from 'preact/hooks';
 import { ChevronDownIcon, ChevronRightIcon, ReplayIcon } from '../../icons.js';
+import { plural } from '../../lib/format.js';
 import type { GraphFilters } from './facts.js';
 import { FORCE_RANGES, type Forces } from './force.js';
 import { DISPLAY_RANGES, type Display, type GraphSettings, isDefault } from './settings.js';
@@ -181,6 +182,15 @@ export function GraphPanel({ settings, onChange, onReset, onReplay, onClose }: G
         />
       </Part>
       <div class="brain-set-foot">
+        {Object.keys(settings.pins).length === 0 ? null : (
+          <button
+            type="button"
+            class="brain-set-action"
+            onClick={() => onChange({ ...settings, pins: {} })}
+          >
+            Unpin {plural(Object.keys(settings.pins).length, 'note')}
+          </button>
+        )}
         <button
           type="button"
           class="brain-set-action"

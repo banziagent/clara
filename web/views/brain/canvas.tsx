@@ -17,6 +17,7 @@ import { FitIcon, MinusIcon, PlusIcon } from '../../icons.js';
 import { reducedMotion } from '../board/flip.js';
 import { type BrainGraph, CENTRE, type GraphNode, type Group, neighbours } from './facts.js';
 import {
+  applyPins,
   type Body,
   bodyAt,
   boundsOf,
@@ -25,10 +26,12 @@ import {
   type LabelBox,
   type Layout,
   layoutOf,
+  type Pins,
   placeLabels,
   REST,
   settle,
   step,
+  toward,
   wake,
   warmSteps,
 } from './force.js';
@@ -100,6 +103,9 @@ export interface GraphCanvasProps {
   replay?: number;
   /** A small graph, as a note's local graph: no zoom buttons, and names while it holds few. */
   small?: boolean;
+  /** The notes pinned in place; a double-click pins or lets go when `onPin` is given. */
+  pins?: Pins;
+  onPin?(id: string, at: { x: number; y: number } | undefined): void;
 }
 
 /** How long the notes take to come out of the centre when the graph opens. */
@@ -115,6 +121,16 @@ const ENTRANCE_MS = 900;
 const GLIDE_MS = 520;
 /** A lit note names its neighbours only when there are few enough to read. */
 const NAMED_NEAR = 12;
+const NO_PINS: Pins = {};
+/** How long a click waits for a second one, which pins the note instead of opening it. */
+const DOUBLE_MS = 240;
+/** The way each arrow key walks the graph, on the screen. */
+const ARROWS: Record<string, [number, number]> = {
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+};
 
 export function GraphCanvas({
   graph,
@@ -126,12 +142,14 @@ export function GraphCanvas({
   forces = FORCES,
   replay = 0,
   small = false,
+  pins = NO_PINS,
+  onPin,
 }: GraphCanvasProps) {
   const holder = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   // What the draw loop reads; kept in a ref so a new prop does not start the loop over.
-  const live = useRef({ graph, selected, kept, onOpen, display, small });
-  live.current = { graph, selected, kept, onOpen, display, small };
+  const live = useRef({ graph, selected, kept, onOpen, display, small, pins, onPin });
+  live.current = { graph, selected, kept, onOpen, display, small, pins, onPin };
   const api = useRef<
     { zoom(by: number): void; fit(): void; redraw(): void; replay(): void } | undefined
   >(undefined);
@@ -143,6 +161,7 @@ export function GraphCanvas({
   useEffect(() => {
     const before = layout.current;
     layout.current = layoutOf(graph, before, forcesRef.current, display.size);
+    applyPins(layout.current, live.current.pins);
     const win = canvas.current?.ownerDocument.defaultView ?? undefined;
     // Laid out before the first frame: the notes burst out to their places and the view is
     // fitted once, instead of the view chasing a layout still moving.
@@ -171,6 +190,22 @@ export function GraphCanvas({
   useEffect(() => {
     api.current?.redraw();
   }, [selected, kept, display.arrows, display.textAt, display.thickness]);
+
+  // Pins changed elsewhere, as by the settings' reset: a note let go moves again.
+  useEffect(() => {
+    const lay = layout.current;
+    if (lay === undefined) return;
+    let loose = false;
+    for (const body of lay.bodies) {
+      if (body.id !== CENTRE && body.fixed && pins[body.id] === undefined) {
+        body.fixed = false;
+        loose = true;
+      }
+    }
+    applyPins(lay, pins);
+    if (loose) wake(lay, 0.2);
+    api.current?.redraw();
+  }, [pins]);
 
   useEffect(() => {
     if (replay > 0) api.current?.replay();
@@ -445,6 +480,18 @@ export function GraphCanvas({
           ctx.lineWidth = 1 / view.k;
           ctx.stroke();
         }
+        // A pinned note wears a dashed ring, so a person sees why it does not move.
+        if (live.current.pins[body.id] !== undefined && body.id !== CENTRE) {
+          ctx.globalAlpha = (faded ? 0.2 : 0.8) * appear;
+          ctx.strokeStyle = palette.lit;
+          ctx.lineWidth = 1 / view.k;
+          ctx.setLineDash([2 / view.k, 2 / view.k]);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r + 2 / view.k, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = appear;
+        }
         // The open note breathes a ring; the centre wears one always.
         if (body.id === chosen || body.id === CENTRE) {
           const beat = still ? 0.5 : (Math.sin(now / 520) + 1) / 2;
@@ -585,15 +632,44 @@ export function GraphCanvas({
       if (frame === 0) frame = win.requestAnimationFrame(tick);
     }
 
-    const point = (event: PointerEvent | WheelEvent) => {
+    const point = (event: MouseEvent) => {
       const rect = element.getBoundingClientRect();
       return { px: event.clientX - rect.left, py: event.clientY - rect.top };
     };
+
+    // Two fingers on the graph pinch it: the pointers down, and the spread they started at.
+    const fingers = new Map<number, { px: number; py: number }>();
+    let pinch: { spread: number } | undefined;
+    const spreadOf = () => {
+      const [a, b] = [...fingers.values()];
+      if (a === undefined || b === undefined) return undefined;
+      return {
+        spread: Math.hypot(a.px - b.px, a.py - b.py),
+        px: (a.px + b.px) / 2,
+        py: (a.py + b.py) / 2,
+      };
+    };
+
+    // The note clicked once, opened after a moment unless a second click pins it instead.
+    let tapped: { id: string; timer: ReturnType<typeof setTimeout> } | undefined;
 
     const onDown = (event: PointerEvent) => {
       const lay = layout.current;
       if (lay === undefined || event.button !== 0) return;
       const { px, py } = point(event);
+      fingers.set(event.pointerId, { px, py });
+      if (fingers.size === 2) {
+        // A second finger turns a drag into a pinch: the note dragged is let go where it is.
+        if (drag?.body !== undefined && live.current.pins[drag.body.id] === undefined) {
+          drag.body.fixed = drag.body.id === CENTRE;
+        }
+        drag = undefined;
+        const now = spreadOf();
+        pinch = now === undefined || now.spread === 0 ? undefined : { spread: now.spread };
+        element.setPointerCapture(event.pointerId);
+        return;
+      }
+      if (fingers.size > 2) return;
       const world = toWorld(px, py);
       const body = bodyAt(lay, world.x, world.y, 6 / view.k);
       element.setPointerCapture(event.pointerId);
@@ -614,6 +690,15 @@ export function GraphCanvas({
       const lay = layout.current;
       if (lay === undefined) return;
       const { px, py } = point(event);
+      if (fingers.has(event.pointerId)) fingers.set(event.pointerId, { px, py });
+      if (pinch !== undefined) {
+        const now = spreadOf();
+        if (now !== undefined && now.spread > 0) {
+          zoomAt(now.spread / pinch.spread, now.px, now.py);
+          pinch.spread = now.spread;
+        }
+        return;
+      }
       if (drag !== undefined && drag.id === event.pointerId) {
         if (Math.hypot(px - drag.startX, py - drag.startY) > 4) {
           drag.moved = true;
@@ -646,13 +731,37 @@ export function GraphCanvas({
     };
 
     const onUp = (event: PointerEvent) => {
+      fingers.delete(event.pointerId);
+      if (fingers.size < 2) pinch = undefined;
       if (drag === undefined || drag.id !== event.pointerId) return;
       const done = drag;
       drag = undefined;
-      if (done.body !== undefined && done.body.id !== CENTRE) done.body.fixed = false;
+      if (done.body !== undefined && done.body.id !== CENTRE) {
+        const pin = live.current.pins[done.body.id] !== undefined;
+        // A pinned note dragged stays pinned where it was put down.
+        if (pin && done.moved) live.current.onPin?.(done.body.id, done.body);
+        done.body.fixed = pin;
+      }
       if (!done.moved && done.body !== undefined) {
-        const node = live.current.graph.nodes.find((each) => each.id === done.body?.id);
-        if (node !== undefined) live.current.onOpen(node);
+        const target = done.body;
+        const open = () => {
+          const node = live.current.graph.nodes.find((each) => each.id === target.id);
+          if (node !== undefined) live.current.onOpen(node);
+        };
+        if (live.current.onPin === undefined || target.id === CENTRE) open();
+        else if (tapped !== undefined && tapped.id === target.id) {
+          // A second click on the same note: it pins, and the first click's opening is called off.
+          clearTimeout(tapped.timer);
+          tapped = undefined;
+          togglePin(target);
+        } else {
+          if (tapped !== undefined) clearTimeout(tapped.timer);
+          const timer = setTimeout(() => {
+            tapped = undefined;
+            open();
+          }, DOUBLE_MS);
+          tapped = { id: target.id, timer };
+        }
       }
       schedule();
     };
@@ -678,7 +787,46 @@ export function GraphCanvas({
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       const { px, py } = point(event);
-      zoomAt(Math.exp(-event.deltaY * 0.0015), px, py);
+      // A trackpad's pinch arrives as a wheel with Control held, in smaller steps.
+      zoomAt(Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.0015)), px, py);
+    };
+
+    // A double-click pins a note where it is, or lets a pinned one go.
+    const togglePin = (body: Body) => {
+      const lay = layout.current;
+      const pin = live.current.onPin;
+      if (lay === undefined || pin === undefined) return;
+      if (live.current.pins[body.id] === undefined) {
+        body.fixed = true;
+        pin(body.id, { x: body.x, y: body.y });
+      } else {
+        body.fixed = false;
+        pin(body.id, undefined);
+        wake(lay, 0.15);
+      }
+      schedule();
+    };
+
+    // The arrow keys walk from the open note to the neighbour that lies that way.
+    const onKey = (event: KeyboardEvent) => {
+      const lay = layout.current;
+      const way = ARROWS[event.key];
+      if (lay === undefined || way === undefined || event.altKey || event.metaKey) return;
+      const current = live.current.graph;
+      if (nearOf !== current) {
+        near = neighbours(current);
+        nearOf = current;
+      }
+      const from = live.current.selected;
+      // With no note open, the walk starts at the centre and may go to any note that way.
+      const next =
+        from !== undefined && lay.byId.has(from)
+          ? toward(lay, near, from, way[0], way[1])
+          : toward(lay, new Map([[CENTRE, new Set(lay.byId.keys())]]), CENTRE, way[0], way[1]);
+      event.preventDefault();
+      if (next === undefined) return;
+      const node = current.nodes.find((each) => each.id === next);
+      if (node !== undefined) live.current.onOpen(node);
     };
 
     const repaint = () => {
@@ -724,6 +872,7 @@ export function GraphCanvas({
     element.addEventListener('pointercancel', onUp);
     element.addEventListener('pointerleave', onLeave);
     element.addEventListener('wheel', onWheel, { passive: false });
+    element.addEventListener('keydown', onKey);
     resize();
     return () => {
       if (frame !== 0) win.cancelAnimationFrame(frame);
@@ -736,13 +885,23 @@ export function GraphCanvas({
       element.removeEventListener('pointercancel', onUp);
       element.removeEventListener('pointerleave', onLeave);
       element.removeEventListener('wheel', onWheel);
+      if (tapped !== undefined) clearTimeout(tapped.timer);
+      element.removeEventListener('keydown', onKey);
       api.current = undefined;
     };
   }, []);
 
   return (
     <div class="brain-graph" ref={holder}>
-      <canvas ref={canvas} class="brain-canvas" role="img" aria-label={label} />
+      <canvas
+        ref={canvas}
+        class="brain-canvas"
+        role="img"
+        aria-label={label}
+        // The arrow keys walk the graph from the open note, so the graph takes the focus.
+        tabIndex={small ? undefined : 0}
+        aria-keyshortcuts={small ? undefined : 'ArrowUp ArrowDown ArrowLeft ArrowRight'}
+      />
       {small ? null : (
         <div class="brain-zoom">
           <button

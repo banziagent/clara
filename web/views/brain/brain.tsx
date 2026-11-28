@@ -40,7 +40,13 @@ import {
 import { NewNoteDialog } from './manage.js';
 import { NotePane } from './note.js';
 import { GraphPanel } from './panel.js';
-import { DEFAULT_SETTINGS, type GraphSettings, loadSettings, saveSettings } from './settings.js';
+import {
+  DEFAULT_SETTINGS,
+  type GraphSettings,
+  loadSettings,
+  pinned,
+  saveSettings,
+} from './settings.js';
 import { FileTree } from './tree.js';
 
 /** The browser's storage, or none where it is blocked. */
@@ -81,6 +87,13 @@ export function BrainView() {
   const changeSettings = useCallback((next: GraphSettings) => {
     setSettings(next);
     saveSettings(browserStorage(), next);
+  }, []);
+  const pinNote = useCallback((id: string, at: { x: number; y: number } | undefined) => {
+    setSettings((was) => {
+      const next = { ...was, pins: pinned(was.pins, id, at) };
+      saveSettings(browserStorage(), next);
+      return next;
+    });
   }, []);
 
   useEffect(() => {
@@ -360,6 +373,8 @@ export function BrainView() {
               forces={settings.forces}
               replay={replay}
               onOpen={onOpen}
+              pins={settings.pins}
+              onPin={pinNote}
             />
             <button
               type="button"

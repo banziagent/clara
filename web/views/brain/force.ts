@@ -365,6 +365,56 @@ export function bodyAt(layout: Layout, x: number, y: number, slack = 4): Body | 
   return best;
 }
 
+/** Where a person pinned a note, by its id. */
+export type Pins = Readonly<Record<string, { x: number; y: number }>>;
+
+/** Holds each pinned note where it was pinned; the rest stay free to move. */
+export function applyPins(layout: Layout, pins: Pins): void {
+  for (const body of layout.bodies) {
+    if (body.id === CENTRE) continue;
+    const pin = pins[body.id];
+    if (pin === undefined) continue;
+    body.x = pin.x;
+    body.y = pin.y;
+    body.vx = 0;
+    body.vy = 0;
+    body.fixed = true;
+  }
+}
+
+/**
+ * The neighbour of `from` that lies most in the direction (dx, dy), as an arrow key walks the
+ * graph; none when no neighbour lies that way. A neighbour square to the direction is not taken.
+ */
+export function toward(
+  layout: Layout,
+  near: ReadonlyMap<string, ReadonlySet<string>>,
+  from: string,
+  dx: number,
+  dy: number,
+): string | undefined {
+  const start = layout.byId.get(from);
+  if (start === undefined) return undefined;
+  let best: string | undefined;
+  let bestScore = 0;
+  for (const id of near.get(from) ?? []) {
+    const body = layout.byId.get(id);
+    if (body === undefined) continue;
+    const ox = body.x - start.x;
+    const oy = body.y - start.y;
+    const length = Math.hypot(ox, oy);
+    if (length === 0) continue;
+    const along = (ox * dx + oy * dy) / length;
+    // Straight ahead counts most, and a note far off counts a little less than a near one.
+    const score = along - length * 0.002;
+    if (along > 0.3 && (best === undefined || score > bestScore)) {
+      best = id;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
 /** The box around every note, for fitting the graph to the canvas. */
 export function boundsOf(layout: Layout): { x: number; y: number; w: number; h: number } {
   let minX = 0;
