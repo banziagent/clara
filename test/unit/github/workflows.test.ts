@@ -519,6 +519,7 @@ describe("pages.yml, Clara's website", () => {
     expect(readFileSync(join(root, '.gitignore'), 'utf8').split('\n')).toContain('_site/');
     expect(readdirSync(join(root, 'website')).sort()).toEqual(['assets', 'index.html']);
     expect(readdirSync(join(root, 'website', 'assets')).sort()).toEqual([
+      'docs.css',
       'icon.svg',
       'site.css',
       'social.png',
