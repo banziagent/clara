@@ -7,17 +7,43 @@
 // runs nothing, so a session in any other project costs no time and no download. Where there
 // is one it runs `<command...> resume --quiet --as agent:claude` in the folder the session
 // started in and prints what that prints: the ticket the agent was working on and its last
-// handoff note, or nothing. It always exits 0 and never blocks the session; anything that goes
+// handoff note, or nothing. It also writes `export CLARA_ACTOR=agent:claude` to the file
+// Claude Code names in CLAUDE_ENV_FILE, which each Bash command of the session runs first, so a
+// `clara` command the agent runs is recorded as the agent's, not the person's. A chat started
+// by `clara start` names its actor already and is left as it is. It always exits 0 and never blocks the session; anything that goes
 // wrong is one line on standard error, which Claude Code shows only in its debug log.
 //
 // Plain JavaScript with nothing to install, because it runs before Clara itself does.
 // @ts-check
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 
 /** What `clara` is asked for, after the command this script was given. */
 export const RESUME = ['resume', '--quiet', '--as', 'agent:claude'];
+
+/** Who the session's `clara` commands act as, unless something named an actor already. */
+export const ACTOR_LINE = 'export CLARA_ACTOR=agent:claude';
+
+/**
+ * Writes the actor line to the session's environment file, once, unless the session has an
+ * actor or Claude Code named no file. Says whether it wrote it.
+ * @param {Record<string, string | undefined>} env
+ */
+export function rememberActor(env) {
+  const file = env.CLAUDE_ENV_FILE;
+  if (!file || env.CLARA_ACTOR) return false;
+  let text = '';
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch {
+    // Not there yet: Claude Code makes it, or this does.
+  }
+  if (text.split(/\r?\n/).includes(ACTOR_LINE)) return false;
+  const gap = text === '' || text.endsWith('\n') ? '' : '\n';
+  appendFileSync(file, `${gap}${ACTOR_LINE}\n`);
+  return true;
+}
 
 /** How long Clara gets, a little less than the 20 seconds Claude Code waits for this hook. */
 export const LIMIT_MS = 17_000;
@@ -182,6 +208,11 @@ function readInput() {
 async function main() {
   const cwd = sessionFolder(await readInput());
   if (!hasBoard(cwd)) return;
+  try {
+    rememberActor(process.env);
+  } catch (error) {
+    process.stderr.write(`clara: no actor for the session: ${error?.message ?? error}\n`);
+  }
   const result = await run(process.argv.slice(2), cwd);
   if ('out' in result) process.stdout.write(result.out);
   else process.stderr.write(`clara: no session note: ${result.why.split('\n')[0]}\n`);

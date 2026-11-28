@@ -10,6 +10,9 @@ export interface SessionStartHook {
   RESUME: readonly string[];
   /** How long it lets Clara run. */
   LIMIT_MS: number;
+  /** The line that makes the session's `clara` commands the agent's. */
+  ACTOR_LINE: string;
+  rememberActor(env: Record<string, string | undefined>): boolean;
   hasBoard(cwd: string): boolean;
   sessionFolder(input: string): string;
   run(

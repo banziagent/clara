@@ -24,7 +24,8 @@ is written by release-please from the commit history.
   and a chat can run it; the Brain page has a "Set up the brain" button.
 - `clara_schedule` lets a planning chat move tickets, apply the plan the person agreed to, and
   make, start and close sprints, each logged as the agent (D-173). An agent applies a plan only
-  with the person's words, which the log shows.
+  with the person's words, which the log shows. In Claude Code, the plugin also makes the
+  session's `clara` commands the agent's, not the person's.
 - Start in terminal opens a terminal on Linux and a console on Windows (D-172).
 - The Plan page says what to tell Claude Code to plan, with a button that copies it.
 - `clara refine [ids]` asks an agent to rewrite tickets people wrote, with acceptance criteria,

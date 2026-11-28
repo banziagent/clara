@@ -237,6 +237,42 @@ describe('the hook as Claude Code runs it', () => {
     expect(existsSync(npx.mark)).toBe(true);
   });
 
+  it('makes the session’s clara commands the agent’s, once, where there is a board', () => {
+    const npx = fakeNpx();
+    const project = tempDir('clara-project-');
+    tree(project, { '.git/': '', '.clara/config.json': '{}' });
+    const envFile = join(tempDir('clara-env-'), 'env.sh');
+    writeFileSync(envFile, 'export OTHER=1');
+    const [, , ...command] = hookCommand();
+    const env = { ...npx.env, CLAUDE_ENV_FILE: envFile, CLARA_ACTOR: undefined };
+    expect(runHook(command, project, env).status).toBe(0);
+    expect(runHook(command, project, env).status).toBe(0);
+    expect(readFileSync(envFile, 'utf8')).toBe(`export OTHER=1\n${hook.ACTOR_LINE}\n`);
+    expect(hook.ACTOR_LINE).toBe('export CLARA_ACTOR=agent:claude');
+    // A shell that runs the file acts as the agent.
+    if (process.platform !== 'win32') {
+      const shell = spawnSync('sh', ['-c', `. "${envFile}"; printf %s "$CLARA_ACTOR"`], {
+        encoding: 'utf8',
+      });
+      expect(shell.stdout).toBe('agent:claude');
+    }
+  });
+
+  it('leaves the session as it is without a board, a file or with an actor named', () => {
+    const npx = fakeNpx();
+    const bare = tempDir('clara-project-');
+    mkdirSync(join(bare, '.git'));
+    const envFile = join(tempDir('clara-env-'), 'env.sh');
+    const [, , ...command] = hookCommand();
+    runHook(command, bare, { ...npx.env, CLAUDE_ENV_FILE: envFile, CLARA_ACTOR: undefined });
+    expect(existsSync(envFile)).toBe(false);
+    expect(hook.rememberActor({ CLAUDE_ENV_FILE: envFile, CLARA_ACTOR: 'agent:codex' })).toBe(
+      false,
+    );
+    expect(hook.rememberActor({})).toBe(false);
+    expect(existsSync(envFile)).toBe(false);
+  });
+
   it('prints where the agent left off, from a real board', async () => {
     const s = cliSession();
     await s.ok(['init', '--yes', '--key', 'GEN', '--name', 'Genesis']);
