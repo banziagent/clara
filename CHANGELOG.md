@@ -41,10 +41,20 @@ is written by release-please from the commit history.
   sprint, and the activity shows it.
 - A going run has a Stop button on its page, and the review room lists GitHub's checks by name
   and links to the ticket's chat and run.
+- The palette finds epics, sprints, the brain's notes and each section of Settings.
+- The tab's title counts the tickets waiting on the person: "(2) clara · Clara".
+- Grey bars stand where a part of a page is still loading, instead of a blank.
+- A Clara link at the foot of the sidebar opens the website.
+- A chart with one day on it says the trend takes a few days, and a forecast from fewer than
+  three tickets done says it is a rough guess.
 
 ### Changed
 
 - `clara_knowledge_propose` is `clara_brain` with action `propose`, so the tools stay twenty.
+- The board's six columns share the width, so all of them show at 1440 pixels; Lanes offers
+  only what the cards differ in.
+- The project brief reads at a reading width, the Settings key shows as text rather than a
+  locked field, and empty pages place their message alike.
 
 ## 0.4.0 (2026-11-26)
 
