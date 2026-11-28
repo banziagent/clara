@@ -173,3 +173,46 @@ export function mostLinked(
     .sort((a, b) => b.count - a.count)
     .slice(0, most);
 }
+
+/** The first things to do on a new board, in the order Home lists them. */
+export type FirstStep = 'brief' | 'plan' | 'ticket' | 'chat' | 'review';
+
+export interface FirstSteps {
+  steps: { key: FirstStep; done: boolean }[];
+  /** False once the board is past its first steps: a ticket is done, or all are ticked. */
+  show: boolean;
+}
+
+/**
+ * Which first steps the board shows done (D-175): the brief is written; a plan was asked
+ * for, or an epic made; a ticket made; an agent started on one; and a ticket reviewed to
+ * done. Each is read from the board, so a step done another way, in a terminal or a chat,
+ * ticks as well.
+ */
+export function firstSteps(facts: {
+  brief: boolean;
+  plans: number;
+  cards: readonly Card[];
+  chats: number;
+  runs: number;
+}): FirstSteps {
+  const { cards } = facts;
+  const work = cards.filter((card) => card.type !== 'epic');
+  const reviewed = work.some((card) => card.status === 'done');
+  const started =
+    facts.chats > 0 ||
+    facts.runs > 0 ||
+    work.some((card) => card.status !== 'backlog' && card.status !== 'todo');
+  const done: Record<FirstStep, boolean> = {
+    brief: facts.brief,
+    plan: facts.plans > 0 || cards.some((card) => card.type === 'epic'),
+    ticket: work.length > 0,
+    chat: started,
+    review: reviewed,
+  };
+  const steps = (['brief', 'plan', 'ticket', 'chat', 'review'] as const).map((key) => ({
+    key,
+    done: done[key],
+  }));
+  return { steps, show: !reviewed && !steps.every((step) => step.done) };
+}

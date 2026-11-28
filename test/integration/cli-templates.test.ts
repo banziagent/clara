@@ -43,6 +43,7 @@ describe('clara init --template', { timeout: 60_000 }, () => {
     const out = await s.ok(['init', '--template', 'hackathon', '--yes', '--key', 'HACK']);
     expect(out).toMatch(/Tickets\s+8, HACK-1 to HACK-8/);
     expect(out).toContain('clara list epic:HACK-1');
+    expect(out).toMatch(/Next\n {2}clara serve --open/);
     const list = await s.ok(['list', 'epic:HACK-1', '--json']);
     expect((JSON.parse(list) as { tickets: unknown[] }).tickets).toHaveLength(7);
   });

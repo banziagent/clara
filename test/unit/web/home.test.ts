@@ -4,6 +4,7 @@ import {
   briefLine,
   daysText,
   epicsOf,
+  firstSteps,
   flowOf,
   mostLinked,
   upNext,
@@ -164,5 +165,46 @@ describe('mostLinked', () => {
       ['b.md', 2],
     ]);
     expect(mostLinked(notes, 1)).toHaveLength(1);
+  });
+});
+
+describe('firstSteps', () => {
+  const none = { brief: false, plans: 0, cards: [], chats: 0, runs: 0 };
+  const ticked = (facts: Parameters<typeof firstSteps>[0]) =>
+    firstSteps(facts)
+      .steps.filter((step) => step.done)
+      .map((step) => step.key);
+
+  it('shows every step to do on an empty board', () => {
+    expect(firstSteps(none)).toEqual({
+      steps: ['brief', 'plan', 'ticket', 'chat', 'review'].map((key) => ({ key, done: false })),
+      show: true,
+    });
+  });
+
+  it('ticks each step from the board, however it was done', () => {
+    expect(ticked({ ...none, brief: true })).toEqual(['brief']);
+    expect(ticked({ ...none, plans: 1 })).toEqual(['plan']);
+    expect(ticked({ ...none, cards: [card('CLA-1', { type: 'epic' })] })).toEqual(['plan']);
+    expect(ticked({ ...none, cards: [card('CLA-1', { status: 'todo' })] })).toEqual(['ticket']);
+    expect(ticked({ ...none, chats: 1 })).toEqual(['chat']);
+    expect(ticked({ ...none, runs: 1 })).toEqual(['chat']);
+    expect(ticked({ ...none, cards: [card('CLA-1', { status: 'in_review' })] })).toEqual([
+      'ticket',
+      'chat',
+    ]);
+  });
+
+  it('goes once a ticket is done, or every step is', () => {
+    expect(firstSteps({ ...none, cards: [card('CLA-1', { status: 'done' })] }).show).toBe(false);
+    const all = {
+      brief: true,
+      plans: 1,
+      cards: [card('CLA-1', { status: 'in_review' })],
+      chats: 1,
+      runs: 0,
+    };
+    expect(firstSteps(all).show).toBe(true);
+    expect(ticked(all)).toEqual(['brief', 'plan', 'ticket', 'chat']);
   });
 });

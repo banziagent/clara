@@ -8,6 +8,8 @@ is written by release-please from the commit history.
 
 ### Added
 
+- A new board's Home lists the first steps, each with its button, ticked from the board as
+  they are done (D-175). `clara init` names `clara serve --open` first.
 - The brain remembers by itself (D-171). Handing a ticket in writes a conversation note in
   `conversations/`: the summary, files, checks, the questions and their answers, and the review
   notes, linked to the ticket, its epic and the people, with a round for each hand-in. Starting

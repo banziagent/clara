@@ -10,8 +10,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Event, PlanSummary } from '../../client/types.js';
 import { FlowBar } from '../../components/flow.js';
+import { Button } from '../../components/ui.js';
+import { CheckIcon, CloseIcon } from '../../icons.js';
 import { plural } from '../../lib/format.js';
-import { useClara } from '../../state/context.js';
+import { canChange, useClara } from '../../state/context.js';
 import { formatRoute } from '../../state/router.js';
 import { isRefusal } from '../../state/store.js';
 import { Line } from '../activity/line.js';
@@ -22,6 +24,8 @@ import {
   briefLine,
   daysText,
   epicsOf,
+  type FirstStep,
+  firstSteps,
   flowOf,
   type LinkedNote,
   mostLinked,
@@ -34,6 +38,155 @@ const EPICS = 6;
 const NEXT = 5;
 const EVENTS = 6;
 const NOTES = 5;
+
+/** The browser's storage, or none where it is blocked. */
+function browserStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+const HIDDEN_STEPS = 'clara.firstSteps.hidden.';
+
+function stepsHidden(key: string): boolean {
+  try {
+    return browserStorage()?.getItem(HIDDEN_STEPS + key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function hideSteps(key: string): void {
+  try {
+    browserStorage()?.setItem(HIDDEN_STEPS + key, '1');
+  } catch {
+    // Blocked storage: hidden for this visit only.
+  }
+}
+
+const STEP_WORDS: Record<FirstStep, { title: string; detail: string }> = {
+  brief: {
+    title: 'Write the brief',
+    detail: 'What the project is for, in a few lines. Every agent reads it first.',
+  },
+  plan: {
+    title: 'Plan with Claude',
+    detail: 'Ask for epics and tickets from the brief, then say yes to the plan.',
+  },
+  ticket: { title: 'Add a ticket', detail: 'Or write the first one yourself.' },
+  chat: {
+    title: 'Start a chat on a ticket',
+    detail: 'Open a ticket and press Start: Claude gets the ticket and the brain.',
+  },
+  review: {
+    title: 'Review what comes back',
+    detail: 'Read the change, then approve it to done or send it back.',
+  },
+};
+
+/** The first things to do on a new board, each ticked from the board itself (D-175). */
+function FirstStepsList() {
+  const clara = useClara();
+  const { store, ui } = clara;
+  const board = store.board.value;
+  const version = board?.version ?? '';
+  const key = board?.config.key ?? '';
+  const [hidden, setHidden] = useState(() => stepsHidden(key));
+  const idea = useReading<{ text: string; exists: boolean }>(
+    clara,
+    'idea',
+    'idea.get',
+    {},
+    version,
+  );
+  const plans = useReading<{ plans: PlanSummary[] }>(clara, 'plans', 'plan.list', {}, version);
+  if (board === undefined || hidden || idea === undefined || plans === undefined) return null;
+  const runs = store.runs.value;
+  const { steps, show } = firstSteps({
+    brief: !isRefusal(idea) && briefLine(idea.text) !== undefined,
+    plans: isRefusal(plans) ? 0 : plans.plans.length,
+    cards: board.tickets,
+    chats: store.chats.value?.chats.length ?? 0,
+    runs: runs === undefined || isRefusal(runs) ? 0 : runs.runs.length,
+  });
+  if (!show) return null;
+  const next = steps.find((step) => !step.done)?.key;
+  const changes = canChange(clara);
+  const action = (step: FirstStep) => {
+    const primary = step === next ? 'button-primary' : 'button-secondary';
+    const link = (view: 'idea' | 'plan' | 'board' | 'review', words: string) => (
+      <a class={`button button-sm ${primary}`} href={formatRoute({ view, params: {} })}>
+        {words}
+      </a>
+    );
+    switch (step) {
+      case 'brief':
+        return link('idea', 'Write it');
+      case 'plan':
+        return link('plan', 'Open Plan');
+      case 'ticket':
+        return changes ? (
+          <Button
+            size="sm"
+            kind={step === next ? 'primary' : 'secondary'}
+            onClick={() => {
+              ui.creating.value = {};
+            }}
+          >
+            New ticket
+          </Button>
+        ) : null;
+      case 'chat':
+        return link('board', 'Open the board');
+      case 'review':
+        return link('review', 'Open Review');
+    }
+  };
+  const count = steps.filter((step) => step.done).length;
+  return (
+    <section class="ph-steps" aria-labelledby="ph-steps">
+      <header class="ph-steps-head">
+        <h2 class="ph-heading" id="ph-steps">
+          First steps
+        </h2>
+        <span class="ph-quiet">
+          {count} of {steps.length} done
+        </span>
+        <Button
+          size="sm"
+          kind="quiet"
+          class="ph-steps-hide"
+          icon={<CloseIcon />}
+          aria-label="Hide the first steps"
+          title="Hide the first steps"
+          onClick={() => {
+            hideSteps(key);
+            setHidden(true);
+          }}
+        />
+      </header>
+      <ol class="ph-steps-list">
+        {steps.map((step) => (
+          <li key={step.key} class={step.done ? 'ph-step ph-step-done' : 'ph-step'}>
+            <span class="ph-step-mark" aria-hidden="true">
+              {step.done ? <CheckIcon /> : null}
+            </span>
+            <div class="ph-step-words">
+              <span class="ph-step-title">
+                {STEP_WORDS[step.key].title}
+                {step.done ? <span class="visually-hidden"> (done)</span> : null}
+              </span>
+              {step.done ? null : <span class="ph-quiet">{STEP_WORDS[step.key].detail}</span>}
+            </div>
+            {step.done ? null : action(step.key)}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
 
 function Head() {
   const clara = useClara();
@@ -433,6 +586,7 @@ export function ProjectHome() {
     <div class="ph">
       <PlanNotice />
       <Head />
+      <FirstStepsList />
       <div class="ph-columns">
         <div class="ph-main">
           <div class="ph-pair">

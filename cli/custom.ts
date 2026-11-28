@@ -395,6 +395,7 @@ const init: Custom = async (context, input) => {
     ),
     '',
     p.bold('Next'),
+    `  clara serve --open  ${p.dim('(the board in your browser, with what to do first)')}`,
     tickets.length > 0
       ? `  clara list epic:${tickets[0]}`
       : templates.includes('feature')
