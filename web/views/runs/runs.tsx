@@ -264,7 +264,7 @@ function RunDetail({ id, listed }: { id: string; listed: Run | undefined }) {
       <header class="run-head">
         <h2 class="run-detail-title" id="run-detail-title">
           <RunIcon tone={runTone(run, card)} size={18} />
-          <span>{runWord(run)}</span>{' '}
+          <span class="run-detail-word">{runWord(run)}</span>{' '}
           <a class="run-detail-ticket" href={`#/ticket/${encodeURIComponent(run.ticket)}`}>
             {run.ticket}
             {card === undefined ? null : <span class="run-title"> {card.title}</span>}

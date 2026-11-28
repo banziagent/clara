@@ -5888,11 +5888,24 @@ a.plan-ref,
   height: 1lh;
 }
 
+/* The ticket takes the rest of the width, so a phone wraps its title at the words. */
 .run-detail-ticket,
 .room-ticket {
+  flex: 1;
   min-width: 0;
   text-decoration: none;
   overflow-wrap: anywhere;
+}
+
+/* What became of the run stays on one line beside it. */
+.run-detail-word {
+  flex: none;
+}
+
+/* In the list a title is one line, cut short; here it is the heading, and wraps. */
+.run-detail-ticket .run-title {
+  overflow: visible;
+  white-space: normal;
 }
 
 .run-detail-ticket:hover,
