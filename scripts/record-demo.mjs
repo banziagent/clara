@@ -1,5 +1,6 @@
 // Records the tour for the README and the landing page (SPEC E3, "Recording"), saved as
-// docs/media/demo.mp4 and docs/media/demo.gif. It has two acts:
+// docs/media/demo.mp4 with the times of its moments in docs/media/demo-shots.json, then cuts
+// the trailer from it (scripts/film.mjs: film.mp4 and the README's demo.gif). It has two acts:
 //
 //   1. `clara demo` in Chromium, while its scripted agents work the board. The stretches where
 //      they work and nothing is clicked play fast, as a time-lapse.
@@ -29,6 +30,7 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { makeFilm } from './film.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const media = join(root, 'docs', 'media');
@@ -36,16 +38,6 @@ const CLI = join(root, 'dist', 'cli.js');
 
 /** The window the board is recorded in: the size the README's screenshots are read at. */
 const SIZE = { width: 1440, height: 900 };
-/** The GIF is narrower than the video, so it stays small enough for a README. */
-const GIF_WIDTH = 800;
-/**
- * GitHub and npmjs.com show a README's images through an image proxy that refuses anything
- * over 5 MB, and the image is then broken on both. This keeps clear of it.
- */
-const GIF_LIMIT = 4 * 1024 * 1024;
-/** The frame rates the GIF is tried at, best first, until it fits under GIF_LIMIT. */
-const GIF_RATES = [8, 6, 5, 4];
-
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= join(root, '.playwright-browsers');
 
 function stop(message) {
@@ -182,11 +174,13 @@ const LAPSE = 5;
 /**
  * Keeps the parts of the recording worth showing. `keep()` starts a span played as it happened,
  * `lapse()` one played LAPSE times as fast, and `cut()` ends the span: what is between spans is
- * left out. The spans are in milliseconds from when the page opened.
+ * left out. The spans are in milliseconds from when the page opened. `mark(name)` notes where in
+ * the finished tour, in seconds, a moment falls, for the trailer (scripts/film.mjs) to cut from.
  */
 function editor(opened) {
   const at = () => Date.now() - opened;
   const spans = [];
+  const marks = {};
   let open;
   const end = () => {
     if (open !== undefined) spans.push([open.from, at(), open.speed]);
@@ -194,6 +188,12 @@ function editor(opened) {
   };
   return {
     spans,
+    marks,
+    mark: (name) => {
+      const done = spans.reduce((sum, [from, to, speed]) => sum + (to - from) / speed, 0);
+      const now = open === undefined ? 0 : (at() - open.from) / open.speed;
+      marks[name] = Number(((done + now) / 1000).toFixed(2));
+    },
     keep: () => {
       end();
       open = { from: at(), speed: 1 };
@@ -236,6 +236,7 @@ async function demoAct(page, link, edit) {
   // The board while the agents take their first tickets.
   const working = card('in_progress');
   await working.waitFor({ timeout: 60_000 });
+  edit.mark('board');
   await pause(2_500);
 
   // One of those tickets, while its agent works on it.
@@ -245,6 +246,7 @@ async function demoAct(page, link, edit) {
   await page
     .locator('.panel-section[aria-labelledby$="-activity"]')
     .evaluate((element) => element.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  edit.mark('ticket');
   await pause(2_500);
   await page.keyboard.press('Escape');
   await pause(400);
@@ -253,6 +255,7 @@ async function demoAct(page, link, edit) {
 
   // The agents work on, fast, until the first work reaches review.
   edit.lapse();
+  edit.mark('lapse');
   await card('in_review').waitFor({ timeout: 120_000 });
   edit.keep();
   await pause(1_500);
@@ -262,6 +265,7 @@ async function demoAct(page, link, edit) {
   await page.locator('.queue-link').first().waitFor({ timeout: 10_000 });
   await pause(500);
   await page.locator('.queue-link').first().click();
+  edit.mark('review');
   // The lead approves once they have read it; a moment after, back to the board.
   await page.getByText(/is not waiting for review/).waitFor({ timeout: 30_000 });
   await pause(700);
@@ -270,6 +274,7 @@ async function demoAct(page, link, edit) {
   await page.locator('.nav a[href="#/board"]').click();
   await card('todo').waitFor({ timeout: 10_000 });
   await toTheRight();
+  edit.mark('landed');
   await pause(2_500);
   edit.lapse();
   await pause(10_000);
@@ -278,12 +283,14 @@ async function demoAct(page, link, edit) {
   // The project's Home, and its sprint with the burndown.
   await go(page, 'home');
   await page.locator('#ph-week').waitFor({ timeout: 10_000 });
+  edit.mark('home');
   await pause(2_000);
   await page.mouse.move(900, 500);
   await page.mouse.wheel(0, 700);
   await pause(1_800);
   await go(page, 'sprint');
   await page.getByRole('img', { name: /Burndown/ }).waitFor({ timeout: 10_000 });
+  edit.mark('sprint');
   await pause(2_200);
   edit.cut();
 }
@@ -314,6 +321,7 @@ async function ownAct(page, link, edit) {
   await go(page, 'brain');
   const canvas = page.locator('.brain canvas').first();
   await canvas.waitFor({ timeout: 15_000 });
+  edit.mark('brain');
   await pause(3_500);
   await page.getByRole('button', { name: 'Zoom in' }).click();
   await pause(800);
@@ -338,6 +346,7 @@ async function ownAct(page, link, edit) {
   // A note open, with its fields, its text and the graph around it.
   await go(page, `brain?note=${encodeURIComponent('tickets/CLA-24.md')}`);
   await page.getByRole('complementary', { name: /^Note: / }).waitFor({ timeout: 10_000 });
+  edit.mark('note');
   await pause(2_500);
   const depth = page.locator('.brain-local-depth input');
   if ((await depth.count()) > 0) {
@@ -352,6 +361,7 @@ async function ownAct(page, link, edit) {
   // Insights, with the forecast from the board's own throughput.
   await go(page, 'insights');
   await page.locator('svg.chart-plot').first().waitFor({ timeout: 10_000 });
+  edit.mark('insights');
   await pause(2_200);
   await page.mouse.move(900, 500);
   await page.mouse.wheel(0, 700);
@@ -365,12 +375,14 @@ async function ownAct(page, link, edit) {
   await page.locator('.replay').waitFor({ timeout: 10_000 });
   await pause(600);
   await page.getByRole('button', { name: 'Play' }).click();
+  edit.mark('activity');
   await pause(4_500);
 
   // The command palette: any view, action or ticket, from the keyboard.
   await go(page, 'board');
   await pause(1_200);
   await page.keyboard.press('ControlOrMeta+k');
+  edit.mark('palette');
   await pause(500);
   await page.keyboard.type('brain', { delay: 110 });
   await pause(1_200);
@@ -380,10 +392,10 @@ async function ownAct(page, link, edit) {
 }
 
 /**
- * The raw recording as the MP4 and the GIF: each span kept trimmed out, sped up if it is a
+ * The raw recording as the tour's MP4: each span kept trimmed out, sped up if it is a
  * time-lapse, and the spans joined.
  */
-function convert(raw, spans, folder) {
+function convert(raw, spans) {
   // Playwright records only the frames that change, so the film is made steady first, then
   // cut into its spans, then joined.
   const parts = spans.map(
@@ -418,33 +430,7 @@ function convert(raw, spans, folder) {
     mp4,
   ]);
 
-  const gif = join(media, 'demo.gif');
-  const palette = join(folder, 'palette.png');
-  for (const rate of GIF_RATES) {
-    const scale = `fps=${rate},scale=${GIF_WIDTH}:-2:flags=lanczos`;
-    // One palette for the whole film, from what changes, so the board's few colours stay
-    // exact and the moving parts do not shimmer. No dither: a board is flat colour, and
-    // dithering only adds bytes.
-    ffmpeg(['-i', mp4, '-vf', `${scale},palettegen=max_colors=64:stats_mode=diff`, palette]);
-    ffmpeg([
-      '-i',
-      mp4,
-      '-i',
-      palette,
-      '-lavfi',
-      `${scale}[x];[x][1:v]paletteuse=dither=none:diff_mode=rectangle`,
-      '-loop',
-      '0',
-      gif,
-    ]);
-    if (statSync(gif).size <= GIF_LIMIT) break;
-    if (rate === GIF_RATES.at(-1)) {
-      throw new Error(
-        `The GIF is ${mb(statSync(gif).size)}, over ${mb(GIF_LIMIT)} even at ${rate} frames a second.`,
-      );
-    }
-  }
-  return { mp4, gif };
+  return mp4;
 }
 
 const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -474,12 +460,14 @@ try {
   await context.close();
   const raw = join(folder, 'video', readdirSync(join(folder, 'video'))[0] ?? '');
   mkdirSync(media, { recursive: true });
-  const { mp4, gif } = convert(raw, edit.spans, folder);
+  const mp4 = convert(raw, edit.spans);
   const seconds = (
     edit.spans.reduce((sum, [from, to, speed]) => sum + (to - from) / speed, 0) / 1000
   ).toFixed(0);
   console.log(`${relative(root, mp4)}: ${mb(statSync(mp4).size)}, ${seconds} s`);
-  console.log(`${relative(root, gif)}: ${mb(statSync(gif).size)}, ${GIF_WIDTH} px wide`);
+  // Where each moment falls in the tour, for the trailer, which is cut from it next.
+  writeFileSync(join(media, 'demo-shots.json'), `${JSON.stringify(edit.marks, null, 2)}\n`);
+  await makeFilm();
 } finally {
   await browser?.close();
   await Promise.all([demo.stop(), own.stop()]);

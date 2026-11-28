@@ -87,7 +87,8 @@
     "package": "node scripts/pack-smoke.mjs",
     "e2e": "node scripts/e2e.mjs",
     "screenshots": "node scripts/e2e.mjs --screenshots",
-    "demo:record": "node scripts/record-demo.mjs"
+    "demo:record": "node scripts/record-demo.mjs",
+    "demo:film": "node scripts/film.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
