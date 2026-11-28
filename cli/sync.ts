@@ -126,6 +126,26 @@ export interface BoardSynced {
 }
 
 /**
+ * The one push Clara makes from here, and only when a person asks for it: Sync on the Brain
+ * page, or `clara sync --push`. A refused push throws, saying what git said and what to do.
+ */
+function pushTo(
+  root: string,
+  to: string,
+  again: string,
+  committed: string | null,
+  env: Record<string, string> = {},
+): void {
+  const ran = git(root, ['push', '--quiet'], NETWORK_MS, env);
+  if (!ran.ok) {
+    throw fail('GIT_ERROR', `Pushing to ${to} failed: ${gitSaid(ran)}`, again, {
+      stage: 'push',
+      committed,
+    });
+  }
+}
+
+/**
  * The board's Sync button (D-165): pulls fast-forward as `clara sync` does, commits the board's
  * waiting files, and pushes when the branch tracks a remote one. It pushes only when every
  * commit the remote lacks touches the board alone: a person's own commits are theirs to push.
@@ -181,15 +201,12 @@ export function boardSyncer(root: string, board = '.clara') {
       );
       return { ...done, note: said.join(' ') };
     }
-    const ran = git(root, ['push', '--quiet'], NETWORK_MS);
-    if (!ran.ok) {
-      throw fail(
-        'GIT_ERROR',
-        `Pushing to ${from} failed: ${gitSaid(ran)}`,
-        'When someone pushed first, Sync again: it pulls their work before it pushes.',
-        { stage: 'push', committed: committed ?? null },
-      );
-    }
+    pushTo(
+      root,
+      from,
+      'When someone pushed first, Sync again: it pulls their work before it pushes.',
+      committed ?? null,
+    );
     said.push(`Pushed to ${from}.`);
     return { ...done, pushed: from, note: said.join(' ') };
   };
@@ -364,15 +381,13 @@ export async function runSync(
         'Push it once yourself with `git push -u origin <branch>`, then `clara sync --push` pushes there.',
       );
     }
-    const ran = git(root, ['push', '--quiet'], NETWORK_MS, remote);
-    if (!ran.ok) {
-      throw fail(
-        'GIT_ERROR',
-        `Pushing to ${to} failed: ${gitSaid(ran)}`,
-        'When someone pushed first, run `clara sync --push` again: it pulls their work before it pushes.',
-        { stage: 'push', committed },
-      );
-    }
+    pushTo(
+      root,
+      to,
+      'When someone pushed first, run `clara sync --push` again: it pulls their work before it pushes.',
+      committed,
+      remote,
+    );
     pushed = to;
   }
   return { synced, pulled, committed, pushed, own, notes };

@@ -373,6 +373,8 @@ describe('what the source can reach (D15)', () => {
     // which runs no agent, takes it from the bundle and pushes.
     const handoff = join('cli', 'github', 'handoff.ts');
     const land = join('cli', 'github', 'land.ts');
+    // A private board (brain.private) asks git what it tracks and what it ignores, and no more.
+    const keptHere = join('cli', 'private.ts');
     expect(runners.sort()).toEqual(
       [
         join('library', 'git', 'branch.ts'),
@@ -380,6 +382,7 @@ describe('what the source can reach (D15)', () => {
         ...syncing,
         handoff,
         land,
+        keptHere,
       ].sort(),
     );
     // Linking and merge means done (D12): reading the history, committing the board, and the
@@ -410,6 +413,9 @@ describe('what the source can reach (D15)', () => {
         expect(SYNC_LOCAL, `${path}: ${command}`).toContain(command);
       }
     }
+    // The private board reads two local answers, named in place, and reaches no remote.
+    expect(syncCalled(text(keptHere)).sort()).toEqual(['check-ignore', 'ls-files']);
+    expect(text(keptHere).match(/\brunGit\(/g)?.length).toBe(2);
     // The handoff names commits and bundles them into a file, and reaches no remote.
     expect(new Set(syncCalled(text(handoff)))).toEqual(new Set(['update-ref', 'bundle']));
     expect(text(handoff).match(/\brunGit\(/g)?.length).toBe(syncCalled(text(handoff)).length);
