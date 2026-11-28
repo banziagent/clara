@@ -300,7 +300,11 @@ const readingMinutes = (text) => Math.max(1, Math.round(text.split(/\s+/).length
 /**
  * The page every doc is shown in: the landing page's header, the sidebar, the doc with where it
  * sits and how long it takes to read, the previous and next docs, and its sections beside it.
- * On a narrow screen the sidebar and the sections fold into the top of the page.
+ * On a narrow screen the sidebar and the sections fold into the top of the page. The docs' home
+ * has no reading time and no file to edit, so `minutes` and `edit` may be left out.
+ *
+ * @param {{ key: string, title: string, body: string, up: string, home: string,
+ *   groups: any[], headings: any[], minutes?: number, edit?: string }} page
  */
 function docPage({ key, title, body, up, home, groups, headings, minutes, edit }) {
   const flat = groups.flatMap((each) => each.pages);

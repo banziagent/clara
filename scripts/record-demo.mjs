@@ -209,7 +209,8 @@ function editor(opened) {
 /** Goes to a view of the web app by its route, as the sidebar's links do. */
 const go = (page, route) =>
   page.evaluate((hash) => {
-    location.hash = hash;
+    // Runs in the page, where location is the window's; the scripts are checked without the DOM.
+    /** @type {any} */ (globalThis).location.hash = hash;
   }, `#/${route}`);
 
 /**
