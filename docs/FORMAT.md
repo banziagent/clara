@@ -450,7 +450,7 @@ A name in `on` is one of these:
   `reviewed`, `approved`, `changes_requested`, `rejected`, `linked`, `unlinked`, `ranked`,
   `archived`, `restored`, `sprint_created`, `sprint_updated`, `sprint_started`,
   `sprint_closed`, `release_created`, `release_shipped`, `config_changed`, `agent_saved`,
-  `view_saved`, `view_deleted`, `doc_saved`, `knowledge_proposed`, `knowledge_accepted`,
+  `view_saved`, `view_deleted`, `doc_saved`, `doc_deleted`, `knowledge_proposed`, `knowledge_accepted`,
   `knowledge_rejected`, `plan_applied`, `imported`, `renumbered`, `repaired`, `migrated`,
   `synced`, `run_started`, `run_finished`, `attached`, `undone`, `refined`, `chat_started` or `chat_ended`;
 - a status, for a ticket that moves into it however it got there: `backlog`, `todo`,
@@ -1162,7 +1162,8 @@ The events Clara writes, with the operation that writes each one and its `data`.
 | `config_changed` | `config.set` | no | `setting`, `old_value`, `new_value`; `old_value` is `null` when the setting was not in the file, and `new_value` is `null` when it was removed |
 | `view_saved` | `view.save` | no | `view`, `query` |
 | `view_deleted` | `view.delete` | no | `view` |
-| `doc_saved` | `idea.update` | no | `path`: `idea.md` |
+| `doc_saved` | `idea.update`, `brain.rename` | no | `path`: `idea.md`, or where a renamed note went, with `from` |
+| `doc_deleted` | `brain.delete` | no | `path` |
 | `knowledge_proposed` | `knowledge.propose` | no | `kind` (`playbook` or `decision`), `name`, `title` |
 | `knowledge_accepted` | `knowledge.accept` | no | `kind`, `name`, `title` |
 | `knowledge_rejected` | `knowledge.reject` | no | `kind`, `name`, `title`; `reason` when given |

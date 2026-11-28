@@ -17,7 +17,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Tickets:** [`add`](#clara-add), [`templates`](#clara-templates), [`show`](#clara-show), [`context`](#clara-context), [`list`](#clara-list), [`edit`](#clara-edit), [`move`](#clara-move), [`assign`](#clara-assign), [`claim`](#clara-claim), [`release`](#clara-release), [`block`](#clara-block), [`answer`](#clara-answer), [`comment`](#clara-comment), [`attach`](#clara-attach), [`checkpoint`](#clara-checkpoint), [`complete`](#clara-complete), [`link`](#clara-link), [`unlink`](#clara-unlink), [`rank`](#clara-rank), [`archive`](#clara-archive), [`restore`](#clara-restore), [`undo`](#clara-undo), [`open`](#clara-open)
 - **Review:** [`verify`](#clara-verify), [`review`](#clara-review), [`approve`](#clara-approve), [`request-changes`](#clara-request-changes), [`reject`](#clara-reject)
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`workspace`](#clara-workspace), [`projects`](#clara-projects), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
-- **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`split`](#clara-split), [`estimate`](#clara-estimate), [`refine`](#clara-refine), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`scan`](#clara-scan), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject), [`brain`](#clara-brain), [`brain init`](#clara-brain-init), [`brain lint`](#clara-brain-lint), [`brain index`](#clara-brain-index), [`brain search`](#clara-brain-search), [`brain read`](#clara-brain-read), [`brain write`](#clara-brain-write), [`brain capture`](#clara-brain-capture), [`meeting`](#clara-meeting), [`routine list`](#clara-routine-list), [`routine run`](#clara-routine-run)
+- **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`split`](#clara-split), [`estimate`](#clara-estimate), [`refine`](#clara-refine), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`scan`](#clara-scan), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject), [`brain`](#clara-brain), [`brain init`](#clara-brain-init), [`brain lint`](#clara-brain-lint), [`brain index`](#clara-brain-index), [`brain search`](#clara-brain-search), [`brain read`](#clara-brain-read), [`brain write`](#clara-brain-write), [`brain rename`](#clara-brain-rename), [`brain delete`](#clara-brain-delete), [`brain capture`](#clara-brain-capture), [`meeting`](#clara-meeting), [`routine list`](#clara-routine-list), [`routine run`](#clara-routine-run)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
 - **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`ask`](#clara-ask), [`do`](#clara-do), [`start`](#clara-start), [`chat-hook`](#clara-chat-hook), [`work`](#clara-work), [`runs`](#clara-runs), [`chats`](#clara-chats), [`prs`](#clara-prs), [`top`](#clara-top), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
@@ -1555,6 +1555,47 @@ clara brain write docs/status.md --text "..." --version <the version brain read 
 ```
 
 Runs `brain.write`.
+
+### clara brain rename
+
+Rename or move a note.
+
+```
+clara brain rename <path> <to> [flags]
+```
+
+Gives a note a new name or folder, and points every [[link]] to it at the new place, in one change. A link written in a note the caller may not write, such as a ticket, is left and listed. An agent passes the version `brain.read` gave.
+
+| Flag | What it does |
+| --- | --- |
+| `--version <text>` | The version `brain.read` gave; an agent always passes it. |
+
+```sh
+clara brain rename people/ada.md people/ada-lovelace.md
+clara brain rename "phases/Phase 1" "phases/Sign-in"
+```
+
+Runs `brain.rename`.
+
+### clara brain delete
+
+Delete a note.
+
+```
+clara brain delete <path> [flags]
+```
+
+Deletes a note of the second brain. The notes that link to it are listed, as their links now lead nowhere; git keeps the note, and Undo puts it back. An agent passes the version `brain.read` gave.
+
+| Flag | What it does |
+| --- | --- |
+| `--version <text>` | The version `brain.read` gave; an agent always passes it. |
+
+```sh
+clara brain delete notes/old-idea.md
+```
+
+Runs `brain.delete`.
 
 ### clara brain capture
 

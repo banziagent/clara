@@ -202,6 +202,11 @@ export function eventText(event: Event): string {
     case 'view_saved':
     case 'view_deleted':
       return `${event.kind === 'view_saved' ? 'saved' : 'deleted'} view ${text('view')}`.trimEnd();
+    case 'doc_saved':
+      if (text('from') !== '') return `moved ${text('from')} to ${text('path')}`;
+      return text('path') === '' ? 'saved a note' : `saved ${text('path')}`;
+    case 'doc_deleted':
+      return `deleted ${text('path') || 'a note'}`;
     case 'knowledge_proposed':
       return `proposed a ${noteKind(text('kind'))}${quoted(text('title'))}`;
     case 'knowledge_accepted':

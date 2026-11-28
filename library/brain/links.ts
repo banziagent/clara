@@ -57,6 +57,28 @@ export function wikilinks(text: string): WikiLink[] {
   return links;
 }
 
+/**
+ * The text with every `[[wikilink]]` that `names` picks pointing at `target` instead, keeping
+ * its heading, its other words and its `!`. Code is left as it is, as it holds no links.
+ */
+export function relinked(text: string, names: (target: string) => boolean, target: string): string {
+  const plain = withoutCode(text);
+  let out = '';
+  let at = 0;
+  for (const match of plain.matchAll(WIKILINK)) {
+    const inner = match[1] as string;
+    const bar = inner.indexOf('|');
+    const head = bar === -1 ? inner : inner.slice(0, bar);
+    const hash = head.indexOf('#');
+    const old = (hash === -1 ? head : head.slice(0, hash)).trim();
+    if (old === '' || !names(old)) continue;
+    const start = (match.index as number) + match[0].indexOf('[[') + 2;
+    out += text.slice(at, start) + target + inner.slice(hash === -1 ? head.length : hash);
+    at = start + inner.length;
+  }
+  return at === 0 ? text : out + text.slice(at);
+}
+
 /** The ticket ids of the board's key a text names, such as `CLA-12`, once each, code left out. */
 export function ticketMentions(text: string, key: string): string[] {
   const pattern = new RegExp(`(?<![A-Za-z0-9_-])${key}-[1-9][0-9]{0,8}(?![A-Za-z0-9_])`, 'g');

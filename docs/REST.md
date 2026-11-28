@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. A [hosted board](HOSTED.md) adds `account`: `{ "repo", "signedIn" }`. |
-| `POST /api/ops/<name>` | Runs one of the 88 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 90 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 | `GET /api/attachments/<id>/<name>` | An attachment's bytes, such as `/api/attachments/GEN-12/shot.png`: `Content-Type` is the type read from the bytes (PNG, JPEG, GIF or WebP), with `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. A name that is not an attachment's is `400`, and a file that is missing or not one of those images is `404`. |
 
@@ -153,6 +153,8 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`brain.index`](#brainindex) | Write the index |  |
 | [`brain.pull`](#brainpull) | Bring in the team’s changes | yes |
 | [`brain.capture`](#braincapture) | Write down a meeting, a chat or the day |  |
+| [`brain.rename`](#brainrename) | Rename or move a note |  |
+| [`brain.delete`](#braindelete) | Delete a note |  |
 | [`plan.propose`](#planpropose) | Propose a plan |  |
 | [`plan.list`](#planlist) | List plans | yes |
 | [`plan.show`](#planshow) | Show a plan | yes |
@@ -991,6 +993,29 @@ It takes an empty object, `{}`.
 | `tickets` | list of strings, up to 40 characters; up to 100 |  | Tickets it was about, by id. |
 | `text` | string, up to 200000 characters | yes | What was said and decided, in Markdown. |
 | `date` | string |  | The day it happened. Default: today. |
+
+### brain.rename
+
+**Rename or move a note.** Gives a note a new name or folder, and points every [[link]] to it at the new place, in one change. A link written in a note the caller may not write, such as a ticket, is left and listed. An agent passes the version `brain.read` gave.
+
+`POST /api/ops/brain.rename`. Changes the board.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `path` | string, up to 512 characters | yes | The note’s path in .clara, such as `people/ada.md` or `phases/Phase 1.md`. |
+| `to` | string, up to 512 characters | yes | Where the note goes, such as `people/ada-lovelace.md` or `phases/Phase 2.md`. |
+| `version` | string, up to 200 characters |  | The version `brain.read` gave; an agent always passes it. |
+
+### brain.delete
+
+**Delete a note.** Deletes a note of the second brain. The notes that link to it are listed, as their links now lead nowhere; git keeps the note, and Undo puts it back. An agent passes the version `brain.read` gave.
+
+`POST /api/ops/brain.delete`. Changes the board.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `path` | string, up to 512 characters | yes | The note’s path in .clara, such as `people/ada.md` or `phases/Phase 1.md`. |
+| `version` | string, up to 200 characters |  | The version `brain.read` gave; an agent always passes it. |
 
 ### plan.propose
 

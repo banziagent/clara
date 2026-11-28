@@ -176,9 +176,12 @@ export function eventText(event: Event, max = 80, quote = true): string {
     case 'view_deleted':
       return `${event.kind === 'view_saved' ? 'saved' : 'deleted'} view ${text('view')}`.trimEnd();
     case 'doc_saved':
+      if (text('from') !== '') return `moved ${text('from')} to ${text('path')}`;
       return text('path') === 'idea.md'
         ? 'edited the idea'
         : `saved ${text('path') || 'a document'}`;
+    case 'doc_deleted':
+      return `deleted ${text('path') || 'a note'}`;
     case 'config_changed':
       return text('setting') === ''
         ? 'changed the settings'

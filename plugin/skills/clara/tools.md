@@ -299,7 +299,7 @@ Changes the board and writes over the note at path, whole: annotated `destructiv
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
-| `action` | one of `search`, `read`, `write`, `capture`, `propose`, `map`, `lint`, `index`, `init` | yes | search finds notes by words; read gives one note whole, with its links and backlinks; write saves a note whole; capture files a meeting, a chat or the day as a new note with links; propose drafts a playbook or decision a person accepts before it reaches any context pack; map lists every note by folder; lint finds what the brain has lost track of; index writes index.md again from the pages there are; init lays down the first notes where there are none. |
+| `action` | one of `search`, `read`, `write`, `rename`, `delete`, `capture`, `propose`, `map`, `lint`, `index`, `init` | yes | search finds notes by words; read gives one note whole, with its links and backlinks; write saves a note whole; rename moves a note to another name or folder and points every link at it; delete removes a note, listing what linked to it; capture files a meeting, a chat or the day as a new note with links; propose drafts a playbook or decision a person accepts before it reaches any context pack; map lists every note by folder; lint finds what the brain has lost track of; index writes index.md again from the pages there are; init lays down the first notes where there are none. |
 | `kind` | one of `meeting`, `conversation`, `daily`, `playbook`, `decision` |  | For capture: a meeting goes to meetings/, a chat to conversations/, the day to daily/&lt;date>.md. For propose: a playbook, how to do something here that you had to work out, or a decision, a choice made and why. |
 | `title` | string, up to 200 characters |  | For capture: such as "Sprint 2 planning"; a daily note needs none. For propose: what the note is about, which it needs. |
 | `type` | one of `planning`, `standup`, `review`, `retro`, `demo`, `one-on-one`, `other` |  | For capture of a meeting: what kind of meeting it was. |
@@ -308,11 +308,12 @@ Changes the board and writes over the note at path, whole: annotated `destructiv
 | `labels` | list of strings, up to 40 characters; up to 20 |  | For propose: the labels of the work it bears on, so it reaches those agents. |
 | `files` | list of strings, up to 512 characters; up to 50 |  | For propose: the paths or globs it is about, such as src/auth/**. |
 | `query` | string, up to 500 characters |  | For search: the words to find. `in:people` keeps to a folder, `kind:decision` to a kind of note, `tag:auth` to a tag. |
-| `path` | string, up to 512 characters |  | For read and write: the note’s path in .clara, such as docs/status.md, people/ada.md or phases/Phase 1.md. |
+| `path` | string, up to 512 characters |  | For read, write, rename and delete: the note’s path in .clara, such as docs/status.md, people/ada.md or phases/Phase 1.md. |
+| `to` | string, up to 512 characters |  | For rename: where the note goes, such as people/ada-lovelace.md. |
 | `text` | string, up to 200000 characters |  | For write: the whole new text, in Markdown. For capture: what was said and decided. For propose: the playbook or decision, short and specific. Link notes with [[their name]] and name tickets by id. |
-| `version` | string, up to 200 characters |  | For write: the version read gave. Leave it out only for a new note. |
+| `version` | string, up to 200 characters |  | For write, rename and delete: the version read gave. Leave it out only to write a new note. |
 
-Runs `brain.search`, `brain.read`, `brain.write`, `brain.capture`, `knowledge.propose`, `brain.map`, `brain.lint`, `brain.index`, `brain.init`.
+Runs `brain.search`, `brain.read`, `brain.write`, `brain.rename`, `brain.delete`, `brain.capture`, `knowledge.propose`, `brain.map`, `brain.lint`, `brain.index`, `brain.init`.
 
 In a run Clara started (`clara start`, `clara work`), the server also offers `clara_permission`: the approval bridge, which your agent CLI calls when its rules do not decide whether you may use a tool. You need not call it yourself.
 

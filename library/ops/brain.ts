@@ -9,7 +9,7 @@
  */
 import { z } from 'zod';
 import { actorLink } from '../brain/conversation.js';
-import { codeMentions } from '../brain/links.js';
+import { codeMentions, linkResolver, noteName, relinked, wikilinks } from '../brain/links.js';
 import {
   backlinksOf,
   buildVault,
@@ -474,6 +474,151 @@ export const brainWrite = defineOperation({
     tx.writeFile(path, text, file?.tag ?? null);
     tx.emit('doc_saved', { data: { path } });
     return { path, created: file === null, changed: true };
+  },
+});
+
+/** Refuses a path the caller may not write as a note, with the hint that says where it goes. */
+function mayWrite(tx: Transaction, path: string): void {
+  const why = writeRefusal(path, tx.isAgent);
+  if (why === undefined) return;
+  throw fail('INVALID_INPUT', `Clara does not write ${path} as a note: ${why}.`, hintFor(path), {
+    path,
+  });
+}
+
+/** The note at a path as it is now, refused when it is not there or changed since it was read. */
+async function noteNow(tx: Transaction, path: string, version: string | undefined) {
+  const file = await tx.storage.read(path);
+  if (file === null) {
+    throw fail('NOT_FOUND', `There is no note at ${path}.`, '`clara brain` lists the notes.', {
+      path,
+    });
+  }
+  if (version !== undefined && version !== file.tag) {
+    throw fail(
+      'STALE_EDIT',
+      `${path} has changed since you read it.`,
+      'Read it again, and decide on what is there now.',
+      { path },
+    );
+  }
+  if (version === undefined && tx.isAgent) {
+    throw fail(
+      'INVALID_INPUT',
+      `An agent names the version it read before it moves or deletes ${path}.`,
+      'Read the note, then pass the version the read gave.',
+      { path },
+    );
+  }
+  return file;
+}
+
+export const brainRename = defineOperation({
+  name: 'brain.rename',
+  title: 'Rename or move a note',
+  description:
+    'Gives a note a new name or folder, and points every [[link]] to it at the new place, in one change. A link written in a note the caller may not write, such as a ticket, is left and listed. An agent passes the version `brain.read` gave.',
+  input: z.strictObject({
+    path: pathIn,
+    to: pathIn.describe(
+      'Where the note goes, such as `people/ada-lovelace.md` or `phases/Phase 2.md`.',
+    ),
+    version: z
+      .string()
+      .max(200)
+      .optional()
+      .describe('The version `brain.read` gave; an agent always passes it.'),
+  }),
+  output: z.object({
+    path: z.string(),
+    to: z.string(),
+    relinked: z.array(z.string()),
+    left: z.array(z.string()),
+  }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: false,
+  async run(tx, input) {
+    const from = notePathOf(input.path);
+    const to = notePathOf(input.to);
+    mayWrite(tx, from);
+    mayWrite(tx, to);
+    const file = await noteNow(tx, from, input.version);
+    if (to.toLowerCase() === from.toLowerCase() && to === from) {
+      return { path: from, to, relinked: [], left: [] };
+    }
+    if (to.toLowerCase() !== from.toLowerCase() && (await tx.storage.read(to)) !== null) {
+      throw fail(
+        'ALREADY_EXISTS',
+        `There is already a note at ${to}.`,
+        'Choose another name, or merge the two notes by hand.',
+        { path: to },
+      );
+    }
+    const files = await noteFiles(tx);
+    const paths = files.map((note) => note.path);
+    const before = linkResolver(paths);
+    const after = linkResolver([...paths.filter((path) => path !== from), to]);
+    const bare = noteName(to);
+    const target = after(bare) === to ? bare : to.slice(0, -'.md'.length);
+    const names = (link: string) => before(link) === from;
+    const relinkedPaths: string[] = [];
+    const left: string[] = [];
+    tx.writeFile(from, null, file.tag);
+    for (const note of files) {
+      const own = note.path === from;
+      const content = own ? file.content : note.content;
+      if (!wikilinks(content).some((link) => names(link.target))) {
+        if (own) tx.writeFile(to, content, null);
+        continue;
+      }
+      if (!own && writeRefusal(note.path, tx.isAgent) !== undefined) {
+        left.push(note.path);
+        continue;
+      }
+      const text = relinked(content, names, target);
+      if (own) {
+        tx.writeFile(to, text, null);
+        continue;
+      }
+      const now = await tx.storage.read(note.path);
+      if (now === null) continue;
+      tx.writeFile(note.path, relinked(now.content, names, target), now.tag);
+      relinkedPaths.push(note.path);
+    }
+    tx.emit('doc_saved', { data: { path: to, from } });
+    return { path: from, to, relinked: relinkedPaths, left };
+  },
+});
+
+export const brainDelete = defineOperation({
+  name: 'brain.delete',
+  title: 'Delete a note',
+  description:
+    'Deletes a note of the second brain. The notes that link to it are listed, as their links now lead nowhere; git keeps the note, and Undo puts it back. An agent passes the version `brain.read` gave.',
+  input: z.strictObject({
+    path: pathIn,
+    version: z
+      .string()
+      .max(200)
+      .optional()
+      .describe('The version `brain.read` gave; an agent always passes it.'),
+  }),
+  output: z.object({ path: z.string(), linked_from: z.array(z.string()) }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: false,
+  async run(tx, input) {
+    const path = notePathOf(input.path);
+    mayWrite(tx, path);
+    const file = await noteNow(tx, path, input.version);
+    const { notes } = await vaultOf(tx, { sources: false });
+    const linkedFrom = backlinksOf(notes, path)
+      .map((note) => note.path)
+      .filter((from) => from !== path);
+    tx.writeFile(path, null, file.tag);
+    tx.emit('doc_deleted', { data: { path } });
+    return { path, linked_from: linkedFrom };
   },
 });
 

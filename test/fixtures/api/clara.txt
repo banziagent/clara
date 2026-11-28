@@ -72,12 +72,14 @@ boardGet
 boardImport
 boardScan
 brainCapture
+brainDelete
 brainIndex
 brainInit
 brainLint
 brainMap
 brainPull
 brainRead
+brainRename
 brainSearch
 brainWrite
 buildVault

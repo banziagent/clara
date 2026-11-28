@@ -8,12 +8,14 @@ import { attachmentAdd } from './attachments.js';
 import { boardGet } from './board.js';
 import {
   brainCapture,
+  brainDelete,
   brainIndex,
   brainInit,
   brainLint,
   brainMap,
   brainPull,
   brainRead,
+  brainRename,
   brainSearch,
   brainWrite,
 } from './brain.js';
@@ -185,6 +187,8 @@ export const OPERATIONS: readonly AnyOperation[] = [
   brainIndex,
   brainPull,
   brainCapture,
+  brainRename,
+  brainDelete,
   planPropose,
   planList,
   planShow,

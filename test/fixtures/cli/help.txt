@@ -85,6 +85,8 @@ Planning
   brain search [query...]          Search the second brain
   brain read <path...>             Read a note
   brain write <path>               Write a note
+  brain rename <path> <to>         Rename or move a note
+  brain delete <path>              Delete a note
   brain capture <kind> [title...]  Write down a meeting, a chat or the day
   meeting <title...>               Write down a meeting in the brain
   routine list                     List the routines

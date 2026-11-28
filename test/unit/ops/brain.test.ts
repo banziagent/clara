@@ -6,11 +6,13 @@ import { describe, expect, it } from 'vitest';
 import type { RepoSources } from '../../../library/model/changes.js';
 import {
   brainCapture,
+  brainDelete,
   brainIndex,
   brainInit,
   brainLint,
   brainMap,
   brainRead,
+  brainRename,
   brainSearch,
   brainWrite,
   notePathOf,
@@ -127,6 +129,151 @@ describe('brain.write', () => {
   });
 });
 
+describe('brain.rename', () => {
+  it('moves a note and points every link at it, keeping headings, other words and embeds', async () => {
+    const board = testBoard();
+    await board.run(brainWrite, PERSON, { path: 'people/ada.md', text: '# Ada' });
+    await board.run(brainWrite, PERSON, {
+      path: 'notes/team.md',
+      text: 'Ask [[ada]] or [[people/ada#Hours|Ada]], see ![[Ada]].\n\n`[[ada]]` is code.\n',
+    });
+    await board.run(brainWrite, PERSON, { path: 'notes/other.md', text: 'Nothing here.' });
+    const moved = (
+      await board.run(brainRename, PERSON, { path: 'people/ada', to: 'people/ada-lovelace' })
+    ).value;
+    expect(moved).toEqual({
+      path: 'people/ada.md',
+      to: 'people/ada-lovelace.md',
+      relinked: ['notes/team.md'],
+      left: [],
+    });
+    const files = board.storage.snapshot();
+    expect(files['people/ada.md']).toBeUndefined();
+    expect(files['people/ada-lovelace.md']).toBe('# Ada\n');
+    expect(files['notes/team.md']).toBe(
+      'Ask [[ada-lovelace]] or [[ada-lovelace#Hours|Ada]], see ![[ada-lovelace]].\n\n`[[ada]]` is code.\n',
+    );
+    expect(files['notes/other.md']).toBe('Nothing here.\n');
+    const saved = (await board.events()).filter((event) => event.kind === 'doc_saved').at(-1);
+    expect(saved?.data).toEqual({ path: 'people/ada-lovelace.md', from: 'people/ada.md' });
+  });
+
+  it('links by folder when the new name alone would lead to another note', async () => {
+    const board = testBoard();
+    await board.run(brainWrite, PERSON, { path: 'notes/plan.md', text: 'Old plan.' });
+    await board.run(brainWrite, PERSON, { path: 'plan.md', text: 'The plan.' });
+    await board.run(brainWrite, PERSON, { path: 'notes/a.md', text: 'See [[notes/plan]].' });
+    await board.run(brainRename, PERSON, { path: 'notes/plan.md', to: 'archive-notes/plan.md' });
+    expect(board.storage.snapshot()['notes/a.md']).toBe('See [[archive-notes/plan]].\n');
+  });
+
+  it('refuses a name that is taken, a note that is not there, and the board’s own files', async () => {
+    const board = testBoard();
+    await board.run(brainWrite, PERSON, { path: 'notes/a.md', text: 'A' });
+    await board.run(brainWrite, PERSON, { path: 'notes/b.md', text: 'B' });
+    expect(
+      (await board.refuse(brainRename, PERSON, { path: 'notes/a.md', to: 'notes/b.md' })).code,
+    ).toBe('ALREADY_EXISTS');
+    expect(
+      (await board.refuse(brainRename, PERSON, { path: 'notes/gone.md', to: 'notes/c.md' })).code,
+    ).toBe('NOT_FOUND');
+    const id = await board.create('Sign-in');
+    for (const to of [
+      `tickets/${id}.md`,
+      'activity/x.md',
+      'agents/x.md',
+      '../outside.md',
+      'notes/../../x.md',
+      '.local/x.md',
+    ]) {
+      const refused = await board.refuse(brainRename, PERSON, { path: 'notes/a.md', to });
+      expect(refused.code, to).toBe('INVALID_INPUT');
+    }
+    expect(
+      (await board.refuse(brainRename, PERSON, { path: `tickets/${id}.md`, to: 'notes/t.md' }))
+        .code,
+    ).toBe('INVALID_INPUT');
+    expect(board.storage.snapshot()['notes/a.md']).toBe('A\n');
+    // A leading slash is the board's own root, never the machine's.
+    const rooted = (await board.run(brainRename, PERSON, { path: 'notes/a.md', to: '/etc/x.md' }))
+      .value;
+    expect(rooted.to).toBe('etc/x.md');
+  });
+
+  it('leaves the links in a ticket, which changes through its own commands, and says so', async () => {
+    const board = testBoard();
+    await board.run(brainWrite, PERSON, { path: 'notes/spec.md', text: 'Spec' });
+    const id = await board.create('Sign-in', { description: 'Follows [[spec]].' });
+    const moved = (await board.run(brainRename, PERSON, { path: 'notes/spec', to: 'docs/spec' }))
+      .value;
+    expect(moved.left).toEqual([`tickets/${id}.md`]);
+  });
+
+  it('asks an agent for the version it read, and refuses a stale one', async () => {
+    const board = testBoard();
+    await board.run(brainWrite, PERSON, { path: 'notes/a.md', text: 'A' });
+    expect(
+      (await board.refuse(brainRename, AGENT, { path: 'notes/a.md', to: 'notes/b.md' })).code,
+    ).toBe('INVALID_INPUT');
+    const { version } = (await board.run(brainRead, AGENT, { path: 'notes/a.md' })).value;
+    await board.run(brainWrite, PERSON, { path: 'notes/a.md', text: 'A2', version });
+    expect(
+      (await board.refuse(brainRename, AGENT, { path: 'notes/a.md', to: 'notes/b.md', version }))
+        .code,
+    ).toBe('STALE_EDIT');
+    const now = (await board.run(brainRead, AGENT, { path: 'notes/a.md' })).value.version;
+    await board.run(brainRename, AGENT, { path: 'notes/a.md', to: 'notes/b.md', version: now });
+    expect(board.storage.snapshot()['notes/b.md']).toBe('A2\n');
+  });
+
+  it('keeps an agent out of decisions there too', async () => {
+    const board = testBoard();
+    await board.run(brainWrite, PERSON, { path: 'notes/a.md', text: 'A' });
+    const { version } = (await board.run(brainRead, AGENT, { path: 'notes/a.md' })).value;
+    const refused = await board.refuse(brainRename, AGENT, {
+      path: 'notes/a.md',
+      to: 'docs/decisions/a.md',
+      version,
+    });
+    expect(refused.message).toMatch(/drafts/);
+  });
+});
+
+describe('brain.delete', () => {
+  it('deletes a note and names the notes whose links now lead nowhere', async () => {
+    const board = testBoard();
+    await board.run(brainWrite, PERSON, { path: 'notes/old.md', text: 'Old' });
+    await board.run(brainWrite, PERSON, { path: 'notes/a.md', text: 'See [[old]].' });
+    const gone = (await board.run(brainDelete, PERSON, { path: 'notes/old' })).value;
+    expect(gone).toEqual({ path: 'notes/old.md', linked_from: ['notes/a.md'] });
+    expect(board.storage.snapshot()['notes/old.md']).toBeUndefined();
+    const deleted = (await board.events()).filter((event) => event.kind === 'doc_deleted');
+    expect(deleted.map((event) => event.data?.path)).toEqual(['notes/old.md']);
+  });
+
+  it('refuses the board’s own files, paths outside, and an agent without the version', async () => {
+    const board = testBoard();
+    const id = await board.create('Sign-in');
+    for (const path of [
+      `tickets/${id}.md`,
+      'config.json',
+      '../x.md',
+      '/etc/passwd',
+      'agents/x.md',
+    ]) {
+      expect((await board.refuse(brainDelete, PERSON, { path })).code, path).toMatch(
+        /INVALID_INPUT|NOT_FOUND/,
+      );
+    }
+    expect(board.storage.snapshot()[`tickets/${id}.md`]).toBeDefined();
+    await board.run(brainWrite, PERSON, { path: 'notes/a.md', text: 'A' });
+    expect((await board.refuse(brainDelete, AGENT, { path: 'notes/a.md' })).code).toBe(
+      'INVALID_INPUT',
+    );
+    expect(board.storage.snapshot()['notes/a.md']).toBe('A\n');
+  });
+});
+
 describe('brain.read and brain.map', () => {
   it('gives a note with what it links to and what links to it', async () => {
     const board = testBoard({ key: 'ACME' });
@@ -192,7 +339,14 @@ describe('doors', () => {
       expect.arrayContaining(['brain.map', 'brain.read', 'brain.search', 'brain.write']),
     );
     expect(mcp).toEqual(
-      expect.arrayContaining(['brain.lint', 'brain.index', 'brain.capture', 'brain.init']),
+      expect.arrayContaining([
+        'brain.lint',
+        'brain.index',
+        'brain.capture',
+        'brain.init',
+        'brain.rename',
+        'brain.delete',
+      ]),
     );
     expect(operationsFor('cli').map((operation) => operation.name)).toContain('brain.init');
   });

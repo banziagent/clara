@@ -23,11 +23,13 @@ import { STATUSES, type Ticket } from '../library/model/types.js';
 import { runAsk } from '../library/ops/asks.js';
 import {
   brainCapture,
+  brainDelete,
   brainIndex,
   brainInit,
   brainLint,
   brainMap,
   brainRead,
+  brainRename,
   brainSearch,
   brainWrite,
 } from '../library/ops/brain.js';
@@ -633,9 +635,21 @@ const brainInput: JsonSchemaObject = {
   properties: {
     action: {
       type: 'string',
-      enum: ['search', 'read', 'write', 'capture', 'propose', 'map', 'lint', 'index', 'init'],
+      enum: [
+        'search',
+        'read',
+        'write',
+        'rename',
+        'delete',
+        'capture',
+        'propose',
+        'map',
+        'lint',
+        'index',
+        'init',
+      ],
       description:
-        'search finds notes by words; read gives one note whole, with its links and backlinks; write saves a note whole; capture files a meeting, a chat or the day as a new note with links; propose drafts a playbook or decision a person accepts before it reaches any context pack; map lists every note by folder; lint finds what the brain has lost track of; index writes index.md again from the pages there are; init lays down the first notes where there are none.',
+        'search finds notes by words; read gives one note whole, with its links and backlinks; write saves a note whole; rename moves a note to another name or folder and points every link at it; delete removes a note, listing what linked to it; capture files a meeting, a chat or the day as a new note with links; propose drafts a playbook or decision a person accepts before it reaches any context pack; map lists every note by folder; lint finds what the brain has lost track of; index writes index.md again from the pages there are; init lays down the first notes where there are none.',
     },
     kind: {
       type: 'string',
@@ -690,7 +704,13 @@ const brainInput: JsonSchemaObject = {
       minLength: 1,
       maxLength: 512,
       description:
-        'For read and write: the note’s path in .clara, such as docs/status.md, people/ada.md or phases/Phase 1.md.',
+        'For read, write, rename and delete: the note’s path in .clara, such as docs/status.md, people/ada.md or phases/Phase 1.md.',
+    },
+    to: {
+      type: 'string',
+      minLength: 1,
+      maxLength: 512,
+      description: 'For rename: where the note goes, such as people/ada-lovelace.md.',
     },
     text: {
       type: 'string',
@@ -701,7 +721,8 @@ const brainInput: JsonSchemaObject = {
     version: {
       type: 'string',
       maxLength: 200,
-      description: 'For write: the version read gave. Leave it out only for a new note.',
+      description:
+        'For write, rename and delete: the version read gave. Leave it out only to write a new note.',
     },
   },
   required: ['action'],
@@ -717,6 +738,8 @@ const brain: ToolSpec = {
     brainSearch,
     brainRead,
     brainWrite,
+    brainRename,
+    brainDelete,
     brainCapture,
     knowledgePropose,
     brainMap,
@@ -730,6 +753,7 @@ const brain: ToolSpec = {
     'action',
     'query',
     'path',
+    'to',
     'text',
     'version',
     'kind',
@@ -780,6 +804,32 @@ const brain: ToolSpec = {
       });
       if (!value.changed) return `${value.path} already says exactly that. Nothing changed.`;
       return `${value.created ? 'Wrote' : 'Saved'} .clara/${value.path}. People see it in the brain on the board.`;
+    }
+    if (action === 'rename') {
+      const value = await call(brainRename, {
+        path: rest.path,
+        to: rest.to,
+        ...(rest.version === undefined ? {} : { version: rest.version }),
+      });
+      if (value.path === value.to) return `${value.path} is already there. Nothing changed.`;
+      const links =
+        value.relinked.length === 0
+          ? 'No other note linked to it.'
+          : `Pointed the links in ${value.relinked.join(', ')} at it.`;
+      const left =
+        value.left.length === 0
+          ? ''
+          : ` Links in ${value.left.join(', ')} still name the old place; they change through their own commands.`;
+      return `Moved .clara/${value.path} to .clara/${value.to}. ${links}${left}`;
+    }
+    if (action === 'delete') {
+      const value = await call(brainDelete, {
+        path: rest.path,
+        ...(rest.version === undefined ? {} : { version: rest.version }),
+      });
+      return value.linked_from.length === 0
+        ? `Deleted .clara/${value.path}. No note linked to it.`
+        : `Deleted .clara/${value.path}. These notes still link to it, and the links lead nowhere now: ${value.linked_from.join(', ')}.`;
     }
     if (action === 'capture') {
       const value = await call(brainCapture, {
@@ -860,8 +910,8 @@ const brain: ToolSpec = {
       'INVALID_INPUT',
       action === undefined
         ? 'action is required.'
-        : 'action must be search, read, write, capture, propose, map, lint, index or init.',
-      'Pass action: "search" with a query, "read" or "write" with a path, "capture" or "propose" with a kind and text, "map", "lint", "index" or "init".',
+        : 'action must be search, read, write, rename, delete, capture, propose, map, lint, index or init.',
+      'Pass action: "search" with a query, "read", "write" or "delete" with a path, "rename" with a path and to, "capture" or "propose" with a kind and text, "map", "lint", "index" or "init".',
     );
   },
 };

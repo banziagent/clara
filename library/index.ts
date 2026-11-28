@@ -223,12 +223,14 @@ export { attachmentAdd } from './ops/attachments.js';
 export { boardGet, type Card, cardOf } from './ops/board.js';
 export {
   brainCapture,
+  brainDelete,
   brainIndex,
   brainInit,
   brainLint,
   brainMap,
   brainPull,
   brainRead,
+  brainRename,
   brainSearch,
   brainWrite,
 } from './ops/brain.js';

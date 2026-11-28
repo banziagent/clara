@@ -896,6 +896,23 @@ export const COMMANDS: readonly CommandSpec[] = [
     ],
   },
   {
+    name: 'brain rename',
+    group: 'Planning',
+    op: 'brain.rename',
+    args: [{ key: 'path' }, { key: 'to' }],
+    examples: [
+      'clara brain rename people/ada.md people/ada-lovelace.md',
+      'clara brain rename "phases/Phase 1" "phases/Sign-in"',
+    ],
+  },
+  {
+    name: 'brain delete',
+    group: 'Planning',
+    op: 'brain.delete',
+    args: [{ key: 'path' }],
+    examples: ['clara brain delete notes/old-idea.md'],
+  },
+  {
     name: 'brain capture',
     group: 'Planning',
     op: 'brain.capture',
