@@ -66,10 +66,22 @@ export function assignTicket(clara: Clara, card: Card, assignee: string | null) 
   );
 }
 
+/**
+ * The reason typed on the ticket's page for its next sprint, points or priority change, as
+ * `why`, cleared once taken so it goes with one change only.
+ */
+export function takeWhy(clara: Clara, id: string): { why?: string } {
+  const typed = clara.ui.why.value;
+  if (typed === undefined || typed.id !== id) return {};
+  clara.ui.why.value = undefined;
+  const why = typed.text.trim();
+  return why === '' ? {} : { why };
+}
+
 export function setPriority(clara: Clara, card: Card, priority: Card['priority']) {
   return clara.store.act(
     'ticket.update',
-    { id: card.id, priority },
+    { id: card.id, priority, ...takeWhy(clara, card.id) },
     {
       optimistic: [{ id: card.id, change: { priority } }],
       done: `Set ${card.id} to ${priorityLabel(priority)}.`,

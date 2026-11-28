@@ -34,6 +34,8 @@ is written by release-please from the commit history.
   `clara refine` in a terminal, and folds the original wording under the description.
 - Release, Due, Parent, Branch, Pull request and Repositories fold behind "More fields" on a
   ticket that leaves them empty.
+- A Why line on the ticket page sends its reason with the next change to priority, points or
+  sprint, and the activity shows it.
 
 ### Changed
 

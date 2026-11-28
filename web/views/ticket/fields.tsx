@@ -12,7 +12,7 @@ import { PullRequest } from '../../components/pull-request.js';
 import { Chip, Hidden, Mark } from '../../components/ui.js';
 import { CloseIcon, PriorityIcon, StatusIcon } from '../../icons.js';
 import { actorName, isAgent, priorityLabel, shortDate, statusLabel } from '../../lib/format.js';
-import { openPicker, type PickerKind, updateTicket } from '../../state/actions.js';
+import { openPicker, type PickerKind, takeWhy, updateTicket } from '../../state/actions.js';
 import { type Clara, canChange, useClara } from '../../state/context.js';
 import { InlineInput, InlineSelect } from './inline.js';
 import type { Front } from './panel.js';
@@ -86,7 +86,9 @@ function saveField(
   said: string,
 ): Promise<boolean> {
   const shown = { [field]: value ?? undefined } as Partial<Card>;
-  return updateTicket(clara, front.id, { [field]: value }, shown, said);
+  // A reason typed on the page goes with a change of plan: the sprint, the points.
+  const why = field === 'sprint' || field === 'points' ? takeWhy(clara, front.id) : {};
+  return updateTicket(clara, front.id, { [field]: value, ...why }, shown, said);
 }
 
 function Labels({ front, live, known }: { front: Front; live: boolean; known: readonly string[] }) {
@@ -457,6 +459,22 @@ export function Fields({ front, live }: { front: Front; live: boolean }) {
           />
         </Row>
       )}
+      {live ? (
+        <Row label="Why" htmlFor={field('why')}>
+          <input
+            id={field('why')}
+            class="prop-why"
+            type="text"
+            maxLength={500}
+            autoComplete="off"
+            placeholder="A reason for the next change to priority, points or sprint"
+            value={clara.ui.why.value?.id === id ? clara.ui.why.value.text : ''}
+            onInput={(event) => {
+              clara.ui.why.value = { id, text: event.currentTarget.value };
+            }}
+          />
+        </Row>
+      ) : null}
       {(() => {
         // Fields most tickets leave empty fold behind "More fields", so the ones in use stand out.
         const rows = [

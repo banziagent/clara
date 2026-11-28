@@ -8274,3 +8274,29 @@ a.home-ticket:hover .home-title {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The reason for the next change of plan: a quiet line until someone types in it. */
+.prop-why {
+  width: 100%;
+  min-height: var(--clara-control-sm);
+  padding: 0 var(--clara-space-1);
+  margin-left: calc(-1 * var(--clara-space-1));
+  border: 1px solid transparent;
+  border-radius: var(--clara-radius-sm);
+  background: none;
+  color: var(--clara-text);
+  font: var(--clara-text-sm);
+}
+
+.prop-why::placeholder {
+  color: var(--clara-text-3);
+}
+
+.prop-why:hover {
+  border-color: var(--clara-border);
+}
+
+.prop-why:focus-visible {
+  outline: var(--clara-ring) solid var(--clara-focus);
+  outline-offset: 0;
+}

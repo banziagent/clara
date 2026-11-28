@@ -49,6 +49,11 @@ export interface Ui {
    * column or lane while the person writes.
    */
   drafts: Map<string, string>;
+  /**
+   * A reason typed on a ticket's page, sent as `why` with the next change to its sprint,
+   * points or priority, then cleared.
+   */
+  why: Signal<{ id: string; text: string } | undefined>;
 }
 
 export function createUi(theme: Theme = 'system'): Ui {
@@ -62,5 +67,6 @@ export function createUi(theme: Theme = 'system'): Ui {
     filterFocus: signal(0),
     theme: signal(theme),
     drafts: new Map(),
+    why: signal(undefined),
   };
 }

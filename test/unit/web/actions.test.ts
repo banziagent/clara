@@ -15,6 +15,7 @@ import {
   requestChanges,
   setPriority,
   statusChoices,
+  takeWhy,
 } from '../../../web/state/actions.js';
 import { board, card, fakePage, flush } from './fakes.js';
 
@@ -118,6 +119,35 @@ describe('choices', () => {
     await setPriority(clara, one, 'p0');
     expect(calls.at(-1)).toEqual({ name: 'ticket.update', input: { id: 'CLA-1', priority: 'p0' } });
     expect(clara.store.toasts.value.at(-1)?.message).toBe('Set CLA-1 to Urgent (P0).');
+  });
+
+  it('sends the reason typed on the ticket with the next change, once, and only for that ticket', async () => {
+    const { clara, calls } = await setup();
+    const one = clara.store.byId.value.get('CLA-1');
+    if (one === undefined) throw new Error('no card');
+    clara.ui.why.value = { id: 'CLA-2', text: 'Not this one' };
+    await setPriority(clara, one, 'p1');
+    expect(calls.at(-1)?.input).toEqual({ id: 'CLA-1', priority: 'p1' });
+    expect(clara.ui.why.value).toEqual({ id: 'CLA-2', text: 'Not this one' });
+
+    clara.ui.why.value = { id: 'CLA-1', text: '  The launch moved up  ' };
+    await setPriority(clara, one, 'p0');
+    expect(calls.at(-1)?.input).toEqual({
+      id: 'CLA-1',
+      priority: 'p0',
+      why: 'The launch moved up',
+    });
+    expect(clara.ui.why.value).toBeUndefined();
+
+    await setPriority(clara, one, 'p2');
+    expect(calls.at(-1)?.input).toEqual({ id: 'CLA-1', priority: 'p2' });
+  });
+
+  it('takes no reason from a line left blank', async () => {
+    const { clara } = await setup();
+    clara.ui.why.value = { id: 'CLA-1', text: '   ' };
+    expect(takeWhy(clara, 'CLA-1')).toEqual({});
+    expect(clara.ui.why.value).toBeUndefined();
   });
 });
 
