@@ -350,6 +350,21 @@ describe('plan.apply', () => {
     expect(shown.problems).toEqual([]);
   });
 
+  it('writes a phase note for each sprint it made, linking its tickets (D-171)', async () => {
+    const board = await seeded();
+    await proposed(board);
+    await board.run(planApply, PERSON, {});
+    const files = board.storage.snapshot();
+    const phases = Object.keys(files).filter((path) => path.startsWith('phases/'));
+    expect(phases.sort()).toEqual(['phases/S1-account-page.md', 'phases/S2-email-changes.md']);
+    const first = files['phases/S1-account-page.md'] as string;
+    expect(first).toContain('worked as sprint [[S1]]');
+    expect(first).toContain('**Goal:** People see their account.');
+    expect(first).toContain('- [[GEN-5]] Show the account page');
+    expect(first).not.toContain('GEN-6');
+    expect(files['log.md']).toContain('phase | Email changes');
+  });
+
   it('puts new tickets in the backlog when asked, and leaves the sprints out', async () => {
     const board = await seeded();
     await proposed(board);

@@ -7,6 +7,7 @@ import { runAnswer, runAsk } from './asks.js';
 import { attachmentAdd } from './attachments.js';
 import { boardGet } from './board.js';
 import {
+  brainCapture,
   brainIndex,
   brainInit,
   brainLint,
@@ -182,6 +183,7 @@ export const OPERATIONS: readonly AnyOperation[] = [
   brainLint,
   brainIndex,
   brainPull,
+  brainCapture,
   planPropose,
   planList,
   planShow,

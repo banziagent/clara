@@ -22,7 +22,9 @@ import { parseCriteria } from '../library/format/body.js';
 import { STATUSES, type Ticket } from '../library/model/types.js';
 import { runAsk } from '../library/ops/asks.js';
 import {
+  brainCapture,
   brainIndex,
+  brainInit,
   brainLint,
   brainMap,
   brainRead,
@@ -506,9 +508,38 @@ const brainInput: JsonSchemaObject = {
   properties: {
     action: {
       type: 'string',
-      enum: ['search', 'read', 'write', 'map', 'lint', 'index'],
+      enum: ['search', 'read', 'write', 'capture', 'map', 'lint', 'index', 'init'],
       description:
-        'search finds notes by words; read gives one note whole, with its links and backlinks; write saves a note whole; map lists every note by folder; lint finds what the brain has lost track of; index writes index.md again from the pages there are.',
+        'search finds notes by words; read gives one note whole, with its links and backlinks; write saves a note whole; capture files a meeting, a chat or the day as a new note with links; map lists every note by folder; lint finds what the brain has lost track of; index writes index.md again from the pages there are; init lays down the first notes where there are none.',
+    },
+    kind: {
+      type: 'string',
+      enum: ['meeting', 'conversation', 'daily'],
+      description:
+        'For capture: a meeting goes to meetings/, a chat to conversations/, the day to daily/<date>.md.',
+    },
+    title: {
+      type: 'string',
+      minLength: 1,
+      maxLength: 200,
+      description: 'For capture: such as "Sprint 2 planning". A daily note needs none.',
+    },
+    type: {
+      type: 'string',
+      enum: ['planning', 'standup', 'review', 'retro', 'demo', 'one-on-one', 'other'],
+      description: 'For capture of a meeting: what kind of meeting it was.',
+    },
+    people: {
+      type: 'array',
+      maxItems: 50,
+      items: { type: 'string', maxLength: 46 },
+      description: 'For capture: who was there, people by name, agents as agent:<name>.',
+    },
+    tickets: {
+      type: 'array',
+      maxItems: 100,
+      items: { type: 'string', maxLength: 40 },
+      description: 'For capture: the tickets it was about, by id.',
     },
     query: {
       type: 'string',
@@ -527,7 +558,7 @@ const brainInput: JsonSchemaObject = {
       type: 'string',
       maxLength: 200_000,
       description:
-        'For write: the whole new text, in Markdown. Link notes with [[their name]] and name tickets by id.',
+        'For write: the whole new text, in Markdown. For capture: what was said and decided. Link notes with [[their name]] and name tickets by id.',
     },
     version: {
       type: 'string',
@@ -543,11 +574,20 @@ const brain: ToolSpec = {
   name: 'clara_brain',
   title: 'The project’s second brain',
   description:
-    'The project’s wiki: the notes in .clara (the brief, status, phases, people, decisions, conversations, every ticket) and the repository’s own documents under @repo/, read only, linked to each other. Read index.md first, then the pages you need; search before you decide something the team may have decided. When a ticket lands or a chat settles something, write it down: update the page it changes or write a new one, link it with [[its name]], then run index. Run lint at the end of a sprint and fix what it finds. Read a note before you change it and pass back its version.',
-  operations: [brainSearch, brainRead, brainWrite, brainMap, brainLint, brainIndex],
+    'The project’s wiki: the notes in .clara (the brief, status, phases, people, decisions, conversations, every ticket) and the repository’s own documents under @repo/, read only, linked to each other. Read index.md first, then the pages you need; search before you decide something the team may have decided. When a ticket lands or a chat settles something, write it down: update the page it changes or write a new one, link it with [[its name]], then run index. When the person tells you about a meeting (planning, standup, retro) or pastes its notes, capture it. Handing a ticket in writes its conversation note by itself. Run lint at the end of a sprint and fix what it finds. Read a note before you change it and pass back its version.',
+  operations: [
+    brainSearch,
+    brainRead,
+    brainWrite,
+    brainCapture,
+    brainMap,
+    brainLint,
+    brainIndex,
+    brainInit,
+  ],
   input: brainInput,
   // Each action builds its operation's input itself, so every field is the tool's own.
-  own: ['action', 'query', 'path', 'text', 'version'],
+  own: ['action', 'query', 'path', 'text', 'version', 'kind', 'title', 'type', 'people', 'tickets'],
   replaces: 'the note at path, whole',
   async run(call, args) {
     const { action, ...rest } = args;
@@ -589,15 +629,35 @@ const brain: ToolSpec = {
       if (!value.changed) return `${value.path} already says exactly that. Nothing changed.`;
       return `${value.created ? 'Wrote' : 'Saved'} .clara/${value.path}. People see it in the brain on the board.`;
     }
+    if (action === 'capture') {
+      const value = await call(brainCapture, {
+        kind: rest.kind,
+        text: rest.text,
+        ...(rest.title === undefined ? {} : { title: rest.title }),
+        ...(rest.type === undefined ? {} : { type: rest.type }),
+        ...(rest.people === undefined ? {} : { people: rest.people }),
+        ...(rest.tickets === undefined ? {} : { tickets: rest.tickets }),
+      });
+      return `${value.created ? 'Wrote' : 'Added to'} .clara/${value.path}, and a line in log.md. Every chat and person can read it now.`;
+    }
+    if (action === 'init') {
+      const value = await call(brainInit, {});
+      return value.written.length === 0
+        ? 'The brain has its first notes already. Nothing changed.'
+        : `Wrote ${value.written.map((path) => `.clara/${path}`).join(', ')}.`;
+    }
     if (action === 'map') {
       const value = await call(brainMap, {});
-      // The board's own records are listed elsewhere; a label's or agent's page not yet written,
-      // and the files notes name, have nothing to read.
-      const notes = value.notes.filter(
-        (note) => note.kind !== 'ticket' && note.kind !== 'code' && note.virtual !== true,
-      );
-      const tickets = value.notes.length - notes.length;
-      const lines = notes.slice(0, MAP_LIMIT).map((note) => `${note.path}: ${oneLine(note.title)}`);
+      // The board's own records are listed elsewhere, and the files notes name are code. People,
+      // agents and labels with no page yet are listed so a chat can write one.
+      const notes = value.notes.filter((note) => note.kind !== 'ticket' && note.kind !== 'code');
+      const tickets = value.notes.filter((note) => note.kind === 'ticket').length;
+      const lines = notes
+        .slice(0, MAP_LIMIT)
+        .map(
+          (note) =>
+            `${note.path}: ${oneLine(note.title)}${note.virtual === true ? ' (no page yet)' : ''}`,
+        );
       const cut =
         notes.length > MAP_LIMIT ? `\n${notes.length - MAP_LIMIT} more; search to find them.` : '';
       return (
@@ -634,8 +694,8 @@ const brain: ToolSpec = {
       'INVALID_INPUT',
       action === undefined
         ? 'action is required.'
-        : 'action must be search, read, write, map, lint or index.',
-      'Pass action: "search" with a query, "read" or "write" with a path, "map", "lint" or "index".',
+        : 'action must be search, read, write, capture, map, lint, index or init.',
+      'Pass action: "search" with a query, "read" or "write" with a path, "capture" with a kind and text, "map", "lint", "index" or "init".',
     );
   },
 };

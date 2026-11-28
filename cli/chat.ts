@@ -25,10 +25,12 @@ import {
 } from '../library/conductor/worktree.js';
 import { agreementMarkdown } from '../library/context/agreement.js';
 import { contextMarkdown } from '../library/context/render.js';
+import { sinceLastTime } from '../library/context/since.js';
 import { isoSeconds } from '../library/env.js';
 import { fail, isClaraError } from '../library/errors.js';
 import { commitFolders } from '../library/git/repo.js';
 import type { ListedChat } from '../library/model/session.js';
+import type { Event } from '../library/model/types.js';
 import {
   CHAT_AGENT_NAMES,
   CHAT_AGENTS,
@@ -39,6 +41,7 @@ import {
 } from '../library/model/types.js';
 import { AGENT_MODEL, MODEL } from '../library/model/values.js';
 import { claraHome } from '../library/node/home.js';
+import { activityList } from '../library/ops/activity.js';
 import { checkChatChoice, sessionBegin, sessionEnd, sessionList } from '../library/ops/chats.js';
 import { type ContextPack, ticketContext } from '../library/ops/context.js';
 import { execute } from '../library/ops/engine.js';
@@ -479,6 +482,20 @@ export async function runChat(context: Context, input: Record<string, unknown>):
   const pack = resumes
     ? undefined
     : await call<ContextPack>(ticketContext, actor, { id: ticket.id, budget: CONTEXT_BUDGET });
+  // A chat carried on hears what people did on the ticket while it was closed.
+  const since =
+    resumes && last !== undefined
+      ? sinceLastTime(
+          [
+            ...(
+              await call<{ events: Event[] }>(activityList, by, { ticket: ticket.id, limit: 1000 })
+            ).events,
+          ].reverse(),
+          ticket.id,
+          last.ended ?? last.seen,
+          last.actor,
+        )
+      : undefined;
   const chatEnv = { CLARA_ACTOR: actor, CLARA_TICKET: ticket.id, CLARA_SESSION: chat };
   const args = claude
     ? claudeArgs({
@@ -489,6 +506,7 @@ export async function runChat(context: Context, input: Record<string, unknown>):
         folder,
         mcp,
         ...(pack !== undefined && { prompt: chatPrompt(pack, onBranch) }),
+        ...(since !== undefined && { prompt: since }),
       })
     : otherChatArgs({
         agent: agent as Exclude<ChatAgent, 'claude'>,

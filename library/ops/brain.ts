@@ -8,11 +8,13 @@
  * the board.
  */
 import { z } from 'zod';
+import { actorLink } from '../brain/conversation.js';
 import { codeMentions } from '../brain/links.js';
 import {
   backlinksOf,
   buildVault,
   CODE_FOLDER,
+  frontOf,
   HOME_PATH,
   isNotePath,
   kindOf,
@@ -22,6 +24,7 @@ import {
   searchVault,
   VAULT_FOLDERS,
   VAULT_KINDS,
+  type VaultKind,
   type VaultNote,
   writeRefusal,
 } from '../brain/vault.js';
@@ -36,14 +39,18 @@ import {
   withLogEntry,
 } from '../brain/wiki.js';
 import { closest, fail } from '../errors.js';
+import { getSection } from '../format/body.js';
 import { normalizeText } from '../format/frontmatter.js';
+import { slugify } from '../model/ids.js';
+import { dateSchema } from '../model/schemas.js';
+import type { Ticket } from '../model/types.js';
 import { isSafePath } from '../storage/paths.js';
+import { idIn } from './common.js';
 import { defineOperation } from './define.js';
 import type { Transaction } from './tx.js';
 
 const PEOPLE_AND_AGENTS = ['person', 'agent'] as const;
 const EVERY_DOOR = ['cli', 'mcp', 'rest', 'sdk'] as const;
-const NO_MCP = ['cli', 'rest', 'sdk'] as const;
 
 /** The longest note Clara writes, in characters. */
 export const NOTE_LIMIT = 200_000;
@@ -124,10 +131,10 @@ interface Vault {
  * The whole vault: the board's notes, the notes the board makes from its tickets, and, where
  * there is a checkout, the repository's documents and the files any of them names.
  */
-async function vaultOf(tx: Transaction): Promise<Vault> {
+async function vaultOf(tx: Transaction, options: { sources?: boolean } = {}): Promise<Vault> {
   const files = await noteFiles(tx);
   const tickets = new Map([...tx.archivedTickets(), ...tx.liveTickets()]);
-  const reader = tx.repo?.sources;
+  const reader = options.sources === false ? undefined : tx.repo?.sources;
   let sources: NoteFile[] = [];
   let code = new Set<string>();
   let skipped = 0;
@@ -164,6 +171,127 @@ async function vaultOf(tx: Transaction): Promise<Vault> {
     ...(reader?.board === undefined ? {} : { boardDir: reader.board }),
   });
   return { notes, files: [...files, ...sources], skipped };
+}
+
+/** A note of the brain a chat on a ticket is given, with why it was chosen. */
+export interface BrainPiece {
+  path: string;
+  title: string;
+  kind: VaultKind;
+  why: string[];
+  /** Its text without front matter. */
+  text: string;
+}
+
+/** Where a status note keeps what is happening now. */
+export const STATUS_PATH = 'docs/status.md';
+const NOW_TITLE = 'Now';
+
+// Kinds a ticket's pack already carries in its own way, or that hold no text worth reading.
+const NOT_FOR_A_PACK = new Set<VaultKind>([
+  'ticket',
+  'sprint',
+  'release',
+  'decision',
+  'playbook',
+  'source',
+  'code',
+  'tag',
+  'agent',
+  'brief',
+]);
+const NOT_FOR_A_PACK_PATHS = new Set([HOME_PATH, INDEX_PATH, LOG_PATH, STATUS_PATH]);
+
+// Words of a title too common to find anything by.
+const COMMON = new Set(
+  'about after again also and are because been before being both but can could does from have into its just made make more most must not only other over same should some such than that the their them then there these they this those through under until very want was were what when where which while who will with would your'.split(
+    ' ',
+  ),
+);
+
+/**
+ * The notes of the brain a chat on `ticket` should read first (D-171): those that link to the
+ * ticket, its epic, its parent or what it builds on, then those that share a label or the
+ * title's words. The same board always gives the same notes; no model is asked. Notes the
+ * pack carries already, decisions and playbooks among them, are left to it.
+ */
+export async function brainFor(
+  tx: Transaction,
+  ticket: Ticket,
+): Promise<{ now?: string; notes: BrainPiece[] }> {
+  const { notes, files } = await vaultOf(tx, { sources: false });
+  const texts = new Map(files.map((file) => [file.path, file.content]));
+  const statusText = texts.get(STATUS_PATH);
+  const nowSection =
+    statusText === undefined ? undefined : getSection(frontOf(statusText).body, NOW_TITLE);
+  const now = nowSection === undefined || nowSection === '' ? undefined : nowSection;
+
+  const pathOf = new Map(
+    notes.filter((note) => note.kind === 'ticket').map((n) => [n.name, n.path]),
+  );
+  const scored = new Map<string, { score: number; why: string[] }>();
+  const add = (path: string, score: number, why: string) => {
+    const entry = scored.get(path) ?? { score: 0, why: [] };
+    entry.score += score;
+    if (!entry.why.includes(why)) entry.why.push(why);
+    scored.set(path, entry);
+  };
+  const named: [string | undefined, number][] = [
+    [ticket.id, 8],
+    [ticket.epic, 5],
+    [ticket.parent, 4],
+    ...ticket.depends_on.map((id): [string, number] => [id, 3]),
+  ];
+  for (const [id, weight] of named) {
+    const path = id === undefined ? undefined : pathOf.get(id);
+    if (path === undefined || id === undefined) continue;
+    for (const note of backlinksOf(notes, path)) add(note.path, weight, `links to ${id}`);
+  }
+  const fit = new Set(
+    notes
+      .filter(
+        (note) =>
+          note.virtual !== true &&
+          !NOT_FOR_A_PACK.has(note.kind) &&
+          !NOT_FOR_A_PACK_PATHS.has(note.path),
+      )
+      .map((note) => note.path),
+  );
+  const candidates = notes.filter((note) => fit.has(note.path));
+  for (const label of ticket.labels) {
+    for (const hit of searchVault(candidates, texts, `tag:${label}`, 20)) {
+      add(hit.path, 2, `tag ${label}`);
+    }
+  }
+  const words = [
+    ...new Set(
+      ticket.title
+        .toLowerCase()
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter((word) => word.length >= 4 && !COMMON.has(word)),
+    ),
+  ].slice(0, 6);
+  for (const word of words) {
+    for (const hit of searchVault(candidates, texts, word, 20)) {
+      if (hit.score >= 3) add(hit.path, 1, `says “${word}”`);
+    }
+  }
+  const byPath = new Map(notes.map((note) => [note.path, note]));
+  const chosen = [...scored.entries()]
+    .filter(([path]) => fit.has(path))
+    .sort(([a, x], [b, y]) => y.score - x.score || a.localeCompare(b, 'en'))
+    .map(([path, { why }]): BrainPiece => {
+      const note = byPath.get(path) as VaultNote;
+      return {
+        path,
+        title: note.title,
+        kind: note.kind,
+        why,
+        text: frontOf(texts.get(path) ?? '').body.trim(),
+      };
+    })
+    .filter((piece) => piece.text !== '');
+  return { ...(now === undefined ? {} : { now }), notes: chosen };
 }
 
 const linkOf = (note: VaultNote) => ({ path: note.path, title: note.title, kind: note.kind });
@@ -365,6 +493,68 @@ function hintFor(path: string): string {
   return 'Write Markdown files in folders such as docs, phases, people or conversations.';
 }
 
+/** What each folder `brain.init` starts holds, for the note it leaves in an empty one. */
+const FOLDER_NOTES: readonly { folder: string; title: string; text: string }[] = [
+  {
+    folder: 'phases',
+    title: 'Phases',
+    text: 'The stages of the plan, one note each, linking the tickets in it.',
+  },
+  {
+    folder: 'meetings',
+    title: 'Meetings',
+    text: 'Planning, standups, reviews and retros, one note each by date. `clara meeting "Sprint 2 planning" --from notes.md` files one, and so does a chat you tell about a meeting.',
+  },
+  {
+    folder: 'conversations',
+    title: 'Conversations',
+    text: 'What each chat on a ticket did and decided. Clara writes one when work is handed in, and adds a round each time it comes back from review.',
+  },
+  {
+    folder: 'daily',
+    title: 'Daily notes',
+    text: 'One note per day, named by its date. `clara brain capture daily --text "..."` adds to today’s.',
+  },
+  { folder: 'notes', title: 'Notes', text: 'Anything else worth keeping.' },
+];
+
+/** The note `brain.init` leaves in an empty folder, saying what goes there. */
+export function folderNote(folder: string, title: string, text: string): NoteFile {
+  return {
+    path: `${folder}/README.md`,
+    content: [
+      '---',
+      'tags: [folder]',
+      '---',
+      `# ${title}`,
+      '',
+      text,
+      '',
+      'Back to [[Home]].',
+      '',
+    ].join('\n'),
+  };
+}
+
+/** The note `brain.init` writes for a repository the tickets name. */
+export function repoNote(name: string, project: string): NoteFile | undefined {
+  const slug = slugify(name.replace(/^https?:\/\/[^/]+\//, '').replace(/\.git$/, ''), 60);
+  if (slug === '') return undefined;
+  return {
+    path: `repos/${slug}.md`,
+    content: [
+      '---',
+      'tags: [repo]',
+      `repo: ${JSON.stringify(name)}`,
+      '---',
+      `# ${name}`,
+      '',
+      `A repository the work of [[Home|${project}]] is in. Say what lives here, how to run it and who owns it.`,
+      '',
+    ].join('\n'),
+  };
+}
+
 /** The notes `brain.init` lays down, when they are not there yet. */
 export function starterNotes(name: string, people: readonly string[]): NoteFile[] {
   const folders = VAULT_FOLDERS.filter(
@@ -408,7 +598,7 @@ export function starterNotes(name: string, people: readonly string[]): NoteFile[
   ].join('\n');
   const notes: NoteFile[] = [
     { path: HOME_PATH, content: home },
-    { path: 'docs/status.md', content: status },
+    { path: STATUS_PATH, content: status },
   ];
   for (const person of people) {
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(person)) continue;
@@ -437,16 +627,32 @@ export const brainInit = defineOperation({
   name: 'brain.init',
   title: 'Start the second brain',
   description:
-    'Lays down the first notes of the second brain, only where nothing is yet: Home, the map of the project; docs/status.md; a note for each person the board names; index.md, the catalogue a chat reads first; and log.md, what was added and when. Running it again changes nothing that is there.',
+    'Lays down the first notes of the second brain, only where nothing is yet: Home, the map of the project; docs/status.md; a note for each person the board names; a note in each empty folder (phases, meetings, conversations, daily, notes) saying what goes there; a note for each repository the tickets name; index.md, the catalogue a chat reads first; and log.md, what was added and when. Running it again changes nothing that is there.',
   input: z.strictObject({}),
   output: z.object({ written: z.array(z.string()), kept: z.array(z.string()) }),
   callers: PEOPLE_AND_AGENTS,
-  doors: NO_MCP,
+  doors: EVERY_DOOR,
   readOnly: false,
   async run(tx) {
     const written: string[] = [];
     const kept: string[] = [];
     const starters = starterNotes(tx.config.name, tx.config.people);
+    for (const { folder, title, text } of FOLDER_NOTES) {
+      const note = folderNote(folder, title, text);
+      const there = await tx.storage.list(folder);
+      // A folder that holds notes already says what it is for.
+      if (there.length === 0 || there.some((entry) => entry.path === note.path))
+        starters.push(note);
+    }
+    const repos = new Set<string>();
+    for (const ticket of [...tx.liveTickets().values(), ...tx.archivedTickets().values()]) {
+      for (const repo of ticket.repos ?? []) repos.add(repo);
+    }
+    for (const repo of [...repos].sort()) {
+      const note = repoNote(repo, tx.config.name);
+      if (note !== undefined && !starters.some((each) => each.path === note.path))
+        starters.push(note);
+    }
     const notes = buildVault({ files: starters, tickets: new Map(), key: tx.config.key });
     const texts = new Map(starters.map((note) => [note.path, note.content]));
     starters.push(
@@ -553,5 +759,179 @@ export const brainPull = defineOperation({
       pulled: false,
       note: 'This board cannot pull. Run `clara sync` in the project to bring in the team’s changes.',
     };
+  },
+});
+
+/** What `brain.capture` files, and where. */
+export const CAPTURE_KINDS = ['meeting', 'conversation', 'daily'] as const;
+export const MEETING_TYPES = [
+  'planning',
+  'standup',
+  'review',
+  'retro',
+  'demo',
+  'one-on-one',
+  'other',
+] as const;
+const CAPTURE_FOLDER: Record<(typeof CAPTURE_KINDS)[number], string> = {
+  meeting: 'meetings',
+  conversation: 'conversations',
+  daily: 'daily',
+};
+
+const attendeeIn = z
+  .string()
+  .trim()
+  .regex(
+    /^(agent:)?[a-z0-9][a-z0-9._-]{0,39}$/i,
+    'must be a person’s name such as ana, or an agent such as agent:claude',
+  );
+
+/** Where a captured note goes: `meetings/2026-11-27-sprint-2-planning.md`, `daily/2026-11-27.md`. */
+export function capturePath(
+  kind: (typeof CAPTURE_KINDS)[number],
+  day: string,
+  title: string,
+): string {
+  if (kind === 'daily') return `${CAPTURE_FOLDER.daily}/${day}.md`;
+  const slug = slugify(title, 60);
+  return `${CAPTURE_FOLDER[kind]}/${day}${slug === '' ? '' : `-${slug}`}.md`;
+}
+
+/** The first text of a captured note: front matter, a heading, who was there and what it was about. */
+export function capturedNote(input: {
+  kind: (typeof CAPTURE_KINDS)[number];
+  title: string;
+  day: string;
+  type?: string;
+  people: string[];
+  tickets: string[];
+  text: string;
+}): string {
+  const list = (items: string[]) => `[${items.map((item) => JSON.stringify(item)).join(', ')}]`;
+  const tags = [input.kind, ...(input.type === undefined ? [] : [input.type])];
+  const front = [
+    '---',
+    `title: ${JSON.stringify(input.title)}`,
+    `type: ${input.kind}`,
+    ...(input.type === undefined ? [] : [`meeting: ${input.type}`]),
+    `date: ${input.day}`,
+    ...(input.people.length === 0 ? [] : [`people: ${list(input.people)}`]),
+    ...(input.tickets.length === 0 ? [] : [`tickets: ${list(input.tickets)}`]),
+    `tags: ${list(tags)}`,
+    '---',
+  ];
+  const about: string[] = [];
+  if (input.people.length > 0) about.push(`With ${input.people.map(actorLink).join(', ')}.`);
+  if (input.tickets.length > 0) {
+    about.push(`About ${input.tickets.map((id) => `[[${id}]]`).join(', ')}.`);
+  }
+  return `${[
+    ...front,
+    `# ${input.title}`,
+    '',
+    ...(about.length === 0 ? [] : [about.join(' '), '']),
+    input.text.trim(),
+  ].join('\n')}\n`;
+}
+
+/**
+ * Files a note the way `brain.capture` does, for the operations that write one as they go (a
+ * sprint's planning and retro): the note, or a later part of it, and a line in `log.md`. The
+ * tickets are ids already checked. Emits nothing; the caller's event says what happened.
+ */
+export async function captureNote(
+  tx: Transaction,
+  input: {
+    kind: (typeof CAPTURE_KINDS)[number];
+    title?: string | undefined;
+    type?: (typeof MEETING_TYPES)[number] | undefined;
+    people: string[];
+    tickets: string[];
+    text: string;
+    date?: string | undefined;
+  },
+): Promise<{ path: string; created: boolean }> {
+  const day = input.date ?? tx.today;
+  const title = input.title ?? day;
+  const path = capturePath(input.kind, day, title);
+  const file = await tx.storage.read(path);
+  const text =
+    file === null
+      ? capturedNote({
+          kind: input.kind,
+          title,
+          day,
+          ...(input.type === undefined ? {} : { type: input.type }),
+          people: input.people,
+          tickets: input.tickets,
+          text: input.text,
+        })
+      : `${file.content.replace(/\s*$/, '')}\n\n## Later, ${tx.ts.slice(11, 16)} UTC\n\n${input.text.trim()}\n`;
+  tx.writeFile(path, normalizeText(text), file?.tag ?? null);
+  const log = await tx.storage.read(LOG_PATH);
+  tx.writeFile(
+    LOG_PATH,
+    withLogEntry(log?.content, tx.today, input.kind, title, tx.config.name),
+    log?.tag ?? null,
+  );
+  return { path, created: file === null };
+}
+
+export const brainCapture = defineOperation({
+  name: 'brain.capture',
+  title: 'Write down a meeting, a chat or the day',
+  description:
+    'Files what was said in the second brain, where every chat and person finds it: a meeting (planning, standup, review, retro, demo, one-on-one) in `meetings/`, a chat in `conversations/`, or the day in `daily/<date>.md`. The note gets front matter, a heading and links to the people and tickets named, and a line in `log.md`. Capturing the same title on the same day again adds to that note instead of starting another. Decisions are proposed with `docs propose decision`, which a person accepts.',
+  input: z.strictObject({
+    kind: z.enum(CAPTURE_KINDS).describe('meeting, conversation or daily.'),
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('Such as "Sprint 2 planning". A daily note is named by its date.'),
+    type: z
+      .enum(MEETING_TYPES)
+      .optional()
+      .describe('For a meeting: planning, standup, review, retro, demo, one-on-one or other.'),
+    people: z
+      .array(attendeeIn)
+      .max(50)
+      .default([])
+      .describe('Who was there: people by name, agents as agent:<name>.'),
+    tickets: z.array(idIn).max(100).default([]).describe('Tickets it was about, by id.'),
+    text: z
+      .string()
+      .trim()
+      .min(1, 'must not be empty')
+      .max(200_000)
+      .describe('What was said and decided, in Markdown.'),
+    date: dateSchema.optional().describe('The day it happened. Default: today.'),
+  }),
+  output: z.object({ path: z.string(), created: z.boolean() }),
+  callers: PEOPLE_AND_AGENTS,
+  doors: EVERY_DOOR,
+  readOnly: false,
+  async run(tx, input) {
+    if (input.kind !== 'daily' && input.title === undefined) {
+      throw fail(
+        'INVALID_INPUT',
+        `A ${input.kind} note needs a title.`,
+        'Give one, such as "Sprint 2 planning".',
+      );
+    }
+    if (input.type !== undefined && input.kind !== 'meeting') {
+      throw fail(
+        'INVALID_INPUT',
+        'Only a meeting has a type.',
+        'Leave out type, or capture a meeting.',
+      );
+    }
+    const tickets = input.tickets.map((id) => tx.anyTicket(id).id);
+    const { path, created } = await captureNote(tx, { ...input, tickets });
+    tx.emit('doc_saved', { data: { path, paths: [path, LOG_PATH] } });
+    return { path, created };
   },
 });

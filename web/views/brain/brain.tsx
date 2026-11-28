@@ -187,6 +187,23 @@ export function BrainView() {
     if (result.value.pulled) setAgain((count) => count + 1);
   };
 
+  const [settingUp, setSettingUp] = useState(false);
+  const setUp = async () => {
+    if (settingUp) return;
+    setSettingUp(true);
+    const result = await store.act<{ written: string[] }>('brain.init', {}, { quiet: true });
+    setSettingUp(false);
+    if (isRefusal(result)) {
+      store.notify({ tone: 'error', message: result.message, hint: result.hint });
+      return;
+    }
+    store.notify({
+      tone: 'info',
+      message: `Wrote ${plural(result.value.written.length, 'note')}.`,
+    });
+    setAgain((count) => count + 1);
+  };
+
   const tabs = (
     <ViewTabs
       label="Look at the project as"
@@ -264,8 +281,25 @@ export function BrainView() {
         ) : null}
       </div>
       {notes === 0 ? (
-        <EmptyState title="The brain has no notes yet.">
-          Run <code>npx clara brain init</code> in the project to make its folders and first notes.
+        <EmptyState
+          title="The brain has no notes yet."
+          action={
+            changes ? (
+              <Button kind="primary" disabled={settingUp} onClick={() => void setUp()}>
+                Set up the brain
+              </Button>
+            ) : undefined
+          }
+        >
+          It starts with a home note, the status, a note for each person, and a folder each for
+          meetings, chats, phases and the days. Every chat on a ticket then reads what fits it, and
+          leaves a note when its work is handed in.
+          {changes ? null : (
+            <>
+              {' '}
+              Run <code>npx clara brain init</code> in the project to start it.
+            </>
+          )}
         </EmptyState>
       ) : (
         <div class="brain-body">

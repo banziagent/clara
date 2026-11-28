@@ -791,8 +791,15 @@ const standup: Custom = async (context, input) => {
     blocked: Ticket[];
     stale: string[];
   }>(context, 'project.standup', { since });
+  let saved: { path: string; created: boolean } | undefined;
+  if (input.save === true) {
+    saved = await value<{ path: string; created: boolean }>(context, 'brain.capture', {
+      kind: 'daily',
+      text: standupNote(since, report),
+    });
+  }
   if (context.globals.json) {
-    context.json(report);
+    context.json(saved === undefined ? report : { ...report, saved: saved.path });
     return 0;
   }
   const stale = new Set(report.stale);
@@ -828,9 +835,51 @@ const standup: Custom = async (context, input) => {
       ticket.blocked_question ? p.dim(ticket.blocked_question) : undefined,
     ),
   );
+  if (saved !== undefined) {
+    lines.push('', `${saved.created ? 'Wrote' : 'Added to'} .clara/${saved.path}.`);
+  }
   context.out(lines);
   return 0;
 };
+
+/** The standup as Markdown for the daily note, each ticket a link. */
+function standupNote(
+  since: string,
+  report: {
+    done: Ticket[];
+    in_review: Ticket[];
+    in_progress: Ticket[];
+    blocked: Ticket[];
+    stale: string[];
+  },
+): string {
+  const stale = new Set(report.stale);
+  const part = (title: string, tickets: Ticket[], note?: (ticket: Ticket) => string) => [
+    `### ${title}`,
+    '',
+    ...(tickets.length === 0
+      ? ['Nothing.']
+      : tickets.map((ticket) => {
+          const who = ticket.assignee === undefined ? '' : `, ${ticket.assignee}`;
+          return `- [[${ticket.id}]] ${ticket.title}${who}${note?.(ticket) ?? ''}`;
+        })),
+    '',
+  ];
+  return [
+    `## Standup, the last ${since}`,
+    '',
+    ...part('Done', report.done),
+    ...part('Waiting for review', report.in_review),
+    ...part('In progress', report.in_progress, (ticket) =>
+      stale.has(ticket.id) ? ' (no news for a while)' : '',
+    ),
+    ...part('Blocked', report.blocked, (ticket) =>
+      ticket.blocked_question === undefined ? '' : `: ${ticket.blocked_question}`,
+    ),
+  ]
+    .join('\n')
+    .trim();
+}
 
 // ------------------------------------------------------------------------------------------
 // Releases
@@ -1137,17 +1186,25 @@ const demo: Custom = async (context, input) => {
 /** The most `clara idea --from` reads: far past any idea, short of filling memory. */
 const IDEA_BYTES = 1_000_000;
 
-async function readIdea(context: Context, from: string): Promise<string> {
+/** The text of a Markdown file, or of standard input with `-`, for a command's --from. */
+async function readText(
+  context: Context,
+  from: string,
+  what = 'the idea',
+  example = 'clara idea --from idea-draft.md',
+  tooLong = 'An idea says what the project is for in a few paragraphs; keep the detail in docs.',
+): Promise<string> {
+  const What = `${what.charAt(0).toUpperCase()}${what.slice(1)}`;
   if (from === '-') {
     const streams = context.io.streams?.();
     if (streams === undefined) {
       throw fail(
         'INVALID_INPUT',
-        'There is no standard input to read the idea from.',
-        'Name a file instead: clara idea --from idea-draft.md.',
+        `There is no standard input to read ${what} from.`,
+        `Name a file instead: ${example}.`,
       );
     }
-    if (streams.interactive) context.io.stderr('Type the idea, then press Ctrl-D.\n');
+    if (streams.interactive) context.io.stderr(`Type ${what}, then press Ctrl-D.\n`);
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const chunk of streams.stdin) {
@@ -1156,8 +1213,8 @@ async function readIdea(context: Context, from: string): Promise<string> {
       if (size > IDEA_BYTES) {
         throw fail(
           'INVALID_INPUT',
-          'The idea on standard input is longer than a megabyte.',
-          'An idea says what the project is for in a few paragraphs; keep the detail in docs.',
+          `${What} on standard input is longer than a megabyte.`,
+          tooLong,
         );
       }
       chunks.push(bytes);
@@ -1170,11 +1227,7 @@ async function readIdea(context: Context, from: string): Promise<string> {
     if (!info.isFile())
       throw fail('INVALID_INPUT', `${from} is not a file.`, 'Name a Markdown file.');
     if (info.size > IDEA_BYTES) {
-      throw fail(
-        'INVALID_INPUT',
-        `${from} is longer than a megabyte.`,
-        'An idea says what the project is for in a few paragraphs; keep the detail in docs.',
-      );
+      throw fail('INVALID_INPUT', `${from} is longer than a megabyte.`, tooLong);
     }
     return await readFile(path, 'utf8');
   } catch (error) {
@@ -1205,7 +1258,7 @@ const idea: Custom = async (context, input) => {
     context.out(found.text.trimEnd().split('\n'));
     return 0;
   }
-  const text = await readIdea(context, input.from);
+  const text = await readText(context, input.from);
   const saved = await value<{ text: string; exists: boolean; changed: boolean }>(
     context,
     'idea.update',
@@ -1217,6 +1270,42 @@ const idea: Custom = async (context, input) => {
     context.out([
       `Saved the idea: ${plural(saved.text.split('\n').filter((line) => line.trim() !== '').length, 'line')} in .clara/idea.md.`,
       p.dim('Run clara plan, and an agent proposes a plan from it.'),
+    ]);
+  }
+  return 0;
+};
+
+// ------------------------------------------------------------------------------------------
+// `clara meeting`: what a meeting said, into the brain
+// ------------------------------------------------------------------------------------------
+
+const meeting: Custom = async (context, input) => {
+  const text =
+    typeof input.from === 'string'
+      ? await readText(
+          context,
+          input.from,
+          'the meeting notes',
+          'clara meeting "Sprint 2 planning" --from notes.md',
+          'Keep the notes of one meeting to a megabyte; split a longer record.',
+        )
+      : input.text;
+  const saved = await value<{ path: string; created: boolean }>(context, 'brain.capture', {
+    kind: 'meeting',
+    title: input.title,
+    text,
+    ...(input.type === undefined ? {} : { type: input.type }),
+    ...(input.with === undefined ? {} : { people: input.with }),
+    ...(input.tickets === undefined ? {} : { tickets: input.tickets }),
+    ...(input.date === undefined ? {} : { date: input.date }),
+  });
+  if (context.globals.json) context.json(saved);
+  else if (!context.globals.quiet) {
+    context.out([
+      `${saved.created ? 'Wrote' : 'Added to'} .clara/${saved.path}.`,
+      context.printer.paint.dim(
+        'Every chat on the board can read it now; open it in the brain with clara serve.',
+      ),
     ]);
   }
   return 0;
@@ -1461,6 +1550,7 @@ export const CUSTOM: Record<string, Custom> = {
   approve,
   reject,
   idea,
+  meeting,
   plan,
   attach,
   split,

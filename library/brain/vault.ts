@@ -34,6 +34,7 @@ export const VAULT_KINDS = [
   'phase',
   'person',
   'conversation',
+  'meeting',
   'decision',
   'playbook',
   'repo',
@@ -61,7 +62,12 @@ export const VAULT_FOLDERS: readonly { folder: string; kind: VaultKind; holds: s
   {
     folder: 'conversations',
     kind: 'conversation',
-    holds: 'what a chat or a meeting decided, one note each',
+    holds: 'what each chat on a ticket did and decided, one note per ticket',
+  },
+  {
+    folder: 'meetings',
+    kind: 'meeting',
+    holds: 'planning, standups, reviews and retros, one note each by date',
   },
   { folder: 'docs/decisions', kind: 'decision', holds: 'a choice made, and why' },
   { folder: 'playbooks', kind: 'playbook', holds: 'how to do something in this project' },

@@ -26,7 +26,7 @@ curl -s http://127.0.0.1:25272/api/ops/ticket.list \
 | Route | What it does |
 | --- | --- |
 | `GET /api/session` | Who the server acts as and which Clara it is: `{ "ok": true, "value": { "actor", "version" } }`, and `simulation`, what to say on every screen, when `clara demo` serves the board. A [hosted board](HOSTED.md) adds `account`: `{ "repo", "signedIn" }`. |
-| `POST /api/ops/<name>` | Runs one of the 86 [operations](#operations) below. |
+| `POST /api/ops/<name>` | Runs one of the 87 [operations](#operations) below. |
 | `GET /api/events` | The board as it changes, as Server-Sent Events; see [Live updates](#live-updates). |
 | `GET /api/attachments/<id>/<name>` | An attachment's bytes, such as `/api/attachments/GEN-12/shot.png`: `Content-Type` is the type read from the bytes (PNG, JPEG, GIF or WebP), with `X-Content-Type-Options: nosniff` and `Content-Disposition: inline`. A name that is not an attachment's is `400`, and a file that is missing or not one of those images is `404`. |
 
@@ -151,6 +151,7 @@ A comment line arrives every 25 seconds while nothing changes, so nothing betwee
 | [`brain.lint`](#brainlint) | Check the second brain | yes |
 | [`brain.index`](#brainindex) | Write the index |  |
 | [`brain.pull`](#brainpull) | Bring in the team’s changes | yes |
+| [`brain.capture`](#braincapture) | Write down a meeting, a chat or the day |  |
 | [`plan.propose`](#planpropose) | Propose a plan |  |
 | [`plan.list`](#planlist) | List plans | yes |
 | [`plan.show`](#planshow) | Show a plan | yes |
@@ -282,7 +283,7 @@ It takes an empty object, `{}`.
 
 ### ticket.context
 
-**Gather what a ticket needs.** Everything worth reading before starting a ticket, within a size budget in characters: the ticket, its criteria and handoff note, open review notes, answered questions, what each dependency delivered and which files it changed, the epic, the accepted playbooks and decisions that bear on it, the conventions, the opening of the idea, recent comments and the checks. Built from links, the epic, labels, the files work touched and the activity log; nothing is guessed. When something does not fit, `omitted` says what was left out.
+**Gather what a ticket needs.** Everything worth reading before starting a ticket, within a size budget in characters: the ticket, its criteria and handoff note, open review notes, answered questions, what each dependency delivered and which files it changed, the epic, the accepted playbooks and decisions that bear on it, what the brain says is happening now and its notes that bear on it, the conventions, the opening of the idea, recent comments and the checks. Built from links, the epic, labels, the files work touched and the activity log; nothing is guessed. When something does not fit, `omitted` says what was left out.
 
 `POST /api/ops/ticket.context`. Reads only.
 
@@ -669,7 +670,7 @@ It takes an empty object, `{}`.
 
 ### sprint.start
 
-**Start a sprint.** Makes a planned sprint the active one and records its commitment: the open tickets and points in it right now. Only one sprint is active at a time.
+**Start a sprint.** Makes a planned sprint the active one and records its commitment: the open tickets and points in it right now. Only one sprint is active at a time. A planning note with the goal and the commitment goes to `meetings/` in the brain, unless `brain.remember` is false.
 
 `POST /api/ops/sprint.start`. Changes the board.
 
@@ -679,7 +680,7 @@ It takes an empty object, `{}`.
 
 ### sprint.close
 
-**Close the active sprint.** Ends the active sprint: records what was done, writes a short report into the sprint, and takes unfinished tickets out of it, or carries them into a planned sprint. Their status does not change.
+**Close the active sprint.** Ends the active sprint: records what was done, writes a short report into the sprint, and takes unfinished tickets out of it, or carries them into a planned sprint. Their status does not change. A retro note with the numbers, and room for what went well and what to change, goes to `meetings/` in the brain, unless `brain.remember` is false.
 
 `POST /api/ops/sprint.close`. Changes the board.
 
@@ -931,7 +932,7 @@ It takes an empty object, `{}`.
 
 ### brain.init
 
-**Start the second brain.** Lays down the first notes of the second brain, only where nothing is yet: Home, the map of the project; docs/status.md; a note for each person the board names; index.md, the catalogue a chat reads first; and log.md, what was added and when. Running it again changes nothing that is there.
+**Start the second brain.** Lays down the first notes of the second brain, only where nothing is yet: Home, the map of the project; docs/status.md; a note for each person the board names; a note in each empty folder (phases, meetings, conversations, daily, notes) saying what goes there; a note for each repository the tickets name; index.md, the catalogue a chat reads first; and log.md, what was added and when. Running it again changes nothing that is there.
 
 `POST /api/ops/brain.init`. Changes the board.
 
@@ -962,6 +963,22 @@ It takes an empty object, `{}`.
 `POST /api/ops/brain.pull`. Reads only. Only a person may call it, as the local server does.
 
 It takes an empty object, `{}`.
+
+### brain.capture
+
+**Write down a meeting, a chat or the day.** Files what was said in the second brain, where every chat and person finds it: a meeting (planning, standup, review, retro, demo, one-on-one) in `meetings/`, a chat in `conversations/`, or the day in `daily/<date>.md`. The note gets front matter, a heading and links to the people and tickets named, and a line in `log.md`. Capturing the same title on the same day again adds to that note instead of starting another. Decisions are proposed with `docs propose decision`, which a person accepts.
+
+`POST /api/ops/brain.capture`. Changes the board.
+
+| Field | Takes | Needed | What it is |
+| --- | --- | --- | --- |
+| `kind` | one of `meeting`, `conversation`, `daily` | yes | meeting, conversation or daily. |
+| `title` | string, up to 200 characters |  | Such as "Sprint 2 planning". A daily note is named by its date. |
+| `type` | one of `planning`, `standup`, `review`, `retro`, `demo`, `one-on-one`, `other` |  | For a meeting: planning, standup, review, retro, demo, one-on-one or other. |
+| `people` | list of strings; up to 50 |  | Who was there: people by name, agents as agent:&lt;name>. |
+| `tickets` | list of strings, up to 40 characters; up to 100 |  | Tickets it was about, by id. |
+| `text` | string, up to 200000 characters | yes | What was said and decided, in Markdown. |
+| `date` | string |  | The day it happened. Default: today. |
 
 ### plan.propose
 

@@ -350,6 +350,11 @@ export interface BrainConfig {
    * Absent means `README.md`, `CHANGELOG.md` and `docs/**\/*.md`; an empty list reads none.
    */
   sources?: string[];
+  /**
+   * Whether handing work in writes its conversation note in `conversations/` (D-171). Absent
+   * means it does.
+   */
+  remember?: boolean;
 }
 
 /** A saved filter: `.clara/views/<name>.json`. */

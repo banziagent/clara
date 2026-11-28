@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { serializeConfig } from '../../../library/format/config.js';
 import {
   releaseCreate,
   releaseList,
@@ -13,6 +14,7 @@ import {
 import { ticketArchive, ticketUpdate } from '../../../library/ops/tickets.js';
 import { ticketMove } from '../../../library/ops/workflow.js';
 import { AGENT, PERSON, type TestBoard, testBoard } from '../../helpers/board.js';
+import { makeConfig } from '../../helpers/factory.js';
 
 /** A board with an active sprint S1 holding two tickets, one of them done. */
 async function sprintUnderWay(board: TestBoard) {
@@ -274,5 +276,52 @@ describe('creating next to a file that cannot be read', () => {
     expect(error.message).toBe(
       'releases/V1-Beta.md would clash with releases/v1-beta.md: the names differ only in case, and on macOS and Windows they are one file.',
     );
+  });
+});
+
+describe('sprint notes in the brain (D-171)', () => {
+  it('writes a planning note on start and a retro note on close, linked to the tickets', async () => {
+    const board = testBoard();
+    await board.run(sprintCreate, PERSON, { name: 'Sign-in week', goal: 'People can sign in.' });
+    const done = await board.create('Email links', { sprint: 'S1', points: 3 });
+    const open = await board.create('Sessions', { sprint: 'S1', points: 5 });
+    await board.run(sprintStart, PERSON, { id: 'S1' });
+    const files = () => board.storage.snapshot();
+    const planning = Object.keys(files()).find((path) => path.endsWith('sign-in-week-planning.md'));
+    expect(planning).toMatch(/^meetings\/\d{4}-\d{2}-\d{2}-sign-in-week-planning\.md$/);
+    const plan = files()[planning as string] as string;
+    expect(plan).toContain('meeting: planning');
+    expect(plan).toContain('**Goal:** People can sign in.');
+    expect(plan).toContain('Committed to 2 tickets and 8 points:');
+    expect(plan).toContain(`- [[${done}]] Email links (3)`);
+    expect(plan).toContain(`[[people/${PERSON}|${PERSON}]]`);
+
+    await board.run(ticketMove, PERSON, { id: done, to: 'done' });
+    await board.run(sprintClose, PERSON, {});
+    const retro = Object.keys(files()).find((path) => path.endsWith('sign-in-week-retro.md'));
+    const text = files()[retro as string] as string;
+    expect(text).toContain('meeting: retro');
+    expect(text).toContain(`- [[${done}]] Email links (3)`);
+    expect(text).toContain(`- [[${open}]] Sessions (5)`);
+    expect(text).toContain('## What went well');
+    expect(files()['log.md']).toContain('meeting | Sign-in week retro');
+  });
+
+  it('writes neither when the board says brain.remember is false', async () => {
+    const board = testBoard(
+      {},
+      {
+        files: {
+          'config.json': serializeConfig({ ...makeConfig(), brain: { remember: false } }),
+        },
+      },
+    );
+    await board.run(sprintCreate, PERSON, {});
+    await board.create('Email links', { sprint: 'S1' });
+    await board.run(sprintStart, PERSON, { id: 'S1' });
+    await board.run(sprintClose, PERSON, {});
+    expect(
+      Object.keys(board.storage.snapshot()).filter((path) => path.startsWith('meetings/')),
+    ).toEqual([]);
   });
 });

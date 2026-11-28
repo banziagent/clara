@@ -448,6 +448,8 @@ export const sourceGlobSchema = z
 
 const brainShape = {
   sources: z.array(sourceGlobSchema).max(50).optional(),
+  // False keeps a hand-in from writing its conversation note in `conversations/` (D-171).
+  remember: z.boolean().optional(),
 };
 
 const configShape = {

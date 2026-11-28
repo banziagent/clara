@@ -222,6 +222,7 @@ export { runAnswer, runAsk } from './ops/asks.js';
 export { attachmentAdd } from './ops/attachments.js';
 export { boardGet, type Card, cardOf } from './ops/board.js';
 export {
+  brainCapture,
   brainIndex,
   brainInit,
   brainLint,

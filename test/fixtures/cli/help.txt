@@ -60,32 +60,34 @@ Flow
   serve             Open the board in a browser, from this machine only
 
 Planning
-  idea                            Show the idea, or save a file as the idea
-  plan                            Ask an agent for a plan from the idea, to review and apply
-  split <id>                      Ask an agent to split a large ticket into smaller ones, to review and apply
-  estimate [ids...]               Ask an agent to size tickets, each with its reason, to review and apply
-  plan show [id]                  Show a plan
-  plan edit <item>                Edit a plan
-  plan apply [id]                 Apply a plan
-  plan discard [id]               Discard a plan
-  plan list                       List plans
-  scan [paths...]                 Propose a ticket for each TODO and FIXME comment in the code
-  docs list                       List playbooks and decisions
-  docs show <kind> <name>         Read a playbook or decision
-  docs pages                      List the conventions, specs and other pages
-  docs page <name>                Read the conventions, a spec or another page
-  docs propose <kind> <title...>  Propose a playbook or decision
-  docs accept <kind> <name>       Accept a playbook or decision
-  docs reject <kind> <name>       Reject a draft playbook or decision
-  brain                           Count the notes in the project's second brain, by folder
-  brain init                      Start the second brain
-  brain lint                      Check the second brain
-  brain index                     Write the index
-  brain search [query...]         Search the second brain
-  brain read <path...>            Read a note
-  brain write <path>              Write a note
-  routine list                    List the routines
-  routine run [name]              Make the tickets routines are due
+  idea                             Show the idea, or save a file as the idea
+  plan                             Ask an agent for a plan from the idea, to review and apply
+  split <id>                       Ask an agent to split a large ticket into smaller ones, to review and apply
+  estimate [ids...]                Ask an agent to size tickets, each with its reason, to review and apply
+  plan show [id]                   Show a plan
+  plan edit <item>                 Edit a plan
+  plan apply [id]                  Apply a plan
+  plan discard [id]                Discard a plan
+  plan list                        List plans
+  scan [paths...]                  Propose a ticket for each TODO and FIXME comment in the code
+  docs list                        List playbooks and decisions
+  docs show <kind> <name>          Read a playbook or decision
+  docs pages                       List the conventions, specs and other pages
+  docs page <name>                 Read the conventions, a spec or another page
+  docs propose <kind> <title...>   Propose a playbook or decision
+  docs accept <kind> <name>        Accept a playbook or decision
+  docs reject <kind> <name>        Reject a draft playbook or decision
+  brain                            Count the notes in the project's second brain, by folder
+  brain init                       Start the second brain
+  brain lint                       Check the second brain
+  brain index                      Write the index
+  brain search [query...]          Search the second brain
+  brain read <path...>             Read a note
+  brain write <path>               Write a note
+  brain capture <kind> [title...]  Write down a meeting, a chat or the day
+  meeting <title...>               Write down a meeting in the brain
+  routine list                     List the routines
+  routine run [name]               Make the tickets routines are due
 
 Sprints and releases
   sprint create [name...]        Plan a sprint

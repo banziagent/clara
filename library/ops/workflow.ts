@@ -4,6 +4,16 @@
  * Every rule here is one of the fifteen in docs/SPEC.md (D2), applied through `rules/`.
  */
 import { z } from 'zod';
+import {
+  CONVERSATIONS_FOLDER,
+  conversationNote,
+  conversationOf,
+  conversationPath,
+  type HandIn,
+  roundOf,
+  withRound,
+} from '../brain/conversation.js';
+import { LOG_PATH, withLogEntry } from '../brain/wiki.js';
 import { redact } from '../conductor/redact.js';
 import { fail } from '../errors.js';
 import {
@@ -404,10 +414,65 @@ export const ticketComplete = defineOperation({
     // Which files the work touched, so the work that builds on it knows where to look.
     const files = await touchedFiles(tx, next.branch);
     if (files.length > 0) data.files = files;
+    // Before the event: the round it writes is what happened since the last hand-in.
+    await remember(tx, next, input, files, parseCriteria(next.body));
     tx.emit('completed', { ticket: ticket.id, data });
     return { ticket: next };
   },
 });
+
+/**
+ * Leaves the chat's story in the brain (D-171): a note in `conversations/` the first time the
+ * ticket is handed in, a new round on it each time after, and a line in `log.md`. Off when the
+ * board's config says `brain.remember: false`.
+ */
+async function remember(
+  tx: Transaction,
+  ticket: Ticket,
+  input: { summary: string; commit?: string; pr?: string },
+  files: string[],
+  criteria: { text: string; done: boolean }[],
+): Promise<void> {
+  if (tx.config.brain?.remember === false) return;
+  const events = await history(tx);
+  const round = roundOf(events, ticket.id);
+  const hand: HandIn = {
+    id: ticket.id,
+    title: ticket.title,
+    ...(ticket.epic === undefined ? {} : { epic: ticket.epic }),
+    by: tx.actor,
+    day: tx.today,
+    ended: tx.ts,
+    summary: input.summary,
+    ...(input.commit === undefined ? {} : { commit: input.commit }),
+    ...(ticket.branch === undefined ? {} : { branch: ticket.branch }),
+    ...(input.pr === undefined ? {} : { pr: input.pr }),
+    files,
+    criteria,
+    ...round,
+  };
+  const listed = (await tx.storage.list(CONVERSATIONS_FOLDER)).map((entry) => entry.path);
+  const found = conversationOf(listed, ticket.id);
+  const current = found === undefined ? null : await tx.storage.read(found);
+  const path = found ?? conversationPath(tx.today, ticket.id, ticket.title);
+  tx.writeFile(
+    path,
+    current === null ? conversationNote(hand) : withRound(current.content, hand),
+    current?.tag ?? null,
+  );
+  const log = await tx.storage.read(LOG_PATH);
+  tx.writeFile(
+    LOG_PATH,
+    withLogEntry(
+      log?.content,
+      tx.today,
+      'conversation',
+      `${ticket.id} ${ticket.title}`,
+      tx.config.name,
+    ),
+    log?.tag ?? null,
+  );
+}
 
 const checkResult = z.strictObject({
   name: z.string().min(1).max(100),

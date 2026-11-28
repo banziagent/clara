@@ -239,6 +239,21 @@ export function contextMarkdown(pack: ContextPack): string {
       ]),
     );
   }
+  if (pack.now !== undefined || pack.brain.length > 0) {
+    section(
+      'From the brain',
+      'The project’s second brain in `.clara`: what is happening now and the notes that bear on this ticket. Read more with `clara_brain`; write down what you learn there when you hand in.',
+      ...(pack.now === undefined ? [] : ['', fence('now, from docs/status.md', pack.now)]),
+      ...pack.brain.flatMap((item) => [
+        '',
+        `### ${oneLine(item.title)}`,
+        '',
+        `\`${oneLine(item.path)}\`, here because: ${item.why.map(oneLine).join(', ')}.`,
+        '',
+        fence(`note ${item.path}`, item.text),
+      ]),
+    );
+  }
   if (pack.conventions !== undefined) {
     section(
       'Conventions',

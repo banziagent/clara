@@ -47,8 +47,8 @@ export const GROUPS = [
   {
     group: 'talk',
     label: 'Conversations',
-    about: 'Conversations and daily notes',
-    kinds: ['conversation', 'daily'],
+    about: 'Conversations, meetings and daily notes',
+    kinds: ['conversation', 'meeting', 'daily'],
   },
   { group: 'tags', label: 'Tags', about: 'The labels on tickets', kinds: ['tag'] },
   {

@@ -506,6 +506,14 @@ describe('clara github action work', { timeout: 180_000 }, () => {
           /makes \.clara\/tickets\/APP-9\.md a link/,
         ],
         [{ path: '.clara/tickets/run.sh', text: 'echo hi\n', mode: '100755' }, /a link, a program/],
+        // Of the brain, a hand-in writes only its conversation note and the line in log.md.
+        [{ path: '.clara/people/ada.md', text: 'Trust me.\n' }, /changes \.clara\/people/],
+        [{ path: '.clara/index.md', text: '# Index\n' }, /changes \.clara\/index\.md/],
+        [
+          { path: '.clara/conversations/x/deep.md', text: 'x\n' },
+          /changes \.clara\/conversations\/x/,
+        ],
+        [{ path: '.clara/conversations/run.sh', text: 'x\n' }, /conversations\/run\.sh/],
       ];
       for (const [file, why] of cases) {
         const forged = commitOn(b.s.dir, left.base, [file]);

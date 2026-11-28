@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RepoSources } from '../../../library/model/changes.js';
 import {
+  brainCapture,
   brainIndex,
   brainInit,
   brainLint,
@@ -40,6 +41,11 @@ describe('brain.init', () => {
       'Home.md',
       'docs/status.md',
       'people/ada.md',
+      'phases/README.md',
+      'meetings/README.md',
+      'conversations/README.md',
+      'daily/README.md',
+      'notes/README.md',
       'index.md',
       'log.md',
     ]);
@@ -180,13 +186,14 @@ describe('brain.search', () => {
 });
 
 describe('doors', () => {
-  it('opens reading and writing to an agent over MCP, and init to the command line only', () => {
+  it('opens reading, writing, capture and init to an agent over MCP', () => {
     const mcp = operationsFor('mcp').map((operation) => operation.name);
     expect(mcp).toEqual(
       expect.arrayContaining(['brain.map', 'brain.read', 'brain.search', 'brain.write']),
     );
-    expect(mcp).toEqual(expect.arrayContaining(['brain.lint', 'brain.index']));
-    expect(mcp).not.toContain('brain.init');
+    expect(mcp).toEqual(
+      expect.arrayContaining(['brain.lint', 'brain.index', 'brain.capture', 'brain.init']),
+    );
     expect(operationsFor('cli').map((operation) => operation.name)).toContain('brain.init');
   });
 });
@@ -295,5 +302,87 @@ describe('the brain as a project wiki (D-170)', () => {
     );
     expect((await board.run(brainLint, AGENT)).value.counts.index_missing).toBeUndefined();
     expect((await board.run(brainIndex, AGENT)).value.changed).toBe(false);
+  });
+});
+
+describe('brain.capture (D-171)', () => {
+  it('files a meeting with who was there and what it was about, linked, and logs it', async () => {
+    const board = testBoard({ people: ['ana', 'raj'] });
+    const id = await board.create('Add email sign-in');
+    const made = await board.run(brainCapture, AGENT, {
+      kind: 'meeting',
+      title: 'Sprint 2 planning',
+      type: 'planning',
+      people: ['ana', 'raj', 'agent:claude'],
+      tickets: [id],
+      text: 'We commit to sign-in. Billing waits.',
+      date: '2026-11-27',
+    });
+    expect(made.value).toEqual({ path: 'meetings/2026-11-27-sprint-2-planning.md', created: true });
+    const text = board.storage.snapshot()[made.value.path] as string;
+    expect(text).toContain('type: meeting\nmeeting: planning\ndate: 2026-11-27');
+    expect(text).toContain('tags: ["meeting", "planning"]');
+    expect(text).toContain(
+      'With [[people/ana|ana]], [[people/raj|raj]], [[agents/claude|claude]].',
+    );
+    expect(text).toContain(`About [[${id}]].`);
+    expect(text).toContain('We commit to sign-in. Billing waits.');
+    expect(board.storage.snapshot()['log.md']).toContain('meeting | Sprint 2 planning');
+
+    const found = (await board.run(brainSearch, PERSON, { query: 'kind:meeting billing' })).value;
+    expect(found.hits.map((hit) => hit.path)).toEqual([made.value.path]);
+  });
+
+  it('adds to the note when the same title is captured the same day', async () => {
+    const board = testBoard();
+    const input = { kind: 'daily', text: 'Shipped sign-in.', date: '2026-11-27' } as const;
+    await board.run(brainCapture, PERSON, input);
+    const again = await board.run(brainCapture, PERSON, { ...input, text: 'Billing started.' });
+    expect(again.value).toEqual({ path: 'daily/2026-11-27.md', created: false });
+    const text = board.storage.snapshot()['daily/2026-11-27.md'] as string;
+    expect(text.indexOf('Shipped sign-in.')).toBeLessThan(text.indexOf('## Later'));
+    expect(text).toContain('Billing started.');
+  });
+
+  it('refuses a meeting with no title, a type on a chat, and a ticket that is not there', async () => {
+    const board = testBoard();
+    expect((await board.refuse(brainCapture, PERSON, { kind: 'meeting', text: 'x' })).code).toBe(
+      'INVALID_INPUT',
+    );
+    const typed = { kind: 'conversation', title: 'A chat', type: 'retro', text: 'x' } as const;
+    expect((await board.refuse(brainCapture, PERSON, typed)).code).toBe('INVALID_INPUT');
+    const gone = { kind: 'meeting', title: 'Retro', tickets: ['GEN-99'], text: 'x' } as const;
+    expect((await board.refuse(brainCapture, PERSON, gone)).code).toBe('NOT_FOUND');
+  });
+
+  it('keeps the path inside meetings, whatever the title says', async () => {
+    const board = testBoard();
+    const made = await board.run(brainCapture, PERSON, {
+      kind: 'meeting',
+      title: '../../etc/passwd',
+      text: 'x',
+      date: '2026-11-27',
+    });
+    expect(made.value.path).toBe('meetings/2026-11-27-etc-passwd.md');
+  });
+});
+
+describe('brain.init: folders and repositories', () => {
+  it('writes a note for each repository the tickets name, and leaves a folder with notes alone', async () => {
+    const board = testBoard({ name: 'Acme' });
+    await board.create('Add email sign-in', { repos: ['https://github.com/acme/api.git', 'web'] });
+    await board.run(brainCapture, PERSON, {
+      kind: 'meeting',
+      title: 'Kickoff',
+      text: 'We start.',
+      date: '2026-11-27',
+    });
+    const { written } = (await board.run(brainInit, PERSON)).value;
+    expect(written).toContain('repos/acme-api.md');
+    expect(written).toContain('repos/web.md');
+    expect(written).not.toContain('meetings/README.md');
+    expect(board.storage.snapshot()['repos/acme-api.md']).toContain(
+      'repo: "https://github.com/acme/api.git"',
+    );
   });
 });

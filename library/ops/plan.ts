@@ -6,8 +6,10 @@
  * is on the board until they apply it, and applying it creates everything in one commit.
  */
 import { z } from 'zod';
+import { LOG_PATH, withLogEntry } from '../brain/wiki.js';
 import { fail } from '../errors.js';
 import { addCriteria, setPreamble } from '../format/body.js';
+import { slugify } from '../model/ids.js';
 import {
   PLAN_STATUSES,
   PLANS_PREFIX,
@@ -640,6 +642,50 @@ const appliedOut = z.object({
 });
 export type PlanApplied = z.output<typeof appliedOut>;
 
+/**
+ * A note in `phases/` for each sprint the plan made (D-171): its goal and its stories, linked,
+ * so the graph shows the plan's stages and a chat on one ticket finds the rest of its phase.
+ */
+async function phaseNotes(
+  tx: Transaction,
+  plan: Plan,
+  sprintIds: ReadonlyMap<number, string>,
+  order: readonly { ref: string; title: string; sprint?: number | undefined }[],
+  tickets: Readonly<Record<string, string>>,
+): Promise<void> {
+  if (tx.config.brain?.remember === false || sprintIds.size === 0) return;
+  const log = await tx.storage.read(LOG_PATH);
+  let text = log?.content;
+  for (const [number, id] of sprintIds) {
+    const sprint = plan.sprints[number - 1];
+    if (sprint === undefined) continue;
+    const path = `phases/${id}-${slugify(sprint.name, 60) || 'phase'}.md`;
+    if ((await tx.storage.read(path)) !== null) continue;
+    const stories = order.filter((story) => story.sprint === number);
+    const lines = [
+      '---',
+      `title: ${JSON.stringify(sprint.name)}`,
+      'type: phase',
+      `sprint: ${id}`,
+      `plan: ${plan.id}`,
+      'tags: [phase]',
+      '---',
+      `# ${sprint.name}`,
+      '',
+      `Phase ${number} of the plan applied on ${tx.today}, worked as sprint [[${id}]].`,
+      ...(sprint.goal === undefined || sprint.goal === '' ? [] : ['', `**Goal:** ${sprint.goal}`]),
+      '',
+      '## Tickets',
+      '',
+      ...stories.map((story) => `- [[${tickets[story.ref]}]] ${story.title}`),
+      '',
+    ];
+    tx.writeFile(path, lines.join('\n'), null);
+    text = withLogEntry(text, tx.today, 'phase', sprint.name, tx.config.name);
+  }
+  if (text !== undefined && text !== log?.content) tx.writeFile(LOG_PATH, text, log?.tag ?? null);
+}
+
 export const planApply = defineOperation({
   name: 'plan.apply',
   title: 'Apply a plan',
@@ -766,6 +812,7 @@ export const planApply = defineOperation({
     }
 
     const sprints = [...sprintIds.values()];
+    await phaseNotes(tx, plan, sprintIds, order, tickets);
     tx.emit('plan_applied', {
       data: { plan: plan.id, created, changed, archived, sprints, tickets },
     });

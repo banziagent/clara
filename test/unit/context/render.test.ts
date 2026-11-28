@@ -33,6 +33,7 @@ function pack(overrides: Partial<ContextPack> = {}): ContextPack {
     waiting_for: [],
     dependencies: [],
     knowledge: [],
+    brain: [],
     related: [],
     review_notes: [],
     answers: [],

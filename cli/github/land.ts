@@ -17,6 +17,8 @@
  * a person to merge, so nothing a run recorded is lost.
  */
 import { relative } from 'node:path';
+import { CONVERSATIONS_FOLDER } from '../../library/brain/conversation.js';
+import { LOG_PATH } from '../../library/brain/wiki.js';
 import { openTicketPullRequest, REMOTE } from '../../library/conductor/land.js';
 import { redact } from '../../library/conductor/redact.js';
 import { isRunBranch } from '../../library/conductor/worktree.js';
@@ -68,6 +70,19 @@ const RECORDS = new Set([
   PLAYBOOKS_DIR,
   DOCS_DIR,
 ]);
+
+/**
+ * The brain notes a hand-in writes (D-171): the chat's note in `conversations/` and the line in
+ * `log.md`. They say what the ticket's events already say, so they are records too.
+ */
+function isHandInNote(inside: string): boolean {
+  return (
+    inside === LOG_PATH ||
+    (inside.startsWith(`${CONVERSATIONS_FOLDER}/`) &&
+      inside.endsWith('.md') &&
+      inside.split('/').length === 2)
+  );
+}
 
 interface Opened {
   id: string;
@@ -302,7 +317,9 @@ function take(root: string, handoff: Handoff, bundle: string, board: string, bas
       const inside = path.startsWith(`${board}/`) ? path.slice(board.length + 1) : undefined;
       const record =
         inside !== undefined &&
-        (inside === IDEA_PATH || RECORDS.has(inside.split('/')[0] as string));
+        (inside === IDEA_PATH ||
+          RECORDS.has(inside.split('/')[0] as string) ||
+          isHandInNote(inside));
       if (!record) throw refuse(`the board's commit changes ${path}, which is not a record.`);
       if (mode !== '100644' && mode !== '000000') {
         throw refuse(`the board's commit makes ${path} a link, a program or a submodule.`);

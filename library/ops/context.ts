@@ -23,6 +23,7 @@ import { NOTE_KINDS } from '../model/types.js';
 import { isBranchName } from '../model/values.js';
 import { unmetDependencies } from '../rules/deps.js';
 import { judgeRun } from '../rules/review.js';
+import { brainFor } from './brain.js';
 import { idIn, ticketOut } from './common.js';
 import { defineOperation } from './define.js';
 import { readNotes } from './knowledge.js';
@@ -109,6 +110,10 @@ const EPIC_CAP = 1_000;
 const SUMMARY_CAP = 1_200;
 const CONVENTIONS_CAP = 1_500;
 const NOTE_CAP = 2_000;
+// What the brain gives a pack at most: the status note's `## Now`, then each note.
+const NOW_CAP = 1_200;
+const BRAIN_CAP = 1_500;
+const BRAIN_NOTES = 4;
 // The playbooks and decisions a pack carries at most, the most relevant first.
 const NOTES = 5;
 // The files a dependency changed that are listed; the rest are counted.
@@ -249,6 +254,16 @@ const contextOutput = z.object({
       text: z.string(),
     }),
   ),
+  /** What is happening now, from the `## Now` part of the brain's `docs/status.md`. */
+  now: z.string().optional(),
+  /**
+   * Notes of the second brain that bear on the ticket, most relevant first, with why each was
+   * chosen: it links to the ticket, its epic, parent or a dependency, shares a label, or names
+   * the title's words. Conversation and meeting notes come this way.
+   */
+  brain: z.array(
+    z.object({ path: z.string(), title: z.string(), why: z.array(z.string()), text: z.string() }),
+  ),
   /** How the project works, from `docs/conventions.md`. */
   conventions: z.string().optional(),
   related: z.array(brief.extend({ link: z.enum(['relates', 'duplicates']) })),
@@ -274,7 +289,7 @@ export const ticketContext = defineOperation({
   name: 'ticket.context',
   title: 'Gather what a ticket needs',
   description:
-    'Everything worth reading before starting a ticket, within a size budget in characters: the ticket, its criteria and handoff note, open review notes, answered questions, what each dependency delivered and which files it changed, the epic, the accepted playbooks and decisions that bear on it, the conventions, the opening of the idea, recent comments and the checks. Built from links, the epic, labels, the files work touched and the activity log; nothing is guessed. When something does not fit, `omitted` says what was left out.',
+    'Everything worth reading before starting a ticket, within a size budget in characters: the ticket, its criteria and handoff note, open review notes, answered questions, what each dependency delivered and which files it changed, the epic, the accepted playbooks and decisions that bear on it, what the brain says is happening now and its notes that bear on it, the conventions, the opening of the idea, recent comments and the checks. Built from links, the epic, labels, the files work touched and the activity log; nothing is guessed. When something does not fit, `omitted` says what was left out.',
   input: z.strictObject({
     id: idIn,
     budget: z.number().int().min(2_000).max(200_000).default(DEFAULT_CONTEXT_BUDGET),
@@ -369,6 +384,24 @@ export const ticketContext = defineOperation({
       const kept = budget.take(body, `the ${kind} ${name}`, NOTE_CAP);
       if (kept !== undefined) knowledge.push({ kind, name, title, why: found.why, text: kept });
     }
+    // What the project's brain holds on it: the status now, then the notes that bear on it.
+    const fromBrain = await brainFor(tx, ticket);
+    const now =
+      fromBrain.now === undefined
+        ? undefined
+        : budget.take(fromBrain.now, 'the status now', NOW_CAP);
+    const brain: ContextPack['brain'] = [];
+    for (const [at, piece] of fromBrain.notes.entries()) {
+      if (brain.length === BRAIN_NOTES) {
+        const more = fromBrain.notes.length - at;
+        budget.omitted.push(pluralise(more, 'less relevant note', 'less relevant notes'));
+        break;
+      }
+      const kept = budget.take(piece.text, `the note ${piece.path}`, BRAIN_CAP);
+      if (kept !== undefined) {
+        brain.push({ path: piece.path, title: piece.title, why: piece.why, text: kept });
+      }
+    }
     const conventionsFile = await tx.storage.read(CONVENTIONS_PATH);
     const conventionsText = conventionsFile?.content.trim() ?? '';
     const conventions =
@@ -406,6 +439,7 @@ export const ticketContext = defineOperation({
       waiting_for: unmetDependencies(ticket, tx.lookup),
       dependencies,
       knowledge,
+      brain,
       related,
       review_notes: reviewNotes.reverse(),
       answers: answers.reverse(),
@@ -417,6 +451,7 @@ export const ticketContext = defineOperation({
     };
     if (handoff !== undefined) pack.handoff = handoff;
     if (conventions !== undefined) pack.conventions = conventions;
+    if (now !== undefined) pack.now = now;
     if (idea !== undefined) pack.idea = idea;
     if (epic !== undefined) pack.epic = epic;
     if (parentTicket !== undefined) pack.parent = briefOf(parentTicket);

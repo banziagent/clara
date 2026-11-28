@@ -174,6 +174,18 @@ describe('clara start at a terminal', { timeout: 60_000 }, () => {
     expect((await chats(b)).chats).toHaveLength(3);
   });
 
+  it('tells a carried-on chat what people did on the ticket while it was closed (D-171)', async () => {
+    const b = await board();
+    await b.s.ok(['start', 'APP-1'], { tty: true, env: b.env });
+    await b.s.ok(['comment', 'APP-1', 'Use the EU mail region.'], { env: b.env });
+    await b.s.ok(['start', 'APP-1'], { tty: true, env: b.env });
+    const [, second] = b.s.chats as [ChatSpawn, ChatSpawn];
+    expect(second.args.at(-2)).toBe('--');
+    const said = second.args.at(-1) as string;
+    expect(said).toContain('Since this chat last ran on APP-1:');
+    expect(said).toContain('commented: Use the EU mail region.');
+  });
+
   it('uses the model and effort the ticket names, and refuses ones Claude Code does not take', async () => {
     const b = await board();
     await b.s.ok(['edit', 'APP-1', '--model', 'haiku', '--effort', 'low'], { env: b.env });

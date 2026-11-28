@@ -17,7 +17,7 @@ Ticket ids can be written `12`, `gen-12` or `GEN-12`. Where a command takes a qu
 - **Tickets:** [`add`](#clara-add), [`templates`](#clara-templates), [`show`](#clara-show), [`context`](#clara-context), [`list`](#clara-list), [`edit`](#clara-edit), [`move`](#clara-move), [`assign`](#clara-assign), [`claim`](#clara-claim), [`release`](#clara-release), [`block`](#clara-block), [`answer`](#clara-answer), [`comment`](#clara-comment), [`attach`](#clara-attach), [`checkpoint`](#clara-checkpoint), [`complete`](#clara-complete), [`link`](#clara-link), [`unlink`](#clara-unlink), [`rank`](#clara-rank), [`archive`](#clara-archive), [`restore`](#clara-restore), [`undo`](#clara-undo), [`open`](#clara-open)
 - **Review:** [`verify`](#clara-verify), [`review`](#clara-review), [`approve`](#clara-approve), [`request-changes`](#clara-request-changes), [`reject`](#clara-reject)
 - **Flow:** [`next`](#clara-next), [`board`](#clara-board), [`inbox`](#clara-inbox), [`workspace`](#clara-workspace), [`projects`](#clara-projects), [`standup`](#clara-standup), [`log`](#clara-log), [`search`](#clara-search), [`status`](#clara-status), [`serve`](#clara-serve)
-- **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`split`](#clara-split), [`estimate`](#clara-estimate), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`scan`](#clara-scan), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject), [`brain`](#clara-brain), [`brain init`](#clara-brain-init), [`brain lint`](#clara-brain-lint), [`brain index`](#clara-brain-index), [`brain search`](#clara-brain-search), [`brain read`](#clara-brain-read), [`brain write`](#clara-brain-write), [`routine list`](#clara-routine-list), [`routine run`](#clara-routine-run)
+- **Planning:** [`idea`](#clara-idea), [`plan`](#clara-plan), [`split`](#clara-split), [`estimate`](#clara-estimate), [`plan show`](#clara-plan-show), [`plan edit`](#clara-plan-edit), [`plan apply`](#clara-plan-apply), [`plan discard`](#clara-plan-discard), [`plan list`](#clara-plan-list), [`scan`](#clara-scan), [`docs list`](#clara-docs-list), [`docs show`](#clara-docs-show), [`docs pages`](#clara-docs-pages), [`docs page`](#clara-docs-page), [`docs propose`](#clara-docs-propose), [`docs accept`](#clara-docs-accept), [`docs reject`](#clara-docs-reject), [`brain`](#clara-brain), [`brain init`](#clara-brain-init), [`brain lint`](#clara-brain-lint), [`brain index`](#clara-brain-index), [`brain search`](#clara-brain-search), [`brain read`](#clara-brain-read), [`brain write`](#clara-brain-write), [`brain capture`](#clara-brain-capture), [`meeting`](#clara-meeting), [`routine list`](#clara-routine-list), [`routine run`](#clara-routine-run)
 - **Sprints and releases:** [`sprint create`](#clara-sprint-create), [`sprint edit`](#clara-sprint-edit), [`sprint start`](#clara-sprint-start), [`sprint close`](#clara-sprint-close), [`sprint show`](#clara-sprint-show), [`sprint list`](#clara-sprint-list), [`release create`](#clara-release-create), [`release show`](#clara-release-show), [`release ship`](#clara-release-ship), [`release list`](#clara-release-list)
 - **Views:** [`view list`](#clara-view-list), [`view save`](#clara-view-save), [`view delete`](#clara-view-delete)
 - **Agents:** [`setup`](#clara-setup), [`mcp`](#clara-mcp), [`agents`](#clara-agents), [`ask`](#clara-ask), [`do`](#clara-do), [`start`](#clara-start), [`chat-hook`](#clara-chat-hook), [`work`](#clara-work), [`runs`](#clara-runs), [`chats`](#clara-chats), [`prs`](#clara-prs), [`top`](#clara-top), [`logs`](#clara-logs), [`stop`](#clara-stop), [`allow`](#clara-allow), [`deny`](#clara-deny), [`resume`](#clara-resume)
@@ -342,7 +342,7 @@ Gather what a ticket needs, as an agent reads it.
 clara context <id> [flags]
 ```
 
-Everything worth reading before starting a ticket, within a size budget in characters: the ticket, its criteria and handoff note, open review notes, answered questions, what each dependency delivered and which files it changed, the epic, the accepted playbooks and decisions that bear on it, the conventions, the opening of the idea, recent comments and the checks. Built from links, the epic, labels, the files work touched and the activity log; nothing is guessed. When something does not fit, `omitted` says what was left out.
+Everything worth reading before starting a ticket, within a size budget in characters: the ticket, its criteria and handoff note, open review notes, answered questions, what each dependency delivered and which files it changed, the epic, the accepted playbooks and decisions that bear on it, what the brain says is happening now and its notes that bear on it, the conventions, the opening of the idea, recent comments and the checks. Built from links, the epic, labels, the files work touched and the activity log; nothing is guessed. When something does not fit, `omitted` says what was left out.
 
 | Flag | What it does |
 | --- | --- |
@@ -932,18 +932,20 @@ What was done, what is in progress and what is stuck.
 clara standup [flags]
 ```
 
-Lists what was done in the period, 24h unless --since says otherwise, then what waits for review, what is in progress, and what is blocked and on what question.
+Lists what was done in the period, 24h unless --since says otherwise, then what waits for review, what is in progress, and what is blocked and on what question. With --save it also files the standup in the brain, in today’s daily note, linked to each ticket.
 
 | Flag | What it does |
 | --- | --- |
 | `--since <text>` | How far back to look: a duration such as 24h or 3d. Default 24h. |
+| `--save` | Also write it into today’s daily note in the brain, daily/&lt;date>.md. |
 
 ```sh
 clara standup
 clara standup --since 3d
+clara standup --save
 ```
 
-Runs `project.standup`.
+Runs `project.standup`, `brain.capture`.
 
 ### clara log
 
@@ -1422,7 +1424,7 @@ Start the second brain.
 clara brain init
 ```
 
-Lays down the first notes of the second brain, only where nothing is yet: Home, the map of the project; docs/status.md; a note for each person the board names; index.md, the catalogue a chat reads first; and log.md, what was added and when. Running it again changes nothing that is there.
+Lays down the first notes of the second brain, only where nothing is yet: Home, the map of the project; docs/status.md; a note for each person the board names; a note in each empty folder (phases, meetings, conversations, daily, notes) saying what goes there; a note for each repository the tickets name; index.md, the catalogue a chat reads first; and log.md, what was added and when. Running it again changes nothing that is there.
 
 ```sh
 clara brain init
@@ -1530,6 +1532,57 @@ clara brain write docs/status.md --text "..." --version <the version brain read 
 
 Runs `brain.write`.
 
+### clara brain capture
+
+Write down a meeting, a chat or the day.
+
+```
+clara brain capture <kind> [title...] --text <text> [flags]
+```
+
+Files what was said in the second brain, where every chat and person finds it: a meeting (planning, standup, review, retro, demo, one-on-one) in `meetings/`, a chat in `conversations/`, or the day in `daily/<date>.md`. The note gets front matter, a heading and links to the people and tickets named, and a line in `log.md`. Capturing the same title on the same day again adds to that note instead of starting another. Decisions are proposed with `docs propose decision`, which a person accepts.
+
+| Flag | What it does |
+| --- | --- |
+| `--type <type>` | For a meeting: planning, standup, review, retro, demo, one-on-one or other. |
+| `--people <a,b,...>` | Who was there: people by name, agents as agent:&lt;name>. Separate them with commas. |
+| `--tickets <a,b,...>` | Tickets it was about, by id. Separate them with commas. |
+| `--text <text>` | What was said and decided, in Markdown. Required. |
+| `--date <text>` | The day it happened. Default: today. |
+
+```sh
+clara brain capture daily --text "Shipped sign-in. Billing next."
+clara brain capture conversation "Why links expire" --tickets 12 --text "..."
+```
+
+Runs `brain.capture`.
+
+### clara meeting
+
+Write down a meeting in the brain.
+
+```
+clara meeting <title...> [flags]
+```
+
+Files a meeting in .clara/meetings/&lt;date>-&lt;title>.md with who was there and the tickets it was about, linked, so every chat and person reads it later. The notes come from --text, a Markdown file with --from, or standard input with `--from -`. Capturing the same title on the same day adds to that note.
+
+| Flag | What it does |
+| --- | --- |
+| `--type <type>` | planning, standup, review, retro, demo, one-on-one or other. |
+| `--with <a,b,...>` | Who was there, by name: ana,raj,agent:claude. Separate them with commas. |
+| `--tickets <a,b,...>` | Tickets it was about: 12,14. Separate them with commas. |
+| `--text <text>` | The notes, in Markdown. |
+| `--from <text>` | A Markdown file of notes; - reads standard input. |
+| `--date <text>` | The day it happened, such as 2026-11-27. |
+
+```sh
+clara meeting "Sprint 2 planning" --type planning --with ana,raj --from notes.md
+pbpaste | clara meeting "Standup" --type standup --from -
+```
+
+Runs `brain.capture`.
+
 ### clara routine list
 
 List the routines.
@@ -1624,7 +1677,7 @@ Start a sprint.
 clara sprint start <id>
 ```
 
-Makes a planned sprint the active one and records its commitment: the open tickets and points in it right now. Only one sprint is active at a time.
+Makes a planned sprint the active one and records its commitment: the open tickets and points in it right now. Only one sprint is active at a time. A planning note with the goal and the commitment goes to `meetings/` in the brain, unless `brain.remember` is false.
 
 ```sh
 clara sprint start 3
@@ -1640,7 +1693,7 @@ Close the active sprint.
 clara sprint close [id] [flags]
 ```
 
-Ends the active sprint: records what was done, writes a short report into the sprint, and takes unfinished tickets out of it, or carries them into a planned sprint. Their status does not change.
+Ends the active sprint: records what was done, writes a short report into the sprint, and takes unfinished tickets out of it, or carries them into a planned sprint. Their status does not change. A retro note with the numbers, and room for what went well and what to change, goes to `meetings/` in the brain, unless `brain.remember` is false.
 
 | Flag | What it does |
 | --- | --- |

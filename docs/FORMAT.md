@@ -498,6 +498,7 @@ occurrence missed.
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `sources` | list of at most 50 patterns | `["README.md", "CHANGELOG.md", "docs/**/*.md"]` | The repository's documents the brain reads as its sources (D-170). `[]` reads none. |
+| `remember` | boolean | `true` | Handing work in writes the chat's note in `conversations/`, one note per ticket with a round per hand-in, and a line in `log.md` (D-171). `false` turns it off. |
 
 A pattern is relative to the top of the repository, with `/` between folders, `*` within a
 name and `**` across folders. A pattern that starts with `/`, holds a backslash or has an

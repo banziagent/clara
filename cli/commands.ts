@@ -557,16 +557,21 @@ export const COMMANDS: readonly CommandSpec[] = [
     group: 'Flow',
     summary: 'What was done, what is in progress and what is stuck',
     description:
-      'Lists what was done in the period, 24h unless --since says otherwise, then what waits for review, what is in progress, and what is blocked and on what question.',
-    uses: ['project.standup'],
+      'Lists what was done in the period, 24h unless --since says otherwise, then what waits for review, what is in progress, and what is blocked and on what question. With --save it also files the standup in the brain, in today’s daily note, linked to each ticket.',
+    uses: ['project.standup', 'brain.capture'],
     flags: [
       {
         key: 'since',
         kind: 'text',
         description: 'How far back to look: a duration such as 24h or 3d. Default 24h.',
       },
+      {
+        key: 'save',
+        kind: 'switch',
+        description: 'Also write it into today’s daily note in the brain, daily/<date>.md.',
+      },
     ],
-    examples: ['clara standup', 'clara standup --since 3d'],
+    examples: ['clara standup', 'clara standup --since 3d', 'clara standup --save'],
   },
   {
     name: 'log',
@@ -865,6 +870,46 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: [
       'clara brain write people/ada.md --text "# Ada\n\nOwns [[sign-in]]."',
       'clara brain write docs/status.md --text "..." --version <the version brain read gave>',
+    ],
+  },
+  {
+    name: 'brain capture',
+    group: 'Planning',
+    op: 'brain.capture',
+    args: [{ key: 'kind' }, { key: 'title', rest: true, optional: true }],
+    examples: [
+      'clara brain capture daily --text "Shipped sign-in. Billing next."',
+      'clara brain capture conversation "Why links expire" --tickets 12 --text "..."',
+    ],
+  },
+  {
+    name: 'meeting',
+    group: 'Planning',
+    summary: 'Write down a meeting in the brain',
+    description:
+      'Files a meeting in .clara/meetings/<date>-<title>.md with who was there and the tickets it was about, linked, so every chat and person reads it later. The notes come from --text, a Markdown file with --from, or standard input with `--from -`. Capturing the same title on the same day adds to that note.',
+    uses: ['brain.capture'],
+    args: [{ key: 'title', rest: true }],
+    flags: [
+      {
+        key: 'type',
+        kind: 'text',
+        description: 'planning, standup, review, retro, demo, one-on-one or other.',
+        choices: ['planning', 'standup', 'review', 'retro', 'demo', 'one-on-one', 'other'],
+      },
+      { key: 'with', kind: 'list', description: 'Who was there, by name: ana,raj,agent:claude.' },
+      { key: 'tickets', kind: 'list', description: 'Tickets it was about: 12,14.' },
+      { key: 'text', kind: 'text', description: 'The notes, in Markdown.' },
+      {
+        key: 'from',
+        kind: 'text',
+        description: 'A Markdown file of notes; - reads standard input.',
+      },
+      { key: 'date', kind: 'text', description: 'The day it happened, such as 2026-11-27.' },
+    ],
+    examples: [
+      'clara meeting "Sprint 2 planning" --type planning --with ana,raj --from notes.md',
+      'pbpaste | clara meeting "Standup" --type standup --from -',
     ],
   },
   {

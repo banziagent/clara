@@ -2,6 +2,7 @@
  * Sprints and releases (rule 11). People and the agents working with them plan (D-157); anyone may read a plan.
  */
 import { z } from 'zod';
+import { actorLink } from '../brain/conversation.js';
 import { fail } from '../errors.js';
 import { setSection } from '../format/body.js';
 import { sprintDays } from '../insights/burndown.js';
@@ -19,6 +20,7 @@ import {
   sprintResult,
   sprintTickets,
 } from '../rules/sprints.js';
+import { captureNote } from './brain.js';
 import { releaseOut, sprintIn, sprintOut, ticketOut } from './common.js';
 import { defineOperation } from './define.js';
 import type { Transaction } from './tx.js';
@@ -48,6 +50,62 @@ function sprintOrActive(tx: Transaction, input: string | undefined): Sprint {
     'No sprint is active.',
     'Name one, or start one with `clara sprint start <id>`. `clara sprint list` shows them all.',
   );
+}
+
+/** `- [[GEN-3]] Add sign-in (3)`: a ticket in a meeting note, linked. */
+function linked(ticket: Ticket): string {
+  const points = ticket.points === undefined ? '' : ` (${ticket.points})`;
+  return `- [[${ticket.id}]] ${ticket.title}${points}`;
+}
+
+/**
+ * The planning note a sprint leaves in the brain when it starts (D-171): its goal and what it
+ * committed to, in `meetings/`, for the retro and every chat in the sprint to find.
+ */
+async function planningNote(tx: Transaction, sprint: Sprint, members: Ticket[]): Promise<void> {
+  if (tx.config.brain?.remember === false) return;
+  const points = members.reduce((sum, ticket) => sum + (ticket.points ?? 0), 0);
+  const text = [
+    `${sprint.id} started on ${tx.today}, by ${actorLink(tx.actor)}.`,
+    ...(sprint.goal === undefined ? [] : ['', `**Goal:** ${sprint.goal}`]),
+    '',
+    `Committed to ${members.length} ${members.length === 1 ? 'ticket' : 'tickets'} and ${points} ${points === 1 ? 'point' : 'points'}:`,
+    '',
+    ...(members.length === 0 ? ['- Nothing yet.'] : members.map(linked)),
+    '',
+    '## Notes',
+    '',
+    'What was said in planning: the risks, what was left out and why.',
+  ].join('\n');
+  await captureNote(tx, {
+    kind: 'meeting',
+    title: `${sprint.name} planning`,
+    type: 'planning',
+    people: [],
+    tickets: members.slice(0, 100).map((ticket) => ticket.id),
+    text,
+  });
+}
+
+/** The retro note a sprint leaves when it closes: the numbers, and room for what people say. */
+async function retroNote(tx: Transaction, sprint: Sprint, report: string, members: Ticket[]) {
+  if (tx.config.brain?.remember === false) return;
+  const text = [
+    report.replace(/^- ([A-Z][A-Z0-9]*-\d+) /gm, '- [[$1]] '),
+    '',
+    '## What went well',
+    '',
+    '## What to change',
+    '',
+  ].join('\n');
+  await captureNote(tx, {
+    kind: 'meeting',
+    title: `${sprint.name} retro`,
+    type: 'retro',
+    people: [],
+    tickets: members.slice(0, 100).map((ticket) => ticket.id),
+    text,
+  });
 }
 
 function bySprintNumber(a: Sprint, b: Sprint): number {
@@ -143,13 +201,13 @@ export const sprintStart = defineOperation({
   name: 'sprint.start',
   title: 'Start a sprint',
   description:
-    'Makes a planned sprint the active one and records its commitment: the open tickets and points in it right now. Only one sprint is active at a time.',
+    'Makes a planned sprint the active one and records its commitment: the open tickets and points in it right now. Only one sprint is active at a time. A planning note with the goal and the commitment goes to `meetings/` in the brain, unless `brain.remember` is false.',
   input: z.strictObject({ id: sprintIn }),
   output: sprintResultOut,
   callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
-  run(tx, input) {
+  async run(tx, input) {
     const sprint = tx.sprint(input.id);
     checkSprintStart(sprint, tx.sprints().values());
     tx.warnUnreadable();
@@ -163,6 +221,11 @@ export const sprintStart = defineOperation({
       commitment,
     });
     if (commitment.tickets.length === 0) tx.warn(`${sprint.id} starts with no open tickets in it.`);
+    await planningNote(
+      tx,
+      next,
+      members.filter((ticket) => commitment.tickets.includes(ticket.id)),
+    );
     tx.emit('sprint_started', {
       data: {
         sprint: sprint.id,
@@ -178,13 +241,13 @@ export const sprintClose = defineOperation({
   name: 'sprint.close',
   title: 'Close the active sprint',
   description:
-    'Ends the active sprint: records what was done, writes a short report into the sprint, and takes unfinished tickets out of it, or carries them into a planned sprint. Their status does not change.',
+    'Ends the active sprint: records what was done, writes a short report into the sprint, and takes unfinished tickets out of it, or carries them into a planned sprint. Their status does not change. A retro note with the numbers, and room for what went well and what to change, goes to `meetings/` in the brain, unless `brain.remember` is false.',
   input: z.strictObject({ id: sprintIn.optional(), into: sprintIn.optional() }),
   output: sprintResultOut,
   callers: PEOPLE_AND_AGENTS,
   doors: NO_MCP,
   readOnly: false,
-  run(tx, input) {
+  async run(tx, input) {
     const sprint = sprintOrActive(tx, input.id);
     checkSprintClose(sprint);
     let into: string | undefined;
@@ -212,8 +275,9 @@ export const sprintClose = defineOperation({
     }
     // The report is the sprint digest; a board that turned `automations.sprint_digest` off
     // keeps the sprint's file as its people wrote it. The result is recorded either way.
+    const report = sprintReport(sprint, members, tx.today, into);
     const body = tx.config.automations.sprint_digest
-      ? setSection(sprint.body, REPORT_TITLE, sprintReport(sprint, members, tx.today, into))
+      ? setSection(sprint.body, REPORT_TITLE, report)
       : sprint.body;
     const next = tx.saveSprint({
       ...sprint,
@@ -230,6 +294,7 @@ export const sprintClose = defineOperation({
       total_points: result.points,
     };
     if (into !== undefined) data.into = into;
+    await retroNote(tx, next, report, members);
     tx.emit('sprint_closed', { data });
     return { sprint: next };
   },

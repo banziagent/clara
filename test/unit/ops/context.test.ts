@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { serializeConfig } from '../../../library/format/config.js';
 import type { RepoReader } from '../../../library/model/changes.js';
+import { brainWrite } from '../../../library/ops/brain.js';
 import {
   cutText,
   ideaGet,
@@ -453,6 +454,78 @@ describe('ticket.context: what the project learned', () => {
     expect(note?.text.length).toBeLessThanOrEqual(2_000);
     expect(note?.text.endsWith('\n[…]')).toBe(true);
     expect(pack.omitted).toContain('the rest of the playbook migrations');
+  });
+});
+
+describe('ticket.context: what the brain holds (D-171)', () => {
+  function seeded(files: Record<string, string>): TestBoard {
+    return testBoard({}, { files: { 'config.json': serializeConfig(makeConfig()), ...files } });
+  }
+
+  async function note(board: TestBoard, path: string, text: string) {
+    await board.run(brainWrite, PERSON, { path, text });
+  }
+
+  it('carries the status now and the notes that link to the ticket or its epic, most linked first', async () => {
+    const board = seeded({
+      'docs/status.md': '# Status\n\n## Now\n\nSign-in ships this week.\n\n## Next\n\nBilling.\n',
+    });
+    const epic = await board.create('Passwordless sign-in', { type: 'epic' });
+    const id = await board.create('Add email sign-in', { epic });
+    await note(
+      board,
+      'meetings/2026-11-20-planning.md',
+      `# Sprint 2 planning\n\nWe agreed [[${id}]] sends links from the EU region.\n`,
+    );
+    await note(
+      board,
+      'notes/sign-in.md',
+      `# Sign-in notes\n\nThe epic [[${epic}]] keeps links short-lived.\n`,
+    );
+    await note(board, 'notes/unrelated.md', '# Lunch\n\nTacos on Friday.\n');
+    const pack = await context(board, id);
+    expect(pack.now).toBe('Sign-in ships this week.');
+    expect(pack.brain.map((note) => note.path)).toEqual([
+      'meetings/2026-11-20-planning.md',
+      'notes/sign-in.md',
+    ]);
+    expect(pack.brain[0]?.why).toEqual([`links to ${id}`]);
+    expect(pack.brain[0]?.text).toContain('EU region');
+  });
+
+  it('finds notes by the title’s words and the labels, and leaves the board’s own files to the pack', async () => {
+    const board = seeded({
+      'notes/sessions.md': '---\ntags: [db]\n---\n# Sessions\n\nKeep sessions in Postgres.\n',
+      'notes/emails.md': '# Emails\n\nThe email provider rate-limits at ten a second.\n',
+      'docs/decisions/0001-postgres.md':
+        '---\nstatus: accepted\n---\n# Use Postgres\n\nThe email sender writes to Postgres.\n',
+    });
+    const id = await board.create('Rate-limit the email sender', { labels: ['db'] });
+    const pack = await context(board, id);
+    const paths = pack.brain.map((note) => note.path);
+    expect(paths).toContain('notes/sessions.md');
+    expect(paths).toContain('notes/emails.md');
+    expect(paths).not.toContain('docs/decisions/0001-postgres.md');
+  });
+
+  it('has nothing from the brain on a board without notes, and the Markdown leaves the section out', async () => {
+    const board = seeded({});
+    const id = await board.create('Add email sign-in');
+    const pack = await context(board, id);
+    expect(pack.brain).toEqual([]);
+    expect(pack.now).toBeUndefined();
+  });
+
+  it('keeps four notes, counts the rest, and stays within the budget', async () => {
+    const board = seeded({});
+    const id = await board.create('Add email sign-in');
+    for (const n of [1, 2, 3, 4, 5, 6]) {
+      await note(board, `notes/n${n}.md`, `# Note ${n}\n\n[[${id}]] ${'detail '.repeat(300)}\n`);
+    }
+    const pack = await context(board, id, 6_000);
+    expect(pack.size).toBeLessThanOrEqual(6_000);
+    expect(pack.brain.length).toBeLessThanOrEqual(4);
+    expect(pack.omitted.join(' ')).toMatch(/less relevant note/);
   });
 });
 

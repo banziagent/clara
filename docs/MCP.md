@@ -329,19 +329,24 @@ Runs `project.standup`.
 
 ### clara_brain
 
-The project’s wiki: the notes in .clara (the brief, status, phases, people, decisions, conversations, every ticket) and the repository’s own documents under @repo/, read only, linked to each other. Read index.md first, then the pages you need; search before you decide something the team may have decided. When a ticket lands or a chat settles something, write it down: update the page it changes or write a new one, link it with [[its name]], then run index. Run lint at the end of a sprint and fix what it finds. Read a note before you change it and pass back its version.
+The project’s wiki: the notes in .clara (the brief, status, phases, people, decisions, conversations, every ticket) and the repository’s own documents under @repo/, read only, linked to each other. Read index.md first, then the pages you need; search before you decide something the team may have decided. When a ticket lands or a chat settles something, write it down: update the page it changes or write a new one, link it with [[its name]], then run index. When the person tells you about a meeting (planning, standup, retro) or pastes its notes, capture it. Handing a ticket in writes its conversation note by itself. Run lint at the end of a sprint and fix what it finds. Read a note before you change it and pass back its version.
 
 Changes the board and writes over the note at path, whole: annotated `destructiveHint`. It deletes no ticket, comment or event.
 
 | Field | Takes | Needed | What it is |
 | --- | --- | --- | --- |
-| `action` | one of `search`, `read`, `write`, `map`, `lint`, `index` | yes | search finds notes by words; read gives one note whole, with its links and backlinks; write saves a note whole; map lists every note by folder; lint finds what the brain has lost track of; index writes index.md again from the pages there are. |
+| `action` | one of `search`, `read`, `write`, `capture`, `map`, `lint`, `index`, `init` | yes | search finds notes by words; read gives one note whole, with its links and backlinks; write saves a note whole; capture files a meeting, a chat or the day as a new note with links; map lists every note by folder; lint finds what the brain has lost track of; index writes index.md again from the pages there are; init lays down the first notes where there are none. |
+| `kind` | one of `meeting`, `conversation`, `daily` |  | For capture: a meeting goes to meetings/, a chat to conversations/, the day to daily/&lt;date>.md. |
+| `title` | string, up to 200 characters |  | For capture: such as "Sprint 2 planning". A daily note needs none. |
+| `type` | one of `planning`, `standup`, `review`, `retro`, `demo`, `one-on-one`, `other` |  | For capture of a meeting: what kind of meeting it was. |
+| `people` | list of strings, up to 46 characters; up to 50 |  | For capture: who was there, people by name, agents as agent:&lt;name>. |
+| `tickets` | list of strings, up to 40 characters; up to 100 |  | For capture: the tickets it was about, by id. |
 | `query` | string, up to 500 characters |  | For search: the words to find. `in:people` keeps to a folder, `kind:decision` to a kind of note, `tag:auth` to a tag. |
 | `path` | string, up to 512 characters |  | For read and write: the note’s path in .clara, such as docs/status.md, people/ada.md or phases/Phase 1.md. |
-| `text` | string, up to 200000 characters |  | For write: the whole new text, in Markdown. Link notes with [[their name]] and name tickets by id. |
+| `text` | string, up to 200000 characters |  | For write: the whole new text, in Markdown. For capture: what was said and decided. Link notes with [[their name]] and name tickets by id. |
 | `version` | string, up to 200 characters |  | For write: the version read gave. Leave it out only for a new note. |
 
-Runs `brain.search`, `brain.read`, `brain.write`, `brain.map`, `brain.lint`, `brain.index`.
+Runs `brain.search`, `brain.read`, `brain.write`, `brain.capture`, `brain.map`, `brain.lint`, `brain.index`, `brain.init`.
 
 ## Inside a run
 

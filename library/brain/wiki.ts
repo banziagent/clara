@@ -20,6 +20,7 @@ const INDEXED = new Set<VaultNote['kind']>([
   'phase',
   'person',
   'conversation',
+  'meeting',
   'decision',
   'playbook',
   'repo',
@@ -37,6 +38,7 @@ const SECTIONS: readonly { heading: string; kinds: readonly VaultNote['kind'][] 
   { heading: 'Playbooks', kinds: ['playbook'] },
   { heading: 'Documents', kinds: ['doc', 'repo'] },
   { heading: 'Labels', kinds: ['tag'] },
+  { heading: 'Meetings', kinds: ['meeting'] },
   { heading: 'Conversations', kinds: ['conversation', 'daily'] },
   { heading: 'Notes', kinds: ['note'] },
 ];
