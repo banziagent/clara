@@ -81,7 +81,7 @@ function Chats() {
   const ended = all.filter((chat) => !chat.live).slice(0, ENDED_SHOWN);
   if (all.length === 0) {
     return (
-      <div class="agents-empty">
+      <div class="view-empty">
         <EmptyState
           title="No chats yet."
           action={

@@ -7665,7 +7665,7 @@ a.home-ticket:hover .home-title {
 
 .agents-chats,
 .project-brief,
-.agents-empty {
+.view-empty {
   width: 100%;
   max-width: calc(var(--clara-column) * 2);
   margin: 0 auto;
@@ -7676,7 +7676,8 @@ a.home-ticket:hover .home-title {
   max-width: calc(var(--clara-measure) + var(--clara-space-4) * 2);
 }
 
-.agents-empty {
+/* An empty state sits in the middle of the space under the view's bar, on every view that has one. */
+.view-empty {
   display: flex;
   flex: 1;
   flex-direction: column;

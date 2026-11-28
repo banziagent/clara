@@ -45,7 +45,7 @@ function Brief() {
     );
   if (isRefusal(idea)) {
     return (
-      <div class="project-brief">
+      <div class="view-empty">
         <EmptyState
           title={idea.message}
           action={<Button onClick={() => setAgain((count) => count + 1)}>Try again</Button>}
@@ -68,7 +68,7 @@ function Brief() {
   );
   if (idea.text.trim() === '') {
     return (
-      <div class="project-brief">
+      <div class="view-empty">
         <EmptyState title="No brief yet." action={writes ? edit : undefined}>
           The brief says what the project is for, who it is for and what done looks like. The
           planning chat writes it when you ask Claude to use Clara, and every ticket’s chat reads
