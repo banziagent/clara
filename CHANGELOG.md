@@ -6,6 +6,8 @@ is written by release-please from the commit history.
 
 ## Unreleased
 
+## 0.5.0 (2026-11-28)
+
 ### Added
 
 - Insights counts tokens (D-176): each ticket's, each week's by model as a chart, and a table
@@ -73,6 +75,9 @@ is written by release-please from the commit history.
   only what the cards differ in.
 - The project brief reads at a reading width, the Settings key shows as text rather than a
   locked field, and empty pages place their message alike.
+- The website opens on a half-minute trailer of the board at work, then the pitch and the five
+  rules Clara holds a team of agents to; the README's GIF is cut from the same tour. The
+  site's Docs link opens the rendered docs, and `npm run site` builds the site to look at.
 
 ## 0.4.0 (2026-11-26)
 
