@@ -3,7 +3,7 @@
 What exists, what is tested, and what is not built. This file is the source of truth for
 every claim in the README: a feature is "done" only when it has a test that runs in CI.
 
-Last updated for version **0.5.0** (2026-11-28). The brief's milestones ended with M11 on 2026-11-25.
+Last updated for version **1.0.0** (2026-11-30). The brief's milestones ended with M11 on 2026-11-25.
 
 ## Built
 
@@ -51,7 +51,7 @@ Last updated for version **0.5.0** (2026-11-28). The brief's milestones ended wi
 | `clara resume`: the ticket you were working on and its last handoff | done | `test/unit/cli/resume.test.ts`, `test/integration/plugin-hook.test.ts` |
 | Claude Code plugin: the `clara` skill, `/clara:plan`, `/clara:next`, `/clara:standup`, `/clara:review`, the MCP server and a session-start note, generated from the server | done; validated, installed and connected in Claude Code 2.1.327 | `test/unit/mcp/channels.test.ts`, `test/integration/plugin-hook.test.ts`; `docs/EVIDENCE/M3.md` |
 | `clara setup claude`: `.mcp.json`, `.claude/skills/clara`, the block in `CLAUDE.md` | done; the server it writes was started by Claude Code 2.1.327 | `test/integration/cli-setup.test.ts`; `docs/EVIDENCE/M3.md` |
-| `clara setup` for Codex, Cursor, Gemini CLI, Antigravity, OpenCode and Copilot CLI, in the repository or with `--global` | experimental, not tested against the real CLI | `test/integration/cli-setup.test.ts` against fixtures of each documented format; `docs/VERIFIED.md` Part 2 |
+| `clara setup` for Codex, Cursor, Gemini CLI, Antigravity, OpenCode and Copilot CLI, in the repository or with `--global` | written from each tool's documentation, not yet run against the real CLI | `test/integration/cli-setup.test.ts` against fixtures of each documented format; `docs/VERIFIED.md` Part 2 |
 | Guards for agents: over MCP, the name set outside the model wins and a connection keeps its name (D-083); an agent rewrites only the description of a ticket it holds and not in review (D-084); context packs send agents to `clara verify` and fence the config's checks (D-085) | done | `test/integration/mcp.test.ts`, `test/unit/ops/tickets.test.ts`, `test/unit/context/render.test.ts` |
 | The plugin and `--global` settings start `npx -y --prefix <their own folder> clara`, so the open repository cannot choose what runs as Clara (D-086) | done; the plugin connected this way in Claude Code 2.1.327 | `test/security/launcher.test.ts` (the real npx, offline); `docs/EVIDENCE/M3.md` |
 | `board.get`: the whole board as cards, with the sprints, views, agents, settings and unreadable files; `idea.update` writes an idea, refusing an edit made over a newer one | done | `test/unit/ops/board.test.ts`, `test/unit/ops/context.test.ts` |

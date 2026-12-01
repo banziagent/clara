@@ -6,6 +6,26 @@ is written by release-please from the commit history.
 
 ## Unreleased
 
+## 1.0.0 (2026-11-30)
+
+The first stable release, and the repository is public. From here, a change that breaks the
+board's file format, a command, an MCP tool or a name the library exports raises the major
+version; the board's files carry a format version, and `clara migrate` moves them forward.
+
+### Changed
+
+- The README and the website compare Clara with Backlog.md, Vibe Kanban and Multica on more
+  than where the board lives: the second brain, the memory written for you, what a new chat
+  starts with, the checks before review, insights, importers, and accounts and telemetry, each
+  from the other project's own README, read again on 2026-11-30 (`docs/VERIFIED.md`).
+- The README's memory paragraph says what the brain now writes by itself, and its figures count
+  102 operations and the five kinds of note the brain writes.
+- The docs say which agents' adapters have run against the real program: Claude Code's has
+  worked a ticket end to end; the others are written from each tool's documentation and marked
+  "not yet run".
+- The GitHub Action can be used as `sherwinvishesh/clara/action@v1`.
+- Security fixes go into the newest 1.x release.
+
 ## 0.5.0 (2026-11-28)
 
 ### Added

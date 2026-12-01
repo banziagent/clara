@@ -41,5 +41,4 @@ the project they belong to.
 
 ## Supported versions
 
-Clara is before 1.0. Fixes go into the newest release only, so please check that the problem
-is still there in it.
+Fixes go into the newest 1.x release, so please check that the problem is still there in it.

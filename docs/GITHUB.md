@@ -109,14 +109,16 @@ It works only what the base branch holds, never a pull request's code. Agent run
 their vendor. A pull request opened with the workflow's token starts no other workflow; to have
 your CI run on it, pass a GitHub App's token as `GITHUB_TOKEN` in the land job.
 
-The agent adapters are experimental ([CONDUCTOR.md](CONDUCTOR.md#the-agents)).
+Claude Code's adapter has run against the real Claude Code; the others are written from each
+agent's documentation and not yet run against the real program
+([CONDUCTOR.md](CONDUCTOR.md#the-agents)).
 
 ## The Action
 
 The workflows run Clara from npm. You can also use Clara's composite action directly:
 
 ```yaml
-- uses: sherwinvishesh/clara/action@<commit>
+- uses: sherwinvishesh/clara/action@v1 # or a commit, to pin one version
   with:
     mode: sync
 ```
