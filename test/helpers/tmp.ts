@@ -1,5 +1,6 @@
 /** Throwaway folders for tests that touch the disk. */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished } from 'vitest';
@@ -10,7 +11,8 @@ import { onTestFinished } from 'vitest';
  */
 export function tempDir(prefix = 'clara-'): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
-  onTestFinished(() => removeDir(dir));
+  // Waits without blocking, so a slow release on Windows does not hold up the test run.
+  onTestFinished(() => rm(dir, RELEASE));
   return dir;
 }
 
@@ -31,8 +33,13 @@ export function replaceFile(file: string, content: string): void {
   writeFileSync(file, content);
 }
 
+/**
+ * Windows can hold on to a folder for several seconds after the process that worked in it
+ * was killed: CI's Windows runner was seen taking over 5 s. The retries wait up to 12 s in
+ * all, inside the 20 s a test's cleanup may take.
+ */
+const RELEASE = { recursive: true, force: true, maxRetries: 15, retryDelay: 100 } as const;
+
 export function removeDir(dir: string): void {
-  // Windows can hold on to a file for a moment after its handle is closed, and a folder a
-  // little longer after the process that worked in it was killed: up to about 5.5 s here.
-  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  rmSync(dir, RELEASE);
 }
