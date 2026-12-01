@@ -1428,3 +1428,29 @@ says so rather than guessing. The brief (A4) gave older figures; where they diff
 | Multica | What you run | A Go server, a Next.js web app and PostgreSQL 17, on its cloud or self-hosted with Docker Compose or Helm, and a daemon on each machine that runs agents | README |
 | Multica | Planning | "projects, workflows, and Gantt views, but no sprints, cycles, or roadmaps" | README |
 | Beads (`gastownhall/beads`) | Stars, licence | 29,042; MIT. "A memory upgrade for your coding agent": an issue tracker for agents, which Clara imports from | GitHub API, README |
+
+## Other tools, read 2026-11-30
+
+The facts the comparison's newer rows use, read again on 2026-11-30 from each project's README
+on its default branch (`gh api repos/<owner>/<name>/readme`) and GitHub's API. The rows from
+2026-11-25 above still hold. Where a README does not describe something, the table says so.
+
+| Tool | Fact | Value | Source |
+|---|---|---|---|
+| Backlog.md | Stars, licence | 7,538; MIT | GitHub API |
+| Backlog.md | Notes and memory | Documents and decisions as Markdown, found with `backlog search`; the agent writes its implementation plan into the task, and the README speaks of a task's "plan/notes/final summary" | README |
+| Backlog.md | A map of the code | Groma.md, "a separate install", scans the repository into a C4 map stored as Open Knowledge Format files and reads Backlog.md's tasks | README |
+| Backlog.md | Checks | Acceptance criteria and a Definition of Done checklist per task; tests are run by the person at review checkpoint #3 | README |
+| Backlog.md | Statistics | "The board, task list, and statistics" in its web UI and static export | README |
+| Backlog.md | Accounts, telemetry | "no server, no account, no telemetry" | README |
+| Backlog.md | Importers | Not described | README |
+| Vibe Kanban | Stars, licence | 28,866; Apache-2.0 | GitHub API |
+| Vibe Kanban | State | The README still opens with "Vibe Kanban is sunsetting." | README |
+| Vibe Kanban | Notes, memory, checks, statistics, importers, telemetry | Not described | README |
+| Multica | Stars | 58,527 | GitHub API |
+| Multica | Notes and memory | Projects "attach the repos and docs agents need as context"; skills "turn a solved problem into a playbook every agent reuses"; "the intent, the run, the decisions, and the diff stay connected to the same issue" | README |
+| Multica | Checks | "Review gates": "Work lands in review, not in main"; failed runs retry or stop. Running a project's own checks before review is not described | README |
+| Multica | Statistics | "Usage analytics": "what each run cost, per agent and per issue" | README |
+| Multica | Accounts, telemetry | Its cloud is signed up for; a self-hosted server "sends one anonymous, deployment-level snapshot a day" unless `DO_NOT_TRACK=1` | README |
+| Multica | Importers | Not described | README |
+| Backlog.md | What a new session starts from | The task it is told to work on ("Work on BACK-10 only. Research the codebase and write an implementation plan in the task.") | README |
