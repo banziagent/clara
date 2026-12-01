@@ -154,9 +154,10 @@ describe('clara hooks', { timeout: 60_000 }, () => {
     // The commit that says it fixes the ticket, and the merge that landed it.
     const fixing = git(s.dir, ['rev-parse', 'app-1-sign-in']).trim();
     const merge = git(s.dir, ['rev-parse', 'HEAD']).trim();
-    const moved = s
-      .file('activity/2026-11.jsonl')
-      .split('\n')
+    // The hook runs the real Clara on the real clock, so the event lands in this month's log.
+    const moved = readdirSync(join(s.dir, '.clara', 'activity'))
+      .filter((name) => name.endsWith('.jsonl'))
+      .flatMap((name) => s.file(`activity/${name}`).split('\n'))
       .filter((line) => line.trim() !== '')
       .map((line) => JSON.parse(line))
       .filter((event) => event.kind === 'moved' && event.ticket === 'APP-1');
