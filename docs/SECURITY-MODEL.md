@@ -378,8 +378,8 @@ gets through. Checks should not print secrets.
   `claude.cmd` (`test/unit/conductor/launch.test.ts`,
   `test/integration/claude-smoke.test.ts`).
 - **The other agents are held by their own controls.** The adapters for Codex, Gemini CLI,
-  Antigravity CLI, Cursor CLI, OpenCode and Copilot CLI are experimental: written from each
-  agent's documentation, never run against its real CLI, and labelled so wherever Clara shows
+  Antigravity CLI, Cursor CLI, OpenCode and Copilot CLI are written from each agent's
+  documentation, not yet run against its real CLI, and labelled so wherever Clara shows
   them (D-112). Clara gives each the strongest controls it documents, for the one run, and
   writes nothing into the repository or the person's home. What holds each profile:
 

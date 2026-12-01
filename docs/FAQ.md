@@ -39,11 +39,12 @@ webhooks you configured and trusted; and the hosted board if you deploy one.
 Any agent that speaks MCP can use the board through `clara mcp`. `clara setup` writes the
 settings for Claude Code, Codex, Cursor, Gemini CLI, Antigravity CLI, OpenCode and Copilot CLI.
 Claude Code's setup has been started by the real program; the others are built from their
-documentation and labelled experimental.
+documentation, and Clara says so when it sets them up.
 
 To have Clara run agents for you (`clara start`, `clara work`), there is an adapter for each of
-those agents and a `custom` adapter for any command line. The custom adapter is tested against
-a scripted command; every other one is experimental until a real run is recorded. See [CONDUCTOR.md](CONDUCTOR.md#the-agents).
+those agents and a `custom` adapter for any command line. Claude Code's has worked a ticket end to end against
+the real program; the custom adapter is tested against a scripted command; the others are
+written from each agent's documentation and marked "not yet run" until a real run is recorded. See [CONDUCTOR.md](CONDUCTOR.md#the-agents).
 
 ## What does it cost?
 

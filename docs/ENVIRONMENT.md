@@ -34,7 +34,7 @@ Remote `https://github.com/sherwinvishesh/clara` exists, is **private**, and was
 Consequences:
 
 - Only the Claude Code adapter can be run against a real CLI on this machine. Every other
-  adapter is labelled "experimental, not tested against the real CLI" (brief B5).
+  adapter is labelled "not yet run" against the real CLI (brief B5).
 - Bun is not installed and nothing may be installed globally, so "Bun runs the CLI" is
   proven in CI on Linux, not locally.
 
