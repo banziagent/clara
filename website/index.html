@@ -459,7 +459,7 @@ test/unit/ops/migrate.test.ts ...</code></pre>
             <caption>Where each agent stands</caption>
             <thead><tr><th scope="col">Agent</th><th scope="col">State</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Claude Code</th><td><span class="state state-done">Done</span> The server it writes was started and connected by Claude Code 2.1.327. A Claude Code plugin adds <code>/clara:plan</code>, <code>/clara:next</code>, <code>/clara:standup</code> and <code>/clara:review</code>.</td></tr>
+              <tr><th scope="row">Claude Code</th><td><span class="state state-done">Done</span> The server it writes was started and connected by Claude Code 2.1.327, and a real headless run claimed, fixed and handed in a ticket with Claude Code 2.1.332. A Claude Code plugin adds <code>/clara:plan</code>, <code>/clara:next</code>, <code>/clara:standup</code> and <code>/clara:review</code>.</td></tr>
               <tr><th scope="row">Codex, Cursor, Gemini CLI, Antigravity, OpenCode, Copilot CLI</th><td><span class="state state-done">Ready</span> Set up the same way, from each tool's documentation.</td></tr>
               <tr><th scope="row">Anything else with a command line</th><td>A custom agent in the board's config, trusted like the checks.</td></tr>
             </tbody>
@@ -506,7 +506,7 @@ console.log(found.tickets.map((ticket) =&gt; ticket.title)); <span class="c">// 
     <div class="wrap">
       <div class="section-head">
         <h2 id="compare-title">How it compares</h2>
-        <p>Facts read from each project's own README and GitHub on 2026-11-25. Sources and the exact wording are in <a href="../docs/VERIFIED.md#other-tools-read-2026-11-25">VERIFIED</a>. If one of them is out of date, an issue saying so is welcome.</p>
+        <p>Facts read from each project's own README and GitHub on 2026-11-25 and 2026-11-30. Sources and the exact wording are in <a href="../docs/VERIFIED.md#other-tools-read-2026-11-30">VERIFIED</a>. If one of them is out of date, an issue saying so is welcome.</p>
       </div>
       <div class="table-wrap">
         <table class="table table-compare">
@@ -517,14 +517,21 @@ console.log(found.tickets.map((ticket) =&gt; ticket.title)); <span class="c">// 
             <tr><th scope="row">Where the board lives</th><td class="us">Markdown files in your repository</td><td>Markdown files in your repository</td><td>Its own app, local or on its cloud</td><td>PostgreSQL, on its cloud or your servers</td></tr>
             <tr><th scope="row">What you run</th><td class="us">A command; the web board on demand</td><td>A command, with a terminal and web board</td><td><code>npx vibe-kanban</code></td><td>A server, a web app and a database, plus a daemon on each machine that runs agents</td></tr>
             <tr><th scope="row">Starts and supervises agents</th><td class="us">Yes, in git worktrees, with review before merge</td><td>Not described in its README</td><td>Yes, in workspaces</td><td>Yes, through its daemon</td></tr>
+            <tr><th scope="row">A second brain</th><td class="us">One linked graph of notes, tickets, sprints, people, your docs and the code they name, with <code>[[links]]</code>, backlinks, lint, and Open in Obsidian</td><td>Documents and decisions, found by search; a map of the code is a separate tool, Groma.md</td><td>Not described in its README</td><td>Docs attached to a project as context, and skills as playbooks</td></tr>
+            <tr><th scope="row">Memory written for you</th><td class="us">Each chat's summary at hand-in, with its questions, answers and review notes; sprint planning and retro notes; the day's standup; meetings</td><td>The plan, notes and final summary the agent writes into a task</td><td>Not described in its README</td><td>The run and its decisions stay on the issue</td></tr>
+            <tr><th scope="row">A new chat starts with</th><td class="us">The ticket, what it builds on and the notes that bear on it, in one pack, inside a budget</td><td>The task it is told to work on, with its plan</td><td>Not described in its README</td><td>The project's repos and docs</td></tr>
+            <tr><th scope="row">Checks before review</th><td class="us">Your checks run on the commit handed in; a failure goes back to the agent with its output, then to a person</td><td>A Definition of Done checklist; tests run by the person</td><td>Not described in its README</td><td>Not described in its README</td></tr>
             <tr><th scope="row">MCP for agents</th><td class="us">Yes, 19 tools</td><td>Yes</td><td>Yes</td><td>Not described in its README</td></tr>
             <tr><th scope="row">Sprints</th><td class="us">Yes, with burndown and forecast</td><td>Milestones</td><td>Not described in its README</td><td>No, by its own README</td></tr>
+            <tr><th scope="row">Insights</th><td class="us">Cycle and lead time, time waiting for a person, tokens per ticket and per model, forecast</td><td>Statistics in its web UI</td><td>Not described in its README</td><td>Cost per run, per agent and per issue</td></tr>
+            <tr><th scope="row">Imports from</th><td class="us">Jira, Linear, GitHub issues, Trello, Beads, Backlog.md and Vibe Kanban</td><td>Not described in its README</td><td>Not described in its README</td><td>Not described in its README</td></tr>
+            <tr><th scope="row">Accounts and telemetry</th><td class="us">None</td><td>None</td><td>Not described in its README</td><td>An account for its cloud; a self-hosted server sends an anonymous daily snapshot unless turned off</td></tr>
             <tr><th scope="row">Static export for Pages</th><td class="us">Yes</td><td>Yes</td><td>Not described in its README</td><td>Not described in its README</td></tr>
             <tr><th scope="row">Licence</th><td class="us">Apache-2.0</td><td>MIT</td><td>Apache-2.0</td><td>Apache-2.0 with added conditions on hosting and branding</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="aside">Jira and Linear are hosted services: the board lives on their servers, not in your repository, and neither starts coding agents on your machine.</p>
+      <p class="aside">Vibe Kanban's README says it is sunsetting. Jira and Linear are hosted services: the board lives on their servers, not in your repository, neither starts coding agents on your machine, and their documents live there too, not beside the code.</p>
     </div>
   </section>
 

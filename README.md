@@ -41,9 +41,10 @@ of code it names.
 | | At a glance |
 | ---: | --- |
 | **1** | folder, `.clara/`, holds the whole board: tickets as Markdown, the history as an append-only log, both merged by git |
-| **98** | operations in one registry, behind the command line, the web board, MCP, REST and the TypeScript library alike |
+| **102** | operations in one registry, behind the command line, the web board, MCP, REST and the TypeScript library alike |
 | **19** | MCP tools for agents: find the next ready ticket, claim it, read its context, ask a question, hand it in |
 | **1** | second brain: notes, tickets, sprints, people, labels, your docs and the code they name, as one linked graph |
+| **5** | kinds of note the brain writes by itself: a chat's summary at hand-in, a sprint's planning and its retro, a plan's phases and the day's standup |
 | **7** | coding agents set up by one command, plus a custom adapter for anything with a command line |
 | **7** | importers: Jira, Linear, GitHub issues, Trello, Beads, Backlog.md and Vibe Kanban |
 | **0** | servers, databases, accounts or telemetry. The web board listens on 127.0.0.1 only |
@@ -55,10 +56,12 @@ board's checks must pass on the commit it hands in, and a person approves: an ag
 its own work to done, change who reviews, or trust a command. Nothing a repository's config
 names runs until a person on this machine has read it and said yes.
 
-**Memory.** What the work leaves behind stays in the repository: the tickets, the log of who
-did what and when, every question asked and how it was answered, and the second brain that
-links them to your documents and code. The next agent, or the next person, starts from there,
-and git keeps all of it.
+**Memory.** A chat forgets everything when it ends; the project does not. Handing a ticket in
+writes a note of what the chat did, its files, its checks, the questions it asked and how they
+were answered, linked to the ticket, its epic and the people. Starting a sprint writes its
+planning note, closing it a retro, and `clara standup --save` the day. The next chat on related
+work opens with the notes that bear on it, so no one explains the same thing twice, and git
+keeps all of it.
 
 <br>
 
@@ -218,22 +221,30 @@ settled, and you can see at a glance where the project's knowledge lives and whe
 
 ## How it compares
 
-Facts read from each project's own README and GitHub on 2026-11-25. Sources and the exact
-wording are in [`docs/VERIFIED.md`](https://sherwinvishesh.github.io/clara/docs/VERIFIED.html#other-tools-read-2026-11-25). If one of
+Facts read from each project's own README and GitHub on 2026-11-25 and 2026-11-30. Sources and
+the exact wording are in [`docs/VERIFIED.md`](https://sherwinvishesh.github.io/clara/docs/VERIFIED.html#other-tools-read-2026-11-30). If one of
 them is out of date, an issue saying so is welcome.
 
 | | Clara | Backlog.md | Vibe Kanban | Multica |
 |---|---|---|---|---|
-| Where the board lives | Markdown files in your repository | Markdown files in your repository | Its own app, local or on its cloud | PostgreSQL, on its cloud or your servers |
-| What you run | A command; the web board on demand | A command, with a terminal and web board | `npx vibe-kanban` | A server, a web app and a database, plus a daemon on each machine that runs agents |
-| Starts and supervises agents | Yes, in git worktrees, with review before merge | Not described in its README | Yes, in workspaces | Yes, through its daemon |
-| MCP for agents | Yes, 19 tools | Yes | Yes | Not described in its README |
-| Sprints | Yes, with burndown and forecast | Milestones | Not described in its README | No, by its own README |
-| Static export for Pages | Yes | Yes | Not described in its README | Not described in its README |
-| Licence | Apache-2.0 | MIT | Apache-2.0 | Apache-2.0 with added conditions on hosting and branding |
+| Where the board lives | **Markdown files in your repository** | Markdown files in your repository | Its own app, local or on its cloud | PostgreSQL, on its cloud or your servers |
+| What you run | **A command; the web board on demand** | A command, with a terminal and web board | `npx vibe-kanban` | A server, a web app and a database, plus a daemon on each machine that runs agents |
+| Starts and supervises agents | **Yes, in git worktrees, with review before merge** | Not described in its README | Yes, in workspaces | Yes, through its daemon |
+| A second brain | **One linked graph of notes, tickets, sprints, people, your docs and the code they name, with `[[links]]`, backlinks, lint, and Open in Obsidian** | Documents and decisions, found by search; a map of the code is a separate tool, Groma.md | Not described in its README | Docs attached to a project as context, and skills as playbooks |
+| Memory written for you | **Each chat's summary at hand-in, with its questions, answers and review notes; sprint planning and retro notes; the day's standup; meetings** | The plan, notes and final summary the agent writes into a task | Not described in its README | The run and its decisions stay on the issue |
+| A new chat starts with | **The ticket, what it builds on and the notes that bear on it, in one pack, inside a budget** | The task it is told to work on, with its plan | Not described in its README | The project's repos and docs |
+| Checks before review | **Your checks run on the commit handed in; a failure goes back to the agent with its output, then to a person** | A Definition of Done checklist; tests run by the person | Not described in its README | Not described in its README |
+| MCP for agents | **Yes, 19 tools** | Yes | Yes | Not described in its README |
+| Sprints | **Yes, with burndown and forecast** | Milestones | Not described in its README | No, by its own README |
+| Insights | **Cycle and lead time, time waiting for a person, tokens per ticket and per model, forecast** | Statistics in its web UI | Not described in its README | Cost per run, per agent and per issue |
+| Imports from | **Jira, Linear, GitHub issues, Trello, Beads, Backlog.md and Vibe Kanban** | Not described in its README | Not described in its README | Not described in its README |
+| Accounts and telemetry | **None** | None | Not described in its README | An account for its cloud; a self-hosted server sends an anonymous daily snapshot unless turned off |
+| Static export for Pages | **Yes** | Yes | Not described in its README | Not described in its README |
+| Licence | **Apache-2.0** | MIT | Apache-2.0 | Apache-2.0 with added conditions on hosting and branding |
 
-Jira and Linear are hosted services: the board lives on their servers, not in your repository,
-and neither starts coding agents on your machine.
+Vibe Kanban's README says it is sunsetting. Jira and Linear are hosted services: the board
+lives on their servers, not in your repository, neither starts coding agents on your machine,
+and their documents live there too, not beside the code.
 
 ## How it works
 
@@ -292,7 +303,7 @@ again changes nothing; `--dry-run` shows what it would write.
 
 | Agent | State |
 |---|---|
-| Claude Code | Done. The server it writes was started and connected by Claude Code 2.1.327; there is also a Claude Code plugin with `/clara:plan`, `/clara:next`, `/clara:standup` and `/clara:review` |
+| Claude Code | Done. The server it writes was started and connected by Claude Code 2.1.327, and a real headless run claimed, fixed and handed in a ticket with Claude Code 2.1.332; there is also a Claude Code plugin with `/clara:plan`, `/clara:next`, `/clara:standup` and `/clara:review` |
 | Codex, Cursor, Gemini CLI, Antigravity, OpenCode, Copilot CLI | Set up the same way, from each tool's documentation |
 | Anything else with a command line | A custom agent in the board's config, trusted like the checks |
 
