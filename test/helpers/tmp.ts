@@ -32,6 +32,7 @@ export function replaceFile(file: string, content: string): void {
 }
 
 export function removeDir(dir: string): void {
-  // Windows can hold on to a file for a moment after its handle is closed.
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  // Windows can hold on to a file for a moment after its handle is closed, and a folder a
+  // little longer after the process that worked in it was killed: up to about 5.5 s here.
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
