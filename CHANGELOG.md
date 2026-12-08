@@ -6,6 +6,12 @@ is written by release-please from the commit history.
 
 ## Unreleased
 
+### Added
+
+- A hosted board opens read-only to someone GitHub lets read the repository but not push to:
+  the page says so and draws no control that changes the board, and a change is refused
+  with the reason (#7).
+
 ### Fixed
 
 - A chat started with `clara start` opens its pull request into the board's

@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Event } from '../../../library/model/types.js';
 import {
+  type Account,
   type Answer,
   type BoardValue,
   CallError,
@@ -13,6 +14,7 @@ import {
   type Follower,
   type Patch,
 } from '../../../web/client/types.js';
+import { type Clara, canChange } from '../../../web/state/context.js';
 import { createStore } from '../../../web/state/store.js';
 
 function card(id: string, rank: string, extra: Partial<Card> = {}): Card {
@@ -862,6 +864,25 @@ describe('createStore', () => {
     expect(nobody.account.value).toEqual({ signedIn: false });
     expect(nobody.connection.value).toBe('locked');
     expect(createStore(fakeClient().client).account.value).toBeUndefined();
+  });
+
+  it('draws no control that changes a hosted board for a guest or a reader (D-178)', async () => {
+    const changes = async (account: Account | undefined) => {
+      const fake = fakeClient();
+      fake.client.session = async () => ({
+        actor: 'pat',
+        version: '0.1.0',
+        ...(account !== undefined && { account }),
+      });
+      const store = createStore(fake.client, { setTimeout: clock().setTimeout });
+      store.start();
+      await flush();
+      return canChange({ store } as Clara);
+    };
+    expect(await changes(undefined)).toBe(true);
+    expect(await changes({ repo: 'acme/web', signedIn: true })).toBe(true);
+    expect(await changes({ repo: 'acme/web', signedIn: true, canChange: false })).toBe(false);
+    expect(await changes({ repo: 'acme/web', signedIn: false })).toBe(false);
   });
 
   it('shows a locked page when the session is refused', async () => {

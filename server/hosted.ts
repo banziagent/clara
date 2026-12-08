@@ -226,6 +226,8 @@ interface Signed {
   t: string;
   /** Their login. */
   l: string;
+  /** Present, and `false`, when GitHub gave them read access to the repository but not write. */
+  w?: false;
 }
 
 /** Hashes a token for a cache key, so no map in memory holds it in the clear. */
@@ -255,8 +257,9 @@ export function hostedApp(options: HostedOptions): Hono {
   const objects = gitHubCache();
   const who = new Map<string, { login: string; until: number }>();
   const guests = new WeakSet<Session>();
+  const readers = new WeakSet<Session>();
 
-  const storageFor = (token: string | undefined, cache: GitHubCache = objects) =>
+  const storageFor = (token: string | undefined, cache: GitHubCache = objects, reader = false) =>
     gitHubStorage({
       repo: options.repo,
       branch: options.branch,
@@ -268,6 +271,7 @@ export function hostedApp(options: HostedOptions): Hono {
       ...(token === undefined
         ? { fresh: GUEST_FRESH_MS, now: () => env.clock.now().getTime() }
         : { token }),
+      ...(reader && { reader }),
     });
 
   /** A cache that shares objects but keeps each token's branch ETag apart. */
@@ -276,8 +280,8 @@ export function hostedApp(options: HostedOptions): Hono {
     set: (name, value) => objects.set(name.startsWith('ref:') ? `${key}:${name}` : name, value),
   });
 
-  const sessionFor = (token: string | undefined, key: string): Session => ({
-    storage: storageFor(token, cacheFor(key)),
+  const sessionFor = (token: string | undefined, key: string, reader = false): Session => ({
+    storage: storageFor(token, cacheFor(key), reader),
     env,
   });
 
@@ -290,7 +294,10 @@ export function hostedApp(options: HostedOptions): Hono {
   const caller = async (raw: Request) => {
     const signed = await signedIn(raw);
     if (signed !== undefined) {
-      return { session: sessionFor(signed.t, await fingerprint(signed.t)), actor: signed.l };
+      const reader = signed.w === false;
+      const session = sessionFor(signed.t, await fingerprint(signed.t), reader);
+      if (reader) readers.add(session);
+      return { session, actor: signed.l };
     }
     if (options.publicRead) {
       // A reader who has not signed in reads with no token, as anyone may read a public
@@ -345,6 +352,29 @@ export function hostedApp(options: HostedOptions): Hono {
     if (who.size > 1000) who.clear();
     who.set(key, { login: name, until: now + WHO_SECONDS * 1000 });
     return name;
+  };
+
+  /**
+   * Whether GitHub lets this token's account push to the repository: `false` only when GitHub
+   * says so. When GitHub does not answer, the board is not locked; GitHub still refuses a write
+   * the account may not make.
+   */
+  const canPush = async (token: string): Promise<boolean> => {
+    try {
+      const answer = await request(`${api}/repos/${options.repo}`, {
+        headers: {
+          accept: 'application/vnd.github+json',
+          authorization: `Bearer ${token}`,
+          'x-github-api-version': '2022-11-28',
+        },
+        redirect: 'error',
+      });
+      if (!answer.ok) return true;
+      const body = (await answer.json()) as { permissions?: { push?: unknown } };
+      return body.permissions?.push !== false;
+    } catch {
+      return true;
+    }
   };
 
   const app = new Hono();
@@ -447,9 +477,11 @@ export function hostedApp(options: HostedOptions): Hono {
       );
     }
     let name: string;
+    let writes: boolean;
     try {
       name = await login(token);
       await storageFor(token, cacheFor(await fingerprint(token))).version();
+      writes = await canPush(token);
     } catch (error) {
       if (!isClaraError(error)) throw error;
       const reach = error.code === 'NO_ACCESS' || error.code === 'NO_BOARD';
@@ -468,7 +500,7 @@ export function hostedApp(options: HostedOptions): Hono {
     }
     const sealed = await seal.seal(
       cookieName('clara', secure),
-      { t: token, l: name } satisfies Signed,
+      { t: token, l: name, ...(!writes && { w: false as const }) } satisfies Signed,
       sessionSeconds,
     );
     c.res.headers.append(
@@ -537,7 +569,11 @@ export function hostedApp(options: HostedOptions): Hono {
 
   const board = createApp({
     caller,
-    account: ({ session }) => ({ repo: options.repo, signedIn: !guests.has(session) }),
+    account: ({ session }) => ({
+      repo: options.repo,
+      signedIn: !guests.has(session),
+      ...(readers.has(session) && { canChange: false }),
+    }),
     live: ({ session, actor }) =>
       liveBoard({
         session,

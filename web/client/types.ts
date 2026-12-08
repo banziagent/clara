@@ -211,6 +211,8 @@ export interface ProjectCard {
 export interface Account {
   repo?: string;
   signedIn: boolean;
+  /** `false` when GitHub gives the signed-in account read access to the repository only. */
+  canChange?: false;
 }
 
 export interface ClaraClient {

@@ -64,7 +64,7 @@ export interface AppOptions {
    * On the hosted board, the repository it lives in and whether the caller is signed in, so
    * the page can offer to sign in or out (D-138).
    */
-  account?(caller: Caller): { repo: string; signedIn: boolean };
+  account?(caller: Caller): { repo: string; signedIn: boolean; canChange?: false };
   /**
    * Approves a ticket in place of the plain operation, landing the work in the checkout as
    * `clara approve` does (D-115). `clara serve` gives one; an app without a checkout, as the

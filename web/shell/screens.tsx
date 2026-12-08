@@ -143,6 +143,12 @@ export function Banners() {
             <span>
               Signed in with GitHub as {store.me.value}
               {account.repo === undefined ? null : <>, on {account.repo}</>}.{' '}
+              {account.canChange === false ? (
+                <>
+                  GitHub gives this account read access only, so nothing here can be changed. Ask
+                  someone who looks after the repository for write access, then sign in again.{' '}
+                </>
+              ) : null}
               <button type="button" class="banner-action" onClick={signOut}>
                 Sign out
               </button>
