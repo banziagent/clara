@@ -134,6 +134,58 @@ board read by a few people fits in the allowance; a busy one, or many readers at
 meet GitHub's limit, and guests are then told when it lifts. People who sign in read with their
 own token and their own, much larger, allowance.
 
+## People who should not change it
+
+Someone GitHub lets read the repository but not push to, through a team with the read role or
+as an outside collaborator with it, can sign in and read the board. The page says the account
+can read only, draws no control that changes the board, and a change sent anyway is refused
+before it reaches GitHub ([D-178](DECISIONS.md)). GitHub decides who that is; Clara keeps no
+list of its own. Read access to the repository is read access to its code too.
+
+## Sharing it with people outside the repository
+
+For someone who should see the board but not the code, such as a project manager or a
+client, publish the static board and put a sign-in in front of it. The static board
+([GITHUB.md](GITHUB.md#the-badge-and-the-static-board)) is the board, backlog, sprint, graph,
+activity, docs and insights, built from the board's folder alone: no code, nothing that can be
+changed, and no calls back to the repository. It holds everything the board's folder holds,
+so share it only with people who may read every ticket.
+
+GitHub Pages serves a site to anyone with its address, unless the repository is in an
+organisation on GitHub Enterprise Cloud, which can limit a Pages site to people with read
+access. Elsewhere, deploy the folder to a host that asks people to sign in first, such as
+Cloudflare Pages with Cloudflare Access in front of it. This workflow rebuilds it whenever the
+board changes:
+
+```yaml
+name: Board for the team
+on:
+  push:
+    branches: [main]
+    paths: ['.clara/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  board:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: board
+        uses: sherwinvishesh/clara/action@v1
+        with:
+          mode: publish
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy ${{ steps.board.outputs.path }} --project-name=team-board
+```
+
+Then, in Cloudflare Zero Trust, add an Access application for the Pages project's address
+and allow the people, or the email domain, who should see it. The board they see is as new as
+the last change on `main`. The Action notes that GitHub Pages is off, which here is as it should be.
+
 ## Working both ways
 
 The hosted board and a clone are two views of one branch.
