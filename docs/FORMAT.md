@@ -392,6 +392,14 @@ the ticket must have passed on that commit. Otherwise it fails with `COMPLETE_UN
 | `base_branch` | branch name | `main` |
 | `setup` | list of text, 1 to 2000 characters each | `[]` |
 | `on_approve` | `pr`, `merge` or `none` | `pr` |
+| `land_per` | `ticket` or `epic` | `ticket` |
+
+`land_per: epic` gathers each epic's tickets on a branch of its own, `clara/epic/<id>`, made
+from `base_branch` by the epic's first run. Its tickets start from that branch, and approving
+one merges it there; the epic lands on `base_branch` as one pull request, or one merge, as
+`on_approve` says, once its last ticket is approved, or with `clara land <epic>`. A ticket in
+no epic lands as with `ticket` (D-179). The key is left out until it is set, so a board that
+never sets it keeps its file as it was.
 
 ### `routing`
 

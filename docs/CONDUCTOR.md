@@ -51,7 +51,8 @@ works without a profile. [FORMAT.md](FORMAT.md#agent-profiles) has the fields.
 ## What a run does
 
 1. Makes a git worktree under `CLARA_HOME`, on a branch named for the ticket, such as
-   `clara/WEB-12-send-sign-in-links`, from `conductor.base_branch`. Your checkout is never
+   `clara/WEB-12-send-sign-in-links`, from `conductor.base_branch`, or from the epic's branch
+   under `conductor.land_per: epic` ([REVIEW.md](REVIEW.md)). Your checkout is never
    touched, and runs working in parallel never share files. A ticket keeps its worktree and
    branch from one run to the next.
 2. Runs `conductor.setup` (such as `npm ci`) once, when the worktree is made.

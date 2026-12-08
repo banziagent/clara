@@ -11,6 +11,10 @@ is written by release-please from the commit history.
 - A hosted board opens read-only to someone GitHub lets read the repository but not push to:
   the page says so and draws no control that changes the board, and a change is refused
   with the reason (#7).
+- `conductor.land_per: epic` lands an epic as one pull request: its tickets branch from
+  `clara/epic/<id>` and merge into it on approval, and approving the last one opens one pull
+  request into the base branch, listing each ticket, or merges it. `clara land <epic>` lands one
+  by hand. The default, `ticket`, is unchanged (#6).
 
 ### Fixed
 
