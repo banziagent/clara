@@ -186,7 +186,7 @@ export function chatRules(
     `2. Commit your work on ${on}, with ${ticket} in every commit message. Do not merge, rebase or switch branches, never force-push, and never push to \`${base}\`.`,
     `3. Checkpoint with ${checkpoint} after each meaningful step, ticking off the criteria you met.`,
     `4. When you need a decision, ask the person here. When they are away and you cannot go on, block the ticket with one clear question through ${block}.`,
-    `5. When the work is done and the board's checks pass (\`clara verify ${ticket}\`), push the branch, open a pull request with \`gh pr create\`, and hand the ticket in with ${complete}. Never merge it, and never mark the ticket done: the person approves it by merging the pull request.`,
+    `5. When the work is done and the board's checks pass (\`clara verify ${ticket}\`), push the branch, open a pull request into \`${base}\` with \`gh pr create --base ${base}\`, and hand the ticket in with ${complete}. Never merge it, and never mark the ticket done: the person approves it by merging the pull request.`,
     `6. When the person tells you why something on the board should change, such as a sprint, points or the scope, ${why}.`,
     ...(mcp
       ? []
