@@ -92,7 +92,7 @@ export const ON_APPROVE_CHOICES: readonly { how: OnApprove; title: string; help:
 ];
 
 type NumberSetting = {
-  [K in keyof Config['conductor']]: Config['conductor'][K] extends number ? K : never;
+  [K in keyof Config['conductor']]-?: Config['conductor'][K] extends number ? K : never;
 }[keyof Config['conductor']];
 
 /** The limits on agent runs, with the bounds the board holds them to. */

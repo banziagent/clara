@@ -470,6 +470,16 @@ export const COMMANDS: readonly CommandSpec[] = [
     examples: ['clara approve 12', 'clara approve 12 Nice and small'],
   },
   {
+    name: 'land',
+    group: 'Review',
+    summary: "Land an epic's branch on the base branch",
+    description:
+      "Under `conductor.land_per: epic`, lands an epic's branch, `clara/epic/<id>`, which its approved tickets were merged into: with `on_approve: pr` it pushes the branch and opens one pull request into the base branch, listing each ticket with what it handed in and a `Closes` line for each; with `merge` it merges the branch into the base branch in this checkout, which must be on the base branch with nothing uncommitted. Approving an epic's last ticket does this by itself; run it when that landing failed, or to land an epic before all its tickets are done. Only a person lands.",
+    args: [id],
+    uses: ['ticket.review', 'config.get', 'ticket.update', 'ticket.comment'],
+    examples: ['clara land 4'],
+  },
+  {
     name: 'request-changes',
     group: 'Review',
     op: 'ticket.request_changes',

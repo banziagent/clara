@@ -113,6 +113,15 @@ export async function answerTicket(clara: Clara, card: Card, answer: string): Pr
 
 /** What approving did, in a sentence: done, and how the work landed when it did (D-115). */
 export function approvedSaying(id: string, landed: Landed | undefined): string {
+  if (landed?.how === 'epic') {
+    // Under `land_per: epic`, the work waits on the epic's branch (D-179).
+    const epic = landed.landed;
+    if (epic?.how === 'pr')
+      return `Approved ${id}; ${landed.epic} is finished, and its pull request is open.`;
+    if (epic?.how === 'merge')
+      return `Approved ${id}; ${landed.epic} is finished, and merged into ${epic.base}.`;
+    return `Approved ${id} and merged it into ${landed.target}.`;
+  }
   if (landed?.how === 'merge') return `Approved ${id} and merged it into ${landed.base}.`;
   if (landed?.how === 'pr-merge')
     return `Approved ${id} and merged pull request #${landed.number}.`;
@@ -137,9 +146,10 @@ export async function approveTicket(clara: Clara, card: Card): Promise<boolean> 
   if (isRefusal(result)) return false;
   const landed = result.value.landed;
   // Only a web address opens; anything else gh said stays out of the page.
+  const opened = landed?.how === 'epic' ? landed.landed : landed;
   const url =
-    (landed?.how === 'pr' || landed?.how === 'pr-merge') && landed.url.startsWith('https://')
-      ? landed.url
+    (opened?.how === 'pr' || opened?.how === 'pr-merge') && opened.url.startsWith('https://')
+      ? opened.url
       : undefined;
   clara.store.notify({
     tone: 'info',

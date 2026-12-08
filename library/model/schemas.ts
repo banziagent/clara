@@ -26,6 +26,7 @@ import type {
 import {
   CHAT_AGENTS,
   EFFORTS,
+  LAND_PER,
   NOTE_STATUSES,
   NOTIFY_FORMATS,
   ON_APPROVE,
@@ -418,6 +419,7 @@ const conductorShape = {
   base_branch: branchSchema.default('main'),
   setup: z.array(z.string().min(1).max(2000)).default([]),
   on_approve: z.enum(ON_APPROVE).default('pr'),
+  land_per: z.enum(LAND_PER).optional(),
 };
 
 const routerShape = {

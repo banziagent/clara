@@ -11,6 +11,7 @@ import { type DispatchNotice, dispatch } from '../library/conductor/dispatch.js'
 import type { ReviewResult } from '../library/conductor/review.js';
 import type { RouteSource } from '../library/conductor/route.js';
 import { fail } from '../library/errors.js';
+import { isEpicBranch } from '../library/model/landing.js';
 import type { AttemptReason, RunRecord } from '../library/model/run.js';
 import type { Config } from '../library/model/types.js';
 import { claraHome } from '../library/node/home.js';
@@ -115,7 +116,7 @@ function reviewLines(context: Context, run: RunRecord, config: Config): string[]
           ? []
           : [
               p.dim(
-                `clara approve ${id} ${how === 'pr' ? 'opens its pull request' : `merges it into ${config.conductor.base_branch}`}.`,
+                `clara approve ${id} ${isEpicBranch(run.base) ? `merges it into ${run.base}` : how === 'pr' ? 'opens its pull request' : `merges it into ${config.conductor.base_branch}`}.`,
               ),
             ];
       return [p.green(`${who} approved ${id}, and it is done. ${spent}.`), ...lands];

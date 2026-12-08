@@ -73,8 +73,9 @@ function demoLines(context: Context, demo: PreparedDemo, notice: DemoNotice): st
       if (landed.how === 'pr-merge') {
         return [`${p.bold(notice.ticket)} merged pull request #${landed.number}`];
       }
+      const into = landed.how === 'epic' ? landed.target : landed.base;
       return [
-        `${p.bold(notice.ticket)} merged into ${landed.base} ${p.dim(`(${landed.commit.slice(0, 7)})`)}`,
+        `${p.bold(notice.ticket)} merged into ${into} ${p.dim(`(${landed.commit.slice(0, 7)})`)}`,
       ];
     }
     case 'finished':

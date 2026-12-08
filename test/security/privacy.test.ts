@@ -292,6 +292,10 @@ describe('what the source can reach (D15)', () => {
       'diff',
       'merge-tree',
       'merge',
+      // An approved ticket merged into its epic's branch without a checkout (D-179): a commit
+      // object written and the branch moved to it, both in this repository only.
+      'commit-tree',
+      'update-ref',
       'remote',
       // Which files git tracks, for `clara scan` (repo.ts).
       'ls-files',

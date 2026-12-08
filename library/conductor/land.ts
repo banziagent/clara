@@ -8,6 +8,10 @@
  * `gh`, so Clara never holds a token, and it runs only when a person approves, or when a run
  * a person started is approved by the board's checks. An agent's approval never lands.
  *
+ * Under `conductor.land_per: epic` (D-179), a ticket of an epic lands on the epic's branch,
+ * `clara/epic/<id>`, by a merge that needs no checkout of it, and the epic lands on the base
+ * branch as one pull request (or one merge) once its last ticket is in.
+ *
  * `planLanding` checks everything it can before anything changes and refuses with
  * LAND_BLOCKED, so a person can fix the cause and approve again. Once the approval is
  * recorded, `land` does the work; a failure then is LAND_FAILED, and approving the done
@@ -15,16 +19,34 @@
  */
 import { spawnSync } from 'node:child_process';
 import { fail, isClaraError } from '../errors.js';
-import { hasRemote, mergeBranch, mergeConflicts, pushBranch } from '../git/branch.js';
+import {
+  hasRemote,
+  mergeBranch,
+  mergeConflicts,
+  mergeIntoBranch,
+  pushBranch,
+} from '../git/branch.js';
 import { currentBranch, uncommittedFiles } from '../git/repo.js';
-import { baseCommit, branchExists, branchTip, commitsAhead, worktreeAt } from '../git/worktree.js';
+import {
+  baseCommit,
+  branchExists,
+  branchTip,
+  commitsAhead,
+  createBranch,
+  deleteBranch,
+  listWorktrees,
+  worktreeAt,
+} from '../git/worktree.js';
 import type { PullRequestState } from '../github/pr.js';
+import { epicBranch, landingEpic } from '../model/landing.js';
+import type { Config, Ticket } from '../model/types.js';
 import { BRANCH } from '../model/values.js';
 import { type TicketReview, ticketReview } from '../ops/context.js';
 import { execute, type Session } from '../ops/engine.js';
 import { loadBoard } from '../ops/load.js';
 import { ticketUpdate } from '../ops/tickets.js';
 import { ticketComment } from '../ops/workflow.js';
+import { epicChildren } from '../rules/epics.js';
 import { mergePullRequest, readPullRequest } from './gh.js';
 import { redact } from './redact.js';
 import { closeWorktree, isRunBranch, worktreeFolder } from './worktree.js';
@@ -94,11 +116,27 @@ interface PullRequestMerge {
   head: string;
 }
 
+/**
+ * A ticket of an epic under `land_per: epic` (D-179): merged into the epic's branch, which is
+ * the plan's `base`. The branch is made at `from` when it is missing.
+ */
+interface EpicMerge extends Landing {
+  how: 'epic';
+  epic: string;
+  /** Where the epic's branch is, or the base branch it starts from when it is not made yet. */
+  from: string;
+  /** A checkout that has the epic's branch checked out, which the merge happens in. */
+  checkout?: string;
+  /** Whether the epic's branch is pushed after: under `on_approve: pr`, with a remote. */
+  push: boolean;
+}
+
 export type LandingPlan =
   | NoLanding
   | ({ how: 'pr' } & Landing)
   | ({ how: 'merge' } & Landing)
-  | PullRequestMerge;
+  | PullRequestMerge
+  | EpicMerge;
 
 export type Landed =
   | NoLanding
@@ -124,6 +162,20 @@ export type Landed =
       how: 'pr-merge';
       url: string;
       number: number;
+    }
+  | {
+      how: 'epic';
+      branch: string;
+      epic: string;
+      /** The epic's branch it was merged into. */
+      target: string;
+      commit: string;
+      deleted: boolean;
+      /** Whether the epic's branch was pushed. */
+      pushed: boolean;
+      /** How the epic itself landed, when this was its last ticket. */
+      landed?: Landed;
+      left?: string;
     };
 
 function blocked(message: string, hint: string, details?: Record<string, unknown>): never {
@@ -190,6 +242,8 @@ export async function planLanding(options: LandOptions): Promise<LandingPlan> {
     );
   }
   const commit = tip;
+  const epic = landingEpic(config.conductor, review.ticket);
+  if (epic !== undefined) return planEpicMerge(options, config, { id, branch, commit, epic });
   const base = config.conductor.base_branch;
   const from = baseCommit(root, base);
   if (from === undefined) {
@@ -212,27 +266,7 @@ export async function planLanding(options: LandOptions): Promise<LandingPlan> {
         { remote: REMOTE },
       );
     }
-    const gh = options.gh ?? GH;
-    const version = spawnSync(gh.command, [...gh.args, '--version'], {
-      cwd: root,
-      env: ghEnv(options.env),
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: GH_PROBE_TIMEOUT_MS,
-    });
-    if (version.status !== 0) {
-      const code = (version.error as NodeJS.ErrnoException | undefined)?.code;
-      const why =
-        code === 'ENOENT'
-          ? 'is not installed here'
-          : version.signal !== null
-            ? `did not answer within ${GH_PROBE_TIMEOUT_MS / 1000} s`
-            : `does not start (it exited with ${version.status ?? code ?? 'an error'})`;
-      blocked(
-        `GitHub's gh command ${why}, so Clara cannot open the pull request.`,
-        `Install it from https://cli.github.com and sign in with \`gh auth login\`, then approve again. ${SWITCH_MODE}`,
-        { gh: gh.command },
-      );
-    }
+    probeGh(options, 'approve');
     return { how: 'pr', id, branch, commit, base, commits };
   }
 
@@ -263,6 +297,93 @@ export async function planLanding(options: LandOptions): Promise<LandingPlan> {
     );
   }
   return { how: 'merge', id, branch, commit, base, commits };
+}
+
+/** Refuses with LAND_BLOCKED when GitHub's `gh` does not start here. */
+function probeGh(options: Pick<LandOptions, 'root' | 'env' | 'gh'>, again: string): void {
+  const gh = options.gh ?? GH;
+  const version = spawnSync(gh.command, [...gh.args, '--version'], {
+    cwd: options.root,
+    env: ghEnv(options.env),
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: GH_PROBE_TIMEOUT_MS,
+  });
+  if (version.status !== 0) {
+    const code = (version.error as NodeJS.ErrnoException | undefined)?.code;
+    const why =
+      code === 'ENOENT'
+        ? 'is not installed here'
+        : version.signal !== null
+          ? `did not answer within ${GH_PROBE_TIMEOUT_MS / 1000} s`
+          : `does not start (it exited with ${version.status ?? code ?? 'an error'})`;
+    blocked(
+      `GitHub's gh command ${why}, so Clara cannot open the pull request.`,
+      `Install it from https://cli.github.com and sign in with \`gh auth login\`, then ${again} again. ${SWITCH_MODE}`,
+      { gh: gh.command },
+    );
+  }
+}
+
+/**
+ * How approving merges a ticket of an epic into the epic's branch (D-179), checked before
+ * anything changes: what it brings, that it merges cleanly, and that a checkout of the
+ * epic's branch, if there is one, is clean.
+ */
+function planEpicMerge(
+  options: LandOptions,
+  config: Config,
+  landing: Omit<Landing, 'base' | 'commits'> & { epic: string },
+): LandingPlan {
+  const { root } = options;
+  const { id, branch, commit, epic } = landing;
+  const target = epicBranch(epic);
+  const base = config.conductor.base_branch;
+  const from = baseCommit(root, target) ?? baseCommit(root, base);
+  if (from === undefined) {
+    blocked(
+      `Neither ${target} nor the base branch ${base} is in this repository, so there is nothing to land ${branch} on.`,
+      'Set the base branch with `clara config conductor.base_branch <name>`, then approve again.',
+      { base, epic: target },
+    );
+  }
+  const commits = commitsAhead(root, from, commit).length;
+  if (commits === 0) {
+    return { how: 'none', why: `${branch} has nothing that ${target} lacks.`, expected: true };
+  }
+  const conflicts = mergeConflicts(root, from, commit) ?? [];
+  if (conflicts.length > 0) {
+    const shown = conflicts.slice(0, 5).join(', ');
+    blocked(
+      `${branch} conflicts with ${target} in ${shown}${conflicts.length > 5 ? ', …' : ''}.`,
+      `Merge ${target} into ${branch} and resolve the conflicts, then approve again; or send it back with \`clara request-changes ${id} "<note>"\`.`,
+      { files: conflicts, epic: target },
+    );
+  }
+  const checkout = listWorktrees(root).find((worktree) => worktree.branch === target)?.path;
+  if (checkout !== undefined) {
+    const dirty = uncommittedFiles(checkout) ?? [];
+    if (dirty.length > 0) {
+      const shown = dirty.slice(0, 5).join(', ');
+      blocked(
+        `${target} is checked out in ${checkout}, which has changes that are not committed: ${shown}${dirty.length > 5 ? ', …' : ''}.`,
+        'Clara merges only into a clean checkout. Commit or stash them, or switch that checkout to another branch, then approve again.',
+        { files: dirty, epic: target },
+      );
+    }
+  }
+  const push = config.conductor.on_approve === 'pr' && hasRemote(root, REMOTE);
+  return {
+    how: 'epic',
+    id,
+    branch,
+    commit,
+    base: target,
+    commits,
+    epic,
+    from,
+    ...(checkout !== undefined && { checkout }),
+    push,
+  };
 }
 
 /**
@@ -314,6 +435,7 @@ export async function land(options: LandOptions, plan: LandingPlan): Promise<Lan
   if (plan.how === 'pr-merge') return mergeOpenPullRequest(options, plan);
   const again = `${plan.id} is approved. Fix what is said above, then run \`clara approve ${plan.id}\` again to land it.`;
   try {
+    if (plan.how === 'epic') return await mergeIntoEpic(options, plan);
     return plan.how === 'pr'
       ? await openPullRequest(options, plan, again)
       : await mergeLocally(options, plan);
@@ -374,6 +496,9 @@ export interface PullRequestRequest
    * having marked the ticket done already.
    */
   closes?: boolean;
+  /** The pull request's title and body, when they are not made from the ticket: an epic's. */
+  title?: string;
+  body?: string;
 }
 
 /**
@@ -385,10 +510,12 @@ export async function openTicketPullRequest(
 ): Promise<{ url: string; existed: boolean }> {
   const { root, again } = request;
   pushBranch(root, REMOTE, request.branch, request.commit, request.pushEnv);
-  const review = (await execute(ticketReview, request.session, request.by, { id: request.id }))
-    .value;
+  const review =
+    request.title !== undefined && request.body !== undefined
+      ? undefined
+      : (await execute(ticketReview, request.session, request.by, { id: request.id })).value;
   const gh = request.gh ?? GH;
-  const closes = request.closes === true ? ` (closes ${review.ticket.id})` : '';
+  const closes = request.closes === true ? ` (closes ${request.id})` : '';
   const ran = spawnSync(
     gh.command,
     [
@@ -401,14 +528,15 @@ export async function openTicketPullRequest(
       request.branch,
       '--title',
       // The title becomes the squash commit's subject, which sync reads for closing words.
-      `${review.ticket.id}: ${defuse(review.ticket.title)}${closes}`,
+      request.title ??
+        `${review?.ticket.id ?? request.id}: ${defuse(review?.ticket.title ?? '')}${closes}`,
       '--body-file',
       '-',
     ],
     {
       cwd: root,
       env: ghEnv(request.env),
-      input: pullRequestBody(review, request.by),
+      input: request.body ?? (review === undefined ? '' : pullRequestBody(review, request.by)),
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'pipe'],
       timeout: GH_TIMEOUT_MS,
@@ -468,6 +596,222 @@ async function mergeLocally(
     deleted: tidy.deleted,
     ...(tidy.left !== undefined && { left: tidy.left }),
   };
+}
+
+/**
+ * Merges a ticket of an epic into the epic's branch (D-179), making the branch from the base
+ * branch the first time, and pushes it under `on_approve: pr`. When that was the epic's last
+ * ticket, the epic lands too; what fails of that is reported, as the ticket is landed.
+ */
+async function mergeIntoEpic(options: LandOptions, plan: EpicMerge): Promise<Landed> {
+  const { root } = options;
+  const target = plan.base;
+  createBranch(root, target, plan.from);
+  const review = (await execute(ticketReview, options.session, options.by, { id: plan.id })).value;
+  const message = `Merge ${review.ticket.id}: ${defuse(review.ticket.title)}`;
+  const commit =
+    plan.checkout === undefined
+      ? mergeIntoBranch(root, target, plan.commit, message)
+      : mergeBranch(plan.checkout, plan.branch, message, plan.commit);
+  await execute(ticketComment, options.session, options.by, {
+    id: plan.id,
+    text: `Merged ${plan.branch} into ${target} as ${commit.slice(0, 12)}. It lands with ${plan.epic}.`,
+  });
+  const tidy = tidyUp(options, plan.id, plan.branch, isRunBranch(plan.branch, plan.id));
+  const left: string[] = tidy.left === undefined ? [] : [tidy.left];
+  let pushed = false;
+  if (plan.push) {
+    try {
+      pushBranch(root, REMOTE, target);
+      pushed = true;
+    } catch (error) {
+      if (!(isClaraError(error) && error.code === 'GIT_ERROR')) throw error;
+      left.push(error.message);
+    }
+  }
+  let landed: Landed | undefined;
+  try {
+    if (await epicFinished(options, plan.epic)) {
+      landed = await landEpic({ ...options, ticket: plan.epic });
+    }
+  } catch (error) {
+    if (!isClaraError(error)) throw error;
+    left.push(`${error.message} ${error.hint ?? `Land it with \`clara land ${plan.epic}\`.`}`);
+  }
+  return {
+    how: 'epic',
+    branch: plan.branch,
+    epic: plan.epic,
+    target,
+    commit,
+    deleted: tidy.deleted,
+    pushed,
+    ...(landed !== undefined && { landed }),
+    ...(left.length > 0 && { left: left.join(' ') }),
+  };
+}
+
+/** Whether every ticket of the epic is done, so the epic is ready to land. */
+async function epicFinished(options: LandOptions, epic: string): Promise<boolean> {
+  const board = await loadBoard(options.session.storage);
+  const children = epicChildren(epic, board.tickets.values());
+  return children.length > 0 && children.every((child) => child.status === 'done');
+}
+
+/**
+ * Lands an epic's branch, `clara/epic/<id>`, on the base branch (D-179): under
+ * `on_approve: pr` it pushes the branch and opens one pull request that lists the epic's
+ * tickets, and under `merge` it merges the branch in the main checkout. Approving an epic's
+ * last ticket calls it; `clara land <epic>` calls it too. Fails with LAND_BLOCKED before
+ * anything changes, and with LAND_FAILED after.
+ */
+export async function landEpic(options: LandOptions): Promise<Landed> {
+  const { root } = options;
+  const board = await loadBoard(options.session.storage);
+  const { config } = board;
+  const id = options.ticket;
+  const epic = board.tickets.get(id) ?? board.archived.get(id);
+  if (epic === undefined) {
+    throw fail(
+      'NOT_FOUND',
+      `There is no ticket ${id}.`,
+      'See the epics with `clara list type:epic`.',
+      {
+        ticket: id,
+      },
+    );
+  }
+  if (epic.type !== 'epic') {
+    blocked(
+      `${id} is not an epic, so it has no branch of its own to land.`,
+      `Approve it with \`clara approve ${id}\`, which lands its work.`,
+      { ticket: id },
+    );
+  }
+  if (config.conductor.land_per !== 'epic') {
+    blocked(
+      `The board lands work ticket by ticket, so ${id} has no branch of its own to land.`,
+      'Gather an epic’s tickets on its branch with `clara config conductor.land_per epic`.',
+      { ticket: id },
+    );
+  }
+  const how = config.conductor.on_approve;
+  if (how === 'none') {
+    return {
+      how: 'none',
+      why: 'The board lands nothing on approval (conductor.on_approve).',
+      expected: false,
+    };
+  }
+  if (epic.pr !== undefined) {
+    return { how: 'none', why: `It has a pull request already: ${epic.pr}`, expected: true };
+  }
+  const branch = epicBranch(id);
+  const tip = branchTip(root, branch);
+  if (tip === undefined) {
+    return { how: 'none', why: `No ticket of it has landed on ${branch} yet.`, expected: true };
+  }
+  const base = config.conductor.base_branch;
+  const from = baseCommit(root, base);
+  if (from === undefined) {
+    blocked(
+      `The base branch ${base} is not in this repository, so there is nothing to land ${branch} on.`,
+      'Set the base branch with `clara config conductor.base_branch <name>`, then try again.',
+      { base },
+    );
+  }
+  if (commitsAhead(root, from, tip).length === 0) {
+    return { how: 'none', why: `${branch} has nothing that ${base} lacks.`, expected: true };
+  }
+  const children = epicChildren(id, board.tickets.values()).filter(
+    (child) => child.status === 'done',
+  );
+  const again = `Fix what is said above, then run \`clara land ${id}\`.`;
+
+  if (how === 'pr') {
+    if (!hasRemote(root, REMOTE)) {
+      blocked(
+        `This repository has no remote named ${REMOTE} to push ${branch} to.`,
+        `Add one with \`git remote add ${REMOTE} <url>\`, then run \`clara land ${id}\`.`,
+        { remote: REMOTE },
+      );
+    }
+    probeGh(options, `run \`clara land ${id}\``);
+    const summaries = await Promise.all(
+      children.map(
+        async (child) =>
+          (await execute(ticketReview, options.session, options.by, { id: child.id })).value
+            .handed_in?.summary,
+      ),
+    );
+    try {
+      const { url, existed } = await openTicketPullRequest({
+        ...options,
+        id,
+        branch,
+        commit: tip,
+        base,
+        again,
+        title: `${id}: ${defuse(epic.title)}`,
+        body: epicPullRequestBody(epic, branch, children, summaries, options.by),
+      });
+      return { how: 'pr', branch, url, existed };
+    } catch (error) {
+      if (isClaraError(error) && error.code === 'GIT_ERROR') {
+        throw fail('LAND_FAILED', error.message, again, { branch });
+      }
+      throw error;
+    }
+  }
+
+  const here = currentBranch(root);
+  if (here !== base) {
+    blocked(
+      `The checkout is on ${here ?? 'no branch'}, not ${base}, so Clara cannot merge ${branch} into ${base} here.`,
+      `Switch to it with \`git switch ${base}\`, then run \`clara land ${id}\`.`,
+      { checkout: here ?? null, base },
+    );
+  }
+  const dirty = uncommittedFiles(root) ?? [];
+  if (dirty.length > 0) {
+    blocked(
+      `The checkout has changes that are not committed: ${dirty.slice(0, 5).join(', ')}${dirty.length > 5 ? ', …' : ''}.`,
+      `Clara merges only into a clean checkout. Commit or stash them, then run \`clara land ${id}\`.`,
+      { files: dirty },
+    );
+  }
+  const conflicts = mergeConflicts(root, base, tip) ?? [];
+  if (conflicts.length > 0) {
+    blocked(
+      `${branch} conflicts with ${base} in ${conflicts.slice(0, 5).join(', ')}${conflicts.length > 5 ? ', …' : ''}.`,
+      `Merge ${base} into ${branch} and resolve the conflicts, then run \`clara land ${id}\`.`,
+      { files: conflicts },
+    );
+  }
+  let commit: string;
+  try {
+    commit = mergeBranch(root, branch, `Merge ${id}: ${defuse(epic.title)}`, tip);
+  } catch (error) {
+    if (isClaraError(error) && error.code === 'GIT_ERROR') {
+      throw fail('LAND_FAILED', error.message, again, { branch });
+    }
+    throw error;
+  }
+  await execute(ticketComment, options.session, options.by, {
+    id,
+    text: `Merged ${branch} into ${base} as ${commit.slice(0, 12)}.`,
+  });
+  // The epic's branch is Clara's, and all of it is on the base branch now.
+  let deleted = false;
+  let left: string | undefined;
+  try {
+    deleteBranch(root, branch);
+    deleted = true;
+  } catch (error) {
+    if (!(isClaraError(error) && error.code === 'GIT_ERROR')) throw error;
+    left = error.message;
+  }
+  return { how: 'merge', branch, base, commit, deleted, ...(left !== undefined && { left }) };
 }
 
 /**
@@ -603,5 +947,42 @@ export function pullRequestBody(review: TicketReview, by: string): string {
       ? `A${approved.slice(1)}`
       : `Handed in by ${defuse(handedIn.actor)}; ${approved}`,
   );
+  return `${lines.join('\n')}\n`;
+}
+
+/** The most of a ticket's hand-in an epic's pull request carries. */
+const SUMMARY_CAP = 600;
+
+/**
+ * An epic's pull request body (D-179): its tickets, each with what it handed in, and a closing
+ * line for each, so merging the pull request closes them by the merge rules. Ticket text is
+ * defused; the closing lines are Clara's own.
+ */
+export function epicPullRequestBody(
+  epic: Pick<Ticket, 'id' | 'title'>,
+  branch: string,
+  children: readonly Pick<Ticket, 'id' | 'title'>[],
+  summaries: readonly (string | undefined)[],
+  by: string,
+): string {
+  const lines: string[] = [`**Epic:** ${epic.id} · ${defuse(epic.title)}`, ''];
+  lines.push(
+    children.length === 1
+      ? `Its one ticket was approved and merged into \`${branch}\`:`
+      : `Its ${children.length} tickets were each approved and merged into \`${branch}\`:`,
+    '',
+  );
+  children.forEach((child, i) => {
+    lines.push(`- **${child.id}** · ${defuse(child.title)}`);
+    const summary = summaries[i]?.trim() ?? '';
+    if (summary !== '') {
+      const cut = summary.length > SUMMARY_CAP ? `${summary.slice(0, SUMMARY_CAP)}…` : summary;
+      lines.push(`  ${defuse(cut).replace(/\n+/g, ' ')}`);
+    }
+  });
+  lines.push('');
+  for (const child of children) lines.push(`Closes ${child.id}`);
+  lines.push(`Closes ${epic.id}`);
+  lines.push('', '---', `Landed per epic; approved by ${defuse(by)}, and opened by Clara.`);
   return `${lines.join('\n')}\n`;
 }

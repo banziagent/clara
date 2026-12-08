@@ -10,12 +10,18 @@
  * the ticket as it was.
  */
 import { approveAndLand, refuseActiveRun as refuseRun } from '../library/conductor/approve.js';
-import { closeTicketWorktree, type Landed, type LandOptions } from '../library/conductor/land.js';
+import {
+  closeTicketWorktree,
+  type Landed,
+  type LandOptions,
+  landEpic,
+} from '../library/conductor/land.js';
 import { isRunBranch, worktreeFolder } from '../library/conductor/worktree.js';
 import { fail } from '../library/errors.js';
 import { diffStat } from '../library/git/branch.js';
 import { baseCommit, branchExists, worktreeAt } from '../library/git/worktree.js';
 import { isAgentActor } from '../library/model/ids.js';
+import { epicBranch, landingBranch, landingEpic } from '../library/model/landing.js';
 import type { Config, Ticket } from '../library/model/types.js';
 import { claraHome } from '../library/node/home.js';
 import type { TicketReview } from '../library/ops/context.js';
@@ -56,17 +62,22 @@ interface Change {
   removed: number;
 }
 
-/** What the ticket's branch changes since it left the base branch, when git can tell. */
+/**
+ * What the ticket's branch changes since it left the branch it lands on, when git can tell:
+ * its epic's branch under `land_per: epic` (D-179), when that is here, else the base branch.
+ */
 function changesOf(
   context: Context,
   config: Config,
+  ticket: Pick<Ticket, 'epic'>,
   branch: string | undefined,
 ): { base: string; branch: string; files: Change[] } | undefined {
   if (branch === undefined) return undefined;
   const root = context.place.root;
   try {
     if (!branchExists(root, branch)) return undefined;
-    const base = config.conductor.base_branch;
+    const target = landingBranch(config.conductor, ticket);
+    const base = baseCommit(root, target) === undefined ? config.conductor.base_branch : target;
     const from = baseCommit(root, base);
     if (from === undefined) return undefined;
     const files = diffStat(root, from, branch);
@@ -90,7 +101,7 @@ export async function runReview(context: Context, input: Record<string, unknown>
   const review = await reviewOf(context, String(input.id));
   const config = await configOf(context);
   const branch = review.handed_in?.branch ?? review.ticket.branch;
-  const changes = changesOf(context, config, branch);
+  const changes = changesOf(context, config, review.ticket, branch);
   if (context.globals.json) {
     context.json({ ...review, ...(changes !== undefined && { changes }) });
     return 0;
@@ -208,11 +219,15 @@ function reviewLines(
   }
 
   if (ticket.status === 'in_review') {
-    const lands = {
-      pr: 'opens a pull request',
-      merge: `merges it into ${config.conductor.base_branch}`,
-      none: 'lands nothing',
-    }[config.conductor.on_approve];
+    const into = landingEpic(config.conductor, ticket);
+    const lands =
+      into !== undefined && config.conductor.on_approve !== 'none'
+        ? `merges it into ${epicBranch(into)}`
+        : {
+            pr: 'opens a pull request',
+            merge: `merges it into ${config.conductor.base_branch}`,
+            none: 'lands nothing',
+          }[config.conductor.on_approve];
     lines.push(
       '',
       heading(p, 'Next'),
@@ -279,6 +294,29 @@ export async function runApprove(
   return 0;
 }
 
+// -----------------------------------------------------------------------------------------
+// clara land
+// -----------------------------------------------------------------------------------------
+
+/** Lands an epic's branch on the base branch, as approving its last ticket does (D-179). */
+export async function runLand(context: Context, input: Record<string, unknown>): Promise<number> {
+  const by = await context.actor();
+  if (isAgentActor(by)) {
+    throw fail(
+      'PERSON_ONLY',
+      `${by} cannot land an epic: landing is a person's to do.`,
+      'Ask a person to run `clara land`.',
+    );
+  }
+  const id = (await reviewOf(context, String(input.id))).ticket.id;
+  await refuseRun({ session: context.session(), env: context.io.env }, id);
+  const landed = await landEpic(landOptions(context, by, id));
+  if (context.globals.json) context.json({ landed });
+  else if (landed.how === 'none') context.out([`Nothing landed: ${landed.why}`]);
+  else if (!context.globals.quiet) context.out(landedLines(context, landed));
+  return 0;
+}
+
 async function approveOnly(
   context: Context,
   spec: CommandSpec,
@@ -309,6 +347,20 @@ function landedLines(context: Context, landed: Landed): string[] {
       ];
     case 'pr-merge':
       return [`Merged pull request #${landed.number} on GitHub: ${landed.url}`];
+    case 'epic':
+      // The ticket's work waits on its epic's branch, and lands with the epic (D-179).
+      return [
+        `Merged ${landed.branch} into ${landed.target} as ${landed.commit.slice(0, 12)}${landed.deleted ? ', and deleted the branch' : ''}${landed.pushed ? `, and pushed ${landed.target}` : ''}.`,
+        ...(landed.landed === undefined
+          ? landed.left === undefined
+            ? [p.dim(`It lands with ${landed.epic} once the epic's last ticket is approved.`)]
+            : []
+          : [
+              `${landed.epic} has all its tickets in, so it lands too:`,
+              ...landedLines(context, landed.landed),
+            ]),
+        ...(landed.left === undefined ? [] : [p.yellow(`Not done: ${landed.left}`)]),
+      ];
     default:
       // Said only when someone might have looked for a pull request or a merge.
       return landed.expected ? [p.dim(`Nothing landed: ${landed.why}`)] : [];

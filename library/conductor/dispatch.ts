@@ -8,6 +8,7 @@ import { fail, isClaraError } from '../errors.js';
 import { commitFolders, headCommit, uncommittedFiles } from '../git/repo.js';
 import { baseCommit, commitsAhead, worktreeChanged } from '../git/worktree.js';
 import { lookupIn } from '../model/board.js';
+import { landingBranch } from '../model/landing.js';
 import type { AttemptReason, RunOutcome, RunRecord } from '../model/run.js';
 import type { AgentProfile, Ticket } from '../model/types.js';
 import { type ContextPack, ticketContext } from '../ops/context.js';
@@ -559,7 +560,7 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
     permissions: profile.permissions,
     by,
     branch,
-    base: limits.base_branch,
+    base: landingBranch(limits, ticket),
     worktree: worktreeFolder(home, root, ticket.id),
     session: resumable ? session : null,
     state: 'running',
@@ -937,8 +938,9 @@ async function dispatchWork(options: DispatchOptions): Promise<DispatchResult> {
           continue;
         }
         // The base as the worktree was started from it, so a clone with only `origin/<base>`
-        // counts the agent's commits too.
-        const from = baseCommit(root, limits.base_branch) ?? limits.base_branch;
+        // counts the agent's commits too. Under `land_per: epic`, the epic's branch (D-179).
+        const from =
+          baseCommit(root, landingBranch(limits, ticket)) ?? landingBranch(limits, ticket);
         if (commitsAhead(root, from, opened.branch).length === 0) {
           // An agent without Clara's tools ends this way with its question as its last word.
           const said = outcome.result.text.trim();

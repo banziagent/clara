@@ -197,6 +197,23 @@ export function pruneWorktrees(root: string): void {
   git(root, ['worktree', 'prune']);
 }
 
+/**
+ * Makes `branch` at `from`, tracking nothing, so nothing is pushed by accident. A branch that
+ * is there already is left as it is.
+ */
+export function createBranch(root: string, branch: string, from: string): void {
+  if (branchExists(root, branch)) return;
+  const ran = git(root, ['branch', '--quiet', '--no-track', branch, from]);
+  if (!ran.ok) {
+    throw fail(
+      'GIT_ERROR',
+      `Git could not make the branch ${branch}: ${said(ran)}`,
+      `Make it by hand with \`git branch ${branch} ${from.slice(0, 12)}\`, then try again.`,
+      { branch },
+    );
+  }
+}
+
 /** Deletes `branch`, merged or not. A branch that is not there is already deleted. */
 export function deleteBranch(root: string, branch: string): void {
   if (!branchExists(root, branch)) return;

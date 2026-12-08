@@ -25,6 +25,7 @@ import { isClaraError } from '../errors.js';
 import { diffStat } from '../git/branch.js';
 import { headCommit } from '../git/repo.js';
 import { baseName, worktreeChanged } from '../git/worktree.js';
+import { landingBranch } from '../model/landing.js';
 import type { RunOutcome, RunRecord } from '../model/run.js';
 import type { Ticket } from '../model/types.js';
 import { type TicketReview, ticketReview } from '../ops/context.js';
@@ -333,7 +334,7 @@ export async function secondOpinion(options: ReviewOptions): Promise<ReviewResul
     permissions: 'read-only',
     by,
     branch,
-    base: limits.base_branch,
+    base: landingBranch(limits, review.ticket),
     worktree,
     session: null,
     state: 'running',
@@ -427,7 +428,7 @@ export async function secondOpinion(options: ReviewOptions): Promise<ReviewResul
       const agentEnv = { CLARA_ACTOR: actor, CLARA_RUN: record.id, CLARA_TICKET: id };
       // `origin/<base>` in a clone with no local base branch, so the diff it is told to read
       // is one git can show.
-      const base = baseName(root, limits.base_branch);
+      const base = baseName(root, landingBranch(limits, review.ticket));
       const request: AgentRequest = {
         run: record.id,
         ticket: id,
