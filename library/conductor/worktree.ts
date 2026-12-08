@@ -16,6 +16,7 @@ import {
   addWorktree,
   baseCommit,
   branchExists,
+  createBranch,
   deleteBranch,
   listWorktrees,
   pruneWorktrees,
@@ -24,6 +25,7 @@ import {
   worktreeChanged,
 } from '../git/worktree.js';
 import { slugify } from '../model/ids.js';
+import { epicBranch, landingEpic } from '../model/landing.js';
 import type { AgentProfile, Ticket } from '../model/types.js';
 import { type CheckRun, runChecks } from './gates.js';
 import { commandsToTrust, type TrustConfig, trustStore } from './trust.js';
@@ -65,7 +67,7 @@ export interface OpenWorktreeOptions {
   root: string;
   /** `CLARA_HOME`. */
   home: string;
-  ticket: Pick<Ticket, 'id' | 'title' | 'branch'>;
+  ticket: Pick<Ticket, 'id' | 'title' | 'branch' | 'epic'>;
   config: TrustConfig;
   /** The board's agent profiles, whose custom commands are trusted together with the setup. */
   agents: Iterable<Pick<AgentProfile, 'name' | 'adapter' | 'command'>>;
@@ -98,6 +100,37 @@ function existingBranch(root: string, ticket: OpenWorktreeOptions['ticket']): st
   }
   const named = runBranch(ticket);
   return branchExists(root, named) ? named : undefined;
+}
+
+/**
+ * The commit a new branch for the ticket starts at: the tip of its epic's branch when the
+ * board lands per epic, made from the base branch the first time (D-179), else the base branch.
+ */
+export function startingPoint(
+  root: string,
+  config: Pick<TrustConfig, 'conductor'>,
+  ticket: Pick<Ticket, 'id' | 'epic'>,
+): string {
+  const base = config.conductor.base_branch;
+  const from = baseCommit(root, base);
+  const epic = landingEpic(config.conductor, ticket);
+  if (epic !== undefined) {
+    const branch = epicBranch(epic);
+    const tip = baseCommit(root, branch);
+    if (tip !== undefined) {
+      if (!branchExists(root, branch)) createBranch(root, branch, tip);
+      return tip;
+    }
+  }
+  if (from === undefined) {
+    throw fail(
+      'NOT_FOUND',
+      `There is no branch ${base} to start ${ticket.id}'s branch from.`,
+      'Set `conductor.base_branch` in the board’s config to a branch this repository has.',
+    );
+  }
+  if (epic !== undefined) createBranch(root, epicBranch(epic), from);
+  return from;
 }
 
 /**
@@ -162,16 +195,7 @@ export async function openWorktree(options: OpenWorktreeOptions): Promise<Opened
   if (branch !== undefined) {
     addWorktree(root, path, branch);
   } else {
-    const base = config.conductor.base_branch;
-    const from = baseCommit(root, base);
-    if (from === undefined) {
-      throw fail(
-        'NOT_FOUND',
-        `There is no branch ${base} to start ${ticket.id}'s branch from.`,
-        'Set `conductor.base_branch` in the board’s config to a branch this repository has.',
-      );
-    }
-    addWorktree(root, path, runBranch(ticket), from);
+    addWorktree(root, path, runBranch(ticket), startingPoint(root, config, ticket));
     made = true;
   }
   const on = branch ?? runBranch(ticket);

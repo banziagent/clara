@@ -19,7 +19,7 @@ export const changedFileSchema = z.strictObject({
 });
 
 export const branchChangesSchema = z.strictObject({
-  /** The branch the work goes into, `conductor.base_branch`. */
+  /** The branch the work goes into: `conductor.base_branch`, or its epic's branch (D-179). */
   base: branchSchema,
   /** The ticket's branch. */
   branch: branchSchema,

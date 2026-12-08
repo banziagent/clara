@@ -217,6 +217,36 @@ describe('signing in with GitHub', () => {
     expect(api.every((r) => r.auth === `Bearer ${sam}`)).toBe(true);
   });
 
+  it('opens the board read-only to an account GitHub lets read the repository but not push to (D-178)', async () => {
+    const { github, repo, ask, signIn } = setup();
+    const reader = github.user({ login: 'pat', id: 11, read: [repo], write: [] });
+    const { back, cookie } = await signIn(reader);
+    expect(back.status).toBe(302);
+    expect(cookie).not.toBe('');
+    const session = await (await ask('/api/session', { headers: { cookie } })).json();
+    expect(session.value).toMatchObject({
+      actor: 'pat',
+      account: { repo, signedIn: true, canChange: false },
+    });
+    const listed = await ask('/api/ops/ticket.list', write(cookie, {}));
+    expect(listed.status).toBe(200);
+    // A change is refused with the reason, before GitHub is asked to make it.
+    const before = github.log(repo).length;
+    const made = await ask('/api/ops/ticket.create', write(cookie, { title: 'Plan the launch' }));
+    expect(made.status).toBe(403);
+    const refused = (await made.json()).error;
+    expect(refused.code).toBe('NO_ACCESS');
+    expect(refused.message).toContain('read access');
+    expect(github.log(repo).length).toBe(before);
+  });
+
+  it('does not mark an account that can push as read-only', async () => {
+    const { ask, signIn, sam } = setup();
+    const { cookie } = await signIn(sam);
+    const session = await (await ask('/api/session', { headers: { cookie } })).json();
+    expect(session.value.account).toEqual({ repo: expect.any(String), signedIn: true });
+  });
+
   it("sends none of the board's webhooks, which only a person's own machine may trust (D14)", async () => {
     const hook = await localWebhook();
     const sent = vi.spyOn(globalThis, 'fetch');

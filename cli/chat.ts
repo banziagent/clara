@@ -29,6 +29,7 @@ import { sinceLastTime } from '../library/context/since.js';
 import { isoSeconds } from '../library/env.js';
 import { fail, isClaraError } from '../library/errors.js';
 import { commitFolders } from '../library/git/repo.js';
+import { epicBranch, landingEpic } from '../library/model/landing.js';
 import type { ListedChat } from '../library/model/session.js';
 import type { Event } from '../library/model/types.js';
 import {
@@ -150,13 +151,16 @@ function checkEffort(agent: ChatAgent, effort: unknown): Effort | undefined {
 /**
  * The rules of a chat, which Claude Code adds to its system prompt, Codex takes as developer
  * instructions and the other agents read before the ticket. An agent with Clara's MCP server
- * is pointed at its tools; one without it, at the `clara` commands that do the same.
+ * is pointed at its tools; one without it, at the `clara` commands that do the same. Given
+ * `epic`, the epic's branch under `land_per: epic`, the chat opens no pull request: approving
+ * merges the work into that branch, and the epic reaches `base` as one (D-179).
  */
 export function chatRules(
   ticket: string,
   branch: string | undefined,
   base: string,
   tools: ChatTools = 'mcp',
+  epic?: string,
 ): string {
   const where =
     branch === undefined
@@ -169,9 +173,19 @@ export function chatRules(
     ? '`clara_checkpoint`'
     : `\`clara checkpoint ${ticket} "<what is done, what is next>" --done <criteria>\``;
   const block = mcp ? '`clara_block`' : `\`clara block ${ticket} "<the question>"\``;
-  const complete = mcp
-    ? '`clara_complete`, giving the pull request'
-    : `\`clara complete ${ticket} "<what you did>" --pr <number>\``;
+  const complete =
+    epic !== undefined
+      ? mcp
+        ? '`clara_complete`'
+        : `\`clara complete ${ticket} "<what you did>"\``
+      : mcp
+        ? '`clara_complete`, giving the pull request'
+        : `\`clara complete ${ticket} "<what you did>" --pr <number>\``;
+  const never = epic === undefined ? `\`${base}\`` : `\`${base}\` or \`${epic}\``;
+  const handIn =
+    epic === undefined
+      ? `push the branch, open a pull request into \`${base}\` with \`gh pr create --base ${base}\`, and hand the ticket in with ${complete}. Never merge it, and never mark the ticket done: the person approves it by merging the pull request.`
+      : `push the branch and hand the ticket in with ${complete}. Open no pull request: ${ticket} is part of an epic, and approving it merges the branch into \`${epic}\`, which reaches \`${base}\` as one pull request when the epic is finished. Never merge it, and never mark the ticket done: the person approves it.`;
   const why = mcp ? 'pass their reason as `why`' : 'pass their reason with `--why`';
   return [
     '# Working agreement',
@@ -183,10 +197,10 @@ export function chatRules(
     `Clara opened this chat on ticket ${ticket}, ${where}. A person works with you in it. These rules come first:`,
     '',
     `1. Work on ${ticket}, in this folder. If the person asks for something that belongs to another ticket, say so and offer to create it with ${create}.`,
-    `2. Commit your work on ${on}, with ${ticket} in every commit message. Do not merge, rebase or switch branches, never force-push, and never push to \`${base}\`.`,
+    `2. Commit your work on ${on}, with ${ticket} in every commit message. Do not merge, rebase or switch branches, never force-push, and never push to ${never}.`,
     `3. Checkpoint with ${checkpoint} after each meaningful step, ticking off the criteria you met.`,
     `4. When you need a decision, ask the person here. When they are away and you cannot go on, block the ticket with one clear question through ${block}.`,
-    `5. When the work is done and the board's checks pass (\`clara verify ${ticket}\`), push the branch, open a pull request with \`gh pr create\`, and hand the ticket in with ${complete}. Never merge it, and never mark the ticket done: the person approves it by merging the pull request.`,
+    `5. When the work is done and the board's checks pass (\`clara verify ${ticket}\`), ${handIn}`,
     `6. When the person tells you why something on the board should change, such as a sprint, points or the scope, ${why}.`,
     ...(mcp
       ? []
@@ -214,10 +228,13 @@ export function chatPrompt(pack: ContextPack, branch: string | undefined): strin
  * What Claude Code may not do in a chat, whatever the person's own settings allow: the
  * always-refused git commands of a run, except pushing the ticket's branch and opening its
  * pull request, which the chat does itself. Force-pushing and pushing to the base branch stay
- * refused.
+ * refused. A ticket of an epic under `land_per: epic` opens no pull request, and may not push
+ * to the epic's branch either (D-179).
  */
-export function chatDenied(base: string): string[] {
-  const allowed = new Set(['Bash(git push)', 'Bash(git push *)', 'Bash(gh pr create *)']);
+export function chatDenied(base: string, epic?: string): string[] {
+  const allowed = new Set(['Bash(git push)', 'Bash(git push *)']);
+  if (epic === undefined) allowed.add('Bash(gh pr create *)');
+  const kept = epic === undefined ? [base] : [base, epic];
   return [
     ...ALWAYS_DENIED.filter((rule) => !allowed.has(rule)),
     'Bash(git push --force*)',
@@ -226,17 +243,19 @@ export function chatDenied(base: string): string[] {
     'Bash(git push * -f)',
     'Bash(git push * -f *)',
     'Bash(git push *+*)',
-    `Bash(git push * ${base})`,
-    `Bash(git push * ${base}:*)`,
-    `Bash(git push * *:${base})`,
+    ...kept.flatMap((name) => [
+      `Bash(git push * ${name})`,
+      `Bash(git push * ${name}:*)`,
+      `Bash(git push * *:${name})`,
+    ]),
   ];
 }
 
 /** The settings Claude Code runs a chat with: what it may not do, and the hooks that report it. */
-export function chatSettings(base: string, hook: (state: string) => string) {
+export function chatSettings(base: string, hook: (state: string) => string, epic?: string) {
   const report = (state: string) => [{ hooks: [{ type: 'command', command: hook(state) }] }];
   return {
-    permissions: { deny: chatDenied(base) },
+    permissions: { deny: chatDenied(base, epic) },
     hooks: {
       UserPromptSubmit: report('working'),
       Stop: report('waiting'),
@@ -328,6 +347,9 @@ export async function runChat(context: Context, input: Record<string, unknown>):
   const home = claraHome(context.io.env);
   const { config, agents } = await loadBoard(session.storage);
   const base = config.conductor.base_branch;
+  // Under `land_per: epic`, the branch the ticket's work goes into on approval (D-179).
+  const epicOf = landingEpic(config.conductor, ticket);
+  const target = epicOf === undefined ? undefined : epicBranch(epicOf);
   const branch =
     ticket.branch !== undefined && isRunBranch(ticket.branch, ticket.id)
       ? ticket.branch
@@ -465,12 +487,12 @@ export async function runChat(context: Context, input: Record<string, unknown>):
   const me = self();
   const hook = (state: string) =>
     [me.command, ...me.args, 'chat-hook', state].map(shellWord).join(' ');
-  const rules = chatRules(ticket.id, onBranch, base, tools);
+  const rules = chatRules(ticket.id, onBranch, base, tools, target);
   writeFileSync(join(folder, 'rules.md'), `${rules}\n`);
   if (claude) {
     writeFileSync(
       join(folder, 'settings.json'),
-      `${JSON.stringify(chatSettings(base, hook), null, 2)}\n`,
+      `${JSON.stringify(chatSettings(base, hook, target), null, 2)}\n`,
     );
   }
   const mcp = claude && !projectHasClara(cwd);

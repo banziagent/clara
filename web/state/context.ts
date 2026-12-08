@@ -19,10 +19,16 @@ export const ClaraContext = createContext<Clara | undefined>(undefined);
 
 /**
  * Whether the board can be changed from this page. On a read-only board, as the static board
- * is, no control that changes it is drawn (D-132).
+ * is, no control that changes it is drawn (D-132). Nor is one on a hosted board read by a guest,
+ * or by an account GitHub lets read the repository but not push to it (D-178).
  */
 export function canChange(clara: Clara): boolean {
-  return clara.store.readOnly === undefined;
+  const account = clara.store.account.value;
+  return (
+    clara.store.readOnly === undefined &&
+    account?.signedIn !== false &&
+    account?.canChange !== false
+  );
 }
 
 export function useClara(): Clara {

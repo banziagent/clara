@@ -87,6 +87,10 @@ export type Runtime = (typeof RUNTIMES)[number];
 export const ON_APPROVE = ['pr', 'merge', 'none'] as const;
 export type OnApprove = (typeof ON_APPROVE)[number];
 
+/** Whether approved work lands ticket by ticket, or an epic's tickets gather on its branch first (D-179). */
+export const LAND_PER = ['ticket', 'epic'] as const;
+export type LandPer = (typeof LAND_PER)[number];
+
 export const NOTIFY_FORMATS = ['json', 'slack', 'discord', 'telegram'] as const;
 export type NotifyFormat = (typeof NOTIFY_FORMATS)[number];
 
@@ -306,6 +310,11 @@ export interface ConductorConfig {
   base_branch: string;
   setup: string[];
   on_approve: OnApprove;
+  /**
+   * `epic` gathers an epic's tickets on its own branch, `clara/epic/<id>`, and lands the epic
+   * as one (D-179). Left out, as `ticket`, so a config written before it stays as it was.
+   */
+  land_per?: LandPer;
 }
 
 /** A command from the repository that chooses the agent for a ticket (D-103). */

@@ -75,6 +75,11 @@ export interface GitHubStorageOptions {
   fresh?: number;
   /** The time now, in milliseconds; for `fresh`. */
   now?: () => number;
+  /**
+   * The token's account may read the repository but not push to it, as GitHub said at sign-in.
+   * Writes are refused with that reason, before GitHub is asked.
+   */
+  reader?: boolean;
 }
 
 export interface GitHubStorage extends Storage {
@@ -540,6 +545,13 @@ export function gitHubStorage(options: GitHubStorageOptions): GitHubStorage {
           'NOT_SIGNED_IN',
           'Sign in to change the board.',
           'Anyone may read this board; changing it needs a GitHub account that can write to the repository.',
+        );
+      }
+      if (options.reader === true) {
+        throw fail(
+          'NO_ACCESS',
+          `GitHub gives this account read access to ${repo}, so it can read the board but not change it.`,
+          'Ask someone who looks after the repository for write access, then sign out and in again.',
         );
       }
       const seen = new Set<string>();

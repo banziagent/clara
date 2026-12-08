@@ -24,6 +24,7 @@ import {
   setSection,
 } from '../format/body.js';
 import { isAgentActor } from '../model/ids.js';
+import { landingChanges } from '../model/landing.js';
 import { branchSchema, noteSchema, pullRequestSchema, whySchema } from '../model/schemas.js';
 import type { Event, Status, Ticket } from '../model/types.js';
 import { STATUSES } from '../model/types.js';
@@ -326,9 +327,13 @@ export const MOST_TOUCHED = 300;
  * The paths a branch changed since it left the base branch, read from the checkout when there
  * is one (D-119). Empty when there is no checkout here, or it does not have the branch.
  */
-async function touchedFiles(tx: Transaction, branch: string | undefined): Promise<string[]> {
+async function touchedFiles(
+  tx: Transaction,
+  ticket: Pick<Ticket, 'epic'>,
+  branch: string | undefined,
+): Promise<string[]> {
   if (tx.repo === undefined || branch === undefined || !isBranchName(branch)) return [];
-  const changes = await tx.repo.changes(tx.config.conductor.base_branch, branch, 0);
+  const changes = await landingChanges(tx.repo, tx.config.conductor, ticket, branch, 0);
   return (changes?.files ?? []).slice(0, MOST_TOUCHED).map((file) => file.path);
 }
 
@@ -412,7 +417,7 @@ export const ticketComplete = defineOperation({
     if (next.branch !== undefined) data.branch = next.branch;
     if (input.pr !== undefined) data.pr = input.pr;
     // Which files the work touched, so the work that builds on it knows where to look.
-    const files = await touchedFiles(tx, next.branch);
+    const files = await touchedFiles(tx, next, next.branch);
     if (files.length > 0) data.files = files;
     // Before the event: the round it writes is what happened since the last hand-in.
     await remember(tx, next, input, files, parseCriteria(next.body));

@@ -45,7 +45,18 @@ export type Landed =
   | { how: 'none'; why: string; expected: boolean }
   | { how: 'pr'; branch: string; url: string; existed: boolean; left?: string }
   | { how: 'merge'; branch: string; base: string; commit: string; deleted: boolean; left?: string }
-  | { how: 'pr-merge'; url: string; number: number };
+  | { how: 'pr-merge'; url: string; number: number }
+  | {
+      how: 'epic';
+      branch: string;
+      epic: string;
+      target: string;
+      commit: string;
+      deleted: boolean;
+      pushed: boolean;
+      landed?: Landed;
+      left?: string;
+    };
 
 /** What gh last said about a ticket's pull request, as `pr.list` gives it (D-162). */
 export interface KnownPullRequest {
@@ -211,6 +222,8 @@ export interface ProjectCard {
 export interface Account {
   repo?: string;
   signedIn: boolean;
+  /** `false` when GitHub gives the signed-in account read access to the repository only. */
+  canChange?: false;
 }
 
 export interface ClaraClient {

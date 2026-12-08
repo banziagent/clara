@@ -50,8 +50,13 @@ function landingNote(
   how: 'pr' | 'merge' | 'none',
   branch: string | undefined,
   base: string,
+  epic: string | undefined,
 ): string | undefined {
   if (branch === undefined || how === 'none') return undefined;
+  // Under `land_per: epic`, the work waits on its epic's branch, and lands with it (D-179).
+  if (epic !== undefined) {
+    return `Approving merges ${branch} into clara/epic/${epic}, which lands on ${base} with ${epic}.`;
+  }
   return how === 'merge'
     ? `Approving merges ${branch} into ${base} on this machine.`
     : `Approving opens a pull request for ${branch} into ${base}.`;
@@ -337,7 +342,12 @@ function Room({ card }: { card: Card }) {
   const handed = room === undefined || isRefusal(room) ? undefined : room.handed_in;
   const landing =
     lands && config !== undefined
-      ? landingNote(config.conductor.on_approve, handed?.branch, config.conductor.base_branch)
+      ? landingNote(
+          config.conductor.on_approve,
+          handed?.branch,
+          config.conductor.base_branch,
+          config.conductor.land_per === 'epic' ? card.epic : undefined,
+        )
       : undefined;
   const own = me !== undefined && (card.assignee === me || handed?.actor === me);
   return (

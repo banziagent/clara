@@ -122,6 +122,42 @@ export function mergeBranch(
 }
 
 /** Whether the repository at `root` has a remote of this name. Reads the config only. */
+/**
+ * Merges `commit` into `branch` without a checkout of `branch` (D-179): git writes the merged
+ * tree, makes the merge commit on it and moves the branch to it, only if the branch is still
+ * where it was. Fails with GIT_ERROR on a conflict, or when the branch moved meanwhile.
+ * Returns the merge commit.
+ */
+export function mergeIntoBranch(
+  root: string,
+  branch: string,
+  commit: string,
+  message: string,
+): string {
+  const tip = git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}^{commit}`]);
+  const from = tip.stdout.trim();
+  const refuse = (why: string): never => {
+    throw fail(
+      'GIT_ERROR',
+      `Git could not merge ${commit.slice(0, 12)} into ${branch}: ${why}`,
+      `Merge it by hand in a checkout of ${branch} with \`git merge --no-ff ${commit.slice(0, 12)}\`.`,
+      { branch },
+    );
+  };
+  if (!tip.ok || from === '') refuse('the branch is not there.');
+  const tree = git(root, ['merge-tree', '--write-tree', '--no-messages', from, commit]);
+  const written = tree.stdout.split('\n')[0]?.trim() ?? '';
+  if (tree.status !== 0 || !/^[0-9a-f]{40,64}$/.test(written)) {
+    refuse(tree.status === 1 ? 'they conflict.' : said(tree));
+  }
+  const made = git(root, ['commit-tree', written, '-p', from, '-p', commit, '-m', message]);
+  const merge = made.stdout.trim();
+  if (!made.ok || !/^[0-9a-f]{40,64}$/.test(merge)) refuse(said(made));
+  const moved = git(root, ['update-ref', '-m', message, `refs/heads/${branch}`, merge, from]);
+  if (!moved.ok) refuse(said(moved));
+  return merge;
+}
+
 export function hasRemote(root: string, remote: string): boolean {
   return git(root, ['remote', 'get-url', remote]).ok;
 }

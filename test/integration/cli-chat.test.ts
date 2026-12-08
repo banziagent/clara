@@ -94,7 +94,8 @@ describe('clara start at a terminal', { timeout: 60_000 }, () => {
 
     // The rules say how to hand in, and the settings refuse merging and force-pushing.
     const rules = readFileSync(flag(spec, '--append-system-prompt-file') as string, 'utf8');
-    expect(rules).toContain('gh pr create');
+    // The pull request goes to the board's base branch, not the repository's default.
+    expect(rules).toContain('gh pr create --base main');
     expect(rules).toContain('clara_complete');
     expect(rules).toContain('Never merge it');
     const settings = JSON.parse(readFileSync(flag(spec, '--settings') as string, 'utf8')) as {

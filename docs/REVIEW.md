@@ -118,6 +118,24 @@ mentions and closing keywords in ticket text do nothing on GitHub.
 
 An agent's approval is recorded and lands nothing. Only a person lands work.
 
+### One pull request per epic
+
+With `conductor.land_per` set to `epic`, the tickets of an epic land together (D-179):
+
+- The epic's first run makes `clara/epic/<id>` from the base branch, and every ticket of the
+  epic starts from it, so each sees the work of the ones approved before it.
+- Approving a ticket of the epic merges its branch into `clara/epic/<id>`, and pushes that
+  branch when `on_approve` is `pr`. No pull request is opened for the ticket. A ticket whose
+  work conflicts with the epic's branch is refused before anything changes.
+- Approving the epic's last ticket lands the epic: with `pr`, one pull request from
+  `clara/epic/<id>` into the base branch, listing each ticket with what it handed in, and a
+  `Closes` line for each ticket and the epic; with `merge`, one merge into the base branch.
+- `clara land <epic>` lands it by hand: after a landing that failed, or before every ticket is
+  done.
+
+A ticket in no epic lands as it always does. A chat on a ticket of an epic is told to open no
+pull request, and may not push to the epic's branch or the base branch.
+
 With `pr`, the ticket is `done` once approved, and the pull request is merged on GitHub as
 usual. Work done outside Clara's review can still close a ticket: [GITHUB.md](GITHUB.md) shows
 how a commit that says `closes WEB-12` marks it done when it lands on the base branch.

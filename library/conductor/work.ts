@@ -9,6 +9,7 @@
 import { type ClaraError, fail, isClaraError } from '../errors.js';
 import { baseCommit, branchExists, commitsAhead } from '../git/worktree.js';
 import { activeSprintOf, type Board, lookupIn } from '../model/board.js';
+import { landingBranch, landingEpic } from '../model/landing.js';
 import type { RunRecord } from '../model/run.js';
 import type { AgentProfile, Runtime, Ticket } from '../model/types.js';
 import { BRANCH } from '../model/values.js';
@@ -104,15 +105,23 @@ export function candidates(board: Board, runs: readonly RunRecord[]): Candidate[
  * so for a moment, or for as long as a merge is refused, it is done without its work being
  * where a new worktree starts from. A ticket that depends on it waits until the merge, so its
  * agent starts from the work it builds on. Only under `merge`: a pull request may be squashed,
- * and with `none` landing is a person's own business, so in neither can Clara tell.
+ * and with `none` landing is a person's own business, so in neither can Clara tell. Under
+ * `land_per: epic`, approving merges a ticket of an epic into the epic's branch whatever
+ * `on_approve` says, so a ticket there waits for the work of its epic it depends on (D-179).
  */
 export function unlanded(root: string, board: Board, ticket: Ticket): string[] {
-  if (board.config.conductor.on_approve !== 'merge') return [];
-  const from = baseCommit(root, board.config.conductor.base_branch);
+  const conductor = board.config.conductor;
+  if (conductor.on_approve === 'none') return [];
+  if (conductor.on_approve !== 'merge' && landingEpic(conductor, ticket) === undefined) return [];
+  const target = landingBranch(conductor, ticket);
+  const from = baseCommit(root, target);
   if (from === undefined) return [];
   const lookup = lookupIn(board);
   return ticket.depends_on.filter((id) => {
-    const branch = lookup(id)?.branch;
+    const before = lookup(id);
+    // Only work that lands where this ticket starts from.
+    if (before === undefined || landingBranch(conductor, before) !== target) return false;
+    const branch = before.branch;
     return (
       branch !== undefined &&
       BRANCH.test(branch) &&
@@ -465,7 +474,7 @@ export async function work(options: WorkOptions): Promise<WorkResult> {
             type: 'waiting',
             ticket: ticket.id,
             on,
-            base: board.config.conductor.base_branch,
+            base: landingBranch(board.config.conductor, ticket),
           });
         }
         continue;

@@ -18,6 +18,7 @@ import {
 import { CONVENTIONS_PATH, IDEA_PATH } from '../format/paths.js';
 import { concerns, effectiveEvents, movedCreations } from '../log/log.js';
 import { branchChangesSchema, DIFF_CHARS } from '../model/changes.js';
+import { landingBranch, landingChanges } from '../model/landing.js';
 import type { Event, Ticket } from '../model/types.js';
 import { NOTE_KINDS } from '../model/types.js';
 import { isBranchName } from '../model/values.js';
@@ -609,9 +610,11 @@ export const ticketChanges = defineOperation({
         { ticket: ticket.id },
       );
     }
-    const base = tx.config.conductor.base_branch;
+    const base = landingBranch(tx.config.conductor, ticket);
     const changes =
-      tx.repo === undefined ? undefined : await tx.repo.changes(base, named, DIFF_CHARS);
+      tx.repo === undefined
+        ? undefined
+        : await landingChanges(tx.repo, tx.config.conductor, ticket, named, DIFF_CHARS);
     if (changes === undefined) {
       throw fail(
         'NO_CHANGES',

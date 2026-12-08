@@ -1157,6 +1157,11 @@ const approve: Custom = async (context, input) => {
   return runApprove(context, input);
 };
 
+const landCommand: Custom = async (context, input) => {
+  const { runLand } = await import('./review.js');
+  return runLand(context, input);
+};
+
 const reject: Custom = async (context, input) => {
   const { runReject } = await import('./review.js');
   return runReject(context, input);
@@ -1575,6 +1580,7 @@ export const CUSTOM: Record<string, Custom> = {
   deny,
   review,
   approve,
+  land: landCommand,
   reject,
   idea,
   meeting,
